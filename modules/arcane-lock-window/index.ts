@@ -7,6 +7,7 @@ export type LockWindowOptions = {
 	buttonTitle: string;
 	symbol: string;
 	tintHex?: string;
+	colorScheme?: 'light' | 'dark';
 };
 
 type ArcaneLockWindowEvents = { onUnlockPress: () => void };

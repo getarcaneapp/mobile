@@ -22,13 +22,13 @@ import {
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 
-import { systemColors } from '@/theme/colors';
+import { AppToolbar } from '@/ui/app-toolbar';
 import { Image } from '@/ui/components/swiftui-image';
 import { Host } from '@/ui/host';
 import { DisclosureChevron } from '@/ui/settings-row';
 
 import { serverSettingsTitle } from './more-groups';
-import { DestinationRowGroup, LinkRow, TileSection } from './more-parts';
+import { DestinationRowGroup, TileSection } from './more-parts';
 import { UserAccountLabel } from './user-account-label';
 import { useMoreDestinations } from './use-more-destinations';
 
@@ -41,6 +41,37 @@ export function MoreScreen() {
 	return (
 		<>
 			<Stack.Screen options={{ title: 'More' }} />
+			<AppToolbar placement="left">
+				<AppToolbar.Button
+					icon="sparkles"
+					accessibilityLabel="What's New"
+					onPress={() => router.push('/whats-new')}
+				/>
+			</AppToolbar>
+			<AppToolbar placement="right">
+				{hasServerSettings ? (
+					<AppToolbar.Menu icon="gearshape" accessibilityLabel="Settings">
+						<AppToolbar.MenuAction
+							icon="gearshape"
+							onPress={() => router.push('/(tabs)/(more)/app-settings')}
+						>
+							App Settings
+						</AppToolbar.MenuAction>
+						<AppToolbar.MenuAction
+							icon="server.rack"
+							onPress={() => router.push('/(tabs)/(more)/server-settings' as never)}
+						>
+							{serverSettingsTitle}
+						</AppToolbar.MenuAction>
+					</AppToolbar.Menu>
+				) : (
+					<AppToolbar.Button
+						icon="gearshape"
+						accessibilityLabel="App Settings"
+						onPress={() => router.push('/(tabs)/(more)/app-settings')}
+					/>
+				)}
+			</AppToolbar>
 			<Host style={{ flex: 1 }}>
 				<ZStack>
 					<List modifiers={[listStyle('insetGrouped'), listSectionSpacing(20)]}>
@@ -83,36 +114,6 @@ export function MoreScreen() {
 								{tileGroups.map((group) => (
 									<TileSection key={group.title} group={group} onOpen={open} />
 								))}
-								<Section title="Settings">
-									{hasServerSettings ? (
-										<LinkRow
-											title={serverSettingsTitle}
-											symbol="server.rack"
-											color={systemColors.indigo}
-											onPress={() => router.push('/(tabs)/(more)/server-settings' as never)}
-										/>
-									) : null}
-									<LinkRow
-										title="App Settings"
-										symbol="gearshape.fill"
-										color={systemColors.gray}
-										onPress={() => router.push('/(tabs)/(more)/app-settings')}
-									/>
-									<LinkRow
-										title="Preview Features"
-										symbol="flask.fill"
-										color={systemColors.purple}
-										onPress={() => router.push('/(tabs)/(more)/preview-features')}
-									/>
-								</Section>
-								<Section>
-									<LinkRow
-										title="What's New"
-										symbol="sparkles"
-										color={systemColors.yellow}
-										onPress={() => router.push('/whats-new')}
-									/>
-								</Section>
 							</>
 						)}
 					</List>

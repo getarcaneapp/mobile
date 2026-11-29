@@ -57,7 +57,10 @@ export const releaseNotes: ReleaseNote[] = [
 		],
 		changed: [
 			{
-				text: 'More shows pages as tiles, with server settings on their own screen.'
+				text: 'More shows pages as tiles, with settings and What’s New in the toolbar.'
+			},
+			{
+				text: 'Preview Features moved into App Settings.'
 			},
 			{
 				text: 'Image pulls show combined progress across all layers.'

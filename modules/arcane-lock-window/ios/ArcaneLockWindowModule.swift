@@ -9,6 +9,7 @@ struct LockWindowOptions: Record {
     @Field var buttonTitle: String = "Unlock"
     @Field var symbol: String = "lock.open.fill"
     @Field var tintHex: String?
+    @Field var colorScheme: String?
 }
 
 @MainActor
@@ -58,6 +59,7 @@ public class ArcaneLockWindowModule: Module {
     private var enabled = false
     private var locked = false
     private var isActive = true
+    private var interfaceStyle: UIUserInterfaceStyle = .unspecified
     private var observers: [NSObjectProtocol] = []
 
     public func definition() -> ModuleDefinition {
@@ -86,6 +88,13 @@ public class ArcaneLockWindowModule: Module {
                 state.buttonTitle = options.buttonTitle
                 state.symbol = options.symbol
                 state.tint = options.tintHex.flatMap(Self.color(hex:))
+                self.interfaceStyle =
+                    switch options.colorScheme {
+                    case "light": .light
+                    case "dark": .dark
+                    default: .unspecified
+                    }
+                self.window?.overrideUserInterfaceStyle = self.interfaceStyle
                 self.render()
             }
         }.runOnQueue(.main)
@@ -143,6 +152,7 @@ public class ArcaneLockWindowModule: Module {
         else { return }
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .alert + 1
+        window.overrideUserInterfaceStyle = interfaceStyle
         let controller = UIHostingController(rootView: LockWindowView(state: state))
         controller.view.backgroundColor = .systemBackground
         window.rootViewController = controller

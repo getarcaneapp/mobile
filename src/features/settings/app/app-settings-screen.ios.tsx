@@ -71,6 +71,17 @@ function GeneralSection({ model }: { model: AppSettingsModel }) {
 					<DisclosureChevron />
 				</HStack>
 			</Button>
+			<Button onPress={() => navigation.push('preview-features')}>
+				<HStack>
+					<SettingsRow
+						title="Preview Features"
+						systemImage="flask.fill"
+						color={systemColors.purple}
+					/>
+					<Spacer />
+					<DisclosureChevron />
+				</HStack>
+			</Button>
 			<Toggle isOn={model.rememberLastTab} onIsOnChange={model.setRememberLastTab}>
 				<SettingsRow
 					title="Remember Last Tab"

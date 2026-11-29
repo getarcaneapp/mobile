@@ -12,8 +12,9 @@ import { StyleSheet, View } from 'react-native';
 
 import { biometryTitle } from '@/core/app-lock/app-lock-policy';
 import { useAppLock } from '@/core/app-lock/app-lock-store';
-import { Keys, useStoredBool } from '@/core/storage';
+import { Keys, useStoredBool, useStoredString } from '@/core/storage';
 import { useAccentColor } from '@/theme/accent';
+import { colorSchemeModeFrom } from '@/theme/color-scheme';
 import { colors } from '@/theme/colors';
 import { Image } from '@/ui/components/swiftui-image';
 import { Host } from '@/ui/host';
@@ -41,6 +42,8 @@ function NativeLockWindow() {
 	const biometry = useAppLock((s) => s.biometry);
 	const unlock = useAppLock((s) => s.unlock);
 	const accent = useAccentColor();
+	const [storedScheme] = useStoredString(Keys.colorScheme, 'system');
+	const mode = colorSchemeModeFrom(storedScheme);
 	useEffect(() => ArcaneLockWindow.addUnlockListener(() => void unlock()), [unlock]);
 	useEffect(() => {
 		ArcaneLockWindow.update({
@@ -49,9 +52,10 @@ function NativeLockWindow() {
 			busy: isAuthenticating,
 			buttonTitle: `Unlock with ${biometryTitle(biometry, 'ios')}`,
 			symbol: unlockSymbol[biometry],
-			tintHex: accent.startsWith('#') ? accent : undefined
+			tintHex: accent.startsWith('#') ? accent : undefined,
+			colorScheme: mode === 'system' ? undefined : mode
 		});
-	}, [enabled, isLocked, isAuthenticating, biometry, accent]);
+	}, [enabled, isLocked, isAuthenticating, biometry, accent, mode]);
 	return null;
 }
 

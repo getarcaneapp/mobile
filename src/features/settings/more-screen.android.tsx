@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
 import { useClientManager } from '@/stores/client-manager';
-import { colors, systemColors } from '@/theme/colors';
+import { colors } from '@/theme/colors';
 import { Icon } from '@/ui/Icon';
-import { MaterialListGroup, MaterialListItem, MaterialSectionHeader } from '@/ui/material/list';
+import { MaterialListGroup, MaterialListItem } from '@/ui/material/list';
 
 import { serverSettingsTitle } from './more-groups';
 import { DestinationRowGroup, TileSection } from './more-parts';
+import { AndroidToolbar } from './shared/android-toolbar';
 import { useMoreDestinations } from './use-more-destinations';
 
 export function MoreScreen() {
@@ -30,6 +31,43 @@ export function MoreScreen() {
 						onClose: () => setSearch('')
 					}
 				}}
+			/>
+			<AndroidToolbar
+				items={[
+					{
+						kind: 'button',
+						id: 'whats-new',
+						icon: 'sparkles',
+						label: "What's New",
+						onPress: () => router.push('/whats-new')
+					},
+					hasServerSettings
+						? {
+								kind: 'menu',
+								id: 'settings',
+								icon: 'gearshape',
+								label: 'Settings',
+								items: [
+									{
+										id: 'app-settings',
+										title: 'App Settings',
+										onPress: () => router.push('/(tabs)/(more)/app-settings')
+									},
+									{
+										id: 'server-settings',
+										title: serverSettingsTitle,
+										onPress: () => router.push('/(tabs)/(more)/server-settings' as never)
+									}
+								]
+							}
+						: {
+								kind: 'button',
+								id: 'app-settings',
+								icon: 'gearshape',
+								label: 'App Settings',
+								onPress: () => router.push('/(tabs)/(more)/app-settings')
+							}
+				]}
 			/>
 			<ScrollView
 				contentInsetAdjustmentBehavior="automatic"
@@ -71,41 +109,6 @@ export function MoreScreen() {
 						{tileGroups.map((group) => (
 							<TileSection key={group.title} group={group} onOpen={open} />
 						))}
-						<View>
-							<MaterialSectionHeader title="Settings" />
-							<MaterialListGroup>
-								{hasServerSettings ? (
-									<MaterialListItem
-										headline={serverSettingsTitle}
-										icon="server.rack"
-										iconColor={systemColors.indigo}
-										onPress={() => router.push('/(tabs)/(more)/server-settings' as never)}
-									/>
-								) : null}
-								<MaterialListItem
-									headline="App Settings"
-									icon="gearshape.fill"
-									iconColor={systemColors.gray}
-									onPress={() => router.push('/(tabs)/(more)/app-settings')}
-								/>
-								<MaterialListItem
-									headline="Preview Features"
-									icon="flask.fill"
-									iconColor={systemColors.purple}
-									onPress={() => router.push('/(tabs)/(more)/preview-features')}
-								/>
-							</MaterialListGroup>
-						</View>
-						<View style={{ marginTop: 16 }}>
-							<MaterialListGroup>
-								<MaterialListItem
-									headline="What's New"
-									icon="sparkles"
-									iconColor={systemColors.yellow}
-									onPress={() => router.push('/whats-new')}
-								/>
-							</MaterialListGroup>
-						</View>
 					</>
 				)}
 			</ScrollView>

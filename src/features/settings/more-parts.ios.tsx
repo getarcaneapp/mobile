@@ -173,25 +173,3 @@ export function DestinationRowGroup({
 		</Section>
 	);
 }
-
-export function LinkRow({
-	title,
-	symbol,
-	color,
-	onPress
-}: {
-	title: string;
-	symbol: string;
-	color: string;
-	onPress: () => void;
-}) {
-	return (
-		<Button onPress={onPress} modifiers={[buttonStyle('plain')]}>
-			<HStack modifiers={[contentShape(shapes.rectangle())]}>
-				<SettingsRow title={title} systemImage={symbol} color={color} />
-				<Spacer />
-				<DisclosureChevron />
-			</HStack>
-		</Button>
-	);
-}

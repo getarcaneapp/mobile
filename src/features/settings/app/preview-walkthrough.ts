@@ -40,7 +40,7 @@ export const allEnvironmentsWalkthrough: WalkthroughContent = {
 	],
 	seenKey: AllEnvironmentsIntroduction.seenKey,
 	footnote:
-		'Optional preview. Turn it off anytime in More → Preview Features. Agent switching is hidden while it’s on.'
+		'Optional preview. Turn it off anytime in App Settings → Preview Features. Agent switching is hidden while it’s on.'
 };
 
 export const refreshedDashboardWalkthrough: WalkthroughContent = {
@@ -62,7 +62,7 @@ export const refreshedDashboardWalkthrough: WalkthroughContent = {
 		}
 	],
 	seenKey: RefreshedDashboardIntroduction.seenKey,
-	footnote: 'Optional preview. Turn it off anytime in More → Preview Features.'
+	footnote: 'Optional preview. Turn it off anytime in App Settings → Preview Features.'
 };
 
 export function useAllEnvironmentsPreviewToggle() {

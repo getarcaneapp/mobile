@@ -48,6 +48,12 @@ export function AppSettingsScreen() {
 						iconColor={systemColors.pink}
 						onPress={() => navigation.push(AppSettingsRoutes.appearance)}
 					/>
+					<MaterialListItem
+						headline="Preview Features"
+						icon="flask.fill"
+						iconColor={systemColors.purple}
+						onPress={() => navigation.push('preview-features')}
+					/>
 					<IconSwitchRow
 						title="Remember Last Tab"
 						icon="arrow.uturn.backward.square"
