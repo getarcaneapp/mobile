@@ -25,5 +25,4 @@ export type AllEnvironmentsDashboardProps = {
 	onPrune: () => void;
 	onEditLayout: () => void;
 	totalsFootnote: ReactNode;
-	hostsAccessory: ReactNode;
 };

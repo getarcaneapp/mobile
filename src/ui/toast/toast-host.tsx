@@ -1,4 +1,4 @@
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -15,6 +15,7 @@ import { Icon } from '@/ui/Icon';
 import { dismissToast, useToastPresenter, type Toast } from './presenter';
 
 const barClearance = 60;
+const dockInset = Platform.OS === 'ios' ? 21 : 15;
 
 export function ToastHost({ reservesTabBarSpace = true }: { reservesTabBarSpace?: boolean }) {
 	const toast = useToastPresenter((s) => s.activeToast);
@@ -30,12 +31,18 @@ export function ToastHost({ reservesTabBarSpace = true }: { reservesTabBarSpace?
 				bottom: insets.bottom + (reservesTabBarSpace && showsTabBar ? barClearance : 0)
 			}}
 		>
-			{toast ? <ToastCapsule key={toast.id} toast={toast} /> : null}
+			{toast ? (
+				<ToastCapsule
+					key={toast.id}
+					toast={toast}
+					inset={reservesTabBarSpace && showsTabBar ? dockInset : 15}
+				/>
+			) : null}
 		</View>
 	);
 }
 
-function ToastCapsule({ toast }: { toast: Toast }) {
+function ToastCapsule({ toast, inset }: { toast: Toast; inset: number }) {
 	const segments = useSegments() as string[];
 	const tapAction =
 		toast.tapAction ??
@@ -100,7 +107,7 @@ function ToastCapsule({ toast }: { toast: Toast }) {
 			<Animated.View
 				entering={FadeIn.duration(220).reduceMotion(ReduceMotion.System)}
 				exiting={FadeOut.duration(200).reduceMotion(ReduceMotion.System)}
-				style={{ paddingHorizontal: 15 }}
+				style={{ paddingHorizontal: inset }}
 				accessibilityRole="alert"
 			>
 				<GlassSurface style={{ borderRadius: 999, borderCurve: 'continuous' }}>

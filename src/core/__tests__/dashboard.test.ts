@@ -23,6 +23,8 @@ import {
 } from '@/stores/dashboard-stream-logic';
 import {
 	aggregateLiveCounts,
+	arcaneUpgradeConfirmation,
+	arcaneUpgradeDetail,
 	countAvailabilityIssues,
 	dashboardEnvironments,
 	environmentSummary,
@@ -75,6 +77,8 @@ function snapshot(args: {
 	images?: number;
 	items?: { kind: string; count: number; severity?: string }[];
 	update?: boolean;
+	newest?: string;
+	current?: string;
 }): DashboardSnapshot {
 	const running = args.running ?? 0;
 	const stopped = args.stopped ?? 0;
@@ -98,7 +102,14 @@ function snapshot(args: {
 			}))
 		},
 		settings: {},
-		versionInfo: args.update === undefined ? undefined : ({ updateAvailable: args.update } as never)
+		versionInfo:
+			args.update === undefined
+				? undefined
+				: ({
+						updateAvailable: args.update,
+						newestVersion: args.newest,
+						currentVersion: args.current
+					} as never)
 	};
 }
 
@@ -186,6 +197,41 @@ describe('dashboard stream reducers', () => {
 		assert.deepEqual([...attention.erroringEnvironmentIDs], ['c']);
 		assert.equal(resolvedAttention(clearAllStreamErrors(states)).erroringEnvironmentIDs.size, 0);
 		assert.equal(resolvedAttention({}).arcaneUpgradeCount, undefined);
+	});
+
+	it('reports the shared Arcane upgrade version', () => {
+		let { states } = reconcileStates({}, [env('a'), env('b'), env('c')]);
+		states = applySnapshot(states, 'a', snapshot({ update: true, newest: '2.1.0' }));
+		states = applySnapshot(states, 'b', snapshot({ update: true, newest: '2.1.0' }));
+		states = applySnapshot(states, 'c', snapshot({ update: false, newest: '2.1.0' }));
+		assert.equal(resolvedAttention(states).arcaneUpgradeCount, 2);
+		assert.equal(resolvedAttention(states).arcaneUpgradeVersion, '2.1.0');
+		states = applySnapshot(states, 'c', snapshot({ update: true, newest: '2.2.0' }));
+		assert.equal(resolvedAttention(states).arcaneUpgradeVersion, undefined);
+		assert.equal(arcaneUpgradeDetail(1, '2.1.0'), 'Arcane 2.1.0 · 1 agent');
+		assert.equal(arcaneUpgradeDetail(3, undefined), '3 agents');
+		assert.deepEqual(
+			resolvedAttention(states).arcaneUpgrades.map((u) => u.name),
+			['Env a', 'Env b', 'Env c']
+		);
+		assert.equal(
+			arcaneUpgradeConfirmation([
+				{ environmentID: 'a', name: 'Homelab', currentVersion: 'v2.0.0', newestVersion: 'v2.1.0' },
+				{ environmentID: 'b', name: 'NAS' }
+			]),
+			'Homelab: v2.0.0 → v2.1.0\nNAS'
+		);
+	});
+
+	it('ignores upgrade flags for the version already running', () => {
+		let { states } = reconcileStates({}, [env('a')]);
+		states = applySnapshot(
+			states,
+			'a',
+			snapshot({ update: true, current: '3.2.1-next.57', newest: 'v3.2.1-next.57' })
+		);
+		assert.equal(resolvedAttention(states).arcaneUpgradeCount, 0);
+		assert.equal(resolvedAttention(states).arcaneUpgrades.length, 0);
 	});
 
 	it('backs off exponentially, then idles', () => {
@@ -288,7 +334,8 @@ describe('dashboard view logic', () => {
 				expiringKeys: 0,
 				vulnerabilities: 3,
 				mostVulnerableEnvironmentID: 'a',
-				hasCriticalVulnerabilities: false
+				hasCriticalVulnerabilities: false,
+				arcaneUpgrades: []
 			},
 			allEnvironments: [env('a', { name: 'Alpha' }), env('b', { name: 'Beta' })],
 			allEnvironmentsPreview: false,

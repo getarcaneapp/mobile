@@ -108,11 +108,8 @@ export class SystemService {
 	triggerUpdateAll(
 		args: { envID?: EnvironmentID; environmentIDs?: readonly string[] } = {}
 	): Promise<EnvironmentUpdateJob> {
-		return this.rest.post(this.rest.environmentPath(args.envID, 'system/upgrade/all'), {
-			body:
-				args.environmentIDs && args.environmentIDs.length > 0
-					? { environmentIds: args.environmentIDs }
-					: undefined,
+		const targets = args.environmentIDs?.length ? args.environmentIDs.join(',') : args.envID;
+		return this.rest.post(this.rest.environmentPath(targets, 'system/upgrade/all'), {
 			decode: EnvironmentUpdateJob.decode
 		});
 	}

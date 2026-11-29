@@ -24,9 +24,11 @@ import { usePinnedItemsStore } from '@/stores/pinned-items-store';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
 import { useMaxStatsStreams } from '@/stores/system-stats-history-store';
 
+import { presentDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import type { PickerEnvironment } from '@/ui/components/environment-context.types';
 
 import {
+	arcaneUpgradeConfirmation,
 	countAvailabilityIssues,
 	displayName,
 	liveStatsLimitMessage,
@@ -89,8 +91,6 @@ export function useDashboardModel() {
 	const [showPruneSheet, setShowPruneSheet] = useState(false);
 	const [showEnvironmentPicker, setShowEnvironmentPicker] = useState(false);
 	const [showCountAvailability, setShowCountAvailability] = useState(false);
-	const [isUpdateAllArmed, setUpdateAllArmed] = useState(false);
-	const disarmTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
 	const acquireStreams = useCallback(() => {
 		holdsStreamsRef.current = true;
@@ -224,8 +224,6 @@ export function useDashboardModel() {
 		const timer = setTimeout(() => void store.getState().refreshDashboard(false), 800);
 		return () => clearTimeout(timer);
 	}, [mutationVersions, store]);
-
-	useEffect(() => () => clearTimeout(disarmTimer.current), []);
 
 	const enabledEnvironments = useMemo(
 		() => view.allEnvironments.filter((e) => e.enabled),
@@ -402,21 +400,16 @@ export function useDashboardModel() {
 		action?.();
 	};
 
-	const disarmUpdateAll = () => {
-		clearTimeout(disarmTimer.current);
-		disarmTimer.current = undefined;
-		setUpdateAllArmed(false);
-	};
-
+	const arcaneUpgradeCount = attention.arcaneUpgradeCount ?? 0;
+	const showsArcaneUpgradeBanner = isAdmin && arcaneUpgradeCount > 0;
 	const pressUpdateAll = () => {
-		if (isUpdateAllArmed) {
-			disarmUpdateAll();
-			openUpdateAll();
-			return;
-		}
-		setUpdateAllArmed(true);
-		clearTimeout(disarmTimer.current);
-		disarmTimer.current = setTimeout(() => setUpdateAllArmed(false), 4000);
+		presentDeleteConfirmation({
+			title: 'Update All Agents?',
+			message: arcaneUpgradeConfirmation(attention.arcaneUpgrades),
+			icon: 'arrow.up.circle',
+			actions: [{ title: 'Update All', action: openUpdateAll }],
+			dismissOnConfirm: false
+		});
 	};
 
 	const activeEnvironmentName = useClientManager((s) => s.activeEnvironmentName);
@@ -456,10 +449,10 @@ export function useDashboardModel() {
 		showsSkeleton,
 		showsEmptyState,
 		hasPinnedDashboardResources,
-		arcaneUpgradeCount: attention.arcaneUpgradeCount,
-		isUpdateAllArmed,
+		arcaneUpgradeCount,
+		arcaneUpgradeVersion: attention.arcaneUpgradeVersion,
+		showsArcaneUpgradeBanner,
 		pressUpdateAll,
-		disarmUpdateAll,
 
 		showAttentionSummary,
 		setShowAttentionSummary,

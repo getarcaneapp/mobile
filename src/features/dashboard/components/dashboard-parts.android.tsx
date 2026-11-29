@@ -12,6 +12,7 @@ import { GlassCard } from '@/ui/components/surfaces';
 import { m3Type } from '@/ui/components/type-scale';
 
 import {
+	arcaneUpgradeDetail,
 	greetingFor,
 	showsAllEnvironmentsCountNote,
 	typedGreetings,
@@ -111,57 +112,49 @@ export function StreamFailedBanner({ onRetry }: { onRetry: () => void }) {
 	);
 }
 
-export function UpdateAllButton({
-	upgrades,
-	armed,
+export function ArcaneUpgradeBanner({
+	count,
+	version,
 	onPress
 }: {
-	upgrades: number | undefined;
-	armed: boolean;
+	count: number;
+	version: string | undefined;
 	onPress: () => void;
 }) {
-	const isUpToDate = upgrades === 0;
-	const container = armed ? m3.error : isUpToDate ? m3.surfaceContainerHighest : m3.primary;
-	const content = armed ? '#FFFFFF' : isUpToDate ? m3.onSurfaceVariant : m3.onPrimary;
+	const detail = arcaneUpgradeDetail(count, version);
 	return (
 		<Pressable
 			onPress={onPress}
-			disabled={isUpToDate}
 			accessibilityRole="button"
-			accessibilityLabel={
-				isUpToDate
-					? 'All agents are up to date'
-					: armed
-						? 'Confirm update of all agents'
-						: `Update All${upgrades !== undefined ? `, ${upgrades} agents have upgrades` : ''}`
-			}
-			accessibilityHint={armed ? 'Starts updating every agent' : 'Tap again to confirm'}
-			android_ripple={{ color: withOpacity('#FFFFFF', 0.3) }}
+			accessibilityLabel={`Update available, ${detail}`}
+			accessibilityHint="Updates all agents"
+			android_ripple={{ color: withOpacity(m3.onPrimaryContainer as string, 0.12) }}
 			style={{
 				flexDirection: 'row',
 				alignItems: 'center',
-				gap: 6,
-				minWidth: 40,
-				height: 32,
-				paddingHorizontal: 12,
-				borderRadius: 16,
+				gap: 12,
+				minHeight: 56,
+				paddingHorizontal: 16,
+				paddingVertical: 12,
+				borderRadius: Radius.standard,
 				overflow: 'hidden',
-				backgroundColor: container,
-				opacity: isUpToDate ? 0.6 : 1
+				backgroundColor: m3.primaryContainer
 			}}
 		>
-			<Icon
-				name={isUpToDate ? 'checkmark' : armed ? 'checkmark.circle.fill' : 'arrow.up.circle.fill'}
-				size={18}
-				color={content}
-			/>
-			{armed ? (
-				<Text style={[m3Type.labelLarge, { color: content }]}>Confirm Update</Text>
-			) : upgrades !== undefined && upgrades > 0 ? (
-				<Text style={[m3Type.labelLarge, { color: content, fontVariant: ['tabular-nums'] }]}>
-					{String(upgrades)}
+			<Icon name="arrow.up.circle.fill" size={24} color={m3.onPrimaryContainer} />
+			<View style={{ flex: 1, gap: 2 }}>
+				<Text style={[m3Type.titleSmall, { color: m3.onPrimaryContainer }]}>Update Available</Text>
+				<Text
+					numberOfLines={1}
+					style={[
+						m3Type.bodySmall,
+						{ color: m3.onPrimaryContainer, opacity: 0.8, fontVariant: ['tabular-nums'] }
+					]}
+				>
+					{detail}
 				</Text>
-			) : null}
+			</View>
+			<Icon name="chevron.right" size={20} color={m3.onPrimaryContainer} />
 		</Pressable>
 	);
 }

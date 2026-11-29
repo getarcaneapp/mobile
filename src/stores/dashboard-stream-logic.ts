@@ -3,6 +3,7 @@ import type { DashboardSnapshot, DashboardStreamErrorCode } from '@/sdk/models/d
 import type { DockerInfo } from '@/sdk/models/system/DockerInfo';
 import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
 import type { SystemStats } from '@/sdk/models/system/SystemStats';
+import type { VersionInfo } from '@/sdk/models/version/VersionInfo';
 
 export type DashboardEnvironmentState = {
 	id: string;
@@ -34,7 +35,24 @@ export type AttentionSummary = {
 	mostVulnerableEnvironmentID?: string;
 	hasCriticalVulnerabilities: boolean;
 	arcaneUpgradeCount?: number;
+	arcaneUpgradeVersion?: string;
+	arcaneUpgrades: readonly ArcaneUpgrade[];
 };
+
+export type ArcaneUpgrade = {
+	environmentID: string;
+	name: string;
+	currentVersion?: string;
+	newestVersion?: string;
+};
+
+const bareVersion = (value: string | undefined) => value?.trim().replace(/^v/, '') || undefined;
+
+export function hasArcaneUpgrade(info: VersionInfo): boolean {
+	if (!info.updateAvailable) return false;
+	const newest = bareVersion(info.newestVersion);
+	return !newest || newest !== bareVersion(info.currentVersion);
+}
 
 export const emptyAttention: AttentionSummary = {
 	erroringEnvironmentIDs: new Set(),
@@ -42,7 +60,8 @@ export const emptyAttention: AttentionSummary = {
 	imageUpdates: 0,
 	expiringKeys: 0,
 	vulnerabilities: 0,
-	hasCriticalVulnerabilities: false
+	hasCriticalVulnerabilities: false,
+	arcaneUpgrades: []
 };
 
 export function makeEnvironmentState(id: string, name: string): DashboardEnvironmentState {
@@ -170,6 +189,8 @@ export function resolvedAttention(states: DashboardStates): AttentionSummary {
 	};
 	let upgradesLoaded = 0;
 	let upgradesAvailable = 0;
+	const upgradeVersions = new Set<string>();
+	const upgrades: ArcaneUpgrade[] = [];
 	let mostVulnerableCount = 0;
 	for (const id of Object.keys(states).sort()) {
 		const state = states[id];
@@ -179,7 +200,17 @@ export function resolvedAttention(states: DashboardStates): AttentionSummary {
 		if (!state.hasLoaded || !snapshot) continue;
 		if (snapshot.versionInfo) {
 			upgradesLoaded += 1;
-			if (snapshot.versionInfo.updateAvailable) upgradesAvailable += 1;
+			const info = snapshot.versionInfo;
+			if (hasArcaneUpgrade(info)) {
+				upgradesAvailable += 1;
+				if (info.newestVersion) upgradeVersions.add(info.newestVersion);
+				upgrades.push({
+					environmentID: id,
+					name: state.name,
+					currentVersion: info.displayVersion || info.currentVersion,
+					newestVersion: info.newestVersion
+				});
+			}
 		}
 		for (const item of snapshot.actionItems.items) {
 			switch (item.kind) {
@@ -206,6 +237,8 @@ export function resolvedAttention(states: DashboardStates): AttentionSummary {
 		}
 	}
 	summary.arcaneUpgradeCount = upgradesLoaded > 0 ? upgradesAvailable : undefined;
+	if (upgradeVersions.size === 1) summary.arcaneUpgradeVersion = [...upgradeVersions][0];
+	summary.arcaneUpgrades = upgrades.sort((a, b) => a.name.localeCompare(b.name));
 	return summary;
 }
 
@@ -233,6 +266,18 @@ export function sameAttention(a: AttentionSummary, b: AttentionSummary): boolean
 		a.mostVulnerableEnvironmentID === b.mostVulnerableEnvironmentID &&
 		a.hasCriticalVulnerabilities === b.hasCriticalVulnerabilities &&
 		a.arcaneUpgradeCount === b.arcaneUpgradeCount &&
+		a.arcaneUpgradeVersion === b.arcaneUpgradeVersion &&
+		a.arcaneUpgrades.length === b.arcaneUpgrades.length &&
+		a.arcaneUpgrades.every((upgrade, index) => {
+			const other = b.arcaneUpgrades[index];
+			return (
+				other !== undefined &&
+				upgrade.environmentID === other.environmentID &&
+				upgrade.name === other.name &&
+				upgrade.currentVersion === other.currentVersion &&
+				upgrade.newestVersion === other.newestVersion
+			);
+		}) &&
 		a.erroringEnvironmentIDs.size === b.erroringEnvironmentIDs.size &&
 		[...a.erroringEnvironmentIDs].every((id) => b.erroringEnvironmentIDs.has(id))
 	);

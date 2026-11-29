@@ -26,6 +26,12 @@ function route(method: string, path: string, query: { name: string; value?: stri
 }
 
 describe('translateRouteForV3', () => {
+	it('puts upgrade job targets in the agent path', () => {
+		expect(route('POST', 'environments/0,e1,e2/system/upgrade/all')).toBe(
+			'POST agents/0,e1,e2/system/upgrade/jobs'
+		);
+	});
+
 	it('maps Podman routes onto agent paths', () => {
 		expect(route('GET', 'environments/e1/podman/status')).toBe('GET agents/e1/podman/status');
 		expect(

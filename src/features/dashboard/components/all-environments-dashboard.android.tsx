@@ -1100,14 +1100,11 @@ function EnvironmentsWidget({
 }) {
 	return (
 		<View style={{ gap: 14 }}>
-			<View style={{ flexDirection: 'row', alignItems: 'center' }}>
-				<View style={{ flex: 1, gap: 2 }}>
-					<DashboardSectionTitle title="Agents" />
-					<Text
-						style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}
-					>{`${model.onlineCount} of ${model.environments.length} online`}</Text>
-				</View>
-				{props.hostsAccessory}
+			<View style={{ gap: 2 }}>
+				<DashboardSectionTitle title="Agents" />
+				<Text
+					style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}
+				>{`${model.onlineCount} of ${model.environments.length} online`}</Text>
 			</View>
 			<GlassCard style={{ paddingVertical: 4, overflow: 'hidden' }}>
 				{model.environments.map((environment, index) => (

@@ -1314,19 +1314,15 @@ function EnvironmentsWidget({
 }) {
 	return (
 		<VStack alignment="leading" spacing={14}>
-			<HStack>
-				<VStack alignment="leading" spacing={2}>
-					<DashboardSectionTitle title="Agents" />
-					<Text
-						modifiers={[
-							font({ textStyle: 'caption' }),
-							foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-						]}
-					>{`${model.onlineCount} of ${model.environments.length} online`}</Text>
-				</VStack>
-				<Spacer />
-				{props.hostsAccessory}
-			</HStack>
+			<VStack alignment="leading" spacing={2}>
+				<DashboardSectionTitle title="Agents" />
+				<Text
+					modifiers={[
+						font({ textStyle: 'caption' }),
+						foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+					]}
+				>{`${model.onlineCount} of ${model.environments.length} online`}</Text>
+			</VStack>
 			<GlassCardBackground>
 				<VStack spacing={0} modifiers={[padding({ vertical: 4 })]}>
 					{model.environments.map((environment, index) => (

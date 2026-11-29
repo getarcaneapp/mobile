@@ -26,7 +26,7 @@ import {
 	DashboardSkeleton,
 	DashboardStatTile,
 	StreamFailedBanner,
-	UpdateAllButton
+	ArcaneUpgradeBanner
 } from './components/dashboard-parts';
 import { EnvironmentRow } from './components/environment-row';
 import { MaterialSheet } from './components/material-sheet';
@@ -171,18 +171,7 @@ function EnvironmentsSection({ model }: { model: DashboardModel }) {
 	const { view } = model;
 	return (
 		<View style={{ gap: 14 }}>
-			<View style={{ flexDirection: 'row', alignItems: 'center' }}>
-				<View style={{ flex: 1 }}>
-					<DashboardSectionTitle title="Agents" />
-				</View>
-				{model.isAdmin ? (
-					<UpdateAllButton
-						upgrades={model.arcaneUpgradeCount}
-						armed={model.isUpdateAllArmed}
-						onPress={model.pressUpdateAll}
-					/>
-				) : null}
-			</View>
+			<DashboardSectionTitle title="Agents" />
 			{model.showsStreamFailedBanner ? <StreamFailedBanner onRetry={model.retryStream} /> : null}
 			{model.liveStatsMessage ? (
 				<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
@@ -327,6 +316,13 @@ export function DashboardScreen() {
 							: undefined
 					}
 				/>
+				{model.showsArcaneUpgradeBanner ? (
+					<ArcaneUpgradeBanner
+						count={model.arcaneUpgradeCount}
+						version={model.arcaneUpgradeVersion}
+						onPress={model.pressUpdateAll}
+					/>
+				) : null}
 				{model.showsSkeleton ? (
 					<DashboardSkeleton />
 				) : model.showsEmptyState ? (
@@ -376,15 +372,6 @@ export function DashboardScreen() {
 									isPresented={model.showCountAvailability}
 									setPresented={model.setShowCountAvailability}
 								/>
-							}
-							hostsAccessory={
-								model.isAdmin ? (
-									<UpdateAllButton
-										upgrades={model.arcaneUpgradeCount}
-										armed={model.isUpdateAllArmed}
-										onPress={model.pressUpdateAll}
-									/>
-								) : null
 							}
 						/>
 						{pinned}

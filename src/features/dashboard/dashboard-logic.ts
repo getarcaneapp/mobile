@@ -11,6 +11,7 @@ import {
 	DockerCounts,
 	SystemStatsDisplay,
 	type AggregateCounts,
+	type ArcaneUpgrade,
 	type AttentionSummary,
 	type DashboardEnvironmentState,
 	type SparklineSample
@@ -607,3 +608,21 @@ export const ResourceMetricsText = {
 		return `CPU ${percent1(sample.cpuPercent)}, memory ${memory}`;
 	}
 } as const;
+
+export function upgradeAgentCount(count: number): string {
+	return count === 1 ? '1 agent' : `${count} agents`;
+}
+
+export function arcaneUpgradeDetail(count: number, version: string | undefined): string {
+	const agents = upgradeAgentCount(count);
+	return version ? `Arcane ${version} · ${agents}` : agents;
+}
+
+export function arcaneUpgradeConfirmation(upgrades: readonly ArcaneUpgrade[]): string {
+	return upgrades
+		.map((upgrade) => {
+			const versions = [upgrade.currentVersion, upgrade.newestVersion].filter(Boolean).join(' → ');
+			return versions ? `${upgrade.name}: ${versions}` : upgrade.name;
+		})
+		.join('\n');
+}

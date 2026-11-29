@@ -12,7 +12,9 @@ import {
 	type EnvironmentUpdateResult
 } from '@/sdk/models/system/Upgrade';
 import { User } from '@/sdk/models/user/User';
+import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
 import { useClientManager } from '@/stores/client-manager';
+import { useEnvironmentsStore } from '@/stores/environments-store';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
 import { showToast, Toasts } from '@/ui/toast';
 
@@ -233,6 +235,19 @@ export function sceneModel(phase: UpdateAllPhase): EnvironmentUpdateSceneModel |
 	}
 }
 
+function updateAllTargets(environments: readonly Pick<Environment, 'id' | 'enabled'>[]) {
+	return [
+		managerEnvironmentID,
+		...environments.filter((e) => e.enabled && e.id !== managerEnvironmentID).map((e) => e.id)
+	];
+}
+
+async function fleetEnvironmentIDs(): Promise<string[]> {
+	const store = useEnvironmentsStore.getState();
+	if (!store.hasLoaded) await store.load();
+	return updateAllTargets(useEnvironmentsStore.getState().environments);
+}
+
 export function useUpdateAllEnvironments() {
 	const currentUser = useClientManager((s) => s.currentUser);
 	const isAdmin = currentUser ? User.isAdmin(currentUser) : false;
@@ -298,11 +313,12 @@ export function useUpdateAllEnvironments() {
 		}
 		setPhase({ kind: 'triggering' });
 		try {
+			const targets = supportsJobs ? (environmentIDs ?? (await fleetEnvironmentIDs())) : undefined;
 			const job = await client
 				.withRequestOptions(ArcaneRequestOptions.withActivityBatchID(randomUUID().toLowerCase()))
 				.system.triggerUpdateAll({
 					envID: managerEnvironmentID,
-					environmentIDs: supportsJobs ? environmentIDs : undefined
+					environmentIDs: targets
 				});
 			setPhase({ kind: 'polling', job });
 			follow(client, job);

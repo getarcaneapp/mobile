@@ -67,6 +67,9 @@ export const releaseNotes: ReleaseNote[] = [
 			},
 			{
 				text: 'Project builds show the current build step and progress.'
+			},
+			{
+				text: 'Agent updates appear as a banner at the top of the Dashboard.'
 			}
 		],
 		fixed: [
@@ -75,6 +78,12 @@ export const releaseNotes: ReleaseNote[] = [
 			},
 			{
 				text: 'Live Activities going stale during long operations.'
+			},
+			{
+				text: 'Agent upgrades only updating the manager on Arcane v3.'
+			},
+			{
+				text: 'Toasts sitting wider than the tab bar on iOS.'
 			}
 		]
 	},

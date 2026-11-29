@@ -7,13 +7,10 @@ import {
 	accessibilityHint,
 	accessibilityLabel,
 	background,
-	buttonBorderShape,
 	buttonStyle,
 	contentShape,
 	contentTransition,
-	controlSize,
 	disabled,
-	fixedSize,
 	font,
 	foregroundStyle,
 	frame,
@@ -22,8 +19,7 @@ import {
 	monospacedDigit,
 	opacity,
 	padding,
-	shapes,
-	tint
+	shapes
 } from '@expo/ui/swift-ui/modifiers';
 import { useEffect, useState } from 'react';
 import type { SFSymbol } from 'sf-symbols-typescript';
@@ -38,6 +34,7 @@ import { GlassCardBackground } from '@/ui/components/swiftui-surfaces';
 import { cardRowLinkStyle, motionAwareAnimation, hashKey } from '@/ui/components/swiftui-motion';
 
 import {
+	arcaneUpgradeDetail,
 	greetingFor,
 	showsAllEnvironmentsCountNote,
 	typedGreetings,
@@ -200,56 +197,69 @@ export function StreamFailedBanner({ onRetry }: { onRetry: () => void }) {
 	);
 }
 
-export function UpdateAllButton({
-	upgrades,
-	armed,
+export function ArcaneUpgradeBanner({
+	count,
+	version,
 	onPress
 }: {
-	upgrades: number | undefined;
-	armed: boolean;
+	count: number;
+	version: string | undefined;
 	onPress: () => void;
 }) {
 	const accent = useAccentColor();
-	const reduceMotion = useReduceMotion();
-	const isUpToDate = upgrades === 0;
-	const symbol = isUpToDate
-		? 'checkmark'
-		: armed
-			? 'checkmark.circle.fill'
-			: 'arrow.up.circle.fill';
+	const detail = arcaneUpgradeDetail(count, version);
 	return (
 		<Button
 			onPress={onPress}
 			modifiers={[
-				buttonStyle('borderedProminent'),
-				buttonBorderShape('capsule'),
-				controlSize('small'),
-				tint(armed ? systemColors.red : accent),
-				disabled(isUpToDate),
-				...motionAwareAnimation(armed ? Motion.entrance : Motion.state, armed, reduceMotion),
-				accessibilityLabel(
-					isUpToDate
-						? 'All agents are up to date'
-						: armed
-							? 'Confirm update of all agents'
-							: `Update All${upgrades !== undefined ? `, ${upgrades} agents have upgrades` : ''}`
-				),
-				accessibilityHint(armed ? 'Starts updating every agent' : 'Tap again to confirm')
+				buttonStyle('plain'),
+				accessibilityElement('ignore'),
+				accessibilityLabel(`Update available, ${detail}`),
+				accessibilityAddTraits(['isButton']),
+				accessibilityHint('Updates all agents')
 			]}
 		>
 			<HStack
-				spacing={6}
+				spacing={12}
 				modifiers={[
-					font({ textStyle: 'subheadline', weight: 'semibold' }),
-					frame({ minWidth: 20 })
+					padding({ horizontal: 14, vertical: 12 }),
+					frame({ maxWidth: Infinity, alignment: 'leading' }),
+					background(
+						withOpacity(accent, 0.12),
+						shapes.roundedRectangle({
+							cornerRadius: Radius.standard,
+							roundedCornerStyle: 'continuous'
+						})
+					),
+					contentShape(shapes.rectangle())
 				]}
 			>
-				<Image systemName={symbol as SFSymbol} modifiers={[contentTransition('interpolate')]} />
-				{armed ? (
-					<Text modifiers={[fixedSize()]}>Confirm Update</Text>
-				) : upgrades !== undefined && upgrades > 0 ? (
-					<Text modifiers={[monospacedDigit(), fixedSize()]}>{String(upgrades)}</Text>
-				) : null}
+				<Image
+					systemName="arrow.up.circle.fill"
+					modifiers={[font({ textStyle: 'title3', weight: 'semibold' }), foregroundStyle(accent)]}
+				/>
+				<VStack alignment="leading" spacing={2}>
+					<Text
+						modifiers={[
+							font({ textStyle: 'subheadline', weight: 'semibold' }),
+							foregroundStyle('primary')
+						]}
+					>
+						Update Available
+					</Text>
+					<Text
+						modifiers={[
+							font({ textStyle: 'caption' }),
+							monospacedDigit(),
+							lineLimit(1),
+							foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+						]}
+					>
+						{detail}
+					</Text>
+				</VStack>
+				<Spacer minLength={8} />
+				<DashboardRowChevron />
 			</HStack>
 		</Button>
 	);
