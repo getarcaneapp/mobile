@@ -10,6 +10,7 @@
 		"typecheck": "vp check --no-fmt --no-lint",
 		"ios:prepare": "./scripts/ios-prepare.sh",
 		"generate:logo": "node scripts/generate-logo-paths.mts",
+		"generate:icons": "node scripts/generate-app-icons.mts",
 		"preinstall": "npx only-allow pnpm",
 		"check": "vp check",
 		"lint": "vp lint",

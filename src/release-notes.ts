@@ -57,6 +57,9 @@ export const releaseNotes: ReleaseNote[] = [
 		],
 		changed: [
 			{
+				text: 'App icons redrawn from the Arcane logo on plain backgrounds.'
+			},
+			{
 				text: 'More shows pages as tiles, with settings and What’s New in the toolbar.'
 			},
 			{
