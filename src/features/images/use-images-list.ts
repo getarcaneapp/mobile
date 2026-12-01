@@ -17,7 +17,6 @@ import type { ImageSummary } from '@/sdk/models/image/ImageSummary';
 import type { ImageUpdateResponse } from '@/sdk/models/imageUpdate/ImageUpdate';
 import { User } from '@/sdk/models/user/User';
 import { useAllEnvironmentsOperationStore } from '@/stores/all-environments-operation-store';
-import { resourcePage } from '@/core/networking/pagination-loader';
 import { useClientManager } from '@/stores/client-manager';
 import {
 	useEnvironmentPagedList,
@@ -25,6 +24,7 @@ import {
 	type EnvironmentItem
 } from '@/stores/environment-paged-list';
 import { useEnvironmentsStore, type ListEnvironment } from '@/stores/environments-store';
+import { imagesListFetch, imagesListKey } from '@/stores/resource-list-queries';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
 import { systemColors } from '@/theme/colors';
 import {
@@ -86,7 +86,9 @@ export function useImagesList({ environmentID, allEnvironments = false }: Images
 	const [searchText, setSearchText] = useState('');
 	const debouncedSearch = useDebounced(searchText, 200);
 
-	const [list, snapshot] = useEnvironmentPagedList<ImageSummary>(pageSize);
+	const [list, snapshot] = useEnvironmentPagedList<ImageSummary>(pageSize, () =>
+		imagesListKey(environmentID, allEnvironments)
+	);
 	const images = snapshot.items;
 
 	const [updateInfo, setUpdateInfo] = useState<
@@ -119,11 +121,7 @@ export function useImagesList({ environmentID, allEnvironments = false }: Images
 
 	const imagesPage = useCallback((): EnvironmentFetch<ImageSummary> | undefined => {
 		const current = useClientManager.getState().client;
-		if (!current) return undefined;
-		return async (envID, start, limit) => {
-			const response = await current.images.list({ envID, query: { start, limit } });
-			return resourcePage(response);
-		};
+		return current ? imagesListFetch(current) : undefined;
 	}, []);
 
 	const loadUpdateInfo = useCallback(async (newImages: readonly ImageItem[]) => {
@@ -171,7 +169,12 @@ export function useImagesList({ environmentID, allEnvironments = false }: Images
 			const environments = await useEnvironmentsStore
 				.getState()
 				.listEnvironments(environmentID, allEnvironments);
-			await list.reload(environments, fetch, { preservingLoadedRange, aggregates: true });
+			await list.reload(environments, fetch, {
+				preservingLoadedRange,
+				aggregates: true,
+				cacheKey: imagesListKey(environmentID, allEnvironments),
+				unavailableMessage: useEnvironmentsStore.getState().catalogError(allEnvironments)
+			});
 			if (loadGeneration.current !== generation) return;
 			const loaded = list.getSnapshot().items;
 			const shown = new Set(loaded.map((image) => image.environmentID));

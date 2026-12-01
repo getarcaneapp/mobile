@@ -17,6 +17,43 @@ export function sortedPorts(ports: readonly ContainerPort[]): ContainerPort[] {
 	);
 }
 
+export function publishedPortAddress(port: ContainerPort): string | undefined {
+	if ((port.publicPort ?? 0) <= 0) return undefined;
+	return `${port.ip ? port.ip : '0.0.0.0'}:${port.publicPort}`;
+}
+
+export function isDockerTimestampSet(value: string | undefined): value is string {
+	if (value === undefined || value.trim() === '') return false;
+	if (value.startsWith('0001-01-01')) return false;
+	const time = Date.parse(value);
+	return Number.isNaN(time) || new Date(time).getUTCFullYear() >= 1970;
+}
+
+const uptimeUnits: [number, string][] = [
+	[365 * 86_400, 'year'],
+	[30 * 86_400, 'month'],
+	[7 * 86_400, 'week'],
+	[86_400, 'day'],
+	[3_600, 'hour'],
+	[60, 'minute'],
+	[1, 'second']
+];
+
+export function uptimeText(startedAt: string | undefined, now: number): string | undefined {
+	if (!isDockerTimestampSet(startedAt)) return undefined;
+	const started = Date.parse(startedAt);
+	if (Number.isNaN(started)) return undefined;
+	const seconds = Math.max(Math.floor((now - started) / 1000), 0);
+	if (seconds < 1) return 'Up less than a second';
+	for (const [size, unit] of uptimeUnits) {
+		if (seconds >= size) {
+			const count = Math.floor(seconds / size);
+			return `Up ${count} ${unit}${count === 1 ? '' : 's'}`;
+		}
+	}
+	return undefined;
+}
+
 export function healthPresentation(status: string) {
 	const trimmed = status.trim();
 	const displayStatus = trimmed === '' ? 'Unknown' : capitalized(trimmed);
@@ -109,9 +146,9 @@ export function runtimeRows(details: ContainerDetails, isRunning: boolean) {
 	const rows: { title: string; value: string; monospacedDigit?: boolean }[] = [
 		{ title: 'Status', value: capitalized(state.status) }
 	];
-	if (state.startedAt !== undefined)
+	if (isDockerTimestampSet(state.startedAt))
 		rows.push({ title: 'Started', value: formattedDetailDate(state.startedAt) });
-	if (!isRunning && state.finishedAt !== undefined)
+	if (!isRunning && isDockerTimestampSet(state.finishedAt))
 		rows.push({ title: 'Finished', value: formattedDetailDate(state.finishedAt) });
 	if (state.exitCode !== undefined && !isRunning)
 		rows.push({ title: 'Exit Code', value: String(state.exitCode), monospacedDigit: true });

@@ -551,8 +551,16 @@ export function containerDisplayName(container: { names: string[]; id: string })
 export const containerIsRunning = (container: { state: string }) =>
 	container.state.toLowerCase() === 'running';
 
+const runningProjectStatuses = new Set([
+	'running',
+	'partially running',
+	'partial',
+	'deploying',
+	'restarting'
+]);
+
 export const projectIsRunning = (project: { status: string }) =>
-	project.status.toLowerCase() === 'running';
+	runningProjectStatuses.has(project.status.toLowerCase());
 
 export const capitalized = (value: string) =>
 	value

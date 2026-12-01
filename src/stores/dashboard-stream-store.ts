@@ -29,6 +29,12 @@ import {
 	type DashboardEnvironmentState,
 	type DashboardStates
 } from './dashboard-stream-logic';
+import {
+	changedDashboardEnvironments,
+	dashboardChangeRefreshDelayMs,
+	dashboardPeriodicRefreshMs
+} from './dashboard-refresh-triggers';
+import { useResourceMutationStore } from './resource-mutation-store';
 
 type DashboardStreamState = {
 	statesByEnvironmentID: DashboardStates;
@@ -68,6 +74,7 @@ export const useDashboardStreamStore = create<DashboardStreamState>((set, get) =
 	let streamTask: AbortController | undefined;
 	let shouldRun = false;
 	let generation = 0;
+	let changeDriven = false;
 
 	const commit = (states: DashboardStates) => {
 		const aggregate = resolvedAggregate(states);
@@ -145,6 +152,39 @@ export const useDashboardStreamStore = create<DashboardStreamState>((set, get) =
 		}
 	};
 
+	const runChangeDrivenRefresh = async (forGeneration: number, signal: AbortSignal) => {
+		changeDriven = true;
+		set({ connected: false, streamFailed: false });
+		const pending = new Set<string>();
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const flush = () => {
+			timer = undefined;
+			if (forGeneration !== generation || signal.aborted || pending.size === 0) return;
+			const ids = [...pending];
+			pending.clear();
+			void get().refresh(ids);
+		};
+		const unsubscribe = useResourceMutationStore.subscribe((state, previous) => {
+			const changed = changedDashboardEnvironments(
+				previous.versions,
+				state.versions,
+				Object.keys(get().statesByEnvironmentID)
+			);
+			if (changed.length === 0) return;
+			for (const id of changed) pending.add(id);
+			if (timer === undefined) timer = setTimeout(flush, dashboardChangeRefreshDelayMs);
+		});
+		await get().refresh();
+		while (!signal.aborted && forGeneration === generation) {
+			await sleep(dashboardPeriodicRefreshMs / 1000, signal);
+			if (signal.aborted || forGeneration !== generation) break;
+			await get().refresh();
+		}
+		unsubscribe();
+		if (timer !== undefined) clearTimeout(timer);
+		if (forGeneration === generation) changeDriven = false;
+	};
+
 	const runStreamLoop = async (
 		streamClient: ArcaneClient,
 		forGeneration: number,
@@ -154,6 +194,12 @@ export const useDashboardStreamStore = create<DashboardStreamState>((set, get) =
 		const scoped = streamClient.withSignal(signal);
 		let attempt = 0;
 		try {
+			const apiGeneration = await streamClient.apiGeneration().catch(() => undefined);
+			if (forGeneration !== generation || signal.aborted) return;
+			if (apiGeneration === 'v3') {
+				await runChangeDrivenRefresh(forGeneration, signal);
+				return;
+			}
 			while (!signal.aborted && forGeneration === generation) {
 				commit(invalidateSnapshots(get().statesByEnvironmentID));
 				const connectedAt = Date.now();
@@ -208,7 +254,7 @@ export const useDashboardStreamStore = create<DashboardStreamState>((set, get) =
 		aggregate: undefined,
 		attention: emptyAttention,
 
-		isStreaming: () => streamTask !== undefined,
+		isStreaming: () => streamTask !== undefined && !changeDriven,
 
 		state: (environmentID) => get().statesByEnvironmentID[environmentID],
 
@@ -230,7 +276,8 @@ export const useDashboardStreamStore = create<DashboardStreamState>((set, get) =
 		start: () => {
 			shouldRun = true;
 			if (!client || get().streamUnsupported || streamTask) return;
-			commit(invalidateSnapshots(get().statesByEnvironmentID));
+			if (client.currentAPIGeneration() !== 'v3')
+				commit(invalidateSnapshots(get().statesByEnvironmentID));
 			generation += 1;
 			const controller = new AbortController();
 			streamTask = controller;
@@ -240,6 +287,7 @@ export const useDashboardStreamStore = create<DashboardStreamState>((set, get) =
 		stop: () => {
 			shouldRun = false;
 			generation += 1;
+			changeDriven = false;
 			streamTask?.abort();
 			streamTask = undefined;
 			set({ connected: false, streamFailed: false });
@@ -257,7 +305,7 @@ export const useDashboardStreamStore = create<DashboardStreamState>((set, get) =
 		reconcile: (environments) => {
 			const { states, added } = reconcileStates(get().statesByEnvironmentID, environments);
 			commit(states);
-			if (streamTask && get().connected) {
+			if (streamTask && (get().connected || changeDriven)) {
 				const forGeneration = generation;
 				for (const id of added) void refreshEnvironment(id, forGeneration);
 			}

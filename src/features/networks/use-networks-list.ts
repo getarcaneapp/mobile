@@ -8,10 +8,10 @@ import { nextInstanceKey } from '@/core/with-cleanup';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import type { NetworkSummary } from '@/sdk/models/network/Network';
 import { useAllEnvironmentsOperationStore } from '@/stores/all-environments-operation-store';
-import { resourcePage } from '@/core/networking/pagination-loader';
 import { useClientManager } from '@/stores/client-manager';
 import { useEnvironmentPagedList, type EnvironmentFetch } from '@/stores/environment-paged-list';
 import { useEnvironmentsStore, type ListEnvironment } from '@/stores/environments-store';
+import { networksListFetch, networksListKey } from '@/stores/resource-list-queries';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
 import {
 	useItemDeleteConfirmation,
@@ -57,7 +57,9 @@ export function useNetworksList({ environmentID, allEnvironments = false }: Netw
 
 	const [searchText, setSearchText] = useState('');
 	const debouncedSearch = useDebounced(searchText, 200);
-	const [list, snapshot] = useEnvironmentPagedList<NetworkSummary>(pageSize);
+	const [list, snapshot] = useEnvironmentPagedList<NetworkSummary>(pageSize, () =>
+		networksListKey(environmentID, allEnvironments)
+	);
 	const networks = snapshot.items;
 	const [pendingDestructive, setPendingDestructive] = useState<NetworkDestructive>();
 	const isOperationRunning = useAllEnvironmentsOperationStore((s) => s.isRunning);
@@ -72,11 +74,7 @@ export function useNetworksList({ environmentID, allEnvironments = false }: Netw
 
 	const networksPage = useCallback((): EnvironmentFetch<NetworkSummary> | undefined => {
 		const current = useClientManager.getState().client;
-		if (!current) return undefined;
-		return async (envID, start, limit) => {
-			const response = await current.networks.list({ envID, query: { start, limit } });
-			return resourcePage(response);
-		};
+		return current ? networksListFetch(current) : undefined;
 	}, []);
 
 	const loadNetworks = useCallback(
@@ -86,7 +84,12 @@ export function useNetworksList({ environmentID, allEnvironments = false }: Netw
 			const environments = await useEnvironmentsStore
 				.getState()
 				.listEnvironments(environmentID, allEnvironments);
-			await list.reload(environments, fetch, { preservingLoadedRange, aggregates: true });
+			await list.reload(environments, fetch, {
+				preservingLoadedRange,
+				aggregates: true,
+				cacheKey: networksListKey(environmentID, allEnvironments),
+				unavailableMessage: useEnvironmentsStore.getState().catalogError(allEnvironments)
+			});
 		},
 		[networksPage, list, environmentID, allEnvironments]
 	);

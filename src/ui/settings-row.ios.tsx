@@ -27,7 +27,11 @@ export function SettingsRow({ title, subtitle, systemImage, color, titleColor }:
 				modifiers={[foregroundStyle(color), frame({ width: 28 })]}
 			/>
 			<VStack alignment="leading" spacing={2}>
-				<Text modifiers={[foregroundStyle(titleColor ?? 'primary')]}>{title}</Text>
+				<Text
+					modifiers={[foregroundStyle(titleColor ?? { type: 'hierarchical', style: 'primary' })]}
+				>
+					{title}
+				</Text>
 				{subtitle ? (
 					<Text
 						modifiers={[

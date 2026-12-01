@@ -71,6 +71,7 @@ import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-sw
 import { EnvironmentFilterSection, EnvironmentLabel } from '@/ui/components/environment-label';
 import { ResourceCountSectionHeader } from '@/ui/components/labels';
 import { RowIcon } from '@/ui/components/row-icon';
+import { stableItemKey } from '@/ui/components/stable-sectioned-list.types';
 import { DashboardCardBackground, sheetGlassModifiers } from '@/ui/components/swiftui-surfaces';
 import type { ActionButtonItem } from '@/ui/components/toolbar';
 import { useToolbarIcons } from '@/ui/toolbar-icon';
@@ -159,7 +160,7 @@ function OutdatedImageRow({
 													? { textStyle: 'body' }
 													: { textStyle: 'subheadline', weight: 'semibold' }
 											),
-											foregroundStyle('primary'),
+											foregroundStyle({ type: 'hierarchical', style: 'primary' }),
 											lineLimit(1),
 											truncationMode('middle')
 										]}
@@ -418,14 +419,11 @@ function AllEnvironmentsUpdatesList({ model }: { model: ImageUpdatesModel }) {
 							<ResourceCountSectionHeader title="Available Updates" loadedCount={updates.length} />
 						}
 					>
-						{updates.map((item) => (
-							<OutdatedImageRow
-								key={item.id}
-								model={model}
-								item={item.image}
-								bucket={item.bucket}
-							/>
-						))}
+						<List.ForEach data={updates} keyExtractor={stableItemKey} estimatedItemSize={64}>
+							{({ item }) => (
+								<OutdatedImageRow model={model} item={item.image} bucket={item.bucket} />
+							)}
+						</List.ForEach>
 					</Section>
 				) : null}
 				{loading && updates.length > 0 ? (

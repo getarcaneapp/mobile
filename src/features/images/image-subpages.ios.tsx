@@ -47,7 +47,7 @@ import {
 import type { ImageAttestation } from '@/sdk/models/image/ImageAttestation';
 import { systemColors } from '@/theme/colors';
 
-import { byteString } from './image-model';
+import { byteString, imageLabels } from './image-model';
 import { imageCache } from './image-routes';
 import { useAttestationStatement } from './use-image-tabs';
 import { sheetGlassModifiers } from '@/ui/components/swiftui-surfaces';
@@ -343,7 +343,8 @@ export function ImageEnvVarsScreen() {
 }
 
 export function ImageLabelsScreen() {
-	const labels = useCachedImageDetails()?.config.labels ?? {};
+	const { id = '', envID = '0' } = useLocalSearchParams<{ id?: string; envID?: string }>();
+	const labels = imageLabels(imageCache.summary(envID, id));
 	return (
 		<>
 			<Stack.Screen options={{ title: 'Labels', headerLargeTitleEnabled: false }} />

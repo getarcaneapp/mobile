@@ -15,6 +15,8 @@ export interface RoleAssignment {
 	userId: string;
 	roleId: string;
 	environmentId?: string;
+	resourceType?: string;
+	resourceId?: string;
 	source: string;
 	createdAt: ISODateString;
 }
@@ -46,6 +48,8 @@ export const RoleAssignment = {
 export interface RoleAssignmentSummary {
 	roleId: string;
 	environmentId?: string;
+	resourceType?: string;
+	resourceId?: string;
 	source: string;
 }
 
@@ -66,6 +70,8 @@ export const RoleAssignmentSummary = {
 export interface UserAssignmentInput {
 	roleId: string;
 	environmentId?: string;
+	resourceType?: string;
+	resourceId?: string;
 }
 
 export interface SetUserAssignments {

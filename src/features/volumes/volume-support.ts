@@ -2,7 +2,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ActionSheetIOS, Alert, Platform } from 'react-native';
+import { ActionSheetIOS, Platform } from 'react-native';
 
 import type { ArcaneAuthorizedRequest } from '@/sdk/client/ArcaneTransport';
 import type { EnvironmentID } from '@/sdk/client/environment';
@@ -10,6 +10,7 @@ import { CancellationError } from '@/sdk/errors/ArcaneError';
 import type { UpdateBackupPolicy } from '@/sdk/models/backup/UpdateBackupPolicy';
 import type { VolumeBackupPolicy } from '@/sdk/models/backup/VolumeBackupPolicy';
 import { useClientManager } from '@/stores/client-manager';
+import { presentDeleteConfirmation } from '@/ui/components/delete-confirmation/presenter';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { uuidString } from './volume-model';
@@ -176,10 +177,12 @@ export function confirmationDialog({
 		);
 		return;
 	}
-	Alert.alert(title, message, [
-		{ text: 'Cancel', style: 'cancel' },
-		{ text: actionTitle, style: 'destructive', onPress: onConfirm }
-	]);
+	presentDeleteConfirmation({
+		title,
+		message,
+		actions: [{ title: actionTitle, role: 'destructive', action: onConfirm }],
+		dismissOnConfirm: false
+	});
 }
 
 export function showErrorAlert(message: string) {

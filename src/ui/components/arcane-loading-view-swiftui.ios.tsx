@@ -1,8 +1,12 @@
 import { HStack, ProgressView, RNHostView, Text } from '@expo/ui/swift-ui';
-import { accessibilityLabel, frame } from '@expo/ui/swift-ui/modifiers';
+import { accessibilityLabel, frame, opacity } from '@expo/ui/swift-ui/modifiers';
 
 import { useReduceMotion } from './accessibility';
-import { ArcaneLoadingView, type ArcaneLoadingViewProps } from './arcane-loading-view';
+import {
+	ArcaneLoadingView,
+	useLoadingAppearance,
+	type ArcaneLoadingViewProps
+} from './arcane-loading-view';
 
 export function ArcaneLoadingViewSwiftUI({
 	label,
@@ -10,10 +14,13 @@ export function ArcaneLoadingViewSwiftUI({
 	fillsWidth = false
 }: ArcaneLoadingViewProps & { fillsWidth?: boolean }) {
 	const reduceMotion = useReduceMotion();
+	const appeared = useLoadingAppearance(variant);
 	const width = fillsWidth ? [frame({ maxWidth: Infinity })] : [];
 	if (reduceMotion) {
 		return (
-			<ProgressView modifiers={[...width, accessibilityLabel(label ?? 'Loading')]}>
+			<ProgressView
+				modifiers={[...width, opacity(appeared ? 1 : 0), accessibilityLabel(label ?? 'Loading')]}
+			>
 				{label ? <Text>{label}</Text> : null}
 			</ProgressView>
 		);

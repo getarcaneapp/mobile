@@ -61,7 +61,7 @@ import type {
 	SwarmStackSummary
 } from '../models/swarm/SwarmStack';
 import type { SwarmTaskSummary } from '../models/swarm/SwarmTask';
-import type { PaginatedResponse } from '../pagination/PaginatedResponse';
+import { ArcanePaginator, type PaginatedResponse } from '../pagination/PaginatedResponse';
 import { LogStream } from '../streaming/Streams';
 
 export interface SwarmListArgs {
@@ -288,7 +288,7 @@ export class SwarmService {
 	}
 
 	listConfigs(args: { envID?: EnvironmentID } = {}): Promise<SwarmConfigSummary[]> {
-		return this.rest.get(this.rest.environmentPath(args.envID, 'swarm/configs'));
+		return this.allPages('swarm/configs', args.envID);
 	}
 
 	config(args: { configId: string; envID?: EnvironmentID }): Promise<SwarmConfigSummary> {
@@ -321,7 +321,7 @@ export class SwarmService {
 	}
 
 	listSecrets(args: { envID?: EnvironmentID } = {}): Promise<SwarmSecretSummary[]> {
-		return this.rest.get(this.rest.environmentPath(args.envID, 'swarm/secrets'));
+		return this.allPages('swarm/secrets', args.envID);
 	}
 
 	secret(args: { secretId: string; envID?: EnvironmentID }): Promise<SwarmSecretSummary> {
@@ -498,6 +498,15 @@ export class SwarmService {
 		if (args.search !== undefined) items.push({ name: 'search', value: args.search });
 		if (args.sort !== undefined) items.push({ name: 'sort', value: args.sort });
 		if (args.order !== undefined) items.push({ name: 'order', value: args.order });
+		return items;
+	}
+
+	private async allPages<T>(suffix: string, envID?: EnvironmentID): Promise<T[]> {
+		const items: T[] = [];
+		const pages = new ArcanePaginator<T>(100, (start, limit) =>
+			this.paginatedList<T>(suffix, { envID, start, limit })
+		);
+		for await (const item of pages) items.push(item);
 		return items;
 	}
 

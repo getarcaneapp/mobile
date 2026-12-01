@@ -20,7 +20,7 @@ import type { ActionButtonItem } from '@/ui/components/toolbar';
 import { m3Type, monoFamily } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 
-import { byteString, imageConfigRows, shortPredicateName } from './image-model';
+import { byteString, imageConfigRows, imageLabels, shortPredicateName } from './image-model';
 import { useImageNavigation } from './image-routes';
 import { ImageAttestationsView, ImageHistoryView } from './image-tabs';
 import {
@@ -101,7 +101,7 @@ function ImageHeader({ model }: { model: ImageDetailModel }) {
 function OverviewTab({ model }: { model: ImageDetailModel }) {
 	const [refreshing, setRefreshing] = useState(false);
 	const { details, usingContainers } = model;
-	const configRows = details ? imageConfigRows(details.config) : [];
+	const configRows = details ? imageConfigRows(details.config, imageLabels(model.image)) : [];
 	return (
 		<ScrollView
 			style={{ backgroundColor: colors.systemGroupedBackground }}

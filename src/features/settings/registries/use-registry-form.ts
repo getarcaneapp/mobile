@@ -91,7 +91,8 @@ async function persistRegistry(
 			url: draft.url,
 			username: nilIfEmpty(draft.username),
 			token: nilIfEmpty(draft.token),
-			description: nilIfEmpty(draft.description),
+			description:
+				draft.description === (registry.description ?? '') ? undefined : draft.description,
 			insecure: draft.insecure,
 			enabled: draft.enabled,
 			registryType: nilIfEmpty(draft.registryType),

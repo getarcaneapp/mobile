@@ -155,7 +155,7 @@ export function TrailingField({
 				modifiers={[
 					textFieldStyle('plain'),
 					multilineTextAlignment('trailing'),
-					foregroundStyle(disabled ? 'secondary' : 'primary'),
+					foregroundStyle(disabled ? { type: 'hierarchical', style: 'secondary' } : 'primary'),
 					...(number ? [keyboardType('numbers-and-punctuation')] : []),
 					...(disabled ? [disabledModifier(true)] : []),
 					...extra

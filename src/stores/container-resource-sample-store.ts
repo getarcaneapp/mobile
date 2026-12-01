@@ -1,7 +1,46 @@
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
-import type { ContainerListResponse } from '@/sdk/models/container/ContainerDetails';
-import type { ContainerResourceSample } from '@/sdk/models/container/ContainerSummary';
+import { D } from '@/sdk/models/base/decoding';
+import { SearchPaginationSort } from '@/sdk/models/base/pagination';
+import { ContainerResourceSample } from '@/sdk/models/container/ContainerSummary';
+
+type SampleRow = { id: string; resourceSample: ContainerResourceSample | undefined };
+type SampleResponse = { rows: SampleRow[]; resourceSortSupported: boolean };
+
+export function decodeResourceSamples(raw: unknown): SampleResponse {
+	const o = D.object(raw, 'ContainerListResponse');
+	const rows: SampleRow[] = [];
+	if (Array.isArray(o.data)) {
+		for (const item of o.data) {
+			if (typeof item !== 'object' || item === null) continue;
+			const row = item as Record<string, unknown>;
+			if (typeof row.id !== 'string') continue;
+			rows.push({
+				id: row.id,
+				resourceSample: D.attempt(() =>
+					D.optNested(row, 'resourceSample', ContainerResourceSample.decode)
+				)
+			});
+		}
+	}
+	return { rows, resourceSortSupported: D.optBoolean(o, 'resourceSortSupported') ?? false };
+}
+
+async function fetchResourceSamples(
+	client: ArcaneClient,
+	environmentID: EnvironmentID
+): Promise<SampleResponse> {
+	const text = await client.rest.transport.rawRequest(
+		client.rest.environmentPath(environmentID, 'containers'),
+		{
+			query: [
+				...SearchPaginationSort.queryItems({ limit: -1, sortBy: 'cpuUsage', sortOrder: 'desc' }),
+				{ name: 'includeHidden', value: 'true' }
+			]
+		}
+	);
+	return client.rest.transport.decode(text, decodeResourceSamples);
+}
 
 type Samples = ReadonlyMap<string, ReadonlyMap<string, ContainerResourceSample>>;
 
@@ -74,20 +113,13 @@ export class ContainerResourceSampleStore {
 		const targets = environments.filter((id) => !this.unsupported.has(id));
 		if (targets.length === 0) return;
 		const results = await Promise.all(
-			targets.map(
-				async (environmentID): Promise<[EnvironmentID, ContainerListResponse | undefined]> => {
-					try {
-						const response = await client.containers.list({
-							envID: environmentID,
-							query: { limit: -1, sortBy: 'cpuUsage', sortOrder: 'desc' },
-							includeHidden: true
-						});
-						return [environmentID, response];
-					} catch {
-						return [environmentID, undefined];
-					}
+			targets.map(async (environmentID): Promise<[EnvironmentID, SampleResponse | undefined]> => {
+				try {
+					return [environmentID, await fetchResourceSamples(client, environmentID)];
+				} catch {
+					return [environmentID, undefined];
 				}
-			)
+			})
 		);
 		if (this.transport !== transport) return;
 		let didChange = false;
@@ -102,7 +134,7 @@ export class ContainerResourceSampleStore {
 			}
 			const previous = next.get(environmentID);
 			const byID = new Map<string, ContainerResourceSample>();
-			for (const container of response.data) {
+			for (const container of response.rows) {
 				const sample = container.resourceSample;
 				if (!sample) continue;
 				const kept = previous?.get(container.id);

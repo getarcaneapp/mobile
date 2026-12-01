@@ -9,6 +9,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { AppLock } from '@/core/app-lock/app-lock-store';
 import { Keys, useStoredString } from '@/core/storage';
 import { startEnvironmentChangeWatcher } from '@/core/environment-change-watcher';
+import { startListPrefetch } from '@/core/list-prefetch';
 import { startQuickActions } from '@/core/quick-actions';
 import { startShortcutPublisher } from '@/core/shortcuts/shortcut-publisher';
 import { startPodmanStatusWatcher } from '@/core/podman-status-watcher';
@@ -49,6 +50,7 @@ export default function RootLayout() {
 	useEffect(() => startShortcutPublisher(), []);
 	useEffect(() => startEnvironmentChangeWatcher(), []);
 	useEffect(() => startPodmanStatusWatcher(), []);
+	useEffect(() => startListPrefetch(), []);
 
 	useEffect(() => {
 		const subscription = AppState.addEventListener('change', (state) => {

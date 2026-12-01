@@ -125,7 +125,7 @@ export function DynamicResourceDetailScreen() {
 			id: action.id,
 			title: action.title,
 			destructive: action.destructive,
-			onPress: () => void model.run(action)
+			onPress: () => model.run(action)
 		});
 	}
 	return (

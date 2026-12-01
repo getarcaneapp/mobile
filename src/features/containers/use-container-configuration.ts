@@ -13,10 +13,10 @@ import { showToast, Toasts } from '@/ui/toast';
 
 import { containersChanged } from './container-actions';
 import {
-	createRequest,
 	draftFromConfig,
 	draftsEqual,
 	editRequest,
+	newContainerRequest,
 	emptyDraft,
 	newMountDraft,
 	newNetworkDraft,
@@ -68,7 +68,12 @@ async function submitConfiguration({
 							body: editRequest(draft, original)
 						})
 					).id
-				: (await scoped.containers.create({ envID: environmentID, body: createRequest(draft) })).id;
+				: (
+						await scoped.containers.create({
+							envID: environmentID,
+							body: newContainerRequest(draft)
+						})
+					).id;
 		if (controller.signal.aborted || run !== useClientManager.getState().clientGeneration) return;
 		containersChanged(environmentID);
 		showToast(

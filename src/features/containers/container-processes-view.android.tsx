@@ -1,16 +1,63 @@
 import { useState } from 'react';
-import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import { RefreshControl, Text, View } from 'react-native';
 
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { colors, systemColors, withOpacity } from '@/theme/colors';
 import { Radius } from '@/theme/tokens';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { m3Type, monoFamily } from '@/ui/components/type-scale';
-import { MaterialListGroup, MaterialSectionHeader } from '@/ui/material/list';
+import { VirtualizedSectionedList } from '@/ui/components/virtualized-sectioned-list';
 
 import { CenteredMessage } from './android-material';
-import { processExtraText } from './container-model';
+import { processExtraText, type ProcessRow } from './container-model';
 import { useContainerProcesses } from './use-container-processes';
+
+function ProcessRowView({ row }: { row: ProcessRow }) {
+	return (
+		<View style={{ paddingHorizontal: 16, paddingVertical: 10, gap: 6 }}>
+			<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+				{row.pid !== undefined ? (
+					<Text
+						selectable
+						style={[
+							m3Type.labelMedium,
+							{
+								color: systemColors.orange,
+								backgroundColor: withOpacity(systemColors.orange, 0.15),
+								borderRadius: Radius.small,
+								paddingHorizontal: 6,
+								paddingVertical: 2,
+								fontVariant: ['tabular-nums']
+							}
+						]}
+					>
+						{row.pid}
+					</Text>
+				) : null}
+				{row.user !== undefined ? (
+					<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>{row.user}</Text>
+				) : null}
+			</View>
+			{row.command !== undefined ? (
+				<Text
+					numberOfLines={3}
+					ellipsizeMode="middle"
+					style={{ fontFamily: monoFamily, fontSize: 14, color: colors.label }}
+				>
+					{row.command}
+				</Text>
+			) : null}
+			{row.extras.length > 0 ? (
+				<Text
+					numberOfLines={2}
+					style={{ fontFamily: monoFamily, fontSize: 11, color: colors.secondaryLabel }}
+				>
+					{row.extras.map(processExtraText).join(' · ')}
+				</Text>
+			) : null}
+		</View>
+	);
+}
 
 export function ContainerProcessesView({
 	environmentID,
@@ -60,9 +107,15 @@ export function ContainerProcessesView({
 		);
 
 	return (
-		<ScrollView
-			style={{ backgroundColor: colors.systemGroupedBackground }}
-			contentContainerStyle={{ paddingBottom: 24 }}
+		<VirtualizedSectionedList
+			sections={[
+				{
+					id: 'processes',
+					title: `${rows.length} process${rows.length === 1 ? '' : 'es'}`,
+					items: rows
+				}
+			]}
+			renderRow={(row) => <ProcessRowView row={row} />}
 			refreshControl={
 				<RefreshControl
 					refreshing={refreshing}
@@ -72,54 +125,6 @@ export function ContainerProcessesView({
 					}}
 				/>
 			}
-		>
-			<MaterialSectionHeader title={`${rows.length} process${rows.length === 1 ? '' : 'es'}`} />
-			<MaterialListGroup>
-				{rows.map((row) => (
-					<View key={row.id} style={{ paddingHorizontal: 16, paddingVertical: 10, gap: 6 }}>
-						<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-							{row.pid !== undefined ? (
-								<Text
-									selectable
-									style={[
-										m3Type.labelMedium,
-										{
-											color: systemColors.orange,
-											backgroundColor: withOpacity(systemColors.orange, 0.15),
-											borderRadius: Radius.small,
-											paddingHorizontal: 6,
-											paddingVertical: 2,
-											fontVariant: ['tabular-nums']
-										}
-									]}
-								>
-									{row.pid}
-								</Text>
-							) : null}
-							{row.user !== undefined ? (
-								<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>{row.user}</Text>
-							) : null}
-						</View>
-						{row.command !== undefined ? (
-							<Text
-								numberOfLines={3}
-								ellipsizeMode="middle"
-								style={{ fontFamily: monoFamily, fontSize: 14, color: colors.label }}
-							>
-								{row.command}
-							</Text>
-						) : null}
-						{row.extras.length > 0 ? (
-							<Text
-								numberOfLines={2}
-								style={{ fontFamily: monoFamily, fontSize: 11, color: colors.secondaryLabel }}
-							>
-								{row.extras.map(processExtraText).join(' · ')}
-							</Text>
-						) : null}
-					</View>
-				))}
-			</MaterialListGroup>
-		</ScrollView>
+		/>
 	);
 }

@@ -489,7 +489,7 @@ export function ComposeResourcePicker({
 										<Label
 											title={name}
 											systemImage={isVolume ? 'externaldrive' : 'network'}
-											modifiers={[foregroundStyle('primary')]}
+											modifiers={[foregroundStyle({ type: 'hierarchical', style: 'primary' })]}
 										/>
 										<Spacer />
 										{name === selection ? <Image systemName="checkmark" /> : null}

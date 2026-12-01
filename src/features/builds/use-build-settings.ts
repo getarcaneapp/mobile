@@ -51,6 +51,27 @@ function buildSettingsState(dtos: PublicSetting[]): BuildSettingsFormState {
 	};
 }
 
+function buildSettingsBody(
+	snapshot: BuildSettingsFormState,
+	original: BuildSettingsFormState | undefined,
+	timeoutText: string
+): Record<string, string> {
+	const body: Record<string, string> = {
+		buildProvider: snapshot.buildProvider,
+		buildTimeout: timeoutText
+	};
+	const trimmedDir = trimWhitespace(snapshot.buildsDirectory);
+	if (trimmedDir !== '' || trimWhitespace(original?.buildsDirectory ?? '') !== '')
+		body.buildsDirectory = trimmedDir;
+	if (snapshot.buildProvider === 'depot') {
+		const trimmedProject = trimWhitespace(snapshot.depotProjectId);
+		if (trimmedProject !== '' || trimWhitespace(original?.depotProjectId ?? '') !== '')
+			body.depotProjectId = trimmedProject;
+		if (snapshot.depotToken !== '') body.depotToken = snapshot.depotToken;
+	}
+	return body;
+}
+
 export function useBuildSettings(environmentID: EnvironmentID = EnvironmentID.localDocker) {
 	const client = useClientManager((s) => s.client);
 	const [form, setForm] = useState<BuildSettingsFormState>(defaults);
@@ -115,24 +136,12 @@ export function useBuildSettings(environmentID: EnvironmentID = EnvironmentID.lo
 		}
 		const token = generation.current;
 		const snapshot = form;
+		const body = buildSettingsBody(snapshot, originalState, timeoutText);
 		setIsSaving(true);
 		setErrorMessage(undefined);
 		await withCleanup(
 			async () => {
 				try {
-					const body: Record<string, string> = {
-						buildProvider: snapshot.buildProvider,
-						buildTimeout: timeoutText
-					};
-					const trimmedDir = trimWhitespace(snapshot.buildsDirectory);
-					if (trimmedDir !== '' || trimWhitespace(originalState?.buildsDirectory ?? '') !== '')
-						body.buildsDirectory = trimmedDir;
-					if (snapshot.buildProvider === 'depot') {
-						const trimmedProject = trimWhitespace(snapshot.depotProjectId);
-						if (trimmedProject !== '' || trimWhitespace(originalState?.depotProjectId ?? '') !== '')
-							body.depotProjectId = trimmedProject;
-						if (snapshot.depotToken !== '') body.depotToken = snapshot.depotToken;
-					}
 					await client.rest.put<PublicSetting[]>(
 						client.rest.environmentPath(environmentID, 'settings'),
 						{ body }

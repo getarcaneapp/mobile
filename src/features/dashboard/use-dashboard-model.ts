@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTabStackGroup } from '@/features/navigation/tab-stack-group';
 import { AppState } from 'react-native';
 import { useStore } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
 
 import '@/stores/environment-detail-streams';
 
@@ -59,7 +60,27 @@ export function useDashboardModel() {
 	const group = useTabStackGroup('(dashboard)');
 
 	const [{ store, setUnmounted }] = useState(createViewState);
-	const view = useStore(store);
+	const view = useStore(
+		store,
+		useShallow((s) => ({
+			allEnvironments: s.allEnvironments,
+			environments: s.environments,
+			volumesTotal: s.volumesTotal,
+			volumeCounts: s.volumeCounts,
+			supplementalImageUpdatesTotal: s.supplementalImageUpdatesTotal,
+			liveCounts: s.liveCounts,
+			environmentLiveStates: s.environmentLiveStates,
+			volumeCountUnavailableEnvironmentIDs: s.volumeCountUnavailableEnvironmentIDs,
+			updateCountUnavailableEnvironmentIDs: s.updateCountUnavailableEnvironmentIDs,
+			hasLoadedEnvironmentCounts: s.hasLoadedEnvironmentCounts,
+			failedActivities: s.failedActivities,
+			rawEnvironmentCount: s.rawEnvironmentCount,
+			isLoading: s.isLoading,
+			hasLoadedOnce: s.hasLoadedOnce,
+			hasLoadedEnvironments: s.hasLoadedEnvironments,
+			cardRefreshToken: s.cardRefreshToken
+		}))
+	);
 
 	const client = useClientManager((s) => s.client);
 	const currentUser = useClientManager((s) => s.currentUser);

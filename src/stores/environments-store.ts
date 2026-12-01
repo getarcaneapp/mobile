@@ -45,6 +45,18 @@ const noopStreams: EnvironmentDetailStreams = {
 
 let streams: EnvironmentDetailStreams = noopStreams;
 
+const runtimeEnvironmentFields = new Set([
+	'lastSeen',
+	'lastHeartbeat',
+	'lastPollAt',
+	'agentRoundTripMs',
+	'agentOpenStreams',
+	'agentTunnelStats'
+]);
+const nameCollator = new Intl.Collator(undefined, { numeric: true });
+let sortedEnabledSource: Environment[] | undefined;
+let sortedEnabled: Environment[] = [];
+
 export function registerEnvironmentDetailStreams(implementation: EnvironmentDetailStreams) {
 	streams = implementation;
 }
@@ -74,8 +86,10 @@ type EnvironmentsState = {
 	displayName: (environmentID: EnvironmentID) => string | undefined;
 	listEnvironments: (
 		environmentID: EnvironmentID,
-		allEnvironments: boolean
+		allEnvironments: boolean,
+		options?: { refresh?: boolean }
 	) => Promise<ListEnvironment[]>;
+	catalogError: (allEnvironments: boolean) => string | undefined;
 };
 
 export const useEnvironmentsStore = create<EnvironmentsState>((set, get) => {
@@ -184,8 +198,20 @@ export const useEnvironmentsStore = create<EnvironmentsState>((set, get) => {
 		void startActionItemsLoad(refreshesSnapshots);
 	};
 
+	const catalogJSON = (environment: Environment) =>
+		JSON.stringify(environment, (key, value: unknown) =>
+			runtimeEnvironmentFields.has(key) ? undefined : value
+		);
+
 	const sameEnvironments = (a: Environment[], b: Environment[]) =>
 		a.length === b.length && a.every((env, i) => JSON.stringify(env) === JSON.stringify(b[i]));
+
+	const sameCatalog = (a: Environment[], b: Environment[]) =>
+		a.length === b.length &&
+		a.every((env, i) => {
+			const other = b[i];
+			return other !== undefined && catalogJSON(env) === catalogJSON(other);
+		});
 
 	const apply = (
 		environments: Environment[],
@@ -193,7 +219,14 @@ export const useEnvironmentsStore = create<EnvironmentsState>((set, get) => {
 		server: string,
 		forcesRevision: boolean
 	) => {
-		if (!forcesRevision && sameEnvironments(environments, get().environments)) return;
+		if (!forcesRevision) {
+			const current = get().environments;
+			if (sameEnvironments(environments, current)) return;
+			if (sameCatalog(environments, current)) {
+				set({ environments });
+				return;
+			}
+		}
 		useEnvironmentColorStore.getState().assignDefaults(
 			server,
 			environments.map((e) => e.id)
@@ -363,26 +396,35 @@ export const useEnvironmentsStore = create<EnvironmentsState>((set, get) => {
 		prioritizeStats: (activeEnvironmentID) =>
 			streams.prioritizeStats(statsOrdered(activeEnvironmentID)),
 
-		enabledEnvironments: () =>
-			get()
-				.environments.filter((e) => e.enabled)
-				.sort((a, b) =>
-					environmentDisplayName(a).localeCompare(environmentDisplayName(b), undefined, {
-						numeric: true
-					})
-				),
+		enabledEnvironments: () => {
+			const environments = get().environments;
+			if (sortedEnabledSource !== environments) {
+				sortedEnabledSource = environments;
+				sortedEnabled = environments
+					.filter((e) => e.enabled)
+					.sort((a, b) =>
+						nameCollator.compare(environmentDisplayName(a), environmentDisplayName(b))
+					);
+			}
+			return [...sortedEnabled];
+		},
 
 		displayName: (environmentID) => {
 			const environment = get().environments.find((e) => e.id === environmentID);
 			return environment ? environmentDisplayName(environment) : undefined;
 		},
 
-		listEnvironments: async (environmentID, allEnvironments) => {
+		listEnvironments: async (environmentID, allEnvironments, { refresh = true } = {}) => {
 			if (!allEnvironments) return [{ id: environmentID }];
-			await get().load({ refresh: get().hasLoaded, loadsEnvironmentDetails: false });
+			await get().load({ refresh: refresh && get().hasLoaded, loadsEnvironmentDetails: false });
 			return get()
 				.enabledEnvironments()
 				.map((e) => ({ id: e.id, name: environmentDisplayName(e) }));
+		},
+
+		catalogError: (allEnvironments) => {
+			const { hasLoaded, errorMessage } = get();
+			return allEnvironments && !hasLoaded ? errorMessage : undefined;
 		}
 	};
 });

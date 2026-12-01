@@ -1,10 +1,11 @@
 import { Stack } from 'expo-router';
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
-import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { EmailAuthMode, EmailTLSMode } from '@/sdk/models/notification/Notification';
 import { colors } from '@/theme/colors';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
+import { presentDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import { FormPicker, FormSecureField, FormTextField } from '@/ui/components/form-fields';
 import type { FormKeyboardType, FormTextFieldProps } from '@/ui/components/form-fields.types';
 import { m3 } from '@/ui/components/material-colors';
@@ -673,20 +674,23 @@ function useSaveBeforeTestDialog(model: NotificationProviderFormModel) {
 	useEffect(() => {
 		if (!isPresented) return;
 		const close = () => latest.current.setShowsSaveBeforeTestConfirmation(false);
-		Alert.alert(
-			'Save Changes Before Testing?',
-			'The provider must be saved before Arcane can test the updated configuration.',
-			[
-				{ text: 'Cancel', style: 'cancel', onPress: close },
-				{
-					text: 'Save and Send Test',
-					onPress: () => {
-						close();
-						void latest.current.testNotification();
+		presentDeleteConfirmation(
+			{
+				title: 'Save Changes Before Testing?',
+				message: 'The provider must be saved before Arcane can test the updated configuration.',
+				icon: null,
+				actions: [
+					{
+						title: 'Save and Send Test',
+						action: () => {
+							close();
+							void latest.current.testNotification();
+						}
 					}
-				}
-			],
-			{ cancelable: true, onDismiss: close }
+				],
+				dismissOnConfirm: false
+			},
+			{ onDismiss: close }
 		);
 	}, [isPresented]);
 }

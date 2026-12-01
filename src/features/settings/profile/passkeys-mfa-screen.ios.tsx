@@ -40,7 +40,13 @@ function MFASection({ model }: { model: PasskeysMFAModel }) {
 	return (
 		<Section title="Multi-Factor Authentication" footer={<Text>{model.mfaFooter}</Text>}>
 			<LabeledContent label="Status">
-				<Text modifiers={[foregroundStyle(model.mfaEnabled ? systemColors.green : 'secondary')]}>
+				<Text
+					modifiers={[
+						foregroundStyle(
+							model.mfaEnabled ? systemColors.green : { type: 'hierarchical', style: 'secondary' }
+						)
+					]}
+				>
 					{model.mfaEnabled ? 'Enabled' : 'Disabled'}
 				</Text>
 			</LabeledContent>

@@ -18,7 +18,8 @@ import type { PaginatedResponse } from '../pagination/PaginatedResponse';
 import { DashboardStreamEvent } from '../models/dashboard/DashboardStream';
 import { NDJSONStream } from '../streaming/NDJSONStream';
 
-const API_KEY_EXPIRY_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+const API_KEY_EXPIRY_WINDOW_DAYS = 14;
+const API_KEY_EXPIRY_WINDOW_MS = API_KEY_EXPIRY_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 
 function debugQuery(debugAllGood: boolean): QueryItem[] {
 	if (!debugAllGood) return [];
@@ -87,9 +88,7 @@ export class DashboardService {
 				),
 				optional(this.perEnvironment<VersionInfo>(key, 'version')),
 				args.envIDs.includes(EnvironmentID.localDocker)
-					? this.rest.transport
-							.paginated<APIKey>('api-keys', { start: 0, limit: 100 })
-							.catch(() => undefined)
+					? this.expiringAPIKeys().catch(() => undefined)
 					: Promise.resolve(undefined)
 			]);
 		for (const envID of args.envIDs) {
@@ -112,6 +111,14 @@ export class DashboardService {
 			);
 		}
 		return { snapshots, failures };
+	}
+
+	private expiringAPIKeys(): Promise<PaginatedResponse<APIKey>> {
+		return this.rest.transport.paginated<APIKey>('api-keys', {
+			start: 0,
+			limit: 1,
+			query: [{ name: 'expiresWithinDays', value: String(API_KEY_EXPIRY_WINDOW_DAYS) }]
+		});
 	}
 
 	private async perEnvironment<T>(key: string, suffix: string): Promise<EnvironmentResults<T>> {
@@ -141,7 +148,7 @@ export class DashboardService {
 				),
 				optional(this.rest.get<VersionInfo>(`environments/${envID}/version`)),
 				envID === EnvironmentID.localDocker && !args.debugAllGood
-					? optional(this.rest.transport.paginated<APIKey>('api-keys', { start: 0, limit: 100 }))
+					? optional(this.expiringAPIKeys())
 					: Promise.resolve(undefined)
 			]);
 		return composeSnapshot({
@@ -244,6 +251,7 @@ function composeSnapshot(parts: {
 
 function expiringKeyCount(page: PaginatedResponse<APIKey> | undefined): number {
 	if (!page) return 0;
+	if (page.pagination.totalItems >= 0) return page.pagination.totalItems;
 	const cutoff = Date.now() + API_KEY_EXPIRY_WINDOW_MS;
 	return page.data.filter((key) => {
 		const expiresAt = key.expiresAt ? parseArcaneDate(key.expiresAt) : undefined;

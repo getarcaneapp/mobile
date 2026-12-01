@@ -69,7 +69,7 @@ export function DashboardStatTile({
 				modifiers={[
 					font({ textStyle: 'title3', design: 'rounded', weight: 'semibold' }),
 					monospacedDigit(),
-					foregroundStyle('primary'),
+					foregroundStyle({ type: 'hierarchical', style: 'primary' }),
 					lineLimit(1),
 					minimumScaleFactor(0.6),
 					contentTransition('numericText'),
@@ -242,7 +242,7 @@ export function ArcaneUpgradeBanner({
 					<Text
 						modifiers={[
 							font({ textStyle: 'subheadline', weight: 'semibold' }),
-							foregroundStyle('primary')
+							foregroundStyle({ type: 'hierarchical', style: 'primary' })
 						]}
 					>
 						Update Available

@@ -64,7 +64,7 @@ export function DynamicResourceDetailScreen() {
 								key={action.id}
 								icon={action.systemImage as SFSymbol}
 								destructive={action.destructive}
-								onPress={() => void model.run(action)}
+								onPress={() => model.run(action)}
 							>
 								{action.title}
 							</Stack.Toolbar.MenuAction>

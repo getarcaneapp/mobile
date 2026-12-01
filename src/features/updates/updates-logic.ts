@@ -125,6 +125,17 @@ export function makeBucket(env: Environment, loading = false): EnvUpdateBucket {
 	return { id: env.id, env, images: [], byRef: {}, totalImages: 0, loading };
 }
 
+export function reloadingBuckets(
+	envs: readonly Environment[],
+	previous: readonly EnvUpdateBucket[]
+): EnvUpdateBucket[] {
+	const byID = new Map(previous.map((bucket) => [bucket.id, bucket]));
+	return envs.map((env) => {
+		const existing = byID.get(env.id);
+		return existing ? { ...existing, env, loading: true } : makeBucket(env, true);
+	});
+}
+
 export interface OutdatedImage {
 	id: string;
 	image: ImageSummary;
@@ -299,7 +310,14 @@ export function updaterStatusText(item: StatusFields): string {
 	if (item.error !== undefined && item.error !== '') return 'Failed';
 	if (item.updateApplied === true) return 'Updated';
 	if (item.updateAvailable === true) return 'Available';
-	return capitalized(item.status);
+	switch (item.status.toLowerCase()) {
+		case 'up_to_date':
+			return 'Up to Date';
+		case 'update_available':
+			return 'Available';
+		default:
+			return capitalized(item.status.replace(/_/g, ' '));
+	}
 }
 
 export function updaterStatusTint(item: StatusFields, includesUpToDate: boolean): string {
@@ -315,7 +333,11 @@ export function updaterStatusTint(item: StatusFields, includesUpToDate: boolean)
 		case 'failed':
 		case 'error':
 			return systemColors.red;
+		case 'blocked':
+		case 'update_available':
+			return systemColors.orange;
 		case 'updated':
+		case 'restarted':
 		case 'success':
 			return systemColors.green;
 		default:

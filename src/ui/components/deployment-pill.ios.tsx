@@ -112,7 +112,7 @@ export function DeploymentPill({ operation, onTap, onDismiss }: DeploymentPillPr
 									<Text
 										modifiers={[
 											font({ textStyle: 'subheadline', weight: 'semibold' }),
-											foregroundStyle('primary'),
+											foregroundStyle({ type: 'hierarchical', style: 'primary' }),
 											lineLimit(1),
 											truncationMode('middle')
 										]}

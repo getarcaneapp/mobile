@@ -75,7 +75,7 @@ export class AuthService {
 		return this.authManager.refreshTokens();
 	}
 
-	async changePassword(args: { currentPassword?: string; newPassword: string }): Promise<void> {
+	async changePassword(args: { currentPassword: string; newPassword: string }): Promise<void> {
 		await this.transport.request('auth/password', {
 			method: 'POST',
 			body: { currentPassword: args.currentPassword, newPassword: args.newPassword },

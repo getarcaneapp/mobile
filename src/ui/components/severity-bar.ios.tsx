@@ -70,7 +70,9 @@ export function SeverityBar(props: SeverityBarProps) {
 						<Text
 							modifiers={[
 								font({ textStyle: 'caption', weight: 'bold' }),
-								foregroundStyle(segment.count > 0 ? segment.color : 'secondary'),
+								foregroundStyle(
+									segment.count > 0 ? segment.color : { type: 'hierarchical', style: 'secondary' }
+								),
 								contentTransition('numericText'),
 								...motionAwareAnimation(Motion.state, segment.count, reduceMotion)
 							]}

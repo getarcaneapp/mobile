@@ -32,7 +32,7 @@ import { systemColors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { ToastHost } from '@/ui/toast';
 
-import type { ContainerConfigurationDraft } from './container-configuration-draft';
+import { memorySwapLabel, type ContainerConfigurationDraft } from './container-configuration-draft';
 import { BoundTextField } from './swiftui-text-field';
 import {
 	useContainerConfiguration,
@@ -343,7 +343,7 @@ function ConfigurationSections({ model }: { model: ContainerConfigurationModel }
 					onChange={set('memory')}
 				/>
 				<NumberField
-					label="Memory and swap (bytes, -1 for unlimited)"
+					label={memorySwapLabel(model.isCreate)}
 					value={draft.memorySwap}
 					onChange={set('memorySwap')}
 				/>

@@ -27,7 +27,10 @@ export function EnvironmentLabel({ name, color }: EnvironmentLabelProps) {
 	return (
 		<HStack
 			spacing={4}
-			modifiers={[font({ textStyle: 'caption' }), foregroundStyle(color ?? 'secondary')]}
+			modifiers={[
+				font({ textStyle: 'caption' }),
+				foregroundStyle(color ?? { type: 'hierarchical', style: 'secondary' })
+			]}
 		>
 			<Image systemName="server.rack" modifiers={[accessibilityHidden(true)]} />
 			<Text>{name}</Text>

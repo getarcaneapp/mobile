@@ -77,7 +77,7 @@ export function FormTextField(props: FormTextFieldProps) {
 		disabled = false
 	} = props;
 	const { state, onTextChange } = useSyncedNativeText(text, onChangeText);
-	const valueColor = disabled ? 'secondary' : 'primary';
+	const valueColor = disabled ? ({ type: 'hierarchical', style: 'secondary' } as const) : 'primary';
 	const inputModifiers: ModifierConfig[] = [
 		foregroundStyle(valueColor),
 		keyboardTypeModifier(keyboardType),
@@ -144,7 +144,7 @@ export function FormSecureField({
 					onTextChange={onTextChange}
 					modifiers={[
 						multilineTextAlignment('trailing'),
-						foregroundStyle(disabled ? 'secondary' : 'primary'),
+						foregroundStyle(disabled ? { type: 'hierarchical', style: 'secondary' } : 'primary'),
 						...(textContentType ? [textContentTypeModifier(textContentType)] : []),
 						disabledModifier(disabled)
 					]}
@@ -178,7 +178,7 @@ export function FormNumberField({
 						modifiers={[
 							multilineTextAlignment('trailing'),
 							keyboardTypeModifier('numeric'),
-							foregroundStyle(disabled ? 'secondary' : 'primary'),
+							foregroundStyle(disabled ? { type: 'hierarchical', style: 'secondary' } : 'primary'),
 							disabledModifier(disabled)
 						]}
 					/>

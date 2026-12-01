@@ -20,9 +20,61 @@ import { systemColors, withOpacity } from '@/theme/colors';
 import { Radius } from '@/theme/tokens';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { MonospacedValue } from '@/ui/components/resource-detail';
+import { stableItemKey } from '@/ui/components/stable-sectioned-list.types';
 
-import { processExtraText } from './container-model';
+import { processExtraText, type ProcessRow } from './container-model';
 import { useContainerProcesses } from './use-container-processes';
+
+function ProcessRowView({ row }: { row: ProcessRow }) {
+	return (
+		<VStack
+			alignment="leading"
+			spacing={6}
+			modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' }), textSelection(true)]}
+		>
+			<HStack alignment="firstTextBaseline" spacing={8}>
+				{row.pid !== undefined ? (
+					<Text
+						modifiers={[
+							font({ textStyle: 'caption', weight: 'semibold' }),
+							monospacedDigit(),
+							padding({ horizontal: 6, vertical: 2 }),
+							background(
+								withOpacity(systemColors.orange, 0.15),
+								shapes.roundedRectangle({ cornerRadius: Radius.small })
+							),
+							foregroundStyle(systemColors.orange)
+						]}
+					>
+						{row.pid}
+					</Text>
+				) : null}
+				{row.user !== undefined ? (
+					<Text
+						modifiers={[
+							font({ textStyle: 'caption' }),
+							foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+						]}
+					>
+						{row.user}
+					</Text>
+				) : null}
+			</HStack>
+			{row.command !== undefined ? <MonospacedValue value={row.command} lineLimit={3} /> : null}
+			{row.extras.length > 0 ? (
+				<Text
+					modifiers={[
+						font({ textStyle: 'caption2', design: 'monospaced' }),
+						foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
+						lineLimit(2)
+					]}
+				>
+					{row.extras.map(processExtraText).join(' · ')}
+				</Text>
+			) : null}
+		</VStack>
+	);
+}
 
 export function ContainerProcessesView({
 	environmentID,
@@ -72,57 +124,9 @@ export function ContainerProcessesView({
 		content = (
 			<List modifiers={[listStyle('insetGrouped'), refreshable(load)]}>
 				<Section header={<Text>{`${rows.length} process${rows.length === 1 ? '' : 'es'}`}</Text>}>
-					{rows.map((row) => (
-						<VStack
-							key={row.id}
-							alignment="leading"
-							spacing={6}
-							modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' }), textSelection(true)]}
-						>
-							<HStack alignment="firstTextBaseline" spacing={8}>
-								{row.pid !== undefined ? (
-									<Text
-										modifiers={[
-											font({ textStyle: 'caption', weight: 'semibold' }),
-											monospacedDigit(),
-											padding({ horizontal: 6, vertical: 2 }),
-											background(
-												withOpacity(systemColors.orange, 0.15),
-												shapes.roundedRectangle({ cornerRadius: Radius.small })
-											),
-											foregroundStyle(systemColors.orange)
-										]}
-									>
-										{row.pid}
-									</Text>
-								) : null}
-								{row.user !== undefined ? (
-									<Text
-										modifiers={[
-											font({ textStyle: 'caption' }),
-											foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-										]}
-									>
-										{row.user}
-									</Text>
-								) : null}
-							</HStack>
-							{row.command !== undefined ? (
-								<MonospacedValue value={row.command} lineLimit={3} />
-							) : null}
-							{row.extras.length > 0 ? (
-								<Text
-									modifiers={[
-										font({ textStyle: 'caption2', design: 'monospaced' }),
-										foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
-										lineLimit(2)
-									]}
-								>
-									{row.extras.map(processExtraText).join(' · ')}
-								</Text>
-							) : null}
-						</VStack>
-					))}
+					<List.ForEach data={rows} keyExtractor={stableItemKey} estimatedItemSize={72}>
+						{({ item }) => <ProcessRowView row={item} />}
+					</List.ForEach>
 				</Section>
 			</List>
 		);

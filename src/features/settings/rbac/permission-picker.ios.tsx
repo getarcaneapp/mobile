@@ -48,7 +48,9 @@ function ResourceHeader({
 			<Image
 				systemName={iconForResource(resource.key) as SFSymbol}
 				modifiers={[
-					foregroundStyle(colorForResource(resource.key) ?? 'secondary'),
+					foregroundStyle(
+						colorForResource(resource.key) ?? { type: 'hierarchical', style: 'secondary' }
+					),
 					frame({ width: 22 })
 				]}
 			/>
@@ -87,7 +89,11 @@ function ResourceHeader({
 					systemName={state.checkboxSymbol as SFSymbol}
 					modifiers={[
 						font({ textStyle: 'title3' }),
-						foregroundStyle(state.allSelected || state.partiallySelected ? accent : 'secondary')
+						foregroundStyle(
+							state.allSelected || state.partiallySelected
+								? accent
+								: { type: 'hierarchical', style: 'secondary' }
+						)
 					]}
 				/>
 			</Button>

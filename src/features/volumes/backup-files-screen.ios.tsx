@@ -20,12 +20,47 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack, useLocalSearchParams } from 'expo-router';
 
+import type { BackupFileEntry } from '@/sdk/models/backup/BackupFileEntry';
 import { systemColors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { PaginatedListFooter } from '@/ui/components/paginated-list';
 import { AppToolbar } from '@/ui/components/toolbar';
 
-import { useBackupFiles } from './use-backup-files';
+import { useBackupFiles, type BackupFilesModel } from './use-backup-files';
+
+function entryKey(entry: BackupFileEntry) {
+	return entry.path;
+}
+
+function BackupFileRow({
+	model,
+	entry,
+	isSelected
+}: {
+	model: BackupFilesModel;
+	entry: BackupFileEntry;
+	isSelected: boolean;
+}) {
+	return (
+		<HStack>
+			{model.showsSelection ? (
+				<Button
+					onPress={() => model.toggleSelected(entry)}
+					modifiers={[buttonStyle('borderless'), accessibilityLabel(`Select ${entry.name}`)]}
+				>
+					<Image systemName={isSelected ? 'checkmark.circle.fill' : 'circle'} />
+				</Button>
+			) : null}
+			{entry.isDirectory ? (
+				<Button onPress={() => model.openDirectory(entry)}>
+					<Label title={entry.name} systemImage="folder" />
+				</Button>
+			) : (
+				<Label title={entry.name} systemImage="doc" />
+			)}
+		</HStack>
+	);
+}
 
 export function BackupFilesScreen() {
 	const {
@@ -45,6 +80,7 @@ export function BackupFilesScreen() {
 		volumeName: name,
 		canRestore: canRestore === '1'
 	});
+	const selected = new Set(model.selected);
 
 	return (
 		<>
@@ -93,32 +129,15 @@ export function BackupFilesScreen() {
 							/>
 						) : null}
 					</Section>
-					{model.entries.map((entry) => (
-						<HStack key={entry.path}>
-							{model.showsSelection ? (
-								<Button
-									onPress={() => model.toggleSelected(entry)}
-									modifiers={[
-										buttonStyle('borderless'),
-										accessibilityLabel(`Select ${entry.name}`)
-									]}
-								>
-									<Image
-										systemName={
-											model.selected.includes(entry.path) ? 'checkmark.circle.fill' : 'circle'
-										}
-									/>
-								</Button>
-							) : null}
-							{entry.isDirectory ? (
-								<Button onPress={() => model.openDirectory(entry)}>
-									<Label title={entry.name} systemImage="folder" />
-								</Button>
-							) : (
-								<Label title={entry.name} systemImage="doc" />
-							)}
-						</HStack>
-					))}
+					{model.entries.length > 0 ? (
+						<Section>
+							<List.ForEach data={model.entries} keyExtractor={entryKey} estimatedItemSize={44}>
+								{({ item }) => (
+									<BackupFileRow model={model} entry={item} isSelected={selected.has(item.path)} />
+								)}
+							</List.ForEach>
+						</Section>
+					) : null}
 					{model.entries.length === 0 && !model.busy && model.errorMessage === undefined ? (
 						<ContentUnavailableView
 							title={model.search === '' ? 'No Files' : `No Results for “${model.search}”`}

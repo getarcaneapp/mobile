@@ -8,6 +8,7 @@ export interface GitRepository {
 	username?: string;
 	sshHostKeyVerification?: string;
 	description?: string;
+	provider?: string;
 	enabled: boolean;
 	createdAt: ISODateString;
 	updatedAt: ISODateString;
@@ -85,6 +86,7 @@ export interface GitOpsSyncCounts {
 	successfulSyncs: number;
 	deploySyncs?: number;
 	backupSyncs?: number;
+	bidirectionalSyncs?: number;
 }
 
 export interface CreateGitOpsSync {

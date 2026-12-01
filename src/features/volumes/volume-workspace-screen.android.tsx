@@ -6,6 +6,7 @@ import type { ProjectFile } from '@/sdk/models/project/ProjectFiles';
 import type { VolumeWorkspaceOperation } from '@/sdk/models/volume/VolumeWorkspace';
 import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
+import { groupPosition, GroupedFlashList } from '@/ui/components/grouped-flash-list';
 import { m3 } from '@/ui/components/material-colors';
 
 import { M3Section, M3TextField, TextButtonRow } from '@/features/containers/android-material';
@@ -46,11 +47,81 @@ function WorkspaceRow({ model, file }: { model: VolumeWorkspaceModel; file: Proj
 	);
 }
 
+type WorkspaceEntry = (
+	| { key: string; type: 'message'; text: string; color?: string }
+	| { key: string; type: 'parent' }
+	| { key: string; type: 'file'; file: ProjectFile }
+	| { key: string; type: 'loading' }
+) & { grouped?: { isFirst: boolean; isLast: boolean } };
+
+function workspaceEntries(model: VolumeWorkspaceModel): WorkspaceEntry[] {
+	const { state } = model;
+	const rows: WorkspaceEntry[] = [];
+	if (state.unsupported)
+		rows.push({
+			key: 'unsupported',
+			type: 'message',
+			text: 'This server does not support volume workspaces. Use the file browser to inspect this volume.'
+		});
+	if (state.errorMessage !== undefined)
+		rows.push({ key: 'error', type: 'message', text: state.errorMessage, color: systemColors.red });
+	if (state.workspace?.fileTreeTruncated)
+		rows.push({
+			key: 'truncated',
+			type: 'message',
+			text: 'The server returned a partial file tree.',
+			color: systemColors.orange
+		});
+	if (model.directory !== '') rows.push({ key: 'parent', type: 'parent' });
+	for (const file of model.entries)
+		rows.push({ key: `file:${file.relativePath}`, type: 'file', file });
+	if (model.folderLoading) rows.push({ key: 'loading', type: 'loading' });
+	else if (model.showsEmpty)
+		rows.push({
+			key: 'empty',
+			type: 'message',
+			text: 'Empty folder',
+			color: colors.secondaryLabel as string
+		});
+	return rows.map((row, index) => ({ ...row, grouped: groupPosition(index, rows.length) }));
+}
+
+function WorkspaceEntryRow({
+	model,
+	entry
+}: {
+	model: VolumeWorkspaceModel;
+	entry: WorkspaceEntry;
+}) {
+	switch (entry.type) {
+		case 'message':
+			return <TextRow text={entry.text} color={entry.color} />;
+		case 'parent':
+			return (
+				<IconRow
+					title="Parent folder"
+					icon="arrow.up"
+					iconColor={m3.primary}
+					onPress={model.goToParent}
+				/>
+			);
+		case 'file':
+			return <WorkspaceRow model={model} file={entry.file} />;
+		case 'loading':
+			return (
+				<View style={{ padding: 16, alignItems: 'center' }}>
+					<ArcaneLoadingView />
+				</View>
+			);
+	}
+}
+
 export function VolumeWorkspaceScreen() {
 	const { name = '', envID = '0' } = useLocalSearchParams<{ name?: string; envID?: string }>();
 	const model = useVolumeWorkspace(envID, name);
 	const { state } = model;
 	const [refreshing, setRefreshing] = useState(false);
+	const entries = workspaceEntries(model);
 
 	const toolbar: AndroidToolbarItem[] = model.showsAddMenu
 		? [
@@ -73,8 +144,10 @@ export function VolumeWorkspaceScreen() {
 		<>
 			<Stack.Screen options={{ title: model.title }} />
 			<AndroidToolbar items={toolbar} />
-			<ScrollView
-				style={{ backgroundColor: colors.systemGroupedBackground }}
+			<GroupedFlashList
+				data={entries}
+				extraData={model}
+				renderEntry={(entry) => <WorkspaceEntryRow model={model} entry={entry} />}
 				contentContainerStyle={{ paddingBottom: 32 }}
 				refreshControl={
 					<RefreshControl
@@ -85,37 +158,7 @@ export function VolumeWorkspaceScreen() {
 						}}
 					/>
 				}
-			>
-				<M3Section>
-					{state.unsupported ? (
-						<TextRow text="This server does not support volume workspaces. Use the file browser to inspect this volume." />
-					) : null}
-					{state.errorMessage !== undefined ? (
-						<TextRow text={state.errorMessage} color={systemColors.red} />
-					) : null}
-					{state.workspace?.fileTreeTruncated ? (
-						<TextRow text="The server returned a partial file tree." color={systemColors.orange} />
-					) : null}
-					{model.directory !== '' ? (
-						<IconRow
-							title="Parent folder"
-							icon="arrow.up"
-							iconColor={m3.primary}
-							onPress={model.goToParent}
-						/>
-					) : null}
-					{model.entries.map((file) => (
-						<WorkspaceRow key={file.relativePath} model={model} file={file} />
-					))}
-					{model.folderLoading ? (
-						<View style={{ padding: 16, alignItems: 'center' }}>
-							<ArcaneLoadingView />
-						</View>
-					) : model.showsEmpty ? (
-						<TextRow text="Empty folder" color={colors.secondaryLabel} />
-					) : null}
-				</M3Section>
-			</ScrollView>
+			/>
 		</>
 	);
 }

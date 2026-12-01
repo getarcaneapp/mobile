@@ -5,6 +5,7 @@ import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
 import { PaginationLoader } from '@/core/networking/pagination-loader';
 import type { ContainerSummary } from '@/sdk/models/container/ContainerSummary';
+import type { GitOpsSync } from '@/sdk/models/gitOps/GitOps';
 import type { ProjectDetails } from '@/sdk/models/project/Project';
 import type { CreateWebhook, WebhookCreated } from '@/sdk/models/webhook/Webhook';
 import { useClientManager } from '@/stores/client-manager';
@@ -31,6 +32,7 @@ export function useCreateWebhook() {
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [containers, setContainers] = useState<ContainerSummary[]>([]);
 	const [projects, setProjects] = useState<ProjectDetails[]>([]);
+	const [syncs, setSyncs] = useState<GitOpsSync[]>([]);
 	const [loadingTargets, setLoadingTargets] = useState(false);
 
 	const needsTargetId = targetType !== 'updater';
@@ -59,10 +61,15 @@ export function useCreateWebhook() {
 			const response = await client.projects.list({ envID, query: { start, limit } });
 			return { items: response.data, pagination: response.pagination };
 		}).catch(() => undefined);
-		void Promise.all([containersResult, projectsResult]).then(
-			([loadedContainers, loadedProjects]) => {
+		const syncsResult = PaginationLoader.collect(async (start, limit) => {
+			const response = await client.gitops.listSyncsPaginated({ envID, start, limit });
+			return { items: response.data, pagination: response.pagination };
+		}).catch(() => undefined);
+		void Promise.all([containersResult, projectsResult, syncsResult]).then(
+			([loadedContainers, loadedProjects, loadedSyncs]) => {
 				setContainers(loadedContainers ?? []);
 				setProjects(loadedProjects ?? []);
+				setSyncs(loadedSyncs ?? []);
 				setLoadingTargets(false);
 			}
 		);
@@ -116,6 +123,7 @@ export function useCreateWebhook() {
 			value: container.id
 		})),
 		projectOptions: projects.map((project) => ({ label: project.name, value: project.id })),
+		syncOptions: syncs.map((sync) => ({ label: sync.name, value: sync.id })),
 		errorMessage,
 		createDisabled: name === '' || isLoading || (needsTargetId && targetId === ''),
 		createWebhook: () => void createWebhook(),

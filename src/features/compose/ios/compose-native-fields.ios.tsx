@@ -250,7 +250,13 @@ export function ComposeNativeFieldsForm({ destination }: { destination: NativeFi
 						}}
 						modifiers={[disabled(readOnly || simpleEditing !== undefined)]}
 					>
-						<LabeledContent label={label} modifiers={[lineLimit(3), foregroundStyle('primary')]}>
+						<LabeledContent
+							label={label}
+							modifiers={[
+								lineLimit(3),
+								foregroundStyle({ type: 'hierarchical', style: 'primary' })
+							]}
+						>
 							<Text modifiers={[secondaryStyle]}>
 								{field.kind === 'null' ? 'Empty' : field.value}
 							</Text>
@@ -510,7 +516,9 @@ function AddFieldsContent({
 			onPress={() => model.select(field, project)}
 		>
 			<VStack alignment="leading" spacing={4} modifiers={[padding({ vertical: 3 })]}>
-				<Text modifiers={[foregroundStyle('primary')]}>{ComposeDisplayText.title(field.name)}</Text>
+				<Text modifiers={[foregroundStyle({ type: 'hierarchical', style: 'primary' })]}>
+					{ComposeDisplayText.title(field.name)}
+				</Text>
 				{field.description !== '' ? (
 					<Text
 						modifiers={[

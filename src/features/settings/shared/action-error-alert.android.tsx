@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { Alert } from 'react-native';
+
+import { showToast, Toasts } from '@/ui/toast';
 
 export function ActionErrorAlert({
-	title,
 	message,
 	onDismiss
 }: {
@@ -16,15 +16,8 @@ export function ActionErrorAlert({
 	});
 	useEffect(() => {
 		if (message === undefined) return;
-		Alert.alert(
-			title,
-			message,
-			[{ text: 'OK', style: 'cancel', onPress: () => dismiss.current() }],
-			{
-				cancelable: true,
-				onDismiss: () => dismiss.current()
-			}
-		);
-	}, [title, message]);
+		showToast(Toasts.error(message));
+		dismiss.current();
+	}, [message]);
 	return null;
 }

@@ -115,15 +115,35 @@ const isListing = (
 
 type FolderState = 'loading' | 'loaded' | 'failed';
 
+async function fetchWorkspaceTree(
+	client: ArcaneClient,
+	envID: string,
+	projectID: string,
+	folderStates: Record<string, FolderState>
+) {
+	const workspace = await fetchWorkspace(client, envID, projectID);
+	const isIncremental = (await client.apiGeneration()) === 'v3';
+	const requested = isIncremental ? Object.keys(folderStates).filter((path) => path !== '') : [];
+	const listings = await Promise.all(
+		requested.map((path) => fetchFolderListing(client, envID, projectID, path))
+	);
+	const assembled = assembleWorkspaceFolders([
+		{ path: '', files: workspace.files, truncated: workspace.truncated },
+		...listings.filter(isListing)
+	]);
+	return { workspace, isIncremental, assembled };
+}
+
 const workspaceFileText = (file: { content?: string }) => file.content ?? '';
 
 type ProjectLock = 'archived' | 'gitOps';
 
 function projectLockFor(
-	project: { isArchived: boolean; gitOpsManagedBy?: string } | undefined
+	project: { isArchived: boolean; gitOpsManagedBy?: string; gitOpsSyncMode?: string } | undefined
 ): ProjectLock | undefined {
 	if (project?.isArchived) return 'archived';
-	if (project?.gitOpsManagedBy !== undefined) return 'gitOps';
+	if (project?.gitOpsManagedBy !== undefined && project.gitOpsSyncMode !== 'bidirectional')
+		return 'gitOps';
 	return undefined;
 }
 
@@ -250,19 +270,13 @@ export function useProjectFilesWorkspace() {
 		await withCleanup(
 			async () => {
 				try {
-					const workspace = await fetchWorkspace(client, envID, projectID);
-					const isIncremental = (await client.apiGeneration()) === 'v3';
-					const requested = isIncremental
-						? Object.keys(latest.current.folderStates).filter((path) => path !== '')
-						: [];
-					const listings = await Promise.all(
-						requested.map((path) => fetchFolderListing(client, envID, projectID, path))
+					const { workspace, isIncremental, assembled } = await fetchWorkspaceTree(
+						client,
+						envID,
+						projectID,
+						latest.current.folderStates
 					);
 					if (!current()) return;
-					const assembled = assembleWorkspaceFolders([
-						{ path: '', files: workspace.files, truncated: workspace.truncated },
-						...listings.filter(isListing)
-					]);
 					setProjectFiles(assembled.files);
 					setFilesTruncated(assembled.truncated);
 					setIncremental(isIncremental);

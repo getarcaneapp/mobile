@@ -170,20 +170,16 @@ function CommitRow({ model }: { model: GitOpsSyncDetailModel }) {
 }
 
 function Header({ model }: { model: GitOpsSyncDetailModel }) {
-	const { sync, isBackup, status } = model;
+	const { sync, status } = model;
 	return (
 		<View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16 }}>
 			<View style={{ width: 56, height: 56, alignItems: 'center', justifyContent: 'center' }}>
-				<Icon
-					name={isBackup ? 'arrow.up.doc.fill' : 'arrow.triangle.merge'}
-					size={30}
-					color={systemColors.indigo}
-				/>
+				<Icon name={model.modeIcon} size={30} color={systemColors.indigo} />
 			</View>
 			<View style={{ flex: 1, alignItems: 'flex-start', gap: 4 }}>
 				<Text style={[m3Type.titleLarge, { color: colors.label }]}>{sync.name}</Text>
 				<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
-					{isBackup ? 'Backs up to Git' : 'Deploys from Git'}
+					{model.modeDescription}
 				</Text>
 				<View style={{ paddingTop: 2 }}>
 					<ResourceStatusBadge status={status.status} usesCardStyle label={status.label} />
@@ -276,7 +272,7 @@ export function GitOpsSyncDetailScreen() {
 						<Text selectable style={[m3Type.bodyMedium, { color: systemColors.red, padding: 16 }]}>
 							{error}
 						</Text>
-						{isBackup && model.backupFailureDescription !== undefined ? (
+						{model.pushesToGit && model.backupFailureDescription !== undefined ? (
 							<ValueRow title="Reason" value={model.backupFailureDescription} />
 						) : null}
 					</DetailSection>
@@ -335,20 +331,25 @@ export function GitOpsSyncDetailScreen() {
 					) : null}
 				</DetailSection>
 
+				{model.pushesToGit ? (
+					<DetailSection title="Backup" systemImage="arrow.up.doc">
+						<LabeledRow title="State">
+							<ResourceStatusBadge
+								status={model.backupStatus.status}
+								label={model.backupStatus.label}
+							/>
+						</LabeledRow>
+						<DateRow label="Last Backup" date={sync.lastBackupAt} />
+						<DateRow label="Last Check" date={sync.lastSyncAt} />
+						<CommitRow model={model} />
+						<ValueRow title="Trigger" value={sync.backupOnSave ? 'On Save' : 'Manual'} />
+						{sync.backupPending ? (
+							<ValueRow title="Pending Changes" value="Waiting to push" />
+						) : null}
+					</DetailSection>
+				) : null}
 				{isBackup ? (
 					<>
-						<DetailSection title="Backup" systemImage="arrow.up.doc">
-							<LabeledRow title="State">
-								<ResourceStatusBadge status={model.status.status} label={model.status.label} />
-							</LabeledRow>
-							<DateRow label="Last Backup" date={sync.lastBackupAt} />
-							<DateRow label="Last Check" date={sync.lastSyncAt} />
-							<CommitRow model={model} />
-							<ValueRow title="Trigger" value={sync.backupOnSave ? 'On Save' : 'Manual'} />
-							{sync.backupPending ? (
-								<ValueRow title="Pending Changes" value="Waiting to push" />
-							) : null}
-						</DetailSection>
 						<DetailSection
 							title="Backup Paths"
 							systemImage="folder"
@@ -367,7 +368,10 @@ export function GitOpsSyncDetailScreen() {
 					<>
 						<DetailSection title="Last Sync" systemImage="clock.arrow.circlepath">
 							<LabeledRow title="Status">
-								<ResourceStatusBadge status={model.status.status} label={model.status.label} />
+								<ResourceStatusBadge
+									status={model.syncStatus.status}
+									label={model.syncStatus.label}
+								/>
 							</LabeledRow>
 							<DateRow label="Synced" date={sync.lastSyncAt} />
 							<CommitRow model={model} />

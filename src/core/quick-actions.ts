@@ -20,7 +20,11 @@ function publish() {
 export function startQuickActions(): () => void {
 	publish();
 	const auth = useClientManager.subscribe((state, previous) => {
-		if (state.authState !== previous.authState || state.canAccess !== previous.canAccess) publish();
+		if (
+			state.authState !== previous.authState ||
+			state.accessGeneration !== previous.accessGeneration
+		)
+			publish();
 	});
 	const listener = QuickActions.addListener((action) => {
 		const tab = quickActionTab(action);

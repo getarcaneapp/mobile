@@ -133,7 +133,7 @@ export function useNotificationProviderForm() {
 						},
 						envID: activeEnvironmentID
 					});
-					setOriginalState(latest.current.state);
+					setOriginalState(current);
 					await notifySaved();
 					if (dismissAfterSave) {
 						showToast(Toasts.success('Notification settings saved'));

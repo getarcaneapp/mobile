@@ -132,6 +132,11 @@ export const Permission = {
 		write: 'settings:write'
 	},
 
+	EnvironmentSettings: {
+		read: 'environment-settings:read',
+		update: 'environment-settings:update'
+	},
+
 	Environments: {
 		list: 'environments:list',
 		read: 'environments:read',
@@ -235,3 +240,113 @@ export const Permission = {
 		manage: 'build-workspaces:manage'
 	}
 } as const;
+
+const v3PermissionNames: Readonly<Record<string, string>> = {
+	'containers:edit': 'containers:update',
+	'volumes:browse': 'volumes:read',
+	'settings:write': 'settings:update',
+	'swarm:spec': 'swarm:update',
+	'swarm:nodes': 'swarm-nodes:update',
+	'swarm:services': 'swarm-services:update',
+	'swarm:services:logs': 'swarm-services:logs',
+	'swarm:stacks': 'swarm-stacks:update',
+	'swarm:configs': 'swarm-configs:create',
+	'swarm:secrets': 'swarm-secrets:create',
+	'system-backups:manage': 'system-backups:create',
+	'events:read': 'events:list',
+	'notifications:manage': 'notifications:update',
+	'jobs:manage': 'jobs:update',
+	'vulnerabilities:manage': 'vulnerabilities:update',
+	'build-workspaces:manage': 'build-workspaces:create'
+};
+
+const legacyPermissionNames: Readonly<Record<string, string>> = {
+	'containers:update': 'containers:edit',
+	'volumes:browse': 'volumes:read',
+	'settings:update': 'settings:write',
+	'environment-settings:read': 'settings:read',
+	'environment-settings:update': 'settings:write',
+	'swarm:update': 'swarm:spec',
+	'swarm-nodes:update': 'swarm:nodes',
+	'swarm-nodes:delete': 'swarm:nodes',
+	'swarm-nodes:promote': 'swarm:nodes',
+	'swarm-nodes:demote': 'swarm:nodes',
+	'swarm-services:create': 'swarm:services',
+	'swarm-services:update': 'swarm:services',
+	'swarm-services:delete': 'swarm:services',
+	'swarm-services:logs': 'swarm:services:logs',
+	'swarm-stacks:create': 'swarm:stacks',
+	'swarm-stacks:update': 'swarm:stacks',
+	'swarm-stacks:delete': 'swarm:stacks',
+	'swarm-configs:create': 'swarm:configs',
+	'swarm-configs:update': 'swarm:configs',
+	'swarm-configs:delete': 'swarm:configs',
+	'swarm-secrets:create': 'swarm:secrets',
+	'swarm-secrets:update': 'swarm:secrets',
+	'swarm-secrets:delete': 'swarm:secrets',
+	'podman-pods:list': 'podman:read',
+	'podman-pods:read': 'podman:read',
+	'podman-pods:create': 'podman:pods',
+	'podman-pods:delete': 'podman:pods',
+	'podman-pods:prune': 'podman:pods',
+	'podman-pods:start': 'podman:pods',
+	'podman-pods:stop': 'podman:pods',
+	'podman-pods:restart': 'podman:pods',
+	'podman-pods:pause': 'podman:pods',
+	'podman-pods:kill': 'podman:pods',
+	'podman-quadlets:list': 'podman:read',
+	'podman-quadlets:read': 'podman:read',
+	'podman-quadlets:create': 'podman:quadlets',
+	'podman-quadlets:update': 'podman:quadlets',
+	'podman-quadlets:delete': 'podman:quadlets',
+	'podman-quadlets:start': 'podman:quadlets:lifecycle',
+	'podman-quadlets:stop': 'podman:quadlets:lifecycle',
+	'podman-quadlets:restart': 'podman:quadlets:lifecycle',
+	'podman-secrets:list': 'podman:read',
+	'podman-secrets:read': 'podman:read',
+	'podman-secrets:create': 'podman:secrets',
+	'podman-secrets:update': 'podman:secrets',
+	'podman-secrets:delete': 'podman:secrets',
+	'podman-kube:read': 'podman:kube',
+	'podman-kube:create': 'podman:kube',
+	'podman-kube:delete': 'podman:kube',
+	'system-backups:list': 'system-backups:read',
+	'system-backups:create': 'system-backups:manage',
+	'system-backups:update': 'system-backups:manage',
+	'system-backups:delete': 'system-backups:manage',
+	'system-backups:upload': 'system-backups:manage',
+	'events:list': 'events:read',
+	'variables:list': 'variables:read',
+	'image-updates:list': 'image-updates:read',
+	'vulnerabilities:list': 'vulnerabilities:read',
+	'vulnerabilities:update': 'vulnerabilities:manage',
+	'activities:list': 'activities:read',
+	'notifications:list': 'notifications:manage',
+	'notifications:read': 'notifications:manage',
+	'notifications:update': 'notifications:manage',
+	'notifications:delete': 'notifications:manage',
+	'notifications:test': 'notifications:manage',
+	'jobs:list': 'jobs:manage',
+	'jobs:read': 'jobs:manage',
+	'jobs:update': 'jobs:manage',
+	'jobs:run': 'jobs:manage',
+	'jobs:restart': 'jobs:manage',
+	'jobs:retry': 'jobs:manage',
+	'jobs:cancel': 'jobs:manage',
+	'jobs:ack': 'jobs:manage',
+	'build-workspaces:list': 'build-workspaces:manage',
+	'build-workspaces:read': 'build-workspaces:manage',
+	'build-workspaces:create': 'build-workspaces:manage',
+	'build-workspaces:delete': 'build-workspaces:manage'
+};
+
+export type PermissionGeneration = 'legacy' | 'v3';
+
+export function permissionForGeneration(
+	permission: string,
+	generation: PermissionGeneration | undefined
+): string {
+	if (generation === 'v3') return v3PermissionNames[permission] ?? permission;
+	if (generation === 'legacy') return legacyPermissionNames[permission] ?? permission;
+	return permission;
+}

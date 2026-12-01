@@ -1,3 +1,5 @@
+import { ListSnapshots } from './list-snapshots';
+
 export type CacheKey = {
 	serverIdentity: string;
 	userID: string;
@@ -44,6 +46,7 @@ class ResponseCacheImpl {
 	}
 
 	invalidate(predicate: (key: CacheKey) => boolean) {
+		ListSnapshots.clear();
 		for (const [id, entry] of this.inFlight) {
 			if (!predicate(entry.key)) continue;
 			this.inFlight.delete(id);

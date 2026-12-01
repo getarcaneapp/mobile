@@ -29,7 +29,7 @@ const maxSafeOffset = Number.MAX_SAFE_INTEGER;
 
 const maximumConcurrentPages = 4;
 
-async function mapWithConcurrency<Input, Output>(
+export async function mapWithConcurrency<Input, Output>(
 	inputs: readonly Input[],
 	concurrency: number,
 	run: (input: Input) => Promise<Output>

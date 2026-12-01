@@ -54,7 +54,7 @@ export function AdaptiveMetadataGrid({ items }: { items: ResourceMetadataItem[] 
 							<Image
 								systemName={item.systemImage as SFSymbol}
 								modifiers={[
-									foregroundStyle(item.tint ?? 'secondary'),
+									foregroundStyle(item.tint ?? { type: 'hierarchical', style: 'secondary' }),
 									frame({ width: 22 }),
 									accessibilityHidden(true)
 								]}

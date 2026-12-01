@@ -62,7 +62,9 @@ export function DemoBanner({ endsAt, onEnd }: DemoBannerProps) {
 						modifiers={[
 							font({ textStyle: 'caption' }),
 							monospacedDigit(),
-							foregroundStyle(isLowTime ? systemColors.orange : 'secondary'),
+							foregroundStyle(
+								isLowTime ? systemColors.orange : { type: 'hierarchical', style: 'secondary' }
+							),
 							contentTransition('numericText', { countsDown: true }),
 							...motionAwareAnimation(Motion.state, isLowTime, reduceMotion)
 						]}

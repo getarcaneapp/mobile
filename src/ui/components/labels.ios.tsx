@@ -104,7 +104,7 @@ export function UpdateStateBadge({ state }: { state: ImageUpdateState }) {
 			spacing={4}
 			modifiers={[
 				font({ textStyle: 'subheadline' }),
-				foregroundStyle(p.color ?? 'secondary'),
+				foregroundStyle(p.color ?? { type: 'hierarchical', style: 'secondary' }),
 				fixedSize({ horizontal: false, vertical: true }),
 				...motionAwareAnimation(Motion.state, hashKey(state.kind), reduceMotion),
 				accessibilityElement('ignore'),

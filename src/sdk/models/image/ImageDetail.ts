@@ -4,12 +4,9 @@ export interface ImageDetailConfig {
 	exposedPorts?: Record<string, JSONValue>;
 	env?: string[];
 	cmd?: string[];
-	entrypoint?: string[];
-	user?: string;
 	volumes?: Record<string, JSONValue>;
 	workingDir?: string;
 	argsEscaped?: boolean;
-	labels?: Record<string, string>;
 }
 
 export interface ImageDetailGraphDriver {
@@ -63,7 +60,6 @@ export interface ImageDetailSummary {
 	comment: string;
 	created: string;
 	author: string;
-	dockerVersion?: string;
 	config: ImageDetailConfig;
 	architecture: string;
 	os: string;

@@ -11,6 +11,8 @@ export interface ImageUpdateInfo {
 	checkTime?: ISODateString;
 	responseTimeMs: number;
 	error: string;
+	blocked?: boolean;
+	blockedReason?: string;
 	authMethod?: string;
 	authUsername?: string;
 	authRegistry?: string;
@@ -30,6 +32,12 @@ export const ImageUpdateInfo = {
 			responseTimeMs: init.responseTimeMs ?? 0,
 			error: init.error ?? ''
 		};
+	},
+
+	blockedReason(value: ImageUpdateInfo | undefined): string | undefined {
+		if (!value?.hasUpdate || value.blocked !== true) return undefined;
+		const reason = value.blockedReason?.trim() ?? '';
+		return reason === '' ? 'Blocked by vulnerability policy' : reason;
 	},
 
 	hasCheckResult(value: ImageUpdateInfo): boolean {

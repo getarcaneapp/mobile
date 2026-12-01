@@ -7,7 +7,10 @@ import { isArcaneError } from '@/sdk/errors/ArcaneError';
 import type { BackupHistoryEntry } from '@/sdk/models/backup/BackupHistoryEntry';
 import { parseArcaneDate } from '@/sdk/models/base/date';
 import { useClientManager } from '@/stores/client-manager';
-import { useAppIsActive, useIsScreenFocused } from '@/features/containers/hooks';
+import { useAppIsActive, useDebounced, useIsScreenFocused } from '@/features/containers/hooks';
+import { ListUX } from '@/ui/components/paginated-list.types';
+
+import { fetchLoadedSpan } from '../shared/fetch-loaded-span';
 
 import { backupDestinationTitle, backupStatusTitle } from './backup-labels';
 import {
@@ -28,6 +31,11 @@ export function backupEntryDate(entry: BackupHistoryEntry): string {
 export function backupEntrySummary(entry: BackupHistoryEntry): string {
 	return `${backupStatusTitle(entry.status)} · ${backupDestinationTitle(entry.destination)} · ${formatFileBytes(entry.size)}`;
 }
+
+const pageSize = 50;
+
+const sameGeneration = (lhs: string, rhs: string) =>
+	lhs.slice(0, lhs.indexOf(':')) === rhs.slice(0, rhs.indexOf(':'));
 
 function appendPage<T>(more: boolean, current: T[], data: T[]): T[] {
 	return more ? [...current, ...data] : data;
@@ -52,7 +60,8 @@ export function useSystemBackups() {
 	const [search, setSearch] = useState('');
 	const [supported, setSupported] = useState(true);
 
-	const listIdentity = `${clientGeneration}:${search}`;
+	const debouncedSearch = useDebounced(search, ListUX.searchDebounce);
+	const listIdentity = `${clientGeneration}:${debouncedSearch}`;
 	const identityRef = useRef(listIdentity);
 	const loadedIdentity = useRef('');
 	const loadingIdentity = useRef<string | undefined>(undefined);
@@ -73,9 +82,11 @@ export function useSystemBackups() {
 			loadingIdentity.current = key;
 			let current = entriesRef.current;
 			if (loadedIdentity.current !== key) {
+				if (!sameGeneration(loadedIdentity.current, key)) {
+					setEntries([]);
+					setHasMore(false);
+				}
 				current = [];
-				setEntries([]);
-				setHasMore(false);
 				loadedIdentity.current = key;
 			}
 			setBusy(true);
@@ -83,19 +94,25 @@ export function useSystemBackups() {
 			setLoadMoreError(undefined);
 			const searchText = key.slice(key.indexOf(':') + 1);
 			const start = more ? current.length : 0;
+			const keepCount = more ? 0 : current.length;
 			const isCurrent = () => key === identityRef.current && requestID.current === request;
 			await withCleanup(
 				async () => {
 					try {
-						const page = await client.systemBackups.history({
-							query: {
-								search: searchText,
-								start,
-								limit: 50,
-								sortBy: 'createdAt',
-								sortOrder: 'desc'
-							}
-						});
+						const page = await fetchLoadedSpan(
+							(offset, limit) =>
+								client.systemBackups.history({
+									query: {
+										search: searchText,
+										start: start + offset,
+										limit,
+										sortBy: 'createdAt',
+										sortOrder: 'desc'
+									}
+								}),
+							keepCount,
+							pageSize
+						);
 						scope.check();
 						if (!isCurrent()) return;
 						setSupported(true);

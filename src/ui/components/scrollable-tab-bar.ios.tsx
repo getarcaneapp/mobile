@@ -108,7 +108,11 @@ export function ScrollableTabBarContent<Selection extends string>({
 									systemName={option.systemImage as SFSymbol}
 									modifiers={[foregroundStyle(tint)]}
 								/>
-								<Text modifiers={[foregroundStyle(isSelected ? tint : 'primary')]}>
+								<Text
+									modifiers={[
+										foregroundStyle(isSelected ? tint : { type: 'hierarchical', style: 'primary' })
+									]}
+								>
 									{option.title}
 								</Text>
 							</HStack>

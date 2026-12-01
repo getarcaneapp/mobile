@@ -171,7 +171,11 @@ export function ConnectNetworkContainerScreen() {
 													isLive={containerIsRunning(container)}
 												/>
 												<VStack alignment="leading" spacing={2}>
-													<Text modifiers={[foregroundStyle('primary')]}>
+													<Text
+														modifiers={[
+															foregroundStyle({ type: 'hierarchical', style: 'primary' })
+														]}
+													>
 														{containerDisplayName(container)}
 													</Text>
 													<Text

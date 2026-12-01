@@ -71,7 +71,9 @@ function WebhookRow({ webhook }: { webhook: Webhook }) {
 							),
 							shapes.capsule()
 						),
-						foregroundStyle(webhook.enabled ? systemColors.green : 'secondary')
+						foregroundStyle(
+							webhook.enabled ? systemColors.green : { type: 'hierarchical', style: 'secondary' }
+						)
 					]}
 				>
 					{webhook.enabled ? 'Enabled' : 'Disabled'}

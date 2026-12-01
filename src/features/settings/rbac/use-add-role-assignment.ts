@@ -50,12 +50,17 @@ export function useAddRoleAssignment() {
 			.filter(isManualAssignment)
 			.map((assignment) => ({
 				roleId: assignment.roleId,
-				environmentId: assignment.environmentId
+				environmentId: assignment.environmentId,
+				resourceType: assignment.resourceType,
+				resourceId: assignment.resourceId
 			}));
 		const added: UserAssignmentInput = { roleId: selectedRoleId, environmentId };
 		if (
 			!inputs.some(
-				(input) => input.roleId === added.roleId && input.environmentId === added.environmentId
+				(input) =>
+					input.roleId === added.roleId &&
+					input.environmentId === added.environmentId &&
+					input.resourceId === undefined
 			)
 		) {
 			inputs.push(added);

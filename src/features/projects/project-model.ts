@@ -17,8 +17,21 @@ export const projectComposeVersion = (_project: ProjectDetails): string | undefi
 export const projectHasAvailableUpdate = (project: Pick<ProjectDetails, 'updateInfo'>) =>
 	project.updateInfo?.hasUpdate === true;
 
+const runningProjectStatuses = new Set([
+	'running',
+	'partially running',
+	'partial',
+	'deploying',
+	'restarting'
+]);
+
 export const projectIsRunning = (project: Pick<ProjectDetails, 'status'>) =>
-	project.status.toLowerCase() === 'running';
+	runningProjectStatuses.has(project.status.toLowerCase());
+
+export const projectIsPartiallyRunning = (project: Pick<ProjectDetails, 'status'>) => {
+	const status = project.status.toLowerCase();
+	return status === 'partially running' || status === 'partial';
+};
 
 export function projectIsStopped(project: Pick<ProjectDetails, 'status'>) {
 	const status = project.status.toLowerCase();

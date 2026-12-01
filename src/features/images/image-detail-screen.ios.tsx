@@ -50,7 +50,7 @@ import { DisclosureChevron } from '@/ui/settings-row';
 
 import { containerDisplayName, containerIsRunning } from '@/features/containers/container-model';
 
-import { byteString, imageConfigRows, shortPredicateName } from './image-model';
+import { byteString, imageConfigRows, imageLabels, shortPredicateName } from './image-model';
 import { useImageNavigation } from './image-routes';
 import { ImageAttestationsView, ImageHistoryView } from './image-tabs';
 import {
@@ -170,7 +170,7 @@ function MonospacedRow({
 
 function OverviewTab({ model }: { model: ImageDetailModel }) {
 	const { details, usingContainers } = model;
-	const configRows = details ? imageConfigRows(details.config) : [];
+	const configRows = details ? imageConfigRows(details.config, imageLabels(model.image)) : [];
 	return (
 		<List modifiers={[listStyle('insetGrouped'), refreshable(model.refresh)]}>
 			<Section>
@@ -205,7 +205,12 @@ function OverviewTab({ model }: { model: ImageDetailModel }) {
 						>
 							<HStack spacing={10} modifiers={[contentShape(shapes.rectangle())]}>
 								<StatusIcon status={container.status} isLive={containerIsRunning(container)} />
-								<Text modifiers={[font({ textStyle: 'subheadline' }), foregroundStyle('primary')]}>
+								<Text
+									modifiers={[
+										font({ textStyle: 'subheadline' }),
+										foregroundStyle({ type: 'hierarchical', style: 'primary' })
+									]}
+								>
 									{containerDisplayName(container)}
 								</Text>
 								<Spacer minLength={8} />

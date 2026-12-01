@@ -1,4 +1,5 @@
 import { D } from '../base/decoding';
+import type { ImageUpdateInfo } from '../image/ImageUpdateInfo';
 import type { PaginationResponse } from '../base/pagination';
 import type { EnvironmentFailure } from '../../pagination/PaginatedResponse';
 import {
@@ -29,6 +30,7 @@ export interface ContainerDetails {
 	mounts: ContainerMount[];
 	labels?: Record<string, string>;
 	composeInfo?: ContainerComposeInfo;
+	updateInfo?: ImageUpdateInfo;
 	iconLightUrl?: string;
 	iconDarkUrl?: string;
 	redeployDisabled?: boolean;
@@ -71,6 +73,7 @@ export const ContainerDetails = {
 			mounts: D.array(o, 'mounts', D.cast<ContainerMount>),
 			labels: D.optRecord(o, 'labels', D.str),
 			composeInfo: D.optNested(o, 'composeInfo', D.cast<ContainerComposeInfo>),
+			updateInfo: D.optNested(o, 'updateInfo', D.cast<ImageUpdateInfo>),
 			iconLightUrl: D.optString(o, 'iconLightUrl'),
 			iconDarkUrl: D.optString(o, 'iconDarkUrl'),
 			redeployDisabled: D.optBoolean(o, 'redeployDisabled'),

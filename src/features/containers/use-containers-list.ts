@@ -26,7 +26,6 @@ import type {
 } from '@/sdk/models/container/ContainerSummary';
 import { Permission } from '@/sdk/models/role/Permission';
 import { useAllEnvironmentsOperationStore } from '@/stores/all-environments-operation-store';
-import { resourcePage } from '@/core/networking/pagination-loader';
 import { useClientManager } from '@/stores/client-manager';
 import { ContainerResourceSampleStore } from '@/stores/container-resource-sample-store';
 import { useContainerDeploymentStore } from '@/stores/container-deployment-store';
@@ -39,6 +38,11 @@ import {
 	type EnvironmentItem
 } from '@/stores/environment-paged-list';
 import { useEnvironmentsStore, type ListEnvironment } from '@/stores/environments-store';
+import {
+	containersListFetch,
+	containersListKey,
+	type ContainerListQuery
+} from '@/stores/resource-list-queries';
 import { usePinnedItemsStore } from '@/stores/pinned-items-store';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
 import { useAccentColor } from '@/theme/accent';
@@ -185,7 +189,14 @@ export function useContainersList({
 	const debouncedSearch = useDebounced(searchText, 200);
 	const debouncedLabel = useDebounced(filter.labelFilter, 500);
 
-	const [list, snapshot] = useEnvironmentPagedList<ContainerSummary>(pageSize);
+	const [list, snapshot] = useEnvironmentPagedList<ContainerSummary>(pageSize, () =>
+		containersListKey(environmentID, allEnvironments, {
+			search: '',
+			label: filter.labelFilter,
+			showHidden: filter.showHidden,
+			sort: resourceSortFor(filter.sort)
+		})
+	);
 	const containers = snapshot.items;
 
 	const [samples] = useState(() => new ContainerResourceSampleStore());
@@ -220,28 +231,15 @@ export function useContainersList({
 		};
 	});
 
+	const containersQuery = useCallback((): ContainerListQuery => {
+		const { debouncedSearch: search, debouncedLabel: label, showHidden, sort } = latest.current;
+		return { search, label, showHidden, sort: resourceSortFor(sort) };
+	}, []);
+
 	const containersPage = useCallback((): EnvironmentFetch<ContainerSummary> | undefined => {
 		const current = useClientManager.getState().client;
-		if (!current) return undefined;
-		const { debouncedSearch: search, debouncedLabel: label, showHidden, sort } = latest.current;
-		const trimmedLabel = label.trim();
-		const resourceSort = resourceSortFor(sort);
-		return async (envID, start, limit) => {
-			const response = await current.containers.list({
-				envID,
-				query: {
-					search: search === '' ? undefined : search,
-					start,
-					limit,
-					sortBy: resourceSort,
-					sortOrder: resourceSort === undefined ? undefined : 'desc'
-				},
-				includeHidden: showHidden ? true : undefined,
-				label: trimmedLabel === '' ? undefined : trimmedLabel
-			});
-			return resourcePage(response);
-		};
-	}, []);
+		return current ? containersListFetch(current, containersQuery()) : undefined;
+	}, [containersQuery]);
 
 	const loadContainers = useCallback(
 		async (preservingLoadedRange = false) => {
@@ -250,9 +248,18 @@ export function useContainersList({
 			const environments = await useEnvironmentsStore
 				.getState()
 				.listEnvironments(environmentID, allEnvironments);
-			await list.reload(environments, fetch, { preservingLoadedRange, aggregates: true });
+			const query = containersQuery();
+			await list.reload(environments, fetch, {
+				preservingLoadedRange,
+				aggregates: true,
+				cacheKey:
+					query.search === ''
+						? containersListKey(environmentID, allEnvironments, query)
+						: undefined,
+				unavailableMessage: useEnvironmentsStore.getState().catalogError(allEnvironments)
+			});
 		},
-		[containersPage, list, environmentID, allEnvironments]
+		[containersPage, containersQuery, list, environmentID, allEnvironments]
 	);
 
 	const loadMore = useCallback(async () => {

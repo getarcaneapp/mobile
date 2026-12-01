@@ -14,7 +14,7 @@ import {
 	TextButtonRow,
 	ValueRow
 } from './android-material';
-import type { ContainerConfigurationDraft } from './container-configuration-draft';
+import { memorySwapLabel, type ContainerConfigurationDraft } from './container-configuration-draft';
 import { useContainerConfiguration } from './use-container-configuration';
 import { AdvancedGate } from '@/features/navigation/advanced-gate';
 
@@ -313,7 +313,7 @@ function ContainerConfigurationScreenContent() {
 								onValueChange={(value) => update({ readOnly: value })}
 							/>
 							{field('Memory limit (bytes, 0 for unlimited)', 'memory', { numeric: true })}
-							{field('Memory and swap (bytes, -1 for unlimited)', 'memorySwap', { numeric: true })}
+							{field(memorySwapLabel(model.isCreate), 'memorySwap', { numeric: true })}
 							{field('CPU allocation (billionths of a CPU)', 'nanoCPUs', { numeric: true })}
 							{field('CPU shares', 'cpuShares', { numeric: true })}
 							{field('Added capabilities, one per line', 'capAdd', { multiline: true })}

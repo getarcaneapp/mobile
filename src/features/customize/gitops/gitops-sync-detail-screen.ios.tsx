@@ -145,11 +145,11 @@ function CommitRow({ model }: { model: GitOpsSyncDetailModel }) {
 }
 
 function Header({ model }: { model: GitOpsSyncDetailModel }) {
-	const { sync, isBackup, status } = model;
+	const { sync, status } = model;
 	return (
 		<HStack spacing={16}>
 			<Image
-				systemName={isBackup ? 'arrow.up.doc.fill' : 'arrow.triangle.merge'}
+				systemName={model.modeIcon as SFSymbol}
 				modifiers={[
 					font({ textStyle: 'title' }),
 					foregroundStyle(systemColors.indigo),
@@ -165,7 +165,7 @@ function Header({ model }: { model: GitOpsSyncDetailModel }) {
 						foregroundStyle({ type: 'hierarchical', style: 'secondary' })
 					]}
 				>
-					{isBackup ? 'Backs up to Git' : 'Deploys from Git'}
+					{model.modeDescription}
 				</Text>
 				<VStack modifiers={[padding({ top: 2 })]}>
 					<ResourceStatusBadge status={status.status} usesCardStyle label={status.label} />
@@ -194,7 +194,7 @@ function ErrorSection({ model, error }: { model: GitOpsSyncDetailModel; error: s
 			>
 				{error}
 			</Text>
-			{model.isBackup && model.backupFailureDescription !== undefined ? (
+			{model.pushesToGit && model.backupFailureDescription !== undefined ? (
 				<LabeledContent label="Reason">
 					<Text>{model.backupFailureDescription}</Text>
 				</LabeledContent>
@@ -264,7 +264,7 @@ function LastSyncSection({ model }: { model: GitOpsSyncDetailModel }) {
 	return (
 		<DetailSection title="Last Sync" systemImage="clock.arrow.circlepath">
 			<LabeledContent label="Status">
-				<ResourceStatusBadge status={model.status.status} label={model.status.label} />
+				<ResourceStatusBadge status={model.syncStatus.status} label={model.syncStatus.label} />
 			</LabeledContent>
 			<DateRow label="Synced" date={model.sync.lastSyncAt} />
 			<CommitRow model={model} />
@@ -329,7 +329,7 @@ function BackupSection({ model }: { model: GitOpsSyncDetailModel }) {
 	return (
 		<DetailSection title="Backup" systemImage="arrow.up.doc">
 			<LabeledContent label="State">
-				<ResourceStatusBadge status={model.status.status} label={model.status.label} />
+				<ResourceStatusBadge status={model.backupStatus.status} label={model.backupStatus.label} />
 			</LabeledContent>
 			<DateRow label="Last Backup" date={sync.lastBackupAt} />
 			<DateRow label="Last Check" date={sync.lastSyncAt} />
@@ -448,11 +448,9 @@ export function GitOpsSyncDetailScreen() {
 					</Section>
 					{error !== undefined ? <ErrorSection model={model} error={error} /> : null}
 					<SourceSection model={model} />
+					{model.pushesToGit ? <BackupSection model={model} /> : null}
 					{model.isBackup ? (
-						<>
-							<BackupSection model={model} />
-							<BackupPathsSection model={model} />
-						</>
+						<BackupPathsSection model={model} />
 					) : (
 						<>
 							<LastSyncSection model={model} />

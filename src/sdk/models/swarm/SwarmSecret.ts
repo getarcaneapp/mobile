@@ -14,6 +14,6 @@ export interface SwarmSecretCreateRequest {
 }
 
 export interface SwarmSecretUpdateRequest {
-	version?: number;
-	spec: JSONValue;
+	version: number;
+	labels: Record<string, string>;
 }

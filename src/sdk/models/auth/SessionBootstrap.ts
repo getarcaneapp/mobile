@@ -11,7 +11,7 @@ export interface SessionBootstrap {
 	user: User;
 	version: VersionInfo;
 	environments: PaginatedResponse<Environment>;
-	permissionsManifest: PermissionsManifest;
+	permissionsManifest?: PermissionsManifest;
 }
 
 export const SessionBootstrap = {
@@ -28,7 +28,7 @@ export const SessionBootstrap = {
 				),
 				pagination: D.nested(environments, 'pagination', D.cast<PaginationResponse>)
 			},
-			permissionsManifest: D.nested(o, 'permissionsManifest', PermissionsManifest.decode)
+			permissionsManifest: D.optNested(o, 'permissionsManifest', PermissionsManifest.decode)
 		};
 	}
 } as const;

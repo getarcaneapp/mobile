@@ -3,7 +3,11 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 
 import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
+import type { CachedClient } from '@/core/networking/cached-client';
+import { resourcePage } from '@/core/networking/pagination-loader';
 import { cachedClient } from '@/core/networking/use-cached-client';
+import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
+import type { EnvironmentID } from '@/sdk/client/environment';
 import type { UpdateWebhook, Webhook } from '@/sdk/models/webhook/Webhook';
 import { parseArcaneDate } from '@/sdk/models/base/date';
 import { useClientManager } from '@/stores/client-manager';
@@ -60,6 +64,18 @@ export function relativeStyle(value: string): string | undefined {
 	return parts.length === 0 ? '0 sec' : parts.join(', ');
 }
 
+async function fetchWebhooks(
+	client: ArcaneClient,
+	cached: CachedClient,
+	envID: EnvironmentID
+): Promise<Webhook[]> {
+	const path = client.rest.environmentPath(envID, 'webhooks');
+	if ((await client.apiGeneration()) !== 'v3') return cached.getList<Webhook>(path, envID);
+	return cached.getAllPages(path, envID, async (start, limit) =>
+		resourcePage(await client.webhooks.page({ envID, start, limit }))
+	);
+}
+
 function presentError(message: string) {
 	showToast(Toasts.error(message));
 }
@@ -76,23 +92,38 @@ export function useWebhooks() {
 		webhooksRef.current = webhooks;
 	});
 
+	const loadGeneration = useRef(0);
+	const loadedEnvironmentID = useRef<EnvironmentID | undefined>(undefined);
+
 	const loadWebhooks = useCallback(async () => {
 		const manager = useClientManager.getState();
 		const cached = cachedClient();
 		if (!manager.client || !cached) return;
+		const envID = manager.activeEnvironmentID;
+		const generation = loadGeneration.current + 1;
+		loadGeneration.current = generation;
+		const isCurrent = () =>
+			generation === loadGeneration.current &&
+			useClientManager.getState().activeEnvironmentID === envID;
+		if (loadedEnvironmentID.current !== envID) {
+			loadedEnvironmentID.current = envID;
+			webhooksRef.current = [];
+			setWebhooks([]);
+		}
 		if (webhooksRef.current.length === 0) setIsLoading(true);
 		const client = manager.client;
 		await withCleanup(
 			async () => {
 				try {
-					const envID = manager.activeEnvironmentID;
-					const path = client.rest.environmentPath(envID, 'webhooks');
-					setWebhooks(await cached.getList<Webhook>(path, envID));
+					const loaded = await fetchWebhooks(client, cached, envID);
+					if (isCurrent()) setWebhooks(loaded);
 				} catch (error) {
-					presentError(friendlyErrorMessage(error));
+					if (isCurrent()) presentError(friendlyErrorMessage(error));
 				}
 			},
-			() => setIsLoading(false)
+			() => {
+				if (generation === loadGeneration.current) setIsLoading(false);
+			}
 		);
 	}, []);
 
@@ -100,21 +131,25 @@ export function useWebhooks() {
 		void loadWebhooks();
 	}, [loadWebhooks, client, activeEnvironmentID]);
 
-	const invalidateWebhookCaches = () => {
+	const rowsEnvironmentID = () =>
+		loadedEnvironmentID.current ?? useClientManager.getState().activeEnvironmentID;
+
+	const invalidateWebhookCaches = (envID: EnvironmentID) => {
 		const manager = useClientManager.getState();
 		const cached = cachedClient();
 		if (!cached || !manager.client) return;
-		const envID = manager.activeEnvironmentID;
 		cached.invalidate(envID, [manager.client.rest.environmentPath(envID, 'webhooks') + '*']);
 	};
 
 	const deleteWebhook = async (webhook: Webhook) => {
 		const manager = useClientManager.getState();
 		if (!manager.client) return;
+		const envID = rowsEnvironmentID();
 		try {
-			await manager.client.webhooks.delete({ id: webhook.id, envID: manager.activeEnvironmentID });
-			setWebhooks((current) => current.filter((item) => item.id !== webhook.id));
-			invalidateWebhookCaches();
+			await manager.client.webhooks.delete({ id: webhook.id, envID });
+			if (loadedEnvironmentID.current === envID)
+				setWebhooks((current) => current.filter((item) => item.id !== webhook.id));
+			invalidateWebhookCaches(envID);
 			showToast(Toasts.success('Webhook deleted'));
 		} catch (error) {
 			presentError(friendlyErrorMessage(error));
@@ -125,14 +160,12 @@ export function useWebhooks() {
 		const manager = useClientManager.getState();
 		if (!manager.client) return;
 		const successMessage = webhook.enabled ? 'Webhook disabled' : 'Webhook enabled';
+		const envID = rowsEnvironmentID();
 		try {
 			const body: UpdateWebhook = { enabled: !webhook.enabled };
-			const path = manager.client.rest.environmentPath(
-				manager.activeEnvironmentID,
-				`webhooks/${webhook.id}`
-			);
+			const path = manager.client.rest.environmentPath(envID, `webhooks/${webhook.id}`);
 			await manager.client.transport.rawRequest(path, { method: 'PATCH', body });
-			invalidateWebhookCaches();
+			invalidateWebhookCaches(envID);
 			await loadWebhooks();
 			showToast(Toasts.success(successMessage));
 		} catch (error) {

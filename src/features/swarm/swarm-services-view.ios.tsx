@@ -49,6 +49,7 @@ import { stableItemKey } from '@/ui/components/stable-sectioned-list.types';
 import { DisclosureChevron } from '@/ui/settings-row';
 import { useToolbarIcons } from '@/ui/toolbar-icon';
 
+import { isScalableMode } from './swarm-common';
 import { SwarmListState } from './swarm-parts';
 import {
 	serviceIsHealthy,
@@ -129,7 +130,7 @@ function ServiceLink({
 				</Button>
 			</ContextMenu.Trigger>
 			<ContextMenu.Items>
-				{model.canManage && service.mode === 'replicated' ? (
+				{model.canManage && isScalableMode(service.mode) ? (
 					<Button onPress={() => model.openScale(service)}>
 						<Label title="Scale" systemImage="plusminus" />
 					</Button>

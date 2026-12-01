@@ -122,6 +122,27 @@ async function loadVulnerabilityPage({
 	return failed;
 }
 
+async function runImageScan(
+	client: ArcaneClient,
+	environmentID: EnvironmentID,
+	imageID: string,
+	reload: () => Promise<void>
+) {
+	try {
+		await client.vulnerabilities.scanImage({ envID: environmentID, imageId: imageID });
+		await reload();
+		const finished = await waitForScanToFinish(client, environmentID, imageID);
+		await reload();
+		if (finished?.status === 'failed') {
+			showToast(Toasts.error(finished.error ?? 'Scan failed'));
+		} else if (finished) {
+			showToast(Toasts.success('Scan complete'));
+		}
+	} catch (error) {
+		showToast(Toasts.error(friendlyErrorMessage(error)));
+	}
+}
+
 export function useImageVulnerabilities({
 	imageID,
 	imageDisplayName,
@@ -252,21 +273,7 @@ export function useImageVulnerabilities({
 		if (!client) return;
 		setIsScanning(true);
 		await withCleanup(
-			async () => {
-				try {
-					await client.vulnerabilities.scanImage({ envID: environmentID, imageId: imageID });
-					await reload();
-					const finished = await waitForScanToFinish(client, environmentID, imageID);
-					await reload();
-					if (finished?.status === 'failed') {
-						showToast(Toasts.error(finished.error ?? 'Scan failed'));
-					} else if (finished) {
-						showToast(Toasts.success('Scan complete'));
-					}
-				} catch (error) {
-					showError(friendlyErrorMessage(error));
-				}
-			},
+			() => runImageScan(client, environmentID, imageID, reload),
 			() => setIsScanning(false)
 		);
 	};

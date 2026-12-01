@@ -16,6 +16,7 @@ import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { ResourceCountSectionHeader } from '@/ui/components/labels';
 import { m3Type, monoFamily } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
+import { GroupedFlashList, groupPosition } from '@/ui/components/grouped-flash-list';
 import { MaterialListGroup } from '@/ui/material/list';
 
 import { maskedSecret, relativeDuration } from './variable-format';
@@ -198,43 +199,6 @@ export function VariablesScreen() {
 				}
 			/>
 		);
-	} else {
-		content = (
-			<>
-				{snapshot.syncStatuses.length > 0 ? <SyncStatusSection model={model} /> : null}
-				<ResourceCountSectionHeader
-					title="Variables"
-					loadedCount={model.displayedVariables.length}
-				/>
-				<MaterialListGroup>
-					{model.displayedVariables.length === 0 ? (
-						<View style={{ padding: 24, alignItems: 'center', gap: 6 }}>
-							<Icon name="magnifyingglass" size={32} color={colors.secondaryLabel} />
-							<Text
-								style={[m3Type.titleMedium, { color: colors.label, textAlign: 'center' }]}
-							>{`No Results for “${model.searchText}”`}</Text>
-							<Text
-								style={[m3Type.bodyMedium, { color: colors.secondaryLabel, textAlign: 'center' }]}
-							>
-								Check the spelling or try a new search.
-							</Text>
-						</View>
-					) : (
-						model.displayedVariables.map((variable) => (
-							<LongPressMenu
-								key={variable.id}
-								items={rowMenu(model, variable)}
-								title={variable.key}
-								onPress={model.canUpdate ? () => model.openEditor(variable) : undefined}
-								style={{ paddingHorizontal: 16, paddingVertical: 12 }}
-							>
-								<VariableRow variable={variable} scopeLabel={model.scopeLabel(variable)} />
-							</LongPressMenu>
-						))
-					)}
-				</MaterialListGroup>
-			</>
-		);
 	}
 
 	const toolbar: AndroidToolbarItem[] = [];
@@ -274,21 +238,79 @@ export function VariablesScreen() {
 				}}
 			/>
 			{toolbar.length > 0 ? <AndroidToolbar items={toolbar} /> : null}
-			<ScrollView
-				contentInsetAdjustmentBehavior="automatic"
-				style={{ backgroundColor: colors.systemGroupedBackground }}
-				contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
-				keyboardShouldPersistTaps="handled"
-				refreshControl={
-					<RefreshControl
-						refreshing={refreshing}
-						onRefresh={() => void onRefresh()}
-						colors={[systemColors.blue]}
-					/>
-				}
-			>
-				{content}
-			</ScrollView>
+			{content === undefined ? (
+				<GroupedFlashList
+					data={model.displayedVariables.map((variable, index) => ({
+						key: variable.id,
+						type: 'variable',
+						variable,
+						grouped: groupPosition(index, model.displayedVariables.length)
+					}))}
+					extraData={model}
+					renderEntry={({ variable }) => (
+						<LongPressMenu
+							items={rowMenu(model, variable)}
+							title={variable.key}
+							onPress={model.canUpdate ? () => model.openEditor(variable) : undefined}
+							style={{ paddingHorizontal: 16, paddingVertical: 12 }}
+						>
+							<VariableRow variable={variable} scopeLabel={model.scopeLabel(variable)} />
+						</LongPressMenu>
+					)}
+					header={
+						<View>
+							{snapshot.syncStatuses.length > 0 ? <SyncStatusSection model={model} /> : null}
+							<ResourceCountSectionHeader
+								title="Variables"
+								loadedCount={model.displayedVariables.length}
+							/>
+						</View>
+					}
+					footer={
+						model.displayedVariables.length === 0 ? (
+							<MaterialListGroup>
+								<View style={{ padding: 24, alignItems: 'center', gap: 6 }}>
+									<Icon name="magnifyingglass" size={32} color={colors.secondaryLabel} />
+									<Text
+										style={[m3Type.titleMedium, { color: colors.label, textAlign: 'center' }]}
+									>{`No Results for “${model.searchText}”`}</Text>
+									<Text
+										style={[
+											m3Type.bodyMedium,
+											{ color: colors.secondaryLabel, textAlign: 'center' }
+										]}
+									>
+										Check the spelling or try a new search.
+									</Text>
+								</View>
+							</MaterialListGroup>
+						) : null
+					}
+					refreshControl={
+						<RefreshControl
+							refreshing={refreshing}
+							onRefresh={() => void onRefresh()}
+							colors={[systemColors.blue]}
+						/>
+					}
+				/>
+			) : (
+				<ScrollView
+					contentInsetAdjustmentBehavior="automatic"
+					style={{ backgroundColor: colors.systemGroupedBackground }}
+					contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
+					keyboardShouldPersistTaps="handled"
+					refreshControl={
+						<RefreshControl
+							refreshing={refreshing}
+							onRefresh={() => void onRefresh()}
+							colors={[systemColors.blue]}
+						/>
+					}
+				>
+					{content}
+				</ScrollView>
+			)}
 		</>
 	);
 }

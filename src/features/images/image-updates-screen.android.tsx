@@ -1,18 +1,18 @@
 import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, Text, View } from 'react-native';
 
 import { M3Section, ValueRow } from '@/features/containers/android-material';
 import type { ImageUpdateResponse } from '@/sdk/models/imageUpdate/ImageUpdate';
 import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
+import { groupPosition, GroupedFlashList } from '@/ui/components/grouped-flash-list';
 import { imageReferenceParts } from '@/ui/components/image-reference';
 import { ResourceCountSectionHeader } from '@/ui/components/labels';
 import { m3 } from '@/ui/components/material-colors';
 import { TagChip } from '@/ui/components/row-icon';
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
-import { MaterialListGroup } from '@/ui/material/list';
 
 import { updateVersionLine } from './image-model';
 import { useImageUpdates } from './use-image-updates';
@@ -102,8 +102,22 @@ export function ImageUpdatesScreen() {
 	return (
 		<>
 			<Stack.Screen options={{ title: 'Updates' }} />
-			<ScrollView
-				style={{ backgroundColor: colors.systemGroupedBackground }}
+			<GroupedFlashList
+				data={model.taggedRefs.map((ref, index) => ({
+					key: ref,
+					type: 'ref',
+					ref,
+					grouped: groupPosition(index, model.taggedRefs.length)
+				}))}
+				extraData={model}
+				renderEntry={(entry) => (
+					<UpdateRow
+						refName={entry.ref}
+						info={model.byRef[entry.ref]}
+						isChecking={model.checkingRef === entry.ref}
+						recheck={() => model.recheck(entry.ref)}
+					/>
+				)}
 				contentContainerStyle={{ paddingBottom: 32 }}
 				refreshControl={
 					<RefreshControl
@@ -114,80 +128,76 @@ export function ImageUpdatesScreen() {
 						}}
 					/>
 				}
-			>
-				<M3Section title="Summary">
-					{summary ? (
-						<>
-							<ValueRow title="Total" value={String(summary.totalImages)} />
-							<ValueRow
-								title="With updates"
-								value={String(summary.imagesWithUpdates)}
-								valueColor={summary.imagesWithUpdates > 0 ? systemColors.orange : undefined}
-							/>
-							<ValueRow title="Digest" value={String(summary.digestUpdates)} />
-							<ValueRow
-								title="Errors"
-								value={String(summary.errorsCount)}
-								valueColor={summary.errorsCount > 0 ? systemColors.red : undefined}
-							/>
-						</>
-					) : model.loadingSummary ? (
-						<View style={{ padding: 16 }}>
-							<ArcaneLoadingView label="Loading summary…" />
-						</View>
-					) : (
-						<Text style={[m3Type.bodyMedium, { color: colors.secondaryLabel, padding: 16 }]}>
-							No summary available
-						</Text>
-					)}
-				</M3Section>
-				<M3Section footer="Contacts each image's registry. Can take a while for large agents.">
-					<Pressable
-						onPress={model.scanAll}
-						disabled={model.isScanning}
-						accessibilityRole="button"
-						android_ripple={{ color: colors.separator as string }}
-						style={{
-							flexDirection: 'row',
-							alignItems: 'center',
-							gap: 16,
-							minHeight: 52,
-							paddingHorizontal: 16,
-							opacity: model.isScanning ? 0.5 : 1
-						}}
-					>
-						<Icon name="magnifyingglass" size={20} color={m3.primary} />
-						<Text style={[m3Type.bodyLarge, { color: m3.primary, flex: 1 }]}>Scan all images</Text>
-						{model.isScanning ? <ActivityIndicator size="small" /> : null}
-					</Pressable>
-				</M3Section>
-				{model.taggedRefs.length > 0 ? (
-					<View>
-						<ResourceCountSectionHeader title="Images" loadedCount={model.taggedRefs.length} />
-						<MaterialListGroup>
-							{model.taggedRefs.map((ref, index) => (
-								<UpdateRow
-									key={`${ref}-${index}`}
-									refName={ref}
-									info={model.byRef[ref]}
-									isChecking={model.checkingRef === ref}
-									recheck={() => model.recheck(ref)}
-								/>
-							))}
-						</MaterialListGroup>
-					</View>
-				) : null}
-				{model.errorMessage ? (
-					<M3Section>
-						<View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
-							<Icon name="exclamationmark.triangle" size={20} color={systemColors.red} />
-							<Text style={[m3Type.bodyMedium, { color: systemColors.red, flex: 1 }]}>
-								{model.errorMessage}
-							</Text>
-						</View>
-					</M3Section>
-				) : null}
-			</ScrollView>
+				header={
+					<>
+						<M3Section title="Summary">
+							{summary ? (
+								<>
+									<ValueRow title="Total" value={String(summary.totalImages)} />
+									<ValueRow
+										title="With updates"
+										value={String(summary.imagesWithUpdates)}
+										valueColor={summary.imagesWithUpdates > 0 ? systemColors.orange : undefined}
+									/>
+									<ValueRow title="Digest" value={String(summary.digestUpdates)} />
+									<ValueRow
+										title="Errors"
+										value={String(summary.errorsCount)}
+										valueColor={summary.errorsCount > 0 ? systemColors.red : undefined}
+									/>
+								</>
+							) : model.loadingSummary ? (
+								<View style={{ padding: 16 }}>
+									<ArcaneLoadingView label="Loading summary…" />
+								</View>
+							) : (
+								<Text style={[m3Type.bodyMedium, { color: colors.secondaryLabel, padding: 16 }]}>
+									No summary available
+								</Text>
+							)}
+						</M3Section>
+						<M3Section footer="Contacts each image's registry. Can take a while for large agents.">
+							<Pressable
+								onPress={model.scanAll}
+								disabled={model.isScanning}
+								accessibilityRole="button"
+								android_ripple={{ color: colors.separator as string }}
+								style={{
+									flexDirection: 'row',
+									alignItems: 'center',
+									gap: 16,
+									minHeight: 52,
+									paddingHorizontal: 16,
+									opacity: model.isScanning ? 0.5 : 1
+								}}
+							>
+								<Icon name="magnifyingglass" size={20} color={m3.primary} />
+								<Text style={[m3Type.bodyLarge, { color: m3.primary, flex: 1 }]}>
+									Scan all images
+								</Text>
+								{model.isScanning ? <ActivityIndicator size="small" /> : null}
+							</Pressable>
+						</M3Section>
+						{model.taggedRefs.length > 0 ? (
+							<ResourceCountSectionHeader title="Images" loadedCount={model.taggedRefs.length} />
+						) : null}
+					</>
+				}
+				footer={
+					<>
+						{model.errorMessage ? (
+							<M3Section>
+								<View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
+									<Icon name="exclamationmark.triangle" size={20} color={systemColors.red} />
+									<Text style={[m3Type.bodyMedium, { color: systemColors.red, flex: 1 }]}>
+										{model.errorMessage}
+									</Text>
+								</View>
+							</M3Section>
+						) : null}
+					</>
+				}
+			/>
 		</>
 	);
 }

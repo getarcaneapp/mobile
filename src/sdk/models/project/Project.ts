@@ -175,6 +175,7 @@ export interface ProjectDetails {
 	hasBuildDirective?: boolean;
 	redeployDisabled?: boolean;
 	gitOpsManagedBy?: string;
+	gitOpsSyncMode?: string;
 	lastSyncCommit?: string;
 	gitRepositoryURL?: string;
 	activityID?: string;
@@ -236,6 +237,7 @@ export const ProjectDetails = {
 			hasBuildDirective: D.optBoolean(o, 'hasBuildDirective'),
 			redeployDisabled: D.optBoolean(o, 'redeployDisabled'),
 			gitOpsManagedBy: D.optString(o, 'gitOpsManagedBy'),
+			gitOpsSyncMode: D.optString(o, 'gitOpsSyncMode'),
 			lastSyncCommit: D.optString(o, 'lastSyncCommit'),
 			gitRepositoryURL: D.optString(o, 'gitRepositoryURL'),
 			activityID: D.optString(o, 'activityId')

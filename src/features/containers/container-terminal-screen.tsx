@@ -202,9 +202,11 @@ export function ContainerTerminalScreen() {
 					maxToRenderPerBatch={60}
 					windowSize={11}
 					ListEmptyComponent={
-						<Text
-							style={[styles.line, { color: colors.secondaryLabel }]}
-						>{`Connecting to ${terminal.shell}…`}</Text>
+						terminal.isConnecting ? (
+							<Text
+								style={[styles.line, { color: colors.secondaryLabel }]}
+							>{`Connecting to ${terminal.shell}…`}</Text>
+						) : undefined
 					}
 					contentContainerStyle={{
 						padding: 12,

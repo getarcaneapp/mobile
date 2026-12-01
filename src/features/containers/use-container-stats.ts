@@ -12,6 +12,7 @@ import {
 	type ContainerStatsChartSeries,
 	type ContainerStatsFrame
 } from './container-stats-frame';
+import { useAppIsActive, useIsScreenFocused } from './hooks';
 
 async function streamStats(
 	client: ArcaneClient,
@@ -68,10 +69,13 @@ export function useContainerStats(environmentID: EnvironmentID, containerID: str
 		);
 	}, [environmentID, containerID]);
 
+	const isFocused = useIsScreenFocused();
+	const isActive = useAppIsActive();
 	useEffect(() => {
+		if (!isFocused || !isActive) return;
 		startStreaming();
 		return () => controllerRef.current?.abort();
-	}, [startStreaming]);
+	}, [startStreaming, isFocused, isActive]);
 
 	return { frames, latest: frames[frames.length - 1], series, errorMessage, retry: startStreaming };
 }

@@ -9,6 +9,8 @@ import {
 } from '@/core/networking/pagination-loader';
 import type { PaginatedResponse } from '@/sdk/pagination/PaginatedResponse';
 
+import { fetchLoadedSpan } from './fetch-loaded-span';
+
 export type ProgressivePageFetch<Item> = (
 	search: string | undefined,
 	start: number,
@@ -39,6 +41,7 @@ export function useProgressiveList<Item extends Identifiable>({
 	const itemsRef = useRef(items);
 	const paginationRef = useRef(pagination);
 	const loadingMoreRef = useRef(false);
+	const loadedSearchRef = useRef<string | undefined>(undefined);
 	const latest = useRef({ search, fetchPage, beforeFirstPage });
 	useLayoutEffect(() => {
 		latest.current = { search, fetchPage, beforeFirstPage };
@@ -90,6 +93,10 @@ export function useProgressiveList<Item extends Identifiable>({
 		const reset = ProgressivePaginationState.reset(paginationRef.current);
 		setPagination(reset);
 		const generation = reset.generation;
+		const search = latest.current.search;
+		const keepCount = loadedSearchRef.current === search ? itemsRef.current.length : 0;
+		loadedSearchRef.current = search;
+		const searchQuery = query();
 		setIsLoadingMore(false);
 		if (itemsRef.current.length === 0) setIsLoading(true);
 		setErrorMessage(undefined);
@@ -98,7 +105,11 @@ export function useProgressiveList<Item extends Identifiable>({
 			async () => {
 				try {
 					const [response] = await Promise.all([
-						fetch(query(), 0, pageSize),
+						fetchLoadedSpan(
+							(start, limit) => fetch(searchQuery, start, limit),
+							keepCount,
+							pageSize
+						),
 						runBeforeFirstPage(latest.current.beforeFirstPage)
 					]);
 					applyPage(response, true, 0, generation);

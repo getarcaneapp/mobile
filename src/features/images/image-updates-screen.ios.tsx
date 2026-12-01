@@ -36,6 +36,12 @@ import { ImageReferenceName, TagChip } from '@/ui/components/row-icon';
 import { updateVersionLine } from './image-model';
 import { useImageUpdates } from './use-image-updates';
 
+function refKey(ref: string) {
+	return ref;
+}
+
+const secondaryStyle = { type: 'hierarchical', style: 'secondary' } as const;
+
 function UpdateRow({
 	refName,
 	info,
@@ -139,7 +145,7 @@ export function ImageUpdatesScreen() {
 									<Text
 										modifiers={[
 											foregroundStyle(
-												summary.imagesWithUpdates > 0 ? systemColors.orange : 'secondary'
+												summary.imagesWithUpdates > 0 ? systemColors.orange : secondaryStyle
 											)
 										]}
 									>
@@ -152,7 +158,7 @@ export function ImageUpdatesScreen() {
 								<LabeledContent label="Errors">
 									<Text
 										modifiers={[
-											foregroundStyle(summary.errorsCount > 0 ? systemColors.red : 'secondary')
+											foregroundStyle(summary.errorsCount > 0 ? systemColors.red : secondaryStyle)
 										]}
 									>
 										{String(summary.errorsCount)}
@@ -184,15 +190,16 @@ export function ImageUpdatesScreen() {
 								<ResourceCountSectionHeader title="Images" loadedCount={model.taggedRefs.length} />
 							}
 						>
-							{model.taggedRefs.map((ref, index) => (
-								<UpdateRow
-									key={`${ref}-${index}`}
-									refName={ref}
-									info={model.byRef[ref]}
-									isChecking={model.checkingRef === ref}
-									recheck={() => model.recheck(ref)}
-								/>
-							))}
+							<List.ForEach data={model.taggedRefs} keyExtractor={refKey} estimatedItemSize={56}>
+								{({ item }) => (
+									<UpdateRow
+										refName={item}
+										info={model.byRef[item]}
+										isChecking={model.checkingRef === item}
+										recheck={() => model.recheck(item)}
+									/>
+								)}
+							</List.ForEach>
 						</Section>
 					) : null}
 					{model.errorMessage ? (

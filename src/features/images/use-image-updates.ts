@@ -2,6 +2,8 @@ import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { friendlyErrorMessage } from '@/core/errors';
+import type { CachedClient } from '@/core/networking/cached-client';
+import { cachedClient } from '@/core/networking/use-cached-client';
 import { withCleanup } from '@/core/with-cleanup';
 import { routePayloads } from '@/features/containers/container-routes';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
@@ -33,20 +35,47 @@ async function loadUpdateSummary(
 	}
 }
 
+const refsPerRequest = 50;
+
+async function loadAllImages(
+	client: ArcaneClient,
+	cached: CachedClient,
+	environmentID: EnvironmentID,
+	setImages: (images: ImageSummary[]) => void
+) {
+	try {
+		const images = await cached.getAllPages<ImageSummary>(
+			client.rest.environmentPath(environmentID, 'images'),
+			environmentID,
+			async (start, limit) => {
+				const response = await client.images.list({
+					envID: environmentID,
+					query: { start, limit }
+				});
+				return { items: response.data, pagination: response.pagination };
+			}
+		);
+		setImages(images);
+	} catch {}
+}
+
 async function loadUpdatesByRefs(
 	client: ArcaneClient,
 	environmentID: EnvironmentID,
 	taggedRefs: string[],
 	setByRef: (byRef: Record<string, ImageUpdateResponse>) => void
 ) {
+	const chunks: string[][] = [];
+	for (let index = 0; index < taggedRefs.length; index += refsPerRequest)
+		chunks.push(taggedRefs.slice(index, index + refsPerRequest));
 	try {
-		const map = await client.images.updateInfoByRefs({
-			envID: environmentID,
-			imageRefs: taggedRefs
-		});
+		const maps = await Promise.all(
+			chunks.map((imageRefs) => client.images.updateInfoByRefs({ envID: environmentID, imageRefs }))
+		);
 		const next: Record<string, ImageUpdateResponse> = {};
-		for (const [ref, info] of Object.entries(map))
-			if (info) next[ref] = ImageUpdateInfo.asUpdateResponse(info);
+		for (const map of maps)
+			for (const [ref, info] of Object.entries(map))
+				if (info) next[ref] = ImageUpdateInfo.asUpdateResponse(info);
 		setByRef(next);
 	} catch {}
 }
@@ -54,7 +83,9 @@ async function loadUpdatesByRefs(
 export function useImageUpdates() {
 	const { envID = '0', token } = useLocalSearchParams<{ envID?: string; token?: string }>();
 	const environmentID = envID;
-	const [images] = useState<ImageSummary[]>(() => routePayloads.get<ImageSummary[]>(token) ?? []);
+	const [images, setImages] = useState<ImageSummary[]>(
+		() => routePayloads.get<ImageSummary[]>(token) ?? []
+	);
 	const [summary, setSummary] = useState<ImageUpdateSummary>();
 	const [byRef, setByRef] = useState<Record<string, ImageUpdateResponse>>({});
 	const [isScanning, setIsScanning] = useState(false);
@@ -63,7 +94,7 @@ export function useImageUpdates() {
 	const [loadingSummary, setLoadingSummary] = useState(false);
 
 	const taggedRefs = useMemo(
-		() => images.flatMap((image) => taggedReferences(image.repoTags)),
+		() => [...new Set(images.flatMap((image) => taggedReferences(image.repoTags)))],
 		[images]
 	);
 
@@ -77,6 +108,17 @@ export function useImageUpdates() {
 		);
 	}, [environmentID]);
 
+	const loadImages = useCallback(async () => {
+		const client = useClientManager.getState().client;
+		const cached = cachedClient();
+		if (!client || !cached) return;
+		await loadAllImages(client, cached, environmentID, setImages);
+	}, [environmentID]);
+
+	useEffect(() => {
+		void loadImages();
+	}, [loadImages]);
+
 	const loadByRefs = useCallback(async () => {
 		const client = useClientManager.getState().client;
 		if (!client || taggedRefs.length === 0) return;
@@ -89,8 +131,12 @@ export function useImageUpdates() {
 	}, [loadSummary, loadByRefs]);
 
 	useEffect(() => {
-		void reload();
-	}, [reload]);
+		void loadSummary();
+	}, [loadSummary]);
+
+	useEffect(() => {
+		void loadByRefs();
+	}, [loadByRefs]);
 
 	const recheck = async (ref: string) => {
 		const client = useClientManager.getState().client;

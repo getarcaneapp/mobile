@@ -129,7 +129,9 @@ export function usePasskeysMFA() {
 					client.passkeys.list().catch(() => undefined),
 					client.passkeys.capabilities().catch(() => undefined),
 					client.passkeys.mfaStatus().catch(() => undefined),
-					makeAuthenticator(client).isBridgeAvailable()
+					makeAuthenticator(client)
+						.isBridgeAvailable()
+						.catch(() => false)
 				]);
 				if (generation !== useClientManager.getState().clientGeneration) return;
 				setPasskeys(loadedPasskeys ?? []);

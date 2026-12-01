@@ -46,6 +46,7 @@ import {
 	containerIDMatches,
 	projectComposeFileName,
 	projectDisplayName,
+	projectIsPartiallyRunning,
 	projectIsRunning
 } from './project-model';
 import { projectCache, useProjectNavigation } from './project-routes';
@@ -126,12 +127,14 @@ async function loadProjectServices(
 	environmentID: EnvironmentID,
 	projectID: string,
 	setters: {
+		isCurrent: () => boolean;
 		setRuntimeServices: (services: RuntimeService[]) => void;
 		setProjectContainers: (containers: ContainerSummary[]) => void;
 	}
 ) {
 	try {
 		const runtime = await client.projects.runtime({ envID: environmentID, projectID });
+		if (!setters.isCurrent()) return;
 		const services = runtime.runtimeServices ?? [];
 		setters.setRuntimeServices(services);
 		const ids = new Set(
@@ -148,7 +151,7 @@ async function loadProjectServices(
 				return { items: response.data, pagination: response.pagination };
 			}
 		);
-		setters.setProjectContainers(filterProjectContainers(all, ids));
+		if (setters.isCurrent()) setters.setProjectContainers(filterProjectContainers(all, ids));
 	} catch {}
 }
 
@@ -237,18 +240,25 @@ export function useProjectDetail(
 		[environmentID, projectID]
 	);
 
+	const servicesGeneration = useRef(0);
 	const loadServices = useCallback(async () => {
 		const client = useClientManager.getState().client;
 		const cached = cachedClient();
 		if (!client || !cached) return;
+		const generation = servicesGeneration.current + 1;
+		servicesGeneration.current = generation;
+		const isCurrent = () => generation === servicesGeneration.current;
 		if (latest.current.projectContainers.length === 0) setServicesLoading(true);
 		await withCleanup(
 			() =>
 				loadProjectServices(client, cached, environmentID, projectID, {
+					isCurrent,
 					setRuntimeServices,
 					setProjectContainers
 				}),
-			() => setServicesLoading(false)
+			() => {
+				if (isCurrent()) setServicesLoading(false);
+			}
 		);
 	}, [environmentID, projectID]);
 
@@ -355,8 +365,6 @@ export function useProjectDetail(
 					setActionStatus('Done.');
 					invalidate();
 					markChanged('projects');
-					await loadProject();
-					await loadServices();
 					showToast(Toasts.success('Action complete'));
 				} catch (error) {
 					setErrorMessage(friendlyErrorMessage(error));
@@ -440,7 +448,6 @@ export function useProjectDetail(
 			if (!(await runServiceAction(client, environmentID, projectID, action, row))) return;
 			invalidate();
 			markChanged('containers');
-			await loadServices();
 			showToast(Toasts.success('Service action complete'));
 		} catch (error) {
 			showToast(Toasts.error(friendlyErrorMessage(error)));
@@ -496,6 +503,17 @@ export function useProjectDetail(
 			};
 
 	const actionSecondary: ActionButtonItem[] = [
+		...(projectIsPartiallyRunning(currentProject)
+			? [
+					{
+						id: 'start',
+						title: 'Deploy',
+						systemImage: 'play.fill',
+						tint: systemColors.green,
+						action: () => startStreamingAction('up')
+					}
+				]
+			: []),
 		...(isRunning
 			? [
 					{

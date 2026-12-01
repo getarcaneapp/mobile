@@ -89,20 +89,25 @@ export const UpdaterStatus = {
 } as const;
 
 export type AutoUpdateRecordStatus =
-	| 'pending'
-	| 'checking'
-	| 'updating'
-	| 'completed'
+	| 'checked'
+	| 'updated'
+	| 'restarted'
+	| 'skipped'
 	| 'failed'
-	| 'skipped';
+	| 'blocked'
+	| 'up_to_date'
+	| 'update_available'
+	| (string & {});
 
 export const AutoUpdateRecordStatus = {
-	pending: 'pending',
-	checking: 'checking',
-	updating: 'updating',
-	completed: 'completed',
+	checked: 'checked',
+	updated: 'updated',
+	restarted: 'restarted',
+	skipped: 'skipped',
 	failed: 'failed',
-	skipped: 'skipped'
+	blocked: 'blocked',
+	upToDate: 'up_to_date',
+	updateAvailable: 'update_available'
 } as const satisfies Record<string, AutoUpdateRecordStatus>;
 
 export interface AutoUpdateRecord {

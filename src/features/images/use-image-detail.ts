@@ -361,11 +361,6 @@ export function useImageDetail(environmentID: EnvironmentID, imageID: string) {
 			value: nonEmptyResourceValue(value.author) ?? 'Unknown',
 			systemImage: 'person'
 		},
-		{
-			label: 'Docker',
-			value: nonEmptyResourceValue(value.dockerVersion) ?? 'Unknown',
-			systemImage: 'shippingbox'
-		},
 		{ label: 'Consumers', value: String(usingContainers.length), systemImage: 'cube.box' }
 	];
 

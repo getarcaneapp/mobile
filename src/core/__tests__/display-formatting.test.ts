@@ -9,7 +9,7 @@ import { processExtraText } from '@/features/containers/container-model';
 import { StatsText, axisBytes, statsAxisLabel } from '@/features/containers/container-stats-frame';
 import { showsAllEnvironmentsCountNote } from '@/features/dashboard/dashboard-logic';
 import { byteString, layerTitle } from '@/features/images/image-model';
-import { severityLetter } from '@/features/images/security/vulnerability-model';
+import { preferredScore, severityLetter } from '@/features/images/security/vulnerability-model';
 import { CronExpression } from '@/features/jobs/cron-expression';
 import {
 	backupDestinationTitle,
@@ -132,5 +132,14 @@ describe('count captions', () => {
 			activityCountHeader({ shownCount: 3, activityCount: 11, hasMore: true, isFiltering: false }),
 			{ loadedCount: 11, hasMore: true }
 		);
+	});
+});
+
+describe('CVSS score', () => {
+	it('falls back to the v2 score when v3 is zero', () => {
+		assert.equal(preferredScore({ v2Score: 7.5, v3Score: 0 }), 7.5);
+		assert.equal(preferredScore({ v2Score: 5, v3Score: 9.8 }), 9.8);
+		assert.equal(preferredScore({ v2Score: 0, v3Score: 0 }), undefined);
+		assert.equal(preferredScore(undefined), undefined);
 	});
 });

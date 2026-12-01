@@ -9,7 +9,6 @@ import {
 } from 'react';
 import {
 	ActivityIndicator,
-	Alert,
 	Pressable,
 	Text,
 	TextInput,
@@ -34,6 +33,7 @@ import { colors, systemColors, withOpacity } from '@/theme/colors';
 import { springConfig } from '@/theme/motion';
 import { Motion, Radius } from '@/theme/tokens';
 import { useReduceMotion } from '@/ui/components/accessibility';
+import { presentDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import { ErrorBanner } from '@/ui/components/error-banner';
 import { m3 } from '@/ui/components/material-colors';
 import { m3Type } from '@/ui/components/type-scale';
@@ -70,14 +70,16 @@ export function LoginScreen() {
 
 	const offer = model.savedSignInOffer;
 	const presentSavedSignInOffer = useEffectEvent((profileName: string) => {
-		Alert.alert(
-			'Use Saved Sign-In?',
-			model.savedSignInPrompt(profileName),
-			[
-				{ text: 'Not Now', style: 'cancel', onPress: model.declineSavedSignIn },
-				{ text: 'Use Saved Sign-In', onPress: model.acceptSavedSignIn }
-			],
-			{ cancelable: true, onDismiss: model.declineSavedSignIn }
+		presentDeleteConfirmation(
+			{
+				title: 'Use Saved Sign-In?',
+				message: model.savedSignInPrompt(profileName),
+				icon: null,
+				actions: [{ title: 'Use Saved Sign-In', action: model.acceptSavedSignIn }],
+				cancelTitle: 'Not Now',
+				dismissOnConfirm: false
+			},
+			{ onDismiss: model.declineSavedSignIn }
 		);
 	});
 	useEffect(() => {

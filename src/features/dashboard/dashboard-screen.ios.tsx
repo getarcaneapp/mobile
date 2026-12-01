@@ -89,7 +89,7 @@ function EnvironmentCountBreakdown({
 		model.dockerInfoByEnvironmentID[environment.id]
 	);
 	const volumes = model.view.volumeCounts[environment.id];
-	const color = (hex && parseHex(hex)) ?? 'secondary';
+	const color = (hex && parseHex(hex)) ?? ({ type: 'hierarchical', style: 'secondary' } as const);
 	const cell = (text: string, label: string) => (
 		<Text
 			modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' }), accessibilityLabel(label)]}

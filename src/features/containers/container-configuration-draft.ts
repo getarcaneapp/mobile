@@ -364,6 +364,19 @@ export function createRequest(draft: ContainerConfigurationDraft): ContainerCrea
 	};
 }
 
+export const memorySwapLabel = (isCreate: boolean) =>
+	isCreate ? 'Memory and swap (bytes, 0 for default)' : 'Memory and swap (bytes, -1 for unlimited)';
+
+export function newContainerRequest(draft: ContainerConfigurationDraft): ContainerCreate {
+	const request = createRequest(draft);
+	if ((request.hostConfig?.memorySwap ?? 0) < 0) {
+		throw new DraftError(
+			'Memory and swap can only be set to -1 when editing a container. Use 0 or a byte limit.'
+		);
+	}
+	return request;
+}
+
 export function editRequest(
 	draft: ContainerConfigurationDraft,
 	original: ContainerConfigurationDraft

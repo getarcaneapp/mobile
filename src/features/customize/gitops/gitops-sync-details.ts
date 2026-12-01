@@ -8,7 +8,11 @@ import {
 	type JSONObject
 } from '../dynamic-resources/dynamic-resource';
 
-export type GitOpsSyncMode = 'deploy' | 'backup';
+export type GitOpsSyncMode = 'deploy' | 'backup' | 'bidirectional';
+
+function syncMode(value: string | undefined): GitOpsSyncMode {
+	return value === 'backup' || value === 'bidirectional' ? value : 'deploy';
+}
 
 export interface StatusPresentation {
 	status: string;
@@ -23,6 +27,7 @@ export interface GitOpsSyncDetails {
 	repositoryID?: string;
 	repositoryName?: string;
 	repositoryURL?: string;
+	repositoryProvider?: string;
 	branch?: string;
 	composePath?: string;
 	targetType?: string;
@@ -98,6 +103,10 @@ function stripGitSuffix(path: string): string {
 	return path.endsWith('.git') ? path.slice(0, -4) : path;
 }
 
+const failedBackupStates = ['failed', 'needs_attention'];
+
+const activeBackupStates = ['failed', 'needs_attention', 'pending', 'backing_up'];
+
 const trimSlashes = (path: string) => path.replace(/^\/+|\/+$/g, '');
 
 export const GitOpsSyncDetails = {
@@ -113,10 +122,11 @@ export const GitOpsSyncDetails = {
 			id: r.string('id') ?? fallbackID,
 			name: r.string('name') ?? r.string('projectName') ?? fallbackID,
 			environmentID: r.string('environmentId'),
-			mode: r.string('mode') === 'backup' ? 'backup' : 'deploy',
+			mode: syncMode(r.string('mode')),
 			repositoryID: r.string('repositoryId') ?? repository.string('id'),
 			repositoryName: repository.string('name'),
 			repositoryURL: repository.string('url'),
+			repositoryProvider: repository.string('provider'),
 			branch: r.string('branch'),
 			composePath: r.string('composePath'),
 			targetType: r.string('targetType'),
@@ -153,6 +163,10 @@ export const GitOpsSyncDetails = {
 
 	isBackup: (sync: GitOpsSyncDetails) => sync.mode === 'backup',
 
+	isBidirectional: (sync: GitOpsSyncDetails) => sync.mode === 'bidirectional',
+
+	pushesToGit: (sync: GitOpsSyncDetails) => sync.mode === 'backup' || sync.mode === 'bidirectional',
+
 	isSwarmStack: (sync: GitOpsSyncDetails) => sync.targetType === 'swarm_stack',
 
 	targetLabel(sync: GitOpsSyncDetails): string {
@@ -173,18 +187,22 @@ export const GitOpsSyncDetails = {
 		GitOpsSyncDetails.intervalDescription(sync.syncIntervalMinutes),
 
 	statusPresentation(sync: GitOpsSyncDetails): StatusPresentation {
-		return GitOpsSyncDetails.isBackup(sync)
-			? GitOpsSyncDetails.backupStatePresentation(sync.backupState)
-			: GitOpsSyncDetails.syncStatusPresentation(sync.lastSyncStatus);
+		if (GitOpsSyncDetails.isBackup(sync))
+			return GitOpsSyncDetails.backupStatePresentation(sync.backupState);
+		if (
+			GitOpsSyncDetails.isBidirectional(sync) &&
+			activeBackupStates.includes(sync.backupState) &&
+			sync.lastSyncStatus !== 'failed'
+		)
+			return GitOpsSyncDetails.backupStatePresentation(sync.backupState);
+		return GitOpsSyncDetails.syncStatusPresentation(sync.lastSyncStatus);
 	},
 
 	visibleError(sync: GitOpsSyncDetails): string | undefined {
 		if (sync.lastSyncError === undefined) return undefined;
-		if (GitOpsSyncDetails.isBackup(sync)) {
-			return ['failed', 'needs_attention'].includes(sync.backupState)
-				? sync.lastSyncError
-				: undefined;
-		}
+		const backupFailed = failedBackupStates.includes(sync.backupState);
+		if (GitOpsSyncDetails.isBackup(sync)) return backupFailed ? sync.lastSyncError : undefined;
+		if (GitOpsSyncDetails.isBidirectional(sync) && backupFailed) return sync.lastSyncError;
 		return sync.lastSyncStatus === 'failed' ? sync.lastSyncError : undefined;
 	},
 
@@ -220,7 +238,11 @@ export const GitOpsSyncDetails = {
 
 	commitURL(sync: GitOpsSyncDetails): string | undefined {
 		if (sync.repositoryURL === undefined || sync.lastSyncCommit === undefined) return undefined;
-		return GitOpsSyncDetails.commitURLFor(sync.repositoryURL, sync.lastSyncCommit);
+		return GitOpsSyncDetails.commitURLFor(
+			sync.repositoryURL,
+			sync.lastSyncCommit,
+			sync.repositoryProvider
+		);
 	},
 
 	syncStatusPresentation(status: string | undefined): StatusPresentation {
@@ -291,7 +313,7 @@ export const GitOpsSyncDetails = {
 		return `https://${host}/${stripped}`;
 	},
 
-	commitURLFor(repository: string, commit: string): string | undefined {
+	commitURLFor(repository: string, commit: string, provider?: string): string | undefined {
 		const base = GitOpsSyncDetails.webURL(repository);
 		if (base === undefined) return undefined;
 		const host = parseURL(base)?.host.toLowerCase();
@@ -300,11 +322,14 @@ export const GitOpsSyncDetails = {
 			encodeURIComponent(character)
 		);
 		if (encodedCommit === '') return undefined;
-		const segment = host.includes('gitlab')
-			? '/-/commit/'
+		const hostForge = host.includes('gitlab')
+			? 'gitlab'
 			: host.includes('bitbucket')
-				? '/commits/'
-				: '/commit/';
+				? 'bitbucket'
+				: '';
+		const forge = provider?.trim().toLowerCase() || hostForge;
+		const segment =
+			forge === 'gitlab' ? '/-/commit/' : forge === 'bitbucket' ? '/commits/' : '/commit/';
 		return base + segment + encodedCommit;
 	}
 } as const;

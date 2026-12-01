@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Text, View } from 'react-native';
 
 import { useAccentColor } from '@/theme/accent';
@@ -13,7 +14,20 @@ export type ArcaneLoadingViewProps = {
 	variant?: ArcaneLoadingStyle;
 };
 
+export const loadingAppearanceDelayMs = 250;
+
+export function useLoadingAppearance(variant: ArcaneLoadingStyle): boolean {
+	const [appeared, setAppeared] = useState(variant === 'inline');
+	useEffect(() => {
+		if (appeared) return;
+		const timer = setTimeout(() => setAppeared(true), loadingAppearanceDelayMs);
+		return () => clearTimeout(timer);
+	}, [appeared]);
+	return appeared;
+}
+
 export function ArcaneLoadingView({ label, variant = 'regular' }: ArcaneLoadingViewProps) {
+	const appeared = useLoadingAppearance(variant);
 	const accent = useAccentColor();
 	const reduceMotion = useReduceMotion();
 	const time = useTraceClock('shared', 0, !reduceMotion);
@@ -35,10 +49,10 @@ export function ArcaneLoadingView({ label, variant = 'regular' }: ArcaneLoadingV
 
 	return (
 		<View
-			accessible
+			accessible={appeared}
 			accessibilityRole="progressbar"
 			accessibilityLabel={label ?? 'Loading'}
-			style={{ alignItems: 'center', justifyContent: 'center' }}
+			style={{ alignItems: 'center', justifyContent: 'center', opacity: appeared ? 1 : 0 }}
 		>
 			{reduceMotion ? (
 				<View style={{ alignItems: 'center', gap: 8 }}>

@@ -18,6 +18,7 @@ import { AndroidToolbar } from '@/features/containers/android-toolbar';
 import { LongPressMenu, type RowMenuItem } from '@/features/containers/long-press-menu';
 import { SectionTitle, SheetError } from '@/features/networks/android-parts';
 
+import { isScalableMode } from './swarm-common';
 import { SwarmListState } from './swarm-parts';
 import {
 	serviceIsHealthy,
@@ -97,7 +98,7 @@ function ServiceListRow({
 	service: SwarmServiceSummary;
 }) {
 	const items: RowMenuItem[] = [];
-	if (model.canManage && service.mode === 'replicated')
+	if (model.canManage && isScalableMode(service.mode))
 		items.push({ id: 'scale', title: 'Scale', onPress: () => model.openScale(service) });
 	if (model.canReadLogs)
 		items.push({ id: 'logs', title: 'Logs', onPress: () => model.openLogs(service) });

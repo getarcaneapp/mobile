@@ -2,21 +2,25 @@ import { Host } from '@/ui/host';
 import {
 	Button,
 	HStack,
-	LabeledContent,
+	Label,
 	List,
 	Menu,
 	Picker,
 	Section,
 	Spacer,
-	Text
+	Text,
+	VStack
 } from '@expo/ui/swift-ui';
 import {
+	accessibilityLabel,
 	buttonStyle,
 	contentShape,
 	disabled,
+	font,
 	foregroundStyle,
 	frame,
 	listStyle,
+	padding,
 	refreshable,
 	shapes,
 	tag
@@ -27,7 +31,10 @@ import { formatFileBytes } from '@/core/networking/remote-data-limits';
 import type { BackupEntry } from '@/sdk/models/volume/Backup';
 import { systemColors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
+import { DestructiveLabel } from '@/ui/components/labels';
 import { PaginatedListFooter } from '@/ui/components/paginated-list';
+import { stableItemKey } from '@/ui/components/stable-sectioned-list.types';
+import { Image } from '@/ui/components/swiftui-image';
 import { DisclosureChevron } from '@/ui/settings-row';
 
 import { useVolumeBackups, type VolumeBackupsModel } from './use-volume-backups';
@@ -45,67 +52,86 @@ function NavigationRow({ title, onPress }: { title: string; onPress: () => void 
 	);
 }
 
-function Value({ label, value }: { label: string; value: string }) {
-	return (
-		<LabeledContent label={label}>
-			<Text modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}>
-				{value}
-			</Text>
-		</LabeledContent>
-	);
+function backupDetails(backup: BackupEntry) {
+	const parts = [formatFileBytes(backup.size)];
+	if (backup.status !== undefined) parts.push(capitalized(backup.status));
+	if (backup.destination !== undefined) parts.push(backupStorageTitle(backup.destination));
+	if (backup.s3DestinationName !== undefined) parts.push(backup.s3DestinationName);
+	if (backup.remoteInstanceId) parts.push(backup.remoteInstanceId);
+	return parts.join(' · ');
 }
 
-function BackupSection({ model, backup }: { model: VolumeBackupsModel; backup: BackupEntry }) {
+function BackupActions({ model, backup }: { model: VolumeBackupsModel; backup: BackupEntry }) {
+	const usable = model.isUsable(backup);
+	if (!usable && !model.canBackup) return null;
 	return (
-		<Section>
-			<Value label={formattedVolumeDate(backup.createdAt)} value={formatFileBytes(backup.size)} />
-			{backup.status !== undefined ? (
-				<Value label="Status" value={capitalized(backup.status)} />
-			) : null}
-			{backup.destination !== undefined ? (
-				<Value label="Storage" value={backupStorageTitle(backup.destination)} />
-			) : null}
-			{backup.s3DestinationName !== undefined ? (
-				<Value label="S3 destination" value={backup.s3DestinationName} />
-			) : null}
-			{backup.remoteInstanceId ? (
-				<Value label="Remote instance" value={backup.remoteInstanceId} />
-			) : null}
-			{backup.error !== undefined ? (
-				<Text modifiers={[foregroundStyle(systemColors.red)]}>{backup.error}</Text>
-			) : null}
-			{model.isUsable(backup) ? (
+		<Menu
+			label={<Image systemName="ellipsis.circle" />}
+			modifiers={[
+				accessibilityLabel(`Actions for backup from ${formattedVolumeDate(backup.createdAt)}`),
+				disabled(model.busy)
+			]}
+		>
+			{usable ? (
 				<>
-					<NavigationRow title="Browse files" onPress={() => model.openFiles(backup)} />
-					<Button label="Download archive" onPress={() => model.download(backup)} />
-					{model.canBackup ? (
-						<>
+					<Button onPress={() => model.openFiles(backup)}>
+						<Label title="Browse files" systemImage="folder" />
+					</Button>
+					<Button onPress={() => model.download(backup)}>
+						<Label title="Download archive" systemImage="arrow.down.circle" />
+					</Button>
+				</>
+			) : null}
+			{usable && model.canBackup ? (
+				<>
+					<Menu
+						label={<Label title="Upload to S3" systemImage="icloud.and.arrow.up" />}
+						modifiers={[disabled(model.destinations.length === 0)]}
+					>
+						{model.destinations.map((destination) => (
 							<Button
-								label="Restore volume"
-								role="destructive"
-								onPress={() => model.requestRestore(backup)}
+								key={destination.id}
+								label={destination.name}
+								onPress={() => model.upload(backup, destination.id)}
 							/>
-							<Menu label="Upload to S3" modifiers={[disabled(model.destinations.length === 0)]}>
-								{model.destinations.map((destination) => (
-									<Button
-										key={destination.id}
-										label={destination.name}
-										onPress={() => model.upload(backup, destination.id)}
-									/>
-								))}
-							</Menu>
-						</>
-					) : null}
+						))}
+					</Menu>
+					<Button role="destructive" onPress={() => model.requestRestore(backup)}>
+						<DestructiveLabel text="Restore volume" systemImage="arrow.counterclockwise" />
+					</Button>
 				</>
 			) : null}
 			{model.canBackup ? (
-				<Button
-					label="Delete backup"
-					role="destructive"
-					onPress={() => model.requestDelete(backup)}
-				/>
+				<Button role="destructive" onPress={() => model.requestDelete(backup)}>
+					<DestructiveLabel text="Delete backup" />
+				</Button>
 			) : null}
-		</Section>
+		</Menu>
+	);
+}
+
+function BackupRow({ model, backup }: { model: VolumeBackupsModel; backup: BackupEntry }) {
+	return (
+		<HStack alignment="firstTextBaseline" modifiers={[padding({ vertical: 4 })]}>
+			<VStack alignment="leading" spacing={2}>
+				<Text>{formattedVolumeDate(backup.createdAt)}</Text>
+				<Text
+					modifiers={[
+						font({ textStyle: 'caption' }),
+						foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+					]}
+				>
+					{backupDetails(backup)}
+				</Text>
+				{backup.error !== undefined ? (
+					<Text modifiers={[font({ textStyle: 'caption' }), foregroundStyle(systemColors.red)]}>
+						{backup.error}
+					</Text>
+				) : null}
+			</VStack>
+			<Spacer />
+			<BackupActions model={model} backup={backup} />
+		</HStack>
 	);
 }
 
@@ -117,9 +143,7 @@ export function VolumeBackupsScreen() {
 		<>
 			<Stack.Screen options={{ title: 'Backups', headerLargeTitleEnabled: false }} />
 			<Host style={{ flex: 1 }}>
-				<List
-					modifiers={[listStyle('insetGrouped'), disabled(model.busy), refreshable(model.refresh)]}
-				>
+				<List modifiers={[listStyle('insetGrouped'), refreshable(model.refresh)]}>
 					{model.errorMessage !== undefined ? (
 						<Text modifiers={[foregroundStyle(systemColors.red)]}>{model.errorMessage}</Text>
 					) : null}
@@ -131,12 +155,20 @@ export function VolumeBackupsScreen() {
 					{model.canBackup ? (
 						<>
 							<Section>
-								<Button label="Create backup" onPress={model.openCreate} />
+								<Button
+									label="Create backup"
+									onPress={model.openCreate}
+									modifiers={[disabled(model.busy)]}
+								/>
 								{model.showsPolicies ? (
 									<NavigationRow title="Backup policies" onPress={model.openPolicies} />
 								) : null}
 								{model.canUpload ? (
-									<Button label="Import and restore archive" onPress={model.pickImport} />
+									<Button
+										label="Import and restore archive"
+										onPress={model.pickImport}
+										modifiers={[disabled(model.busy)]}
+									/>
 								) : null}
 							</Section>
 							{model.destinations.length > 0 ? (
@@ -164,7 +196,9 @@ export function VolumeBackupsScreen() {
 									<Button
 										label="Discover backups"
 										onPress={model.discover}
-										modifiers={[disabled(model.discoverID === '' || model.isDiscovering)]}
+										modifiers={[
+											disabled(model.discoverID === '' || model.isDiscovering || model.busy)
+										]}
 									/>
 								</Section>
 							) : null}
@@ -177,15 +211,23 @@ export function VolumeBackupsScreen() {
 							onPress={model.shareDownload}
 						/>
 					) : null}
-					{model.backups.map((backup) => (
-						<BackupSection key={backup.id} model={model} backup={backup} />
-					))}
-					<PaginatedListFooter
-						hasMore={model.hasMore}
-						loadMoreError={model.loadMoreError}
-						onRetry={model.loadMore}
-						onLoadMore={model.loadMore}
-					/>
+					{model.backups.length > 0 ? (
+						<Section header={<Text>Backups</Text>}>
+							<List.ForEach
+								data={model.backups}
+								keyExtractor={stableItemKey}
+								estimatedItemSize={64}
+							>
+								{({ item }) => <BackupRow model={model} backup={item} />}
+							</List.ForEach>
+							<PaginatedListFooter
+								hasMore={model.hasMore}
+								loadMoreError={model.loadMoreError}
+								onRetry={model.loadMore}
+								onLoadMore={model.loadMore}
+							/>
+						</Section>
+					) : null}
 					{model.busy ? (
 						<HStack modifiers={[frame({ maxWidth: Infinity })]}>
 							<ArcaneLoadingViewSwiftUI fillsWidth />

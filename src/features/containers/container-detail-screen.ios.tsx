@@ -70,7 +70,11 @@ function StatusHeader({ model }: { model: ContainerDetailModel }) {
 							systemName="cube.box.fill"
 							modifiers={[
 								font({ textStyle: 'title' }),
-								foregroundStyle(model.isRunning ? systemColors.green : 'secondary'),
+								foregroundStyle(
+									model.isRunning
+										? systemColors.green
+										: { type: 'hierarchical', style: 'secondary' }
+								),
 								frame({ width: 56, height: 56 })
 							]}
 						/>
@@ -126,7 +130,7 @@ function OverviewTab({ model }: { model: ContainerDetailModel }) {
 								<Text
 									modifiers={[
 										font({ textStyle: 'body', design: item.monospaced ? 'monospaced' : 'default' }),
-										foregroundStyle(item.tint ?? 'secondary'),
+										foregroundStyle(item.tint ?? { type: 'hierarchical', style: 'secondary' }),
 										textSelection(true)
 									]}
 								>

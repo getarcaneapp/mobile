@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import { deepEqual } from '@/core/deep-equal';
 import { environmentSources } from '@/core/networking/environment-sources';
+import { mapWithConcurrency } from '@/core/networking/pagination-loader';
 import type {
 	EnvironmentDiskUsage,
 	EnvironmentEvent,
@@ -35,20 +36,24 @@ export type DashboardOverviewState = {
 const recentActivityLimit = 40;
 const containerEventLimit = 20;
 
+const maximumConcurrentEnvironments = 4;
+
 const empty = <T>(value: T): Section<T> => ({ status: 'idle', value });
 
 async function collect<T>(
 	environmentIDs: readonly string[],
 	run: (environmentID: string) => Promise<T>
 ): Promise<{ values: { environmentID: string; value: T }[]; failed: boolean }> {
-	const outcomes = await Promise.all(
-		environmentIDs.map(async (environmentID) => {
+	const outcomes = await mapWithConcurrency(
+		environmentIDs,
+		maximumConcurrentEnvironments,
+		async (environmentID) => {
 			try {
 				return { environmentID, value: await run(environmentID), ok: true as const };
 			} catch {
 				return { environmentID, ok: false as const };
 			}
-		})
+		}
 	);
 	const values = outcomes.flatMap((outcome) =>
 		outcome.ok ? [{ environmentID: outcome.environmentID, value: outcome.value }] : []

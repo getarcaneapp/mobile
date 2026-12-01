@@ -90,7 +90,9 @@ export function EnvironmentContextPicker({
 												]}
 											/>
 											<VStack alignment="leading" spacing={3}>
-												<Text modifiers={[foregroundStyle('primary')]}>
+												<Text
+													modifiers={[foregroundStyle({ type: 'hierarchical', style: 'primary' })]}
+												>
 													{environment.displayName}
 												</Text>
 												<Text

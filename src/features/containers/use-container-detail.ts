@@ -5,9 +5,12 @@ import { useAdvancedFeatures } from '@/core/advanced-features';
 import { hasPermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
+import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
+import { ArcaneError } from '@/sdk/errors/ArcaneError';
 import type { ContainerDetails } from '@/sdk/models/container/ContainerDetails';
 import type { ContainerSummary } from '@/sdk/models/container/ContainerSummary';
+import { ImageUpdateInfo } from '@/sdk/models/image/ImageUpdateInfo';
 import { Permission } from '@/sdk/models/role/Permission';
 import { useClientManager } from '@/stores/client-manager';
 import { useContainerDeploymentStore } from '@/stores/container-deployment-store';
@@ -25,6 +28,7 @@ import {
 	runLifecycle,
 	type ContainerLifecycleAction
 } from './container-actions';
+import { uptimeText } from './container-detail-logic';
 import { boundedContainerInspectWithAutoUpdate } from './container-inspect';
 import {
 	capitalized,
@@ -64,6 +68,75 @@ export const detailTabs = (): {
 
 const nonEmpty = (value?: string) => (value ? value : undefined);
 
+type DetailLoad =
+	| {
+			kind: 'loaded';
+			details: ContainerDetails;
+			autoUpdateEnabled?: boolean;
+			replacement?: ContainerSummary;
+	  }
+	| { kind: 'missing' }
+	| { kind: 'failed' };
+
+async function findReplacement(
+	client: ArcaneClient,
+	environmentID: EnvironmentID,
+	name: string
+): Promise<ContainerSummary | undefined> {
+	if (name === '') return undefined;
+	const response = await client.containers.list({
+		envID: environmentID,
+		query: { search: name, limit: 50 },
+		includeInternal: true,
+		includeHidden: true
+	});
+	return response.data.find((item) => containerDisplayName(item) === name);
+}
+
+async function loadContainerDetails(
+	client: ArcaneClient,
+	environmentID: EnvironmentID,
+	containerID: string,
+	name: string
+): Promise<DetailLoad> {
+	try {
+		const loaded = await boundedContainerInspectWithAutoUpdate(client, environmentID, containerID);
+		return { kind: 'loaded', ...loaded };
+	} catch (error) {
+		if (!(error instanceof ArcaneError) || error.kind !== 'notFound') return { kind: 'failed' };
+	}
+	try {
+		const replacement = await findReplacement(client, environmentID, name);
+		if (!replacement || replacement.id === containerID) return { kind: 'missing' };
+		const loaded = await boundedContainerInspectWithAutoUpdate(
+			client,
+			environmentID,
+			replacement.id
+		);
+		return { kind: 'loaded', ...loaded, replacement };
+	} catch {
+		return { kind: 'failed' };
+	}
+}
+
+async function deleteContainerRequest(
+	client: ArcaneClient,
+	environmentID: EnvironmentID,
+	containerID: string
+): Promise<boolean> {
+	try {
+		await client.rest.deleteVoid(
+			client.rest.environmentPath(environmentID, `containers/${containerID}`)
+		);
+		containersChanged(environmentID);
+		showToast(Toasts.success('Container removed'));
+		return true;
+	} catch (error) {
+		showToast(Toasts.error(friendlyErrorMessage(error)));
+		return false;
+	}
+}
+
 export function useContainerDetail(environmentID: EnvironmentID, initialID: string) {
 	const nav = useContainerNavigation();
 	const accent = useAccentColor();
@@ -73,6 +146,7 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 	const [details, setDetails] = useState<ContainerDetails | undefined>(() =>
 		containerCache.details(environmentID, initialID)
 	);
+	const [detailsLoadedAt, setDetailsLoadedAt] = useState(() => Date.now());
 	const [isLoading, setIsLoading] = useState(false);
 	const [isActioning, setIsActioning] = useState(false);
 	const [runningActionID, setRunningActionID] = useState<string>();
@@ -93,6 +167,8 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 	useLayoutEffect(() => {
 		containerRef.current = container;
 	});
+	const nameRef = useRef('');
+	const removing = useRef(false);
 	const mounted = useRef(true);
 	useEffect(() => {
 		mounted.current = true;
@@ -109,30 +185,32 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 		const requestedID = containerRef.current.id;
 		const generation = useClientManager.getState().clientGeneration;
 		setIsLoading(true);
-		const load = async () => {
-			const loaded = await boundedContainerInspectWithAutoUpdate(
-				client,
-				environmentID,
-				requestedID
-			);
-			if (
-				requestedID !== containerRef.current.id ||
-				generation !== useClientManager.getState().clientGeneration
-			)
-				return;
-			containerCache.setDetails(environmentID, loaded.details);
-			setDetails(loaded.details);
-			setAutoUpdateEnabled(loaded.autoUpdateEnabled);
-		};
-		await withCleanup(
-			async () => {
-				try {
-					await load();
-				} catch {}
-			},
+		const result = await withCleanup(
+			() => loadContainerDetails(client, environmentID, requestedID, nameRef.current),
 			() => setIsLoading(false)
 		);
-	}, [environmentID]);
+		if (
+			requestedID !== containerRef.current.id ||
+			generation !== useClientManager.getState().clientGeneration
+		)
+			return;
+		if (removing.current || !mounted.current) return;
+		if (result.kind === 'missing') {
+			showToast(Toasts.error('Container no longer exists'));
+			if (mounted.current && nav.router.canGoBack()) nav.router.back();
+			return;
+		}
+		if (result.kind !== 'loaded') return;
+		if (result.replacement) {
+			containerCache.setSummary(environmentID, result.replacement);
+			containerRef.current = result.replacement;
+			setContainer(result.replacement);
+		}
+		containerCache.setDetails(environmentID, result.details);
+		setDetails(result.details);
+		setDetailsLoadedAt(Date.now());
+		setAutoUpdateEnabled(result.autoUpdateEnabled);
+	}, [environmentID, nav.router]);
 
 	useFocusEffect(
 		useCallback(() => {
@@ -154,6 +232,9 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 		const trimmed = trimSlashes(details?.name ?? '');
 		return trimmed !== '' ? trimmed : containerDisplayName(container);
 	})();
+	useLayoutEffect(() => {
+		nameRef.current = displayedName;
+	});
 	const headerIconUrl = (isDark: boolean) =>
 		(details ? themedIconUrl(details, isDark) : undefined) ?? themedIconUrl(container, isDark);
 	const availableTabs = detailTabs().filter(
@@ -200,23 +281,20 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 		const client = useClientManager.getState().client;
 		if (!client) return;
 		setIsActioning(true);
-		await withCleanup(
-			async () => {
-				try {
-					const deletedID = container.id;
-					await client.rest.deleteVoid(
-						client.rest.environmentPath(environmentID, `containers/${deletedID}`)
-					);
-					containersChanged(environmentID);
-					showToast(Toasts.success('Container removed'));
-					if (mounted.current && containerRef.current.id === deletedID && nav.router.canGoBack())
-						nav.router.back();
-				} catch (error) {
-					showError(error);
-				}
-			},
+		const deletedID = container.id;
+		removing.current = true;
+		const deleted = await withCleanup(
+			() => deleteContainerRequest(client, environmentID, deletedID),
 			() => setIsActioning(false)
 		);
+		if (!deleted) removing.current = false;
+		if (
+			deleted &&
+			mounted.current &&
+			containerRef.current.id === deletedID &&
+			nav.router.canGoBack()
+		)
+			nav.router.back();
 	};
 
 	const downloadLogs = async () => {
@@ -257,24 +335,31 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 		);
 	};
 
-	const startDeployment = (kind: 'containerRedeploy' | 'containerUpdate') =>
-		useContainerDeploymentStore.getState().start({
+	const switchToContainer = (id: string) => {
+		setContainer(placeholderSummary(id));
+		setDetails(undefined);
+		setSelectedTab('overview');
+		containerRef.current = placeholderSummary(id);
+		void loadDetails();
+	};
+
+	const startDeployment = (kind: 'containerRedeploy' | 'containerUpdate') => {
+		const sourceID = container.id;
+		return useContainerDeploymentStore.getState().start({
 			kind,
 			envID: environmentID,
-			targetID: container.id,
+			targetID: sourceID,
 			targetName: displayedName,
 			environmentName,
-			updateTargets: kind === 'containerUpdate' ? [{ id: container.id, name: displayedName }] : []
+			updateTargets: kind === 'containerUpdate' ? [{ id: sourceID, name: displayedName }] : [],
+			onRecreated: (id) => {
+				if (id !== sourceID && mounted.current && containerRef.current.id === sourceID)
+					switchToContainer(id);
+			}
 		});
+	};
 
-	const openEdit = () =>
-		nav.openConfiguration(environmentID, container.id, (id) => {
-			setContainer(placeholderSummary(id));
-			setDetails(undefined);
-			setSelectedTab('overview');
-			containerRef.current = placeholderSummary(id);
-			void loadDetails();
-		});
+	const openEdit = () => nav.openConfiguration(environmentID, container.id, switchToContainer);
 
 	const actionPrimary: ActionButtonItem = isPaused
 		? {
@@ -302,8 +387,10 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 					action: () => void performAction('start', 'start')
 				};
 
+	const currentUpdateInfo = details?.updateInfo ?? container.updateInfo;
+	const updateBlockedReason = ImageUpdateInfo.blockedReason(currentUpdateInfo);
 	const actionSecondary: ActionButtonItem[] = [
-		...(container.updateInfo?.hasUpdate === true && canAutoUpdate
+		...(currentUpdateInfo?.hasUpdate === true && updateBlockedReason === undefined && canAutoUpdate
 			? [
 					{
 						id: 'update',
@@ -431,10 +518,13 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 					},
 					{
 						label: 'Uptime / Status',
-						value:
-							(container.state.toLowerCase() === 'running') === details.state.running
-								? (nonEmpty(containerStatusText(container.status)) ?? capitalized(statusString))
-								: capitalized(statusString),
+						value: details.state.running
+							? (uptimeText(details.state.startedAt, detailsLoadedAt) ??
+								(containerIsRunning(container)
+									? nonEmpty(containerStatusText(container.status))
+									: undefined) ??
+								capitalized(statusString))
+							: capitalized(statusString),
 						systemImage: 'clock'
 					},
 					{ label: 'Address', value: primaryAddress, systemImage: 'network', monospaced: true },
@@ -443,7 +533,17 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 						value: capitalized(health),
 						systemImage: 'heart.text.square',
 						tint: health.toLowerCase() === 'healthy' ? systemColors.green : undefined
-					}
+					},
+					...(updateBlockedReason !== undefined
+						? [
+								{
+									label: 'Update Blocked',
+									value: updateBlockedReason,
+									systemImage: 'exclamationmark.shield.fill',
+									tint: systemColors.orange
+								}
+							]
+						: [])
 				];
 			})()
 		: [];

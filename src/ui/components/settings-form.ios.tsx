@@ -382,7 +382,11 @@ export function ContainerMultiSelectView({
 								>
 									<HStack spacing={12} modifiers={[contentShape(shapes.rectangle())]}>
 										<VStack alignment="leading" spacing={2}>
-											<Text modifiers={[foregroundStyle('primary')]}>{row.name}</Text>
+											<Text
+												modifiers={[foregroundStyle({ type: 'hierarchical', style: 'primary' })]}
+											>
+												{row.name}
+											</Text>
 											{!row.isRunning ? (
 												<Text
 													modifiers={[

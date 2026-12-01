@@ -17,7 +17,7 @@ import type { ContainerHealth } from '@/sdk/models/container/ContainerState';
 import { systemColors } from '@/theme/colors';
 import { DisclosureChevron } from '@/ui/settings-row';
 
-import { healthPresentation, sortedPorts } from './container-detail-logic';
+import { healthPresentation, publishedPortAddress, sortedPorts } from './container-detail-logic';
 
 export function DetailSection({
 	title,
@@ -65,28 +65,31 @@ export function ContainerPortsSection({ ports }: { ports: ContainerPort[] }) {
 			header={<Text>Ports</Text>}
 			footer={<Text>Active port mappings reported by the container.</Text>}
 		>
-			{sortedPorts(ports).map((port, index) => (
-				<LabeledContent
-					key={index}
-					label={
-						<Text
-							modifiers={[font({ textStyle: 'body', design: 'monospaced' }), textSelection(true)]}
-						>{`${port.privatePort}/${port.type}`}</Text>
-					}
-				>
-					{port.publicPort !== undefined ? (
-						<Text
-							modifiers={[font({ textStyle: 'body', design: 'monospaced' }), textSelection(true)]}
-						>
-							{`${port.ip ? port.ip : '0.0.0.0'}:${port.publicPort}`}
-						</Text>
-					) : (
-						<Text modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}>
-							Internal
-						</Text>
-					)}
-				</LabeledContent>
-			))}
+			{sortedPorts(ports).map((port, index) => {
+				const address = publishedPortAddress(port);
+				return (
+					<LabeledContent
+						key={index}
+						label={
+							<Text
+								modifiers={[font({ textStyle: 'body', design: 'monospaced' }), textSelection(true)]}
+							>{`${port.privatePort}/${port.type}`}</Text>
+						}
+					>
+						{address !== undefined ? (
+							<Text
+								modifiers={[font({ textStyle: 'body', design: 'monospaced' }), textSelection(true)]}
+							>
+								{address}
+							</Text>
+						) : (
+							<Text modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}>
+								Internal
+							</Text>
+						)}
+					</LabeledContent>
+				);
+			})}
 		</Section>
 	);
 }
@@ -106,7 +109,7 @@ export function ContainerHealthSection({
 				? systemColors.red
 				: p.color === 'orange'
 					? systemColors.orange
-					: 'secondary';
+					: ({ type: 'hierarchical', style: 'secondary' } as const);
 	return (
 		<Section title="Health">
 			<HStack spacing={12}>

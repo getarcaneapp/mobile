@@ -12,7 +12,6 @@ import type { EnvironmentID } from '@/sdk/client/environment';
 import { Permission } from '@/sdk/models/role/Permission';
 import type { Volume, VolumeSizeInfo } from '@/sdk/models/volume/Volume';
 import { useAllEnvironmentsOperationStore } from '@/stores/all-environments-operation-store';
-import { resourcePage } from '@/core/networking/pagination-loader';
 import { useClientManager } from '@/stores/client-manager';
 import {
 	pinnedEnvironmentItemIDs,
@@ -21,6 +20,7 @@ import {
 	type EnvironmentFetch
 } from '@/stores/environment-paged-list';
 import { useEnvironmentsStore, type ListEnvironment } from '@/stores/environments-store';
+import { volumesListFetch, volumesListKey } from '@/stores/resource-list-queries';
 import { usePinnedItemsStore } from '@/stores/pinned-items-store';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
 import { systemColors } from '@/theme/colors';
@@ -92,7 +92,9 @@ export function useVolumesList({ environmentID, allEnvironments = false }: Volum
 	const [searchText, setSearchText] = useState('');
 	const debouncedSearch = useDebounced(searchText, 200);
 
-	const [list, snapshot] = useEnvironmentPagedList<Volume>(pageSize);
+	const [list, snapshot] = useEnvironmentPagedList<Volume>(pageSize, () =>
+		volumesListKey(environmentID, allEnvironments)
+	);
 	const volumes = snapshot.items;
 	const [sizes, setSizes] = useState<Record<EnvironmentID, Record<string, number>>>({});
 	const sizesRef = useRef(sizes);
@@ -116,11 +118,7 @@ export function useVolumesList({ environmentID, allEnvironments = false }: Volum
 
 	const volumesPage = useCallback((): EnvironmentFetch<Volume> | undefined => {
 		const current = useClientManager.getState().client;
-		if (!current) return undefined;
-		return async (envID, start, limit) => {
-			const response = await current.volumes.list({ envID, query: { start, limit } });
-			return resourcePage(response);
-		};
+		return current ? volumesListFetch(current) : undefined;
 	}, []);
 
 	const loadSizesFor = useCallback(async (environmentID: EnvironmentID) => {
@@ -148,7 +146,12 @@ export function useVolumesList({ environmentID, allEnvironments = false }: Volum
 				.getState()
 				.listEnvironments(environmentID, allEnvironments);
 			const sizesLoad = loadSizes(environments.map((e) => e.id));
-			await list.reload(environments, fetch, { preservingLoadedRange, aggregates: true });
+			await list.reload(environments, fetch, {
+				preservingLoadedRange,
+				aggregates: true,
+				cacheKey: volumesListKey(environmentID, allEnvironments),
+				unavailableMessage: useEnvironmentsStore.getState().catalogError(allEnvironments)
+			});
 			await sizesLoad;
 		},
 		[volumesPage, list, environmentID, allEnvironments, loadSizes]

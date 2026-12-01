@@ -297,10 +297,10 @@ describe('v3 change and bootstrap models', () => {
 				success: true,
 				data: [{ id: 'e1', apiUrl: '', status: 'online', agentTransport: 'grpc' }],
 				pagination: { totalPages: 1, totalItems: 1, currentPage: 1, itemsPerPage: 20 }
-			},
-			permissionsManifest: { resources: [] }
+			}
 		});
 		expect(bootstrap.user.id).toBe('u1');
+		expect(bootstrap.permissionsManifest).toBeUndefined();
 		expect(bootstrap.environments.data[0]).toMatchObject({ isEdge: true, edgeTransport: 'grpc' });
 		expect(bootstrap.version.currentVersion).toBe('3.0.0');
 	});

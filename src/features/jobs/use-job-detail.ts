@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { friendlyErrorMessage } from '@/core/errors';
 import { useClientManager } from '@/stores/client-manager';
 
-import { jobItemCache, runJob, useRunningJobs, type JobItem } from './job-model';
+import { isJobRunning, jobItemCache, runJob, useRunningJobs, type JobItem } from './job-model';
 
 export function useJobDetail() {
 	const {
@@ -14,7 +14,7 @@ export function useJobDetail() {
 	} = useLocalSearchParams<{ id?: string; envID?: string; envName?: string }>();
 	const [item, setItem] = useState<JobItem | undefined>(() => jobItemCache.get(envID, id));
 	const [errorMessage, setErrorMessage] = useState<string>();
-	const isRunning = useRunningJobs((s) => (item ? s.ids.has(item.id) : false));
+	const isRunning = useRunningJobs((s) => (item ? isJobRunning(item, s.ids) : false));
 
 	useEffect(() => {
 		if (item) return;

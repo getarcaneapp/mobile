@@ -67,7 +67,7 @@ export function ResourceStatusBadge({
 		<HStack
 			spacing={5}
 			modifiers={[
-				foregroundStyle(p.tint ?? 'secondary'),
+				foregroundStyle(p.tint ?? { type: 'hierarchical', style: 'secondary' }),
 				...(usesCardStyle
 					? [
 							padding({ horizontal: 8, vertical: 4 }),
@@ -113,7 +113,7 @@ export function StatusIcon({ status, isLive }: { status?: string; isLive?: boole
 			systemName={config.icon as SFSymbol}
 			modifiers={[
 				font({ textStyle: 'title3' }),
-				foregroundStyle(config.color ?? 'secondary'),
+				foregroundStyle(config.color ?? { type: 'hierarchical', style: 'secondary' }),
 				...motionAwareAnimation(Motion.state, hashKey(config.animationKey), reduceMotion),
 				accessibilityLabel(`${config.label} status`)
 			]}

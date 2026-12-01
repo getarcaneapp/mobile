@@ -47,6 +47,15 @@ function rate(current: number, previous: number | undefined, duration: number): 
 	return Number.isFinite(value) ? Math.min(Math.max(value, 0), rateCap) : 0;
 }
 
+function memoryUsage(usage: number, stats: JSONObject | undefined): number {
+	const totalInactive = asInt(stats?.['total_inactive_file']);
+	if (totalInactive !== undefined && totalInactive < usage)
+		return safeNonnegativeSubtract(usage, totalInactive);
+	const inactive = asInt(stats?.['inactive_file']);
+	if (inactive !== undefined && inactive < usage) return safeNonnegativeSubtract(usage, inactive);
+	return nonnegative(usage, maxValue);
+}
+
 export function parseContainerStatsFrame(
 	json: unknown,
 	previous: ContainerStatsFrame | undefined,
@@ -61,22 +70,16 @@ export function parseContainerStatsFrame(
 	const preTotal = asInt(asObject(pre['cpu_usage'])?.['total_usage']) ?? 0;
 	const sysTotal = asInt(cpu['system_cpu_usage']) ?? 0;
 	const preSys = asInt(pre['system_cpu_usage']) ?? 0;
-	const online =
-		asInt(cpu['online_cpus']) ?? asArray(asObject(cpu['cpu_usage'])?.['percpu_usage'])?.length ?? 1;
 
 	const cpuDelta = nonnegativeDelta(cpuTotal, preTotal);
 	const sysDelta = nonnegativeDelta(sysTotal, preSys);
-	const rawCPUPercent =
-		sysDelta > 0 && cpuDelta > 0 ? (cpuDelta / sysDelta) * Math.max(online, 1) * 100 : 0;
-	const cpuPercent = Number.isFinite(rawCPUPercent)
-		? Math.min(Math.max(rawCPUPercent, 0), 100_000)
-		: 0;
+	const rawCPUPercent = sysDelta > 0 && cpuDelta > 0 ? (cpuDelta / sysDelta) * 100 : 0;
+	const cpuPercent = Number.isFinite(rawCPUPercent) ? Math.min(Math.max(rawCPUPercent, 0), 100) : 0;
 
 	const mem = asObject(root['memory_stats']) ?? {};
 	const usage = asInt(mem['usage']) ?? 0;
 	const memStats = asObject(mem['stats']);
-	const cache = asInt(memStats?.['cache']) ?? asInt(memStats?.['inactive_file']) ?? 0;
-	const memoryUsed = safeNonnegativeSubtract(usage, cache);
+	const memoryUsed = memoryUsage(usage, memStats);
 	const memoryLimit = nonnegative(asInt(mem['limit']) ?? 0, maxValue);
 	const rawMemoryPercent = memoryLimit > 0 ? (memoryUsed / memoryLimit) * 100 : 0;
 	const memoryPercent = Number.isFinite(rawMemoryPercent)

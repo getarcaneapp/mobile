@@ -62,7 +62,7 @@ function BreadcrumbChip({
 			onPress={onPress}
 			modifiers={[
 				buttonStyle('plain'),
-				foregroundStyle(isCurrent ? '#FFFFFF' : 'primary'),
+				foregroundStyle(isCurrent ? '#FFFFFF' : { type: 'hierarchical', style: 'primary' }),
 				isCurrent
 					? glassChipCompat({ tint: accent, interactive: true, shape: 'capsule' })
 					: glassEffectCompat({ interactive: true, shape: 'capsule' }),
@@ -154,7 +154,7 @@ function VolumeBrowserRow({ entry }: { entry: FileEntry }) {
 				<Text
 					modifiers={[
 						font({ textStyle: 'subheadline', weight: 'medium' }),
-						foregroundStyle('primary'),
+						foregroundStyle({ type: 'hierarchical', style: 'primary' }),
 						lineLimit(1)
 					]}
 				>
@@ -191,7 +191,10 @@ function VolumeBrowserLink({ model, entry }: { model: VolumeBrowserModel; entry:
 	if (entry.isDirectory) {
 		return (
 			<Button onPress={() => model.openDirectory(entry)} modifiers={[buttonStyle('plain')]}>
-				<VolumeBrowserRow entry={entry} />
+				<HStack modifiers={[contentShape(shapes.rectangle())]}>
+					<VolumeBrowserRow entry={entry} />
+					<Spacer />
+				</HStack>
 			</Button>
 		);
 	}

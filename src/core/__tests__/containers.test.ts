@@ -17,6 +17,7 @@ import {
 	draftsEqual,
 	editRequest,
 	emptyDraft,
+	newContainerRequest,
 	newPortDraft
 } from '@/features/containers/container-configuration-draft';
 import {
@@ -32,8 +33,14 @@ import {
 	themedIconUrl,
 	type ContainerListItem
 } from '@/features/containers/container-model';
+import {
+	isDockerTimestampSet,
+	publishedPortAddress
+} from '@/features/containers/container-detail-logic';
 import { chartSeries, parseContainerStatsFrame } from '@/features/containers/container-stats-frame';
+import { parseImageNameAndTag } from '@/features/images/image-model';
 import { ContainerSummary } from '@/sdk/models/container/ContainerSummary';
+import { ImageUpdateInfo } from '@/sdk/models/image/ImageUpdateInfo';
 import { LogViewerFormatting, LogViewerStore } from '@/stores/log-viewer-store';
 
 const item = (
@@ -243,7 +250,7 @@ describe('container stats frame', () => {
 
 	test('computes CPU, memory, and rates', () => {
 		const first = parseContainerStatsFrame(raw(50, 100, 1000), undefined, 1_000)!;
-		assert.equal(first.cpuPercent, 100);
+		assert.equal(first.cpuPercent, 50);
 		assert.equal(first.memoryUsed, 200);
 		assert.equal(first.memoryPercent, 20);
 		assert.equal(first.netRxPerSec, 0);
@@ -253,6 +260,30 @@ describe('container stats frame', () => {
 		assert.equal(second.netRxPerSec, 1000);
 		assert.deepEqual(chartSeries([first, second]).networkReceive, [0, 1000]);
 		assert.equal(parseContainerStatsFrame('nope', undefined), undefined);
+	});
+
+	test('uses the normalised CPU scale and inactive file memory like the backend', () => {
+		const frame = parseContainerStatsFrame(
+			{
+				cpu_stats: { cpu_usage: { total_usage: 300 }, system_cpu_usage: 200, online_cpus: 8 },
+				precpu_stats: { cpu_usage: { total_usage: 0 }, system_cpu_usage: 0 },
+				memory_stats: {
+					usage: 1000,
+					stats: { cache: 900, total_inactive_file: 100, inactive_file: 50 },
+					limit: 2000
+				}
+			},
+			undefined,
+			1_000
+		)!;
+		assert.equal(frame.cpuPercent, 100);
+		assert.equal(frame.memoryUsed, 900);
+		const noSubtract = parseContainerStatsFrame(
+			{ memory_stats: { usage: 100, stats: { inactive_file: 500 }, limit: 1000 } },
+			undefined,
+			1_000
+		)!;
+		assert.equal(noSubtract.memoryUsed, 100);
 	});
 });
 
@@ -338,6 +369,10 @@ describe('container configuration draft', () => {
 			createRequest({ ...emptyDraft(), name: 'ok', image: 'x', memorySwap: '-1' }).hostConfig
 				?.memorySwap,
 			-1
+		);
+		assert.throws(
+			() => newContainerRequest({ ...emptyDraft(), name: 'ok', image: 'x', memorySwap: '-1' }),
+			/only be set to -1 when editing/
 		);
 		assert.throws(
 			() => createRequest({ ...emptyDraft(), name: 'ok', image: 'x', labels: '=x' }),
@@ -562,5 +597,51 @@ describe('cached formatters', () => {
 		assert.equal(arcaneTimestampMs('not a date'), undefined);
 		assert.equal(arcaneTimestampMs('not a date'), undefined);
 		assert.equal(arcaneTimestampMs(undefined), undefined);
+	});
+});
+
+describe('container detail values', () => {
+	test('treats a zero public port as internal', () => {
+		assert.equal(publishedPortAddress({ privatePort: 80, type: 'tcp', publicPort: 0 }), undefined);
+		assert.equal(publishedPortAddress({ privatePort: 80, type: 'tcp' }), undefined);
+		assert.equal(
+			publishedPortAddress({ privatePort: 80, type: 'tcp', publicPort: 8080 }),
+			'0.0.0.0:8080'
+		);
+	});
+
+	test('skips Docker zero timestamps', () => {
+		assert.equal(isDockerTimestampSet('0001-01-01T00:00:00Z'), false);
+		assert.equal(isDockerTimestampSet(''), false);
+		assert.equal(isDockerTimestampSet(undefined), false);
+		assert.equal(isDockerTimestampSet('2026-01-02T03:04:05Z'), true);
+	});
+});
+
+describe('image references', () => {
+	test('keeps digest references intact', () => {
+		assert.deepEqual(parseImageNameAndTag('ghcr.io/org/app@sha256:abc'), {
+			name: 'ghcr.io/org/app@sha256:abc'
+		});
+		assert.deepEqual(parseImageNameAndTag('nginx:1.27'), { name: 'nginx', tag: '1.27' });
+		assert.deepEqual(parseImageNameAndTag('localhost:5000/app'), { name: 'localhost:5000/app' });
+	});
+});
+
+describe('blocked image updates', () => {
+	test('reports a reason only for blocked available updates', () => {
+		const info = ImageUpdateInfo.make({
+			hasUpdate: true,
+			blocked: true,
+			blockedReason: 'CVE gate'
+		});
+		assert.equal(ImageUpdateInfo.blockedReason(info), 'CVE gate');
+		assert.equal(
+			ImageUpdateInfo.blockedReason({ ...info, blockedReason: '' }),
+			'Blocked by vulnerability policy'
+		);
+		assert.equal(ImageUpdateInfo.blockedReason({ ...info, hasUpdate: false }), undefined);
+		assert.equal(ImageUpdateInfo.blockedReason({ ...info, blocked: false }), undefined);
+		assert.equal(ImageUpdateInfo.blockedReason(undefined), undefined);
 	});
 });

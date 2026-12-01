@@ -14,11 +14,13 @@ import { Image } from '@/ui/components/swiftui-image';
 import {
 	accessibilityLabel,
 	buttonStyle,
+	contentShape,
 	fixedSize,
 	font,
 	foregroundStyle,
 	frame,
-	multilineTextAlignment
+	multilineTextAlignment,
+	shapes
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
 import type { SFSymbol } from 'sf-symbols-typescript';
@@ -37,7 +39,7 @@ function DetailRow({ label, value, tint }: { label: string; value: string; tint?
 		<LabeledContent label={label}>
 			<Text
 				modifiers={[
-					foregroundStyle(tint ?? 'secondary'),
+					foregroundStyle(tint ?? { type: 'hierarchical', style: 'secondary' }),
 					multilineTextAlignment('trailing'),
 					fixedSize({ horizontal: false, vertical: true })
 				]}
@@ -120,20 +122,22 @@ export function APIKeyDetailScreen() {
 								accessibilityLabel(`Key prefix ${apiKey.keyPrefix}, copy`)
 							]}
 						>
-							<LabeledContent label="Prefix">
-								<HStack spacing={8}>
-									<Text
-										modifiers={[
-											font({ textStyle: 'body', design: 'monospaced' }),
-											foregroundStyle('primary'),
-											fixedSize({ horizontal: false, vertical: true })
-										]}
-									>
-										{apiKey.keyPrefix}
-									</Text>
-									<Image systemName="doc.on.doc" modifiers={[foregroundStyle(accent)]} />
-								</HStack>
-							</LabeledContent>
+							<HStack modifiers={[contentShape(shapes.rectangle())]}>
+								<LabeledContent label="Prefix">
+									<HStack spacing={8}>
+										<Text
+											modifiers={[
+												font({ textStyle: 'body', design: 'monospaced' }),
+												foregroundStyle({ type: 'hierarchical', style: 'primary' }),
+												fixedSize({ horizontal: false, vertical: true })
+											]}
+										>
+											{apiKey.keyPrefix}
+										</Text>
+										<Image systemName="doc.on.doc" modifiers={[foregroundStyle(accent)]} />
+									</HStack>
+								</LabeledContent>
+							</HStack>
 						</Button>
 					</Section>
 					<Section title="Details">

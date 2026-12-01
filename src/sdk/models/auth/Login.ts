@@ -119,7 +119,7 @@ export const TokenRefreshResponse = {
 } as const;
 
 export interface PasswordChange {
-	currentPassword?: string;
+	currentPassword: string;
 	newPassword: string;
 }
 

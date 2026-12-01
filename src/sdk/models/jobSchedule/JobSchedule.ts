@@ -37,6 +37,7 @@ export interface JobStatus {
 	canRunManually: boolean;
 	prerequisites: JobPrerequisite[];
 	settingsKey?: string;
+	currentRun?: JobRunSummary;
 	lastRun?: JobRunSummary;
 	lastError?: string;
 	children?: JobStatus[];

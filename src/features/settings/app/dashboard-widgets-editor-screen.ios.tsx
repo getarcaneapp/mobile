@@ -1,7 +1,14 @@
 import { Host } from '@/ui/host';
 import { Button, HStack, List, Section, Spacer, Text } from '@expo/ui/swift-ui';
 import { Image } from '@/ui/components/swiftui-image';
-import { buttonStyle, environment, font, foregroundStyle } from '@expo/ui/swift-ui/modifiers';
+import {
+	buttonStyle,
+	contentShape,
+	environment,
+	font,
+	foregroundStyle,
+	shapes
+} from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
 
 import { DashboardWidget, type DashboardWidgetID } from '@/features/dashboard/dashboard-widgets';
@@ -54,7 +61,7 @@ export function DashboardWidgetsEditorScreen() {
 									onPress={() => layout.show(entry.id)}
 									modifiers={[buttonStyle('plain')]}
 								>
-									<HStack>
+									<HStack modifiers={[contentShape(shapes.rectangle())]}>
 										<WidgetRow id={entry.id} />
 										<Image
 											systemName="plus.circle.fill"

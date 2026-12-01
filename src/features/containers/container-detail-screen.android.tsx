@@ -18,6 +18,7 @@ import {
 	healthPresentation,
 	hostConfigRows,
 	networkRows,
+	publishedPortAddress,
 	runtimeRows,
 	sortedPorts
 } from './container-detail-logic';
@@ -184,12 +185,8 @@ function OverviewTab({ model }: { model: ContainerDetailModel }) {
 								<ValueRow
 									key={index}
 									title={`${port.privatePort}/${port.type}`}
-									value={
-										port.publicPort !== undefined
-											? `${port.ip ? port.ip : '0.0.0.0'}:${port.publicPort}`
-											: 'Internal'
-									}
-									monospaced={port.publicPort !== undefined}
+									value={publishedPortAddress(port) ?? 'Internal'}
+									monospaced={publishedPortAddress(port) !== undefined}
 								/>
 							))}
 						</M3Section>

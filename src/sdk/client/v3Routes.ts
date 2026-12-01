@@ -147,6 +147,7 @@ const ENVIRONMENT_RULES: readonly RouteRule[] = [
 		path: `activities/${g(m, 1)}`,
 		action: 'cancel'
 	})),
+	rule(GET, /^deployment$/, () => ({ method: 'POST', path: 'deployment' })),
 	rule(POST, /^containers\/generate-compose$/, () => ({ path: 'containers/compose' })),
 	rule(POST, /^containers\/([^/]+)\/(start|stop|restart|kill|pause|unpause)$/, (m) => ({
 		path: `containers/${g(m, 1)}`,

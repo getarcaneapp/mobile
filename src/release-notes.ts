@@ -10,6 +10,77 @@ export type ReleaseNote = {
 
 export const releaseNotes: ReleaseNote[] = [
 	{
+		version: '0.13.1',
+		new: [
+			{
+				text: 'Blocked image updates show the reason on container detail on Arcane v3.'
+			}
+		],
+		changed: [
+			{
+				text: 'GitOps webhooks pick the sync from a list.'
+			},
+			{
+				text: 'Volume backups show as compact rows with an actions menu on iOS.'
+			}
+		],
+		removed: [
+			{
+				text: 'Docker, Entrypoint and User rows on image detail.'
+			}
+		],
+		fixed: [
+			{
+				text: 'Edit, Swarm and environment settings controls missing for non-admins on Arcane v3.'
+			},
+			{
+				text: 'Editing role assignments widening resource-scoped grants on Arcane v3.'
+			},
+			{
+				text: 'Dashboard counts and action items going stale on Arcane v3.'
+			},
+			{
+				text: 'Container stats not matching the list, and streaming while hidden.'
+			},
+			{
+				text: 'Container detail breaking after Redeploy or Update, and stale uptime.'
+			},
+			{
+				text: 'Wrong ports, start dates, CVSS scores, updater statuses and expiring key counts.'
+			},
+			{
+				text: 'Image Updates missing images beyond the first page, and digest pulls using latest.'
+			},
+			{
+				text: 'Webhooks list stopping at 20 and mixing environments on Arcane v3.'
+			},
+			{
+				text: 'Swarm configs and secrets stopping at 20 items, and server job runs not showing.'
+			},
+			{
+				text: 'Partially running projects missing Stop and Restart.'
+			},
+			{
+				text: 'Bidirectional GitOps projects locked read-only, with backup state hidden.'
+			},
+			{
+				text: 'Clearing a display name, email, description or OIDC field not saving.'
+			},
+			{
+				text: 'Lists jumping to page one, blanking while searching, or hiding load errors.'
+			},
+			{
+				text: 'Git repository Delete running without confirmation.'
+			},
+			{
+				text: 'Android date picker opening on the wrong day.'
+			},
+			{
+				text: 'Assorted visual and tap target issues.'
+			}
+		]
+	},
+	{
 		version: '0.13.0',
 		new: [
 			{
@@ -56,6 +127,9 @@ export const releaseNotes: ReleaseNote[] = [
 			}
 		],
 		changed: [
+			{
+				text: 'Resource lists preload after connecting and reopen without a loading screen.'
+			},
 			{
 				text: 'App icons redrawn from the Arcane logo on plain backgrounds.'
 			},

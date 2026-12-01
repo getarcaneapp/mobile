@@ -14,9 +14,13 @@ import { useAccentColor } from '@/theme/accent';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { PaginatedListFooter } from '@/ui/components/paginated-list';
 
+import type { BackupHistoryEntry } from '@/sdk/models/backup/BackupHistoryEntry';
+
 import { useBackupNavigation } from './backup-routes';
 import { AccentLabel, ErrorRetryRows, NavigationRow } from './backup-rows';
 import { backupEntryDate, backupEntrySummary, useSystemBackups } from './use-system-backups';
+
+const backupHistoryKey = (entry: BackupHistoryEntry) => entry.id;
 
 export function SystemBackupsDestination() {
 	const model = useSystemBackups();
@@ -66,31 +70,33 @@ export function SystemBackupsDestination() {
 					<List modifiers={[listStyle('insetGrouped'), refreshable(model.refresh)]}>
 						<ErrorRetryRows message={errorMessage} onRetry={() => void model.load()} />
 						<Section title="History">
-							{entries.map((entry) => (
-								<NavigationRow key={entry.id} onPress={() => nav.openDetail(entry)}>
-									<AccentLabel systemImage="externaldrive.badge.timemachine">
-										<VStack alignment="leading">
-											<Text>{entry.resourceName}</Text>
-											<Text
-												modifiers={[
-													font({ textStyle: 'subheadline' }),
-													foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-												]}
-											>
-												{backupEntryDate(entry)}
-											</Text>
-											<Text
-												modifiers={[
-													font({ textStyle: 'caption' }),
-													foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-												]}
-											>
-												{backupEntrySummary(entry)}
-											</Text>
-										</VStack>
-									</AccentLabel>
-								</NavigationRow>
-							))}
+							<List.ForEach data={entries} keyExtractor={backupHistoryKey} estimatedItemSize={72}>
+								{({ item: entry }) => (
+									<NavigationRow onPress={() => nav.openDetail(entry)}>
+										<AccentLabel systemImage="externaldrive.badge.timemachine">
+											<VStack alignment="leading">
+												<Text>{entry.resourceName}</Text>
+												<Text
+													modifiers={[
+														font({ textStyle: 'subheadline' }),
+														foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+													]}
+												>
+													{backupEntryDate(entry)}
+												</Text>
+												<Text
+													modifiers={[
+														font({ textStyle: 'caption' }),
+														foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+													]}
+												>
+													{backupEntrySummary(entry)}
+												</Text>
+											</VStack>
+										</AccentLabel>
+									</NavigationRow>
+								)}
+							</List.ForEach>
 							<PaginatedListFooter
 								key={entries.length}
 								hasMore={model.hasMore}

@@ -44,7 +44,10 @@ export function ProjectFileBrowserRow({
 		>
 			<Image
 				systemName={systemImage as never}
-				modifiers={[foregroundStyle(isDirectory ? accent : 'secondary'), frame({ width: 22 })]}
+				modifiers={[
+					foregroundStyle(isDirectory ? accent : { type: 'hierarchical', style: 'secondary' }),
+					frame({ width: 22 })
+				]}
 			/>
 
 			<VStack alignment="leading" spacing={2}>

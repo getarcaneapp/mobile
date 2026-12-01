@@ -511,7 +511,12 @@ export function ComposeCollectionForm({
 			<ContextMenu.Trigger>
 				<Button onPress={() => select(index, item)} modifiers={[disabled(readOnly)]}>
 					<HStack>
-						<Text modifiers={[foregroundStyle('primary'), lineLimit(2)]}>
+						<Text
+							modifiers={[
+								foregroundStyle({ type: 'hierarchical', style: 'primary' }),
+								lineLimit(2)
+							]}
+						>
 							{kind === 'keyValue' ? entryName(item) : item}
 						</Text>
 						<Spacer />

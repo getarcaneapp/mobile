@@ -11,6 +11,7 @@ import {
 	RemoteDataLimits
 } from '@/core/networking/remote-data-limits';
 import { EnvironmentID } from '@/sdk/client/environment';
+import { Permission } from '@/sdk/models/role/Permission';
 import type { EnvironmentVersion } from '@/sdk/models/environment/EnvironmentModel';
 import { DockerInfo } from '@/sdk/models/system/DockerInfo';
 import { User } from '@/sdk/models/user/User';
@@ -58,8 +59,8 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 	const storeEnvironment = useEnvironmentsStore((s) =>
 		s.environments.find((environment) => environment.id === environmentID)
 	);
-	const canReadSettings = usePermission('settings:read', environmentID);
-	const canEditSettings = usePermission('settings:write', environmentID);
+	const canReadSettings = usePermission(Permission.EnvironmentSettings.read, environmentID);
+	const canEditSettings = usePermission(Permission.EnvironmentSettings.update, environmentID);
 	const isNotBackground = useIsNotBackground();
 
 	const [dockerInfo, setDockerInfo] = useState<DockerInfo>();

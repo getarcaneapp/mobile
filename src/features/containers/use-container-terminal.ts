@@ -107,12 +107,14 @@ export function useContainerTerminal(environmentID: EnvironmentID, containerID: 
 			setIsConnecting(true);
 			setConnectError(undefined);
 			const run = ++generation.current;
+			const execShell = requestedShell ?? shell;
+			const execSize = size.current;
 			try {
 				const terminal = await boundedExec(client, {
 					envID: environmentID,
 					id: containerID,
-					shell: requestedShell ?? shell,
-					size: size.current
+					shell: execShell,
+					size: execSize
 				});
 				if (run !== generation.current) {
 					await terminal.close();

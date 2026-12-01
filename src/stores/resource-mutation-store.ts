@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 
+import { ListSnapshots } from '@/core/networking/list-snapshots';
 import type { EnvironmentID } from '@/sdk/client/environment';
 
 export type ResourceKind =
@@ -26,6 +27,7 @@ export const useResourceMutationStore = create<ResourceMutationState>((set, get)
 	version: (kind, envID) => get().versions[versionKey(kind, envID)] ?? 0,
 	markChanged: (kind, envID) => {
 		const key = versionKey(kind, envID);
+		ListSnapshots.clearResource(kind);
 		set((s) => ({ versions: { ...s.versions, [key]: (s.versions[key] ?? 0) + 1 } }));
 	}
 }));

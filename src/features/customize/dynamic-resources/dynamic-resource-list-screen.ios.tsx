@@ -151,6 +151,8 @@ function ResourceLink({
 	);
 }
 
+const resourceItemKey = (item: DynamicResourceItem) => item.id;
+
 function ListToolbar({ model }: { model: DynamicResourceListModel }) {
 	const accent = useAccentColor();
 	const environments = model.listEnvironments;
@@ -287,9 +289,13 @@ export function DynamicResourceListView(config: DynamicResourceListConfig) {
 						/>
 					}
 				>
-					{model.displayedItems.map((item) => (
-						<ResourceLink key={item.id} model={model} item={item} />
-					))}
+					<List.ForEach
+						data={model.displayedItems}
+						keyExtractor={resourceItemKey}
+						estimatedItemSize={64}
+					>
+						{({ item }) => <ResourceLink model={model} item={item} />}
+					</List.ForEach>
 					<PaginatedListFooter
 						hasMore={snapshot.hasMore}
 						loadMoreError={snapshot.loadMoreError}

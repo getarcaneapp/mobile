@@ -97,6 +97,21 @@ export function relativeNamed(value: string | undefined, now = Date.now()): stri
 	return format.format(Math.round(seconds / (86400 * 365)), 'year');
 }
 
+const activeRunStatuses: ReadonlySet<string> = new Set([
+	'queued',
+	'waiting',
+	'running',
+	'retrying'
+]);
+
+export function hasActiveRun(job: JobStatus): boolean {
+	return job.currentRun !== undefined && activeRunStatuses.has(job.currentRun.status);
+}
+
+export function isJobRunning(job: JobItem, localIDs: ReadonlySet<string>): boolean {
+	return localIDs.has(job.id) || hasActiveRun(job.value);
+}
+
 export const useRunningJobs = create<{ ids: ReadonlySet<string> }>(() => ({
 	ids: new Set<string>()
 }));

@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
 
 import { friendlyErrorMessage } from '@/core/errors';
@@ -729,32 +729,39 @@ export function ResourcePicker({
 	const [isLoading, setIsLoading] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [generation, setGeneration] = useState(0);
+	const requestGeneration = useRef(0);
 
 	const load = async (reset: boolean, query: string, start: number) => {
 		const client = useClientManager.getState().client;
 		if (!canList || !client) return;
+		const current = reset ? ++requestGeneration.current : requestGeneration.current;
 		setIsLoading(true);
 		setErrorMessage(undefined);
 		await withCleanup(
 			async () => {
 				try {
 					const page = await fetchResourceNamePage(client, isVolume, environmentID, query, start);
-					setNames((current) => appendUniqueNames(current, page.names, reset));
+					if (current !== requestGeneration.current) return;
+					setNames((existing) => appendUniqueNames(existing, page.names, reset));
 					setHasMore(page.hasMore);
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					if (current === requestGeneration.current) setErrorMessage(friendlyErrorMessage(error));
 				}
 			},
-			() => setIsLoading(false)
+			() => {
+				if (current === requestGeneration.current) setIsLoading(false);
+			}
 		);
 	};
 
 	const loadTask = useEffectEvent((query: string) => () => void load(true, query, 0));
 
 	useEffect(() => {
+		requestGeneration.current += 1;
 		setNames([]);
 		setHasMore(false);
 		setErrorMessage(undefined);
+		setIsLoading(false);
 		if (!canList) return;
 		const timer = setTimeout(loadTask(search), ListUX.searchDebounce);
 		return () => clearTimeout(timer);

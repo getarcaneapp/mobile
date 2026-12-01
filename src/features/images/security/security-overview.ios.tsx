@@ -67,7 +67,15 @@ export type SecurityOverviewProps = {
 	openImage: (imageID: string, imageName: string) => void;
 };
 
-function ExposureRow({ label, count, color }: { label: string; count: number; color: string }) {
+function ExposureRow({
+	label,
+	count,
+	color
+}: {
+	label: string;
+	count: number;
+	color: Parameters<typeof foregroundStyle>[0];
+}) {
 	return (
 		<HStack modifiers={[accessibilityElement('combine')]}>
 			<Circle modifiers={[foregroundStyle(color), frame({ width: 8, height: 8 })]} />
@@ -208,7 +216,11 @@ function ImageRow({ image }: { image: VulnerabilityRiskImage }) {
 				modifiers={[
 					font({ textStyle: 'headline' }),
 					monospacedDigit(),
-					foregroundStyle(unavailable ? 'secondary' : riskBandColor(image.riskBand))
+					foregroundStyle(
+						unavailable
+							? { type: 'hierarchical', style: 'secondary' }
+							: riskBandColor(image.riskBand)
+					)
 				]}
 			>
 				{unavailable ? '–' : String(image.riskScore)}
@@ -260,7 +272,7 @@ function ScoreCard({
 			<Text
 				modifiers={[
 					font({ textStyle: 'subheadline', weight: 'semibold' }),
-					foregroundStyle(p.scoreColor ?? 'secondary')
+					foregroundStyle(p.scoreColor ?? { type: 'hierarchical', style: 'secondary' })
 				]}
 			>
 				{p.bandLabel}
@@ -323,7 +335,7 @@ function TrendCard({
 						systemImage={delta.systemImage as SFSymbol}
 						modifiers={[
 							font({ textStyle: 'caption' }),
-							foregroundStyle(delta.color ?? 'secondary')
+							foregroundStyle(delta.color ?? { type: 'hierarchical', style: 'secondary' })
 						]}
 					/>
 				) : null}
@@ -450,9 +462,17 @@ export function SecurityOverview({
 			<Section title="Exposure">
 				<ExposureRow label="Running" count={exposure.running} color={systemColors.orange} />
 				<ExposureRow label="Stopped" count={exposure.stopped} color={systemColors.yellow} />
-				<ExposureRow label="Unused" count={exposure.unused} color="secondary" />
+				<ExposureRow
+					label="Unused"
+					count={exposure.unused}
+					color={{ type: 'hierarchical', style: 'secondary' }}
+				/>
 				{exposure.unknown > 0 ? (
-					<ExposureRow label="Unknown" count={exposure.unknown} color="secondary" />
+					<ExposureRow
+						label="Unknown"
+						count={exposure.unknown}
+						color={{ type: 'hierarchical', style: 'secondary' }}
+					/>
 				) : null}
 			</Section>
 

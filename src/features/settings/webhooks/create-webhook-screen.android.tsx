@@ -39,16 +39,7 @@ function TargetPicker({ model }: { model: CreateWebhookModel }) {
 		case 'project':
 			return select('Project', model.projectOptions);
 		case 'gitops':
-			return (
-				<FormTextField
-					title="Stack ID"
-					placeholder="stack-id"
-					text={model.targetId}
-					onChangeText={model.setTargetId}
-					autocapitalization="never"
-					autocorrectionDisabled
-				/>
-			);
+			return select('GitOps Sync', model.syncOptions);
 		default:
 			return null;
 	}

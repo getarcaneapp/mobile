@@ -15,7 +15,7 @@ import { m3Type, monoFamily } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 import { MaterialListGroup } from '@/ui/material/list';
 
-import { byteString } from './image-model';
+import { byteString, imageLabels } from './image-model';
 import { imageCache } from './image-routes';
 import { useAttestationStatement } from './use-image-tabs';
 
@@ -228,7 +228,8 @@ export function ImageEnvVarsScreen() {
 }
 
 export function ImageLabelsScreen() {
-	const labels = useCachedImageDetails()?.config.labels ?? {};
+	const { id = '', envID = '0' } = useLocalSearchParams<{ id?: string; envID?: string }>();
+	const labels = imageLabels(imageCache.summary(envID, id));
 	return (
 		<>
 			<Stack.Screen options={{ title: 'Labels' }} />

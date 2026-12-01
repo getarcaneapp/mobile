@@ -1,6 +1,6 @@
 import { MenuView } from '@react-native-menu/menu';
 import { Stack } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { AndroidToolbar } from '@/features/containers/android-toolbar';
@@ -17,6 +17,7 @@ import { colors, systemColors, withOpacity } from '@/theme/colors';
 import { Radius } from '@/theme/tokens';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { EnvironmentFilterSection, EnvironmentLabel } from '@/ui/components/environment-label';
+import { groupPosition, GroupedFlashList } from '@/ui/components/grouped-flash-list';
 import { ResourceCountSectionHeader } from '@/ui/components/labels';
 import { m3 } from '@/ui/components/material-colors';
 import { RowIcon } from '@/ui/components/row-icon';
@@ -337,87 +338,107 @@ function CenteredState({
 	);
 }
 
-function AllEnvironmentsUpdatesList({ model }: { model: ImageUpdatesModel }) {
+type UpdateListEntry = {
+	key: string;
+	type: 'update';
+	item: ImageUpdatesModel['visibleUpdates'][number];
+	grouped: { isFirst: boolean; isLast: boolean };
+};
+
+function AllEnvironmentsUpdatesEmpty({ model }: { model: ImageUpdatesModel }) {
+	const loading = model.filteredBuckets.some((bucket) => bucket.loading);
+	if (loading) {
+		return (
+			<View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+				<ArcaneLoadingView label="Checking images…" />
+			</View>
+		);
+	}
+	if (model.search !== '') {
+		return (
+			<CenteredState
+				icon="magnifyingglass"
+				title={`No Results for “${model.search}”`}
+				message="Check the spelling or try a new search."
+			/>
+		);
+	}
+	return (
+		<CenteredState
+			icon="checkmark.circle"
+			title="No Available Updates"
+			message="No pending image updates in the selected agents."
+		/>
+	);
+}
+
+function AllEnvironmentsUpdatesList({
+	model,
+	refreshControl
+}: {
+	model: ImageUpdatesModel;
+	refreshControl: ReactElement;
+}) {
 	const updates = model.visibleUpdates;
 	const environments = model.filteredBuckets;
 	const loading = environments.some((bucket) => bucket.loading);
 	const errors = environments.filter((bucket) => bucket.error !== undefined);
-
-	if (updates.length === 0 && errors.length === 0) {
-		if (loading) {
-			return (
-				<View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-					<ArcaneLoadingView label="Checking images…" />
-				</View>
-			);
-		}
-		if (model.search !== '') {
-			return (
-				<CenteredState
-					icon="magnifyingglass"
-					title={`No Results for “${model.search}”`}
-					message="Check the spelling or try a new search."
-				/>
-			);
-		}
-		return (
-			<CenteredState
-				icon="checkmark.circle"
-				title="No Available Updates"
-				message="No pending image updates in the selected agents."
-			/>
-		);
-	}
+	const data: UpdateListEntry[] = updates.map((item, index) => ({
+		key: item.id,
+		type: 'update',
+		item,
+		grouped: groupPosition(index, updates.length)
+	}));
 
 	return (
-		<View>
-			{errors.map((bucket) => (
-				<View key={bucket.id} style={{ paddingTop: 12 }}>
-					<MaterialListGroup>
-						<View style={{ padding: 16, gap: 6 }}>
-							<View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-								<Icon name="exclamationmark.triangle" size={18} color={colors.label} />
-								<Text
-									style={[m3Type.bodyLarge, { color: colors.label }]}
-								>{`Couldn't load ${environmentDisplayName(bucket.env)}`}</Text>
-							</View>
-							<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
-								{bucket.error ?? ''}
-							</Text>
-							<Pressable
-								onPress={() => void model.loadAll()}
-								accessibilityRole="button"
-								style={{ paddingVertical: 6 }}
-							>
-								<Text style={[m3Type.labelLarge, { color: m3.primary }]}>Retry</Text>
-							</Pressable>
+		<GroupedFlashList
+			data={data}
+			extraData={model}
+			refreshControl={refreshControl}
+			renderEntry={(entry) => (
+				<OutdatedImageRow model={model} item={entry.item.image} bucket={entry.item.bucket} />
+			)}
+			header={
+				<>
+					{errors.map((bucket) => (
+						<View key={bucket.id} style={{ paddingTop: 12 }}>
+							<MaterialListGroup>
+								<View style={{ padding: 16, gap: 6 }}>
+									<View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+										<Icon name="exclamationmark.triangle" size={18} color={colors.label} />
+										<Text
+											style={[m3Type.bodyLarge, { color: colors.label }]}
+										>{`Couldn't load ${environmentDisplayName(bucket.env)}`}</Text>
+									</View>
+									<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
+										{bucket.error ?? ''}
+									</Text>
+									<Pressable
+										onPress={() => void model.loadAll()}
+										accessibilityRole="button"
+										style={{ paddingVertical: 6 }}
+									>
+										<Text style={[m3Type.labelLarge, { color: m3.primary }]}>Retry</Text>
+									</Pressable>
+								</View>
+							</MaterialListGroup>
 						</View>
-					</MaterialListGroup>
-				</View>
-			))}
-			{updates.length > 0 ? (
-				<View>
-					<View style={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 6 }}>
-						<ResourceCountSectionHeader title="Available Updates" loadedCount={updates.length} />
+					))}
+					{updates.length > 0 ? (
+						<View style={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 6 }}>
+							<ResourceCountSectionHeader title="Available Updates" loadedCount={updates.length} />
+						</View>
+					) : null}
+				</>
+			}
+			footer={
+				loading && updates.length > 0 ? (
+					<View style={{ padding: 16, alignItems: 'center' }}>
+						<ArcaneLoadingView label="Checking images…" variant="inline" />
 					</View>
-					<MaterialListGroup>
-						{updates.map((item) => (
-							<OutdatedImageRow
-								key={item.id}
-								model={model}
-								item={item.image}
-								bucket={item.bucket}
-							/>
-						))}
-					</MaterialListGroup>
-				</View>
-			) : null}
-			{loading && updates.length > 0 ? (
-				<View style={{ padding: 16, alignItems: 'center' }}>
-					<ArcaneLoadingView label="Checking images…" variant="inline" />
-				</View>
-			) : null}
-		</View>
+				) : null
+			}
+		/>
 	);
 }
 
@@ -782,6 +803,7 @@ export function ImageUpdatesView({
 	};
 
 	let content: ReactNode;
+	let showsUpdatesList = false;
 	if (!model.hasLoadedOnce && model.isLoading) {
 		content = (
 			<View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
@@ -806,7 +828,10 @@ export function ImageUpdatesView({
 			/>
 		);
 	} else if (model.allEnvironmentsPreview) {
-		content = <AllEnvironmentsUpdatesList model={model} />;
+		showsUpdatesList =
+			model.visibleUpdates.length > 0 ||
+			model.filteredBuckets.some((bucket) => bucket.error !== undefined);
+		content = showsUpdatesList ? null : <AllEnvironmentsUpdatesEmpty model={model} />;
 	} else {
 		content = (
 			<View style={{ padding: 16, gap: 16 }}>
@@ -817,6 +842,14 @@ export function ImageUpdatesView({
 			</View>
 		);
 	}
+
+	const refreshControl = (
+		<RefreshControl
+			refreshing={refreshing}
+			onRefresh={() => void onRefresh()}
+			colors={[systemColors.blue]}
+		/>
+	);
 
 	const detailTarget = model.detailTarget;
 	const updaterRunTarget = model.updaterRunTarget;
@@ -880,21 +913,19 @@ export function ImageUpdatesView({
 					]}
 				/>
 			) : null}
-			<ScrollView
-				contentInsetAdjustmentBehavior="automatic"
-				style={{ backgroundColor: colors.systemGroupedBackground }}
-				contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
-				keyboardShouldPersistTaps="handled"
-				refreshControl={
-					<RefreshControl
-						refreshing={refreshing}
-						onRefresh={() => void onRefresh()}
-						colors={[systemColors.blue]}
-					/>
-				}
-			>
-				{content}
-			</ScrollView>
+			{showsUpdatesList ? (
+				<AllEnvironmentsUpdatesList model={model} refreshControl={refreshControl} />
+			) : (
+				<ScrollView
+					contentInsetAdjustmentBehavior="automatic"
+					style={{ backgroundColor: colors.systemGroupedBackground }}
+					contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
+					keyboardShouldPersistTaps="handled"
+					refreshControl={refreshControl}
+				>
+					{content}
+				</ScrollView>
+			)}
 			<MaterialSheet
 				isPresented={model.showsFilters}
 				onDismiss={() => model.setShowsFilters(false)}

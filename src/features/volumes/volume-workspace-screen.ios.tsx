@@ -38,6 +38,10 @@ import {
 } from './use-volume-workspace';
 import { sheetGlassModifiers } from '@/ui/components/swiftui-surfaces';
 
+function fileKey(file: ProjectFile) {
+	return file.relativePath;
+}
+
 function WorkspaceRow({ model, file }: { model: VolumeWorkspaceModel; file: ProjectFile }) {
 	const label = (
 		<Button onPress={() => model.open(file)}>
@@ -112,9 +116,9 @@ export function VolumeWorkspaceScreen() {
 					{model.directory !== '' ? (
 						<Button label="Parent folder" systemImage="arrow.up" onPress={model.goToParent} />
 					) : null}
-					{model.entries.map((file) => (
-						<WorkspaceRow key={file.relativePath} model={model} file={file} />
-					))}
+					<List.ForEach data={model.entries} keyExtractor={fileKey} estimatedItemSize={44}>
+						{({ item }) => <WorkspaceRow model={model} file={item} />}
+					</List.ForEach>
 					{model.folderLoading ? (
 						<ArcaneLoadingViewSwiftUI />
 					) : model.showsEmpty ? (

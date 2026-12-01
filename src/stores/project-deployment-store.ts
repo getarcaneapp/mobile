@@ -78,6 +78,11 @@ let presentSheet: (() => void) | undefined;
 let pendingLines: InstallStreamLine[] = [];
 let flushTimer: ReturnType<typeof setTimeout> | undefined;
 let pullLayers = new Map<string, { current: number; total: number }>();
+let pullCurrent = 0;
+let pullTotal = 0;
+let pendingProgress: Partial<
+	Pick<ProjectOperation, 'currentPhase' | 'seenPhases' | 'progressFraction'>
+> = {};
 let lineCounter = 0;
 
 function title(kind: ProjectDeploymentKind, targetName: string) {
@@ -118,10 +123,28 @@ export const useProjectDeploymentStore = create<State>((set, get) => {
 		if (flushTimer) clearTimeout(flushTimer);
 		flushTimer = undefined;
 		const operation = get().operation;
-		if (!operation || pendingLines.length === 0) return;
-		const lines = trim([...operation.lines, ...pendingLines]);
+		const progress = pendingProgress;
+		pendingProgress = {};
+		if (!operation) {
+			pendingLines = [];
+			return;
+		}
+		const hasProgress = Object.keys(progress).length > 0;
+		if (pendingLines.length === 0 && !hasProgress) return;
+		const lines =
+			pendingLines.length === 0 ? operation.lines : trim([...operation.lines, ...pendingLines]);
 		pendingLines = [];
-		patch({ lines });
+		patch({ ...progress, lines });
+		if (hasProgress) reportProgress();
+	};
+
+	const scheduleFlush = () => {
+		if (!flushTimer) flushTimer = setTimeout(flush, 100);
+	};
+
+	const staged = () => {
+		const operation = get().operation;
+		return operation ? { ...operation, ...pendingProgress } : undefined;
 	};
 
 	const append = (text: string, isError: boolean) => {
@@ -146,11 +169,11 @@ export const useProjectDeploymentStore = create<State>((set, get) => {
 			text: boundedText(text, RemoteDataLimits.maximumStreamLineBytes),
 			isError
 		});
-		if (!flushTimer) flushTimer = setTimeout(flush, 100);
+		scheduleFlush();
 	};
 
 	const updatePhase = (phase: string) => {
-		const operation = get().operation;
+		const operation = staged();
 		if (!operation) return;
 		const bounded = boundedText(phase, 512);
 		if (bounded === operation.currentPhase) return;
@@ -158,7 +181,24 @@ export const useProjectDeploymentStore = create<State>((set, get) => {
 			operation.seenPhases.length < maxPhases && !operation.seenPhases.includes(bounded)
 				? [...operation.seenPhases, bounded]
 				: operation.seenPhases;
-		patch({ currentPhase: bounded, seenPhases });
+		pendingProgress = { ...pendingProgress, currentPhase: bounded, seenPhases };
+		scheduleFlush();
+	};
+
+	const setLayer = (layerID: string, layer: { current: number; total: number }) => {
+		const previous = pullLayers.get(layerID);
+		if (previous) {
+			pullCurrent -= previous.current;
+			pullTotal -= previous.total;
+		}
+		pullLayers.set(layerID, layer);
+		pullCurrent = saturatingAdd(pullCurrent, layer.current);
+		pullTotal = saturatingAdd(pullTotal, layer.total);
+	};
+
+	const stageFraction = (fraction: number | undefined) => {
+		pendingProgress = { ...pendingProgress, progressFraction: fraction };
+		scheduleFlush();
 	};
 
 	const updateProgress = (event: OperationStreamEvent) => {
@@ -168,33 +208,25 @@ export const useProjectDeploymentStore = create<State>((set, get) => {
 		if (detail?.total !== undefined && detail.total > 0) {
 			if (!pullLayers.has(layerID) && pullLayers.size >= maxPullLayers) return;
 			const total = nonnegative(detail.total);
-			pullLayers.set(layerID, {
+			setLayer(layerID, {
 				current: Math.min(nonnegative(detail.current ?? 0), total),
 				total
 			});
 		} else if (event.status && layerDoneStatuses.has(event.status)) {
 			const known = pullLayers.get(layerID);
-			if (known) pullLayers.set(layerID, { current: known.total, total: known.total });
+			if (known) setLayer(layerID, { current: known.total, total: known.total });
 		}
-		let current = 0;
-		let total = 0;
-		for (const layer of pullLayers.values()) {
-			current = saturatingAdd(current, layer.current);
-			total = saturatingAdd(total, layer.total);
-		}
-		if (total <= 0) return;
-		const fraction = Math.min(current / total, 1);
-		const operation = get().operation;
-		if (operation && fraction > (operation.progressFraction ?? 0))
-			patch({ progressFraction: fraction });
+		if (pullTotal <= 0) return;
+		const fraction = Math.min(Math.max(pullCurrent, 0) / pullTotal, 1);
+		const operation = staged();
+		if (operation && fraction > (operation.progressFraction ?? 0)) stageFraction(fraction);
 	};
 
 	const updateBuildStep = (event: OperationStreamEvent): boolean => {
 		const step = buildStepProgress(event);
 		if (!step) return false;
 		updatePhase(step.phase);
-		if (get().operation?.progressFraction !== step.progress)
-			patch({ progressFraction: step.progress });
+		if (staged()?.progressFraction !== step.progress) stageFraction(step.progress);
 		return true;
 	};
 
@@ -273,7 +305,10 @@ export const useProjectDeploymentStore = create<State>((set, get) => {
 			autoClear = undefined;
 			userCancelRequested = false;
 			pendingLines = [];
+			pendingProgress = {};
 			pullLayers = new Map();
+			pullCurrent = 0;
+			pullTotal = 0;
 			abort = new AbortController();
 			const client = baseClient.withSignal(abort.signal);
 			presentSheet = present;
@@ -326,7 +361,6 @@ export const useProjectDeploymentStore = create<State>((set, get) => {
 								if (!buildStepSeen) updateProgress(event);
 							}
 						}
-						reportProgress();
 					}
 					flush();
 					if (useClientManager.getState().clientGeneration !== session) {
@@ -373,6 +407,7 @@ export const useProjectDeploymentStore = create<State>((set, get) => {
 			if (!get().isRunning() || userCancelRequested) return;
 			userCancelRequested = true;
 			updatePhase('Cancelling');
+			flush();
 			abort?.abort();
 		},
 

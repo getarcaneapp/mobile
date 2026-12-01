@@ -81,7 +81,12 @@ export function useUserRoleAssignments() {
 		if (!client || !userId) return;
 		const remainingManual: UserAssignmentInput[] = assignments
 			.filter((item) => isManualAssignment(item) && item.id !== assignment.id)
-			.map((item) => ({ roleId: item.roleId, environmentId: item.environmentId }));
+			.map((item) => ({
+				roleId: item.roleId,
+				environmentId: item.environmentId,
+				resourceType: item.resourceType,
+				resourceId: item.resourceId
+			}));
 		try {
 			const updated = await client.users.setRoleAssignments({
 				userId,

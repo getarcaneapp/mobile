@@ -1,13 +1,14 @@
 import { MenuView } from '@react-native-menu/menu';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import { RefreshControl, Text, View } from 'react-native';
 
 import { formatFileBytes } from '@/core/networking/remote-data-limits';
 import type { BackupEntry } from '@/sdk/models/volume/Backup';
-import { colors, systemColors } from '@/theme/colors';
+import { systemColors } from '@/theme/colors';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { FormPicker } from '@/ui/components/form-fields';
+import { GroupedFlashList } from '@/ui/components/grouped-flash-list';
 import { m3 } from '@/ui/components/material-colors';
 import { PaginatedListFooter } from '@/ui/components/paginated-list';
 import { m3Type } from '@/ui/components/type-scale';
@@ -94,8 +95,11 @@ export function VolumeBackupsScreen() {
 	return (
 		<>
 			<Stack.Screen options={{ title: 'Backups' }} />
-			<ScrollView
-				style={{ backgroundColor: colors.systemGroupedBackground }}
+			<GroupedFlashList
+				data={model.backups.map((backup) => ({ key: backup.id, type: 'backup', backup }))}
+				extraData={model}
+				renderEntry={(entry) => <BackupSection model={model} backup={entry.backup} />}
+				onEndReached={model.hasMore ? model.loadMore : undefined}
 				contentContainerStyle={{ paddingBottom: 32 }}
 				refreshControl={
 					<RefreshControl
@@ -106,79 +110,83 @@ export function VolumeBackupsScreen() {
 						}}
 					/>
 				}
-			>
-				{model.errorMessage !== undefined || model.warnings.length > 0 ? (
-					<M3Section>
-						{model.errorMessage !== undefined ? (
-							<TextRow text={model.errorMessage} color={systemColors.red} />
-						) : null}
-						{model.warnings.map((warning) => (
-							<TextRow key={warning} text={warning} color={systemColors.orange} />
-						))}
-					</M3Section>
-				) : null}
-				{model.canBackup ? (
+				header={
 					<>
-						<M3Section>
-							<TextButtonRow
-								title="Create backup"
-								onPress={model.openCreate}
-								disabled={model.busy}
-							/>
-							{model.showsPolicies ? (
-								<LinkItem title="Backup policies" onPress={model.openPolicies} />
-							) : null}
-							{model.canUpload ? (
-								<TextButtonRow
-									title="Import and restore archive"
-									onPress={model.pickImport}
-									disabled={model.busy}
-								/>
-							) : null}
-						</M3Section>
-						{model.destinations.length > 0 ? (
-							<M3Section
-								title="Discover S3"
-								footer="Import existing volume backups stored on the destination by this or other instances."
-							>
-								<FormPicker
-									title="Destination"
-									selection={model.discoverID}
-									onSelectionChange={model.setDiscoverID}
-									options={[
-										{ label: 'Select', value: '' },
-										...model.destinations.map((d) => ({ label: d.name, value: d.id }))
-									]}
-								/>
-								<TextButtonRow
-									title="Discover backups"
-									onPress={model.discover}
-									disabled={model.discoverID === '' || model.isDiscovering || model.busy}
-								/>
+						{model.errorMessage !== undefined || model.warnings.length > 0 ? (
+							<M3Section>
+								{model.errorMessage !== undefined ? (
+									<TextRow text={model.errorMessage} color={systemColors.red} />
+								) : null}
+								{model.warnings.map((warning) => (
+									<TextRow key={warning} text={warning} color={systemColors.orange} />
+								))}
+							</M3Section>
+						) : null}
+						{model.canBackup ? (
+							<>
+								<M3Section>
+									<TextButtonRow
+										title="Create backup"
+										onPress={model.openCreate}
+										disabled={model.busy}
+									/>
+									{model.showsPolicies ? (
+										<LinkItem title="Backup policies" onPress={model.openPolicies} />
+									) : null}
+									{model.canUpload ? (
+										<TextButtonRow
+											title="Import and restore archive"
+											onPress={model.pickImport}
+											disabled={model.busy}
+										/>
+									) : null}
+								</M3Section>
+								{model.destinations.length > 0 ? (
+									<M3Section
+										title="Discover S3"
+										footer="Import existing volume backups stored on the destination by this or other instances."
+									>
+										<FormPicker
+											title="Destination"
+											selection={model.discoverID}
+											onSelectionChange={model.setDiscoverID}
+											options={[
+												{ label: 'Select', value: '' },
+												...model.destinations.map((d) => ({ label: d.name, value: d.id }))
+											]}
+										/>
+										<TextButtonRow
+											title="Discover backups"
+											onPress={model.discover}
+											disabled={model.discoverID === '' || model.isDiscovering || model.busy}
+										/>
+									</M3Section>
+								) : null}
+							</>
+						) : null}
+						{model.downloadFile ? (
+							<M3Section>
+								<TextButtonRow title="Share downloaded backup" onPress={model.shareDownload} />
 							</M3Section>
 						) : null}
 					</>
-				) : null}
-				{model.downloadFile ? (
-					<M3Section>
-						<TextButtonRow title="Share downloaded backup" onPress={model.shareDownload} />
-					</M3Section>
-				) : null}
-				{model.backups.map((backup) => (
-					<BackupSection key={backup.id} model={model} backup={backup} />
-				))}
-				<PaginatedListFooter
-					hasMore={model.hasMore}
-					loadMoreError={model.loadMoreError}
-					onRetry={model.loadMore}
-					onLoadMore={model.loadMore}
-				/>
-				{model.busy ? (
-					<View style={{ padding: 16, alignItems: 'center' }}>
-						<ArcaneLoadingView />
-					</View>
-				) : null}
-			</ScrollView>
+				}
+				footer={
+					<>
+						<PaginatedListFooter
+							hasMore={model.hasMore}
+							loadMoreError={model.loadMoreError}
+							onRetry={model.loadMore}
+							onLoadMore={model.loadMore}
+						/>
+						{model.busy ? (
+							<View style={{ padding: 16, alignItems: 'center' }}>
+								<ArcaneLoadingView />
+							</View>
+						) : null}
+					</>
+				}
+			/>
 		</>
 	);
 }

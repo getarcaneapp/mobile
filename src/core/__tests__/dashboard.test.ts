@@ -8,6 +8,7 @@ import type { SystemStats } from '@/sdk/models/system/SystemStats';
 import { deepEqual } from '@/core/deep-equal';
 import { pruneRankings, topBusiest } from '@/stores/busiest-containers-logic';
 import { coalescedUpdates } from '@/stores/coalesced-updates';
+import { changedDashboardEnvironments } from '@/stores/dashboard-refresh-triggers';
 import {
 	appendFrame,
 	applyError,
@@ -778,5 +779,17 @@ describe('dashboard overview', () => {
 		assert.equal(items.find((item) => item.key === 'disk:0')?.severity, 'critical');
 		const sorted = sortOverviewAttention(items, 'impact');
 		assert.equal(sorted.at(-1)?.severity, 'info');
+	});
+});
+
+describe('v3 dashboard refresh triggers', () => {
+	it('refreshes only environments whose dashboard resources changed', () => {
+		const previous = { 'containers::e1': 1, 'swarm::e2': 1 };
+		const next = { 'containers::e1': 2, 'swarm::e2': 2, 'images::e3': 1 };
+		assert.deepEqual(changedDashboardEnvironments(previous, next, ['e1', 'e2', 'e3', 'e4']), [
+			'e1',
+			'e3'
+		]);
+		assert.deepEqual(changedDashboardEnvironments(next, next, ['e1']), []);
 	});
 });

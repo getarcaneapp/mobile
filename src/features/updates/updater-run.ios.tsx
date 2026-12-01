@@ -75,7 +75,7 @@ export function EnvironmentPickerRow({
 		<Button onPress={onPress} modifiers={[buttonStyle('plain')]}>
 			<HStack modifiers={[contentShape(shapes.rectangle())]}>
 				<VStack alignment="leading" spacing={2}>
-					<Text modifiers={[foregroundStyle('primary')]}>
+					<Text modifiers={[foregroundStyle({ type: 'hierarchical', style: 'primary' })]}>
 						{environmentDisplayName(environment)}
 					</Text>
 					<Text

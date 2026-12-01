@@ -12,7 +12,6 @@ import type { EnvironmentID } from '@/sdk/client/environment';
 import type { ProjectDetails } from '@/sdk/models/project/Project';
 import { Permission } from '@/sdk/models/role/Permission';
 import { useAllEnvironmentsOperationStore } from '@/stores/all-environments-operation-store';
-import { resourcePage } from '@/core/networking/pagination-loader';
 import { useClientManager } from '@/stores/client-manager';
 import {
 	pinnedEnvironmentItemIDs,
@@ -22,6 +21,7 @@ import {
 	type EnvironmentItem
 } from '@/stores/environment-paged-list';
 import { useEnvironmentsStore, type ListEnvironment } from '@/stores/environments-store';
+import { projectsListFetch, projectsListKey } from '@/stores/resource-list-queries';
 import { usePinnedItemsStore } from '@/stores/pinned-items-store';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
 import {
@@ -75,7 +75,9 @@ export function useProjectsList({ environmentID, allEnvironments = false }: Proj
 	const [searchText, setSearchText] = useState('');
 	const debouncedSearch = useDebounced(searchText, 200);
 
-	const [list, snapshot] = useEnvironmentPagedList<ProjectDetails>(pageSize);
+	const [list, snapshot] = useEnvironmentPagedList<ProjectDetails>(pageSize, () =>
+		projectsListKey(environmentID, allEnvironments, filter.tagFilter)
+	);
 	const projects = snapshot.items;
 	const pinVersion = usePinnedItemsStore((s) => s.version);
 	const environments = useEnvironmentsStore((s) => s.environments);
@@ -102,13 +104,7 @@ export function useProjectsList({ environmentID, allEnvironments = false }: Proj
 
 	const projectsPage = useCallback((): EnvironmentFetch<ProjectDetails> | undefined => {
 		const current = useClientManager.getState().client;
-		if (!current) return undefined;
-		const tagFilter = tagsRef.current;
-		const tags = tagFilter.length === 0 ? undefined : [...tagFilter].sort().join(',');
-		return async (envID, start, limit) => {
-			const response = await current.projects.list({ envID, query: { start, limit }, tags });
-			return resourcePage(response);
-		};
+		return current ? projectsListFetch(current, tagsRef.current) : undefined;
 	}, []);
 
 	const loadProjects = useCallback(
@@ -118,7 +114,12 @@ export function useProjectsList({ environmentID, allEnvironments = false }: Proj
 			const lists = await useEnvironmentsStore
 				.getState()
 				.listEnvironments(environmentID, allEnvironments);
-			await list.reload(lists, fetch, { preservingLoadedRange, aggregates: true });
+			await list.reload(lists, fetch, {
+				preservingLoadedRange,
+				aggregates: true,
+				cacheKey: projectsListKey(environmentID, allEnvironments, tagsRef.current),
+				unavailableMessage: useEnvironmentsStore.getState().catalogError(allEnvironments)
+			});
 		},
 		[projectsPage, list, environmentID, allEnvironments]
 	);

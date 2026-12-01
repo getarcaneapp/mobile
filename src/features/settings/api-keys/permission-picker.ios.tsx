@@ -51,7 +51,9 @@ function ResourceHeader({
 			<Image
 				systemName={iconForResource(resource.key) as SFSymbol}
 				modifiers={[
-					foregroundStyle(colorForResource(resource.key) ?? 'secondary'),
+					foregroundStyle(
+						colorForResource(resource.key) ?? { type: 'hierarchical', style: 'secondary' }
+					),
 					frame({ width: 22 })
 				]}
 			/>
@@ -101,7 +103,11 @@ function ResourceHeader({
 					}
 					modifiers={[
 						font({ textStyle: 'title3' }),
-						foregroundStyle(allSelected || partiallySelected ? accent : 'secondary')
+						foregroundStyle(
+							allSelected || partiallySelected
+								? accent
+								: { type: 'hierarchical', style: 'secondary' }
+						)
 					]}
 				/>
 			</Button>

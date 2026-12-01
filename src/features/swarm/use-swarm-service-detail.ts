@@ -20,6 +20,7 @@ import { screenCache } from '@/features/networks/tab-routes';
 
 import {
 	capitalized,
+	isScalableMode,
 	shortID,
 	swarmArray,
 	swarmChanged,
@@ -140,7 +141,7 @@ export function useSwarmServiceDetail() {
 	}, [load, client]);
 	useOnChange(swarmVersion, () => void load());
 
-	const isReplicated = (draft?.mode ?? 'replicated') === 'replicated' && summary !== undefined;
+	const isReplicated = summary !== undefined && isScalableMode(summary.mode);
 	const tabs = allTabs().filter((tab) => tab.value !== 'logs' || canReadLogs);
 
 	const rollback = async () => {

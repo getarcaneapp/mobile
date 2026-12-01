@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 
 import { withCleanup } from '@/core/with-cleanup';
 import { friendlyErrorMessage } from '@/core/errors';
+import type { CachedClient } from '@/core/networking/cached-client';
 import { useCachedClient } from '@/core/networking/use-cached-client';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
@@ -145,6 +146,63 @@ async function writeAuthenticationSettings(
 	});
 }
 
+const clearableOidcKeys = [
+	'oidcClientId',
+	'oidcIssuerUrl',
+	'oidcScopes',
+	'oidcGroupsClaim',
+	'oidcProviderName',
+	'oidcProviderLogoUrl'
+] as const;
+
+export function authenticationSettingsBody(
+	current: AuthenticationForm,
+	original: AuthenticationForm | undefined
+): Record<string, string> {
+	const body: Record<string, string> = {
+		authLocalEnabled: String(current.authLocalEnabled),
+		...(current.granularPasswordPolicy
+			? {
+					authPasswordMinLength: current.authPasswordMinLength.trim(),
+					authPasswordRequireUppercase: String(current.authPasswordRequireUppercase),
+					authPasswordRequireLowercase: String(current.authPasswordRequireLowercase),
+					authPasswordRequireNumber: String(current.authPasswordRequireNumber),
+					authPasswordRequireSymbol: String(current.authPasswordRequireSymbol)
+				}
+			: { authPasswordPolicy: current.authPasswordPolicy }),
+		authSessionTimeout: current.authSessionTimeout,
+		oidcEnabled: String(current.oidcEnabled),
+		oidcMergeAccounts: String(current.oidcMergeAccounts),
+		oidcSkipTlsVerify: String(current.oidcSkipTlsVerify),
+		oidcAutoRedirectToProvider: String(current.oidcAutoRedirectToProvider)
+	};
+	for (const key of clearableOidcKeys) {
+		const trimmed = current[key].trim();
+		const wasSet = original !== undefined && original[key].trim() !== '';
+		if (trimmed !== '' || wasSet) body[key] = trimmed;
+	}
+	const secret = current.oidcClientSecret.trim();
+	if (secret !== '') body.oidcClientSecret = secret;
+	return body;
+}
+
+async function loadAuthenticationState(client: ArcaneClient, environmentID: EnvironmentID) {
+	const { form, oidcLocked } = await fetchAuthenticationForm(client, environmentID);
+	const status = await client.auth.oidcStatus().catch(() => undefined);
+	return { form, oidcEnvForced: oidcLocked || status?.envForced === true };
+}
+
+async function persistAuthenticationSettings(
+	client: ArcaneClient,
+	environmentID: EnvironmentID,
+	body: Record<string, string>,
+	cached: CachedClient | undefined
+): Promise<void> {
+	const path = client.rest.environmentPath(environmentID, 'settings');
+	await writeAuthenticationSettings(client, environmentID, body);
+	cached?.invalidate(environmentID, [path, `${path}*`]);
+}
+
 export function useAuthenticationSettings() {
 	const client = useClientManager((s) => s.client);
 	const activeEnvironmentID = useClientManager((s) => s.activeEnvironmentID);
@@ -179,17 +237,10 @@ export function useAuthenticationSettings() {
 		await withCleanup(
 			async () => {
 				try {
-					const { form: loaded, oidcLocked } = await fetchAuthenticationForm(
-						client,
-						activeEnvironmentID
-					);
-					setForm(loaded);
-					setOidcEnvForced(oidcLocked);
-					try {
-						const status = await client.auth.oidcStatus();
-						setOidcEnvForced(oidcLocked || status.envForced === true);
-					} catch {}
-					setOriginalState(loaded);
+					const loaded = await loadAuthenticationState(client, activeEnvironmentID);
+					setForm(loaded.form);
+					setOidcEnvForced(loaded.oidcEnvForced);
+					setOriginalState(loaded.form);
 				} catch (error) {
 					setErrorMessage(friendlyErrorMessage(error));
 				}
@@ -222,44 +273,14 @@ export function useAuthenticationSettings() {
 			return;
 		}
 
+		const body = authenticationSettingsBody(current, originalState);
 		setIsSaving(true);
 		setErrorMessage(undefined);
 		await withCleanup(
 			async () => {
 				try {
-					const body: Record<string, string> = {
-						authLocalEnabled: String(current.authLocalEnabled),
-						...(current.granularPasswordPolicy
-							? {
-									authPasswordMinLength: current.authPasswordMinLength.trim(),
-									authPasswordRequireUppercase: String(current.authPasswordRequireUppercase),
-									authPasswordRequireLowercase: String(current.authPasswordRequireLowercase),
-									authPasswordRequireNumber: String(current.authPasswordRequireNumber),
-									authPasswordRequireSymbol: String(current.authPasswordRequireSymbol)
-								}
-							: { authPasswordPolicy: current.authPasswordPolicy }),
-						authSessionTimeout: current.authSessionTimeout,
-						oidcEnabled: String(current.oidcEnabled),
-						oidcMergeAccounts: String(current.oidcMergeAccounts),
-						oidcSkipTlsVerify: String(current.oidcSkipTlsVerify),
-						oidcAutoRedirectToProvider: String(current.oidcAutoRedirectToProvider)
-					};
-					const setIfPresent = (key: keyof AuthenticationForm) => {
-						const trimmed = String(current[key]).trim();
-						if (trimmed !== '') body[key] = trimmed;
-					};
-					setIfPresent('oidcClientId');
-					setIfPresent('oidcClientSecret');
-					setIfPresent('oidcIssuerUrl');
-					setIfPresent('oidcScopes');
-					setIfPresent('oidcGroupsClaim');
-					setIfPresent('oidcProviderName');
-					setIfPresent('oidcProviderLogoUrl');
-
-					const path = client.rest.environmentPath(activeEnvironmentID, 'settings');
-					await writeAuthenticationSettings(client, activeEnvironmentID, body);
-					if (cached) cached.invalidate(activeEnvironmentID, [path, `${path}*`]);
-					setOriginalState(latestForm.current);
+					await persistAuthenticationSettings(client, activeEnvironmentID, body, cached);
+					setOriginalState(current);
 					showToast(Toasts.success('Authentication settings saved'));
 				} catch (error) {
 					const message = friendlyErrorMessage(error);
@@ -269,7 +290,7 @@ export function useAuthenticationSettings() {
 			},
 			() => setIsSaving(false)
 		);
-	}, [client, activeEnvironmentID, cached]);
+	}, [client, activeEnvironmentID, cached, originalState]);
 
 	return {
 		form,

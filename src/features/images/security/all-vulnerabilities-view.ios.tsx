@@ -53,7 +53,15 @@ import {
 } from './use-all-vulnerabilities';
 import { VulnerabilityWithImageRow } from './vulnerability-rows';
 
-function Metric({ label, value, color }: { label: string; value: string; color: string }) {
+function Metric({
+	label,
+	value,
+	color
+}: {
+	label: string;
+	value: string;
+	color: Parameters<typeof foregroundStyle>[0];
+}) {
 	return (
 		<VStack alignment="leading" spacing={2}>
 			<Text modifiers={[font({ textStyle: 'title3', weight: 'bold' }), foregroundStyle(color)]}>
@@ -88,7 +96,11 @@ function SummaryCard({ model }: { model: AllVulnerabilitiesModel }) {
 	return (
 		<VStack alignment="leading" spacing={8} modifiers={[padding({ vertical: 4 })]}>
 			<HStack>
-				<Metric label="Images" value={String(summary.totalImages)} color="secondary" />
+				<Metric
+					label="Images"
+					value={String(summary.totalImages)}
+					color={{ type: 'hierarchical', style: 'secondary' }}
+				/>
 				<Spacer />
 				<Metric label="Scanned" value={String(summary.scannedImages)} color={accent} />
 				{s ? (
@@ -97,7 +109,9 @@ function SummaryCard({ model }: { model: AllVulnerabilitiesModel }) {
 						<Metric
 							label="Total CVEs"
 							value={String(s.total)}
-							color={s.total > 0 ? systemColors.orange : 'secondary'}
+							color={
+								s.total > 0 ? systemColors.orange : { type: 'hierarchical', style: 'secondary' }
+							}
 						/>
 					</>
 				) : null}

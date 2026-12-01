@@ -23,6 +23,7 @@ type ContainerDeploymentState = {
 		targetName: string;
 		environmentName: string;
 		updateTargets?: UpdateTarget[];
+		onRecreated?: (id: string) => void;
 	}) => boolean;
 };
 
@@ -50,7 +51,15 @@ let operationCounter = 0;
 export const useContainerDeploymentStore = create<ContainerDeploymentState>((set, get) => ({
 	isRunning: false,
 
-	start: ({ kind, envID, targetID, targetName, environmentName, updateTargets = [] }) => {
+	start: ({
+		kind,
+		envID,
+		targetID,
+		targetName,
+		environmentName,
+		updateTargets = [],
+		onRecreated
+	}) => {
 		if (get().isRunning) {
 			showToast(Toasts.info('Another deployment is running'));
 			return false;
@@ -70,9 +79,11 @@ export const useContainerDeploymentStore = create<ContainerDeploymentState>((set
 
 		void (async () => {
 			let failure: string | undefined;
+			let recreatedID: string | undefined;
 			try {
 				if (kind === 'containerRedeploy') {
-					await client.containers.redeploy({ envID, id: targetID });
+					const redeployed = await client.containers.redeploy({ envID, id: targetID });
+					recreatedID = redeployed.id || undefined;
 				} else {
 					const failures: string[] = [];
 					for (const [index, target] of updateTargets.entries()) {
@@ -135,6 +146,7 @@ export const useContainerDeploymentStore = create<ContainerDeploymentState>((set
 						.refreshCount(envID, client, useClientManager.getState().currentUser?.id);
 				}
 				finishActivityToast(id, title, 'success');
+				if (recreatedID !== undefined) onRecreated?.(recreatedID);
 			} else {
 				useResourceMutationStore.getState().markChanged('containers', envID);
 				finishActivityToast(id, title, 'failure');

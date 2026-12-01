@@ -76,6 +76,8 @@ export const capitalized = (value: string) =>
 		.toLowerCase()
 		.replace(/(^|\s)(\S)/g, (_m, space: string, c: string) => space + c.toUpperCase());
 
+export const isScalableMode = (mode: string) => mode === 'replicated' || mode === 'replicated-job';
+
 export const swarmStateLabel = (state: string) => capitalized(state.replace(/_/g, ' '));
 
 export const swarmDate = (value: string) => formattedISO8601(value, 'abbreviated', 'shortened');

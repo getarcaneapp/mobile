@@ -113,7 +113,7 @@ function ConnectionStatus({
 					systemName="circle.fill"
 					modifiers={[
 						font({ size: 8 }),
-						foregroundStyle(p.statusTint ?? 'secondary'),
+						foregroundStyle(p.statusTint ?? { type: 'hierarchical', style: 'secondary' }),
 						accessibilityHidden(true)
 					]}
 				/>

@@ -12,6 +12,7 @@ import {
 	copyJobName,
 	copyJobSchedule,
 	jobGroups,
+	isJobRunning,
 	runJob,
 	useRunningJobs,
 	type JobItem
@@ -72,8 +73,8 @@ export function useJobsList({ environmentID, allEnvironments }: JobsListProps) {
 		searchText,
 		setSearchText,
 		load,
-		isRunning: (job: JobItem) => runningIDs.has(job.id),
-		canRun: (job: JobItem) => !runningIDs.has(job.id) && job.value.enabled,
+		isRunning: (job: JobItem) => isJobRunning(job, runningIDs),
+		canRun: (job: JobItem) => !isJobRunning(job, runningIDs) && job.value.enabled,
 		run: (job: JobItem) => void runJob(job),
 		copyName: (job: JobItem) => copyJobName(job.value),
 		copySchedule: (job: JobItem) => copyJobSchedule(job.value),

@@ -118,18 +118,26 @@ export type ImageConfigRow =
 	| { kind: 'text'; label: string; value: string }
 	| { kind: 'link'; title: string; page: 'env' | 'labels' };
 
-export function imageConfigRows(config: ImageDetailConfig): ImageConfigRow[] {
+export function imageLabels(summary: ImageSummary | undefined): Record<string, string> {
+	const labels: Record<string, string> = {};
+	for (const [key, value] of Object.entries(summary?.labels ?? {})) {
+		labels[key] = typeof value === 'string' ? value : JSON.stringify(value);
+	}
+	return labels;
+}
+
+export function imageConfigRows(
+	config: ImageDetailConfig,
+	labels: Record<string, string>
+): ImageConfigRow[] {
 	const rows: ImageConfigRow[] = [];
 	if (config.cmd && config.cmd.length > 0)
 		rows.push({ kind: 'value', label: 'CMD', value: config.cmd.join(' ') });
-	if (config.entrypoint && config.entrypoint.length > 0)
-		rows.push({ kind: 'value', label: 'Entrypoint', value: config.entrypoint.join(' ') });
 	if (config.workingDir)
 		rows.push({ kind: 'value', label: 'Working Dir', value: config.workingDir });
-	if (config.user) rows.push({ kind: 'text', label: 'User', value: config.user });
 	if (config.env && config.env.length > 0)
 		rows.push({ kind: 'link', title: `Env Vars (${config.env.length})`, page: 'env' });
-	const labelCount = config.labels ? Object.keys(config.labels).length : 0;
+	const labelCount = Object.keys(labels).length;
 	if (labelCount > 0) rows.push({ kind: 'link', title: `Labels (${labelCount})`, page: 'labels' });
 	return rows;
 }
@@ -163,13 +171,13 @@ export function imagePruneResultMessage(report: ImagePruneReport): string {
 
 export function parseImageNameAndTag(raw: string): { name: string; tag?: string } {
 	const trimmed = raw.trim();
-	const beforeDigest = trimmed.split('@')[0] ?? trimmed;
-	const colon = beforeDigest.lastIndexOf(':');
-	if (colon >= 0 && !beforeDigest.slice(colon).includes('/')) {
-		const tag = beforeDigest.slice(colon + 1);
-		return { name: beforeDigest.slice(0, colon), tag: tag === '' ? undefined : tag };
+	if (trimmed.includes('@')) return { name: trimmed };
+	const colon = trimmed.lastIndexOf(':');
+	if (colon >= 0 && !trimmed.slice(colon).includes('/')) {
+		const tag = trimmed.slice(colon + 1);
+		return { name: trimmed.slice(0, colon), tag: tag === '' ? undefined : tag };
 	}
-	return { name: beforeDigest };
+	return { name: trimmed };
 }
 
 export function updateVersionLine(info: ImageUpdateResponse): string {

@@ -51,7 +51,7 @@ import { revealedEnvironmentIDs, ringValueText, useEnvironmentRow } from '../use
 const statusColors = () =>
 	({
 		orange: systemColors.orange,
-		secondary: 'secondary',
+		secondary: { type: 'hierarchical', style: 'secondary' },
 		green: systemColors.green
 	}) as const;
 
@@ -84,7 +84,7 @@ function Count({
 					monospacedDigit(),
 					lineLimit(1),
 					minimumScaleFactor(0.7),
-					foregroundStyle(highlight ?? 'primary'),
+					foregroundStyle(highlight ?? { type: 'hierarchical', style: 'primary' }),
 					contentTransition('numericText'),
 					...motionAwareAnimation(Motion.state, hashKey(value), reduceMotion)
 				]}
@@ -146,7 +146,7 @@ function RingGauge({
 					lineLimit(1),
 					minimumScaleFactor(0.7),
 					layoutPriority(1),
-					foregroundStyle('primary'),
+					foregroundStyle({ type: 'hierarchical', style: 'primary' }),
 					contentTransition('numericText')
 				]}
 			>
@@ -211,7 +211,7 @@ export function EnvironmentRow(props: EnvironmentRowProps) {
 							<Text
 								modifiers={[
 									font({ textStyle: 'headline' }),
-									foregroundStyle('primary'),
+									foregroundStyle({ type: 'hierarchical', style: 'primary' }),
 									lineLimit(1),
 									truncationMode('middle')
 								]}
@@ -251,7 +251,11 @@ export function EnvironmentRow(props: EnvironmentRowProps) {
 							<Text
 								modifiers={[
 									font({ textStyle: 'caption', design: 'monospaced' }),
-									foregroundStyle(row.streamError ? systemColors.orange : 'secondary'),
+									foregroundStyle(
+										row.streamError
+											? systemColors.orange
+											: { type: 'hierarchical', style: 'secondary' }
+									),
 									lineLimit(1)
 								]}
 							>

@@ -6,6 +6,7 @@ import { useAdvancedFeatures } from '@/core/advanced-features';
 import { usePermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
+import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { isArcaneError } from '@/sdk/errors/ArcaneError';
 import type { ProjectFile } from '@/sdk/models/project/ProjectFiles';
@@ -32,6 +33,84 @@ export type WorkspaceReviewPayload = {
 
 function loadedDraft(result: VolumeWorkspaceFileContent) {
 	return VolumeWorkspaceDraft.load(result.content ?? '');
+}
+
+type WorkspaceFileTarget = {
+	client: ArcaneClient;
+	environmentID: EnvironmentID;
+	volumeName: string;
+	relativePath: string;
+};
+
+async function uploadWorkspaceFile(
+	target: WorkspaceFileTarget,
+	directory: Directory,
+	draft: VolumeWorkspaceDraft,
+	revision: string
+) {
+	const updated = new File(directory, 'updated');
+	const baseline = new File(directory, 'baseline');
+	updated.create();
+	await updated.write(draft.text);
+	baseline.create();
+	await baseline.write(draft.baseline);
+	const result = await target.client.volumes.updateWorkspace({
+		envID: target.environmentID,
+		name: target.volumeName,
+		manifest: {
+			fileTreeRevision: revision || undefined,
+			fileChanges: [
+				{
+					operation: 'update_file',
+					relativePath: target.relativePath,
+					uploadIndex: 0,
+					baselineIndex: 1
+				}
+			]
+		},
+		files: [updated.uri, baseline.uri]
+	});
+	return result?.fileTreeRevision ?? '';
+}
+
+function saveErrorState(error: unknown) {
+	if (isArcaneError(error, 'conflict')) {
+		return {
+			conflict: true,
+			message: 'The server file changed. Review it before saving your draft.'
+		};
+	}
+	return { conflict: false, message: friendlyErrorMessage(error) };
+}
+
+async function fetchConflictReview(target: WorkspaceFileTarget, includeTree: boolean) {
+	const tree = includeTree
+		? await target.client.volumes.workspace({
+				envID: target.environmentID,
+				name: target.volumeName
+			})
+		: undefined;
+	const latest = await target.client.volumes.workspaceFile({
+		envID: target.environmentID,
+		name: target.volumeName,
+		relativePath: target.relativePath
+	});
+	return { latest, latestRevision: tree?.fileTreeRevision ?? '' };
+}
+
+async function downloadWorkspaceFile(
+	target: WorkspaceFileTarget,
+	directory: Directory,
+	targetName: string
+) {
+	const file = new File(directory, targetName);
+	const request = await target.client.volumes.downloadWorkspaceFileDownloadRequest({
+		envID: target.environmentID,
+		name: target.volumeName,
+		relativePath: target.relativePath
+	});
+	await downloadTo(request, file);
+	return file;
 }
 
 export function useVolumeWorkspaceFile(
@@ -114,37 +193,23 @@ export function useVolumeWorkspaceFile(
 		await withCleanup(
 			async () => {
 				try {
-					const updated = new File(directory, 'updated');
-					const baseline = new File(directory, 'baseline');
-					updated.create();
-					await updated.write(draft.text);
-					baseline.create();
-					await baseline.write(draft.baseline);
-					const result = await client.volumes.updateWorkspace({
-						envID: environmentID,
-						name: volumeName,
-						manifest: {
-							fileTreeRevision: revision || undefined,
-							fileChanges: [
-								{ operation: 'update_file', relativePath, uploadIndex: 0, baselineIndex: 1 }
-							]
-						},
-						files: [updated.uri, baseline.uri]
-					});
+					const nextRevision = await uploadWorkspaceFile(
+						{ client, environmentID, volumeName, relativePath },
+						directory,
+						draft,
+						revision
+					);
 					if (!isCurrent()) return;
-					setRevision(result?.fileTreeRevision ?? '');
+					setRevision(nextRevision);
 					setDraft((d) => VolumeWorkspaceDraft.load(d.text));
 					setErrorMessage(undefined);
 					await WorkspaceStore.load(environmentID, volumeName);
 					showToast(Toasts.success('File saved'));
 				} catch (error) {
 					if (!isCurrent()) return;
-					if (isArcaneError(error, 'conflict')) {
-						setDraft((d) => ({ ...d, conflict: true }));
-						setErrorMessage('The server file changed. Review it before saving your draft.');
-					} else {
-						setErrorMessage(friendlyErrorMessage(error));
-					}
+					const failure = saveErrorState(error);
+					if (failure.conflict) setDraft((d) => ({ ...d, conflict: true }));
+					setErrorMessage(failure.message);
 				}
 			},
 			() => {
@@ -154,37 +219,39 @@ export function useVolumeWorkspaceFile(
 		);
 	};
 
+	const keepLatest = (latest: VolumeWorkspaceFileContent, latestRevision: string) => {
+		if (unmounted.current) return;
+		setContent(latest);
+		setDraft((d) => VolumeWorkspaceDraft.review(d, latest.content ?? ''));
+		setRevision(latestRevision);
+		setErrorMessage(undefined);
+	};
+
 	const reviewConflict = async () => {
 		const client = useClientManager.getState().client;
 		if (!client) return;
 		const key = fileIdentity();
 		const isCurrent = () => !unmounted.current && key === fileIdentity();
+		const includeTree = revision !== '';
 		try {
-			const tree =
-				revision === ''
-					? undefined
-					: await client.volumes.workspace({ envID: environmentID, name: volumeName });
-			const latest = await client.volumes.workspaceFile({
-				envID: environmentID,
-				name: volumeName,
-				relativePath
-			});
+			const review = await fetchConflictReview(
+				{ client, environmentID, volumeName, relativePath },
+				includeTree
+			);
 			if (!isCurrent()) return;
-			const latestRevision = tree?.fileTreeRevision ?? '';
 			const payload: WorkspaceReviewPayload = {
-				latest,
-				onKeep: () => {
-					if (unmounted.current) return;
-					setContent(latest);
-					setDraft((d) => VolumeWorkspaceDraft.review(d, latest.content ?? ''));
-					setRevision(latestRevision);
-					setErrorMessage(undefined);
-				}
+				latest: review.latest,
+				onKeep: () => keepLatest(review.latest, review.latestRevision)
 			};
 			nav.openWorkspaceReview(environmentID, volumeName, routePayloads.put(payload));
 		} catch (error) {
 			if (isCurrent()) setErrorMessage(friendlyErrorMessage(error));
 		}
+	};
+
+	const reportDownloadError = (key: string, error: unknown) => {
+		if (key !== fileIdentity() || isCancellation(error)) return;
+		setErrorMessage(friendlyErrorMessage(error));
 	};
 
 	const downloadFile = async () => {
@@ -195,13 +262,11 @@ export function useVolumeWorkspaceFile(
 		const targetName = file.name.split('/').pop() ?? file.name;
 		const isStale = () => unmounted.current || key !== fileIdentity();
 		try {
-			const target = new File(directory, targetName);
-			const request = await client.volumes.downloadWorkspaceFileDownloadRequest({
-				envID: environmentID,
-				name: volumeName,
-				relativePath
-			});
-			await downloadTo(request, target);
+			const target = await downloadWorkspaceFile(
+				{ client, environmentID, volumeName, relativePath },
+				directory,
+				targetName
+			);
 			if (isStale()) {
 				removeItem(directory);
 				return;
@@ -209,8 +274,7 @@ export function useVolumeWorkspaceFile(
 			setDownload({ directory, file: target });
 		} catch (error) {
 			removeItem(directory);
-			if (key === fileIdentity() && !isCancellation(error))
-				setErrorMessage(friendlyErrorMessage(error));
+			reportDownloadError(key, error);
 		}
 	};
 

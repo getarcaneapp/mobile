@@ -14,6 +14,6 @@ export interface SwarmConfigCreateRequest {
 }
 
 export interface SwarmConfigUpdateRequest {
-	version?: number;
-	spec: JSONValue;
+	version: number;
+	labels: Record<string, string>;
 }

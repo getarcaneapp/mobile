@@ -528,6 +528,10 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 		const bootstrap = await sessionBootstrapIfAvailable(client);
 		if (!isCurrentAuthentication(generation)) return;
 		if (bootstrap) {
+			const permissionsManifest =
+				bootstrap.permissionsManifest ??
+				(await client.roles.availablePermissions().catch(() => undefined));
+			if (!isCurrentAuthentication(generation)) return;
 			const environments = bootstrap.environments;
 			const passwordChangePending = gatesPasswordChange(bootstrap.user);
 			bootstrapEnvironments =
@@ -541,7 +545,7 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 				...previewModes('v3'),
 				currentUser: bootstrap.user,
 				serverCapabilities: ServerCapabilities.make(bootstrap.version.enabledFeatures ?? []),
-				permissionsManifest: bootstrap.permissionsManifest,
+				permissionsManifest,
 				supportsPost26MobileFeatures: VersionInfo.supportsPost26MobileFeatures(bootstrap.version),
 				supportsMobilePush: VersionInfo.supportsMobilePush(bootstrap.version),
 				apiGeneration: 'v3',

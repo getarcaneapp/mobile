@@ -242,6 +242,14 @@ function updateAllTargets(environments: readonly Pick<Environment, 'id' | 'enabl
 	];
 }
 
+async function triggerTargets(
+	supportsJobs: boolean,
+	environmentIDs: string[] | undefined
+): Promise<string[] | undefined> {
+	if (!supportsJobs) return undefined;
+	return environmentIDs ?? (await fleetEnvironmentIDs());
+}
+
 async function fleetEnvironmentIDs(): Promise<string[]> {
 	const store = useEnvironmentsStore.getState();
 	if (!store.hasLoaded) await store.load();
@@ -313,7 +321,7 @@ export function useUpdateAllEnvironments() {
 		}
 		setPhase({ kind: 'triggering' });
 		try {
-			const targets = supportsJobs ? (environmentIDs ?? (await fleetEnvironmentIDs())) : undefined;
+			const targets = await triggerTargets(supportsJobs, environmentIDs);
 			const job = await client
 				.withRequestOptions(ArcaneRequestOptions.withActivityBatchID(randomUUID().toLowerCase()))
 				.system.triggerUpdateAll({

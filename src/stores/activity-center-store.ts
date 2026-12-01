@@ -213,6 +213,9 @@ export function createActivityCenterStore(): ActivityCenterStore {
 		let client: ArcaneClient | undefined;
 		let clientTransportIdentity: ArcaneTransport | undefined;
 		let paginationByEnvironment = new Map<string, ProgressivePaginationState>();
+		let resolvedCatalog:
+			| { client: ArcaneClient; environments: ActivityEnvironment[]; sources: ActivitySource[] }
+			| undefined;
 		let failedPageEnvironmentIDs = new Set<string>();
 		let loadGeneration = 0;
 		let activityBuckets = new Map<string, Activity[]>();
@@ -577,9 +580,11 @@ export function createActivityCenterStore(): ActivityCenterStore {
 				if (get().activities.length === 0 || refresh) set({ isLoading: true });
 				set({ errorMessage: undefined });
 				try {
+					const reused =
+						!reset && resolvedCatalog?.client === activeClient ? resolvedCatalog : undefined;
 					let environments: ActivityEnvironment[];
 					try {
-						environments = await resolveEnvironments(activeClient);
+						environments = reused ? reused.environments : await resolveEnvironments(activeClient);
 					} catch (error) {
 						if (loadGeneration !== generation) return;
 						if (reset) set({ errorMessage: friendlyErrorMessage(error) });
@@ -594,8 +599,11 @@ export function createActivityCenterStore(): ActivityCenterStore {
 						if (!environmentNames.has(environment.id))
 							environmentNames.set(environment.id, environment.name);
 					}
-					const sources = await environmentSources(activeClient, environments);
+					const sources = reused
+						? reused.sources
+						: await environmentSources(activeClient, environments);
 					if (loadGeneration !== generation) return;
+					resolvedCatalog = { client: activeClient, environments, sources };
 					const requests: [ActivitySource, number][] = [];
 					for (const source of sources) {
 						const key = source.key;

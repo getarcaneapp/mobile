@@ -132,7 +132,7 @@ export function DashboardPinnedSection({
 													<Text
 														modifiers={[
 															font({ textStyle: 'subheadline', weight: 'medium' }),
-															foregroundStyle('primary'),
+															foregroundStyle({ type: 'hierarchical', style: 'primary' }),
 															lineLimit(1)
 														]}
 													>

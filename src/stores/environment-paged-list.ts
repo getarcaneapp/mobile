@@ -7,6 +7,7 @@ import {
 	singleEnvironmentSources,
 	type EnvironmentSource
 } from '@/core/networking/environment-sources';
+import { ListSnapshots } from '@/core/networking/list-snapshots';
 import {
 	PaginationLoader,
 	ProgressivePaginationState,
@@ -73,6 +74,35 @@ export interface EnvironmentPagedListSnapshot<Value extends Identifiable> {
 	hasMore: boolean;
 	totalItems: number | undefined;
 }
+
+export type ListCacheKey = { resource: string; key: string };
+
+export function listCacheKey(
+	resource: string,
+	environmentID: EnvironmentID,
+	allEnvironments: boolean,
+	query: readonly (string | boolean | undefined)[] = []
+): ListCacheKey {
+	const { clientGeneration, cacheSessionIdentity, currentUser } = useClientManager.getState();
+	return {
+		resource,
+		key: JSON.stringify([
+			clientGeneration,
+			cacheSessionIdentity,
+			currentUser?.id ?? '',
+			resource,
+			allEnvironments ? '' : environmentID,
+			allEnvironments,
+			query.map((value) => value ?? null)
+		])
+	};
+}
+
+type CachedList<Value extends Identifiable> = {
+	state: EnvironmentPagedListSnapshot<Value>;
+	sources: Source[];
+	cursors: [string, ProgressivePaginationState][];
+};
 
 function sameSnapshot<Value extends Identifiable>(
 	a: EnvironmentPagedListSnapshot<Value>,
@@ -147,13 +177,62 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 	private cursors = new Map<string, ProgressivePaginationState>();
 	private generation = 0;
 	private listeners = new Set<() => void>();
+	private loaded: { key: string; stamp: number } | undefined;
+	private reloading = 0;
+	private heldKey: string | undefined;
+	private release: (() => void) | undefined;
 
-	constructor(readonly pageSize: number = PaginationLoader.defaultPageSize) {}
+	constructor(
+		readonly pageSize: number = PaginationLoader.defaultPageSize,
+		cacheKey?: ListCacheKey
+	) {
+		this.heldKey = cacheKey?.key;
+		if (!cacheKey) return;
+		const cached = ListSnapshots.fresh<CachedList<Value>>(cacheKey.key);
+		const stamp = ListSnapshots.stamp(cacheKey.key);
+		if (!cached || stamp === undefined) return;
+		this.state = cached.state;
+		this.sources = cached.sources;
+		this.cursors = new Map(cached.cursors);
+		this.loaded = { key: cacheKey.key, stamp };
+	}
+
+	private hold(key: string | undefined) {
+		if (key === this.heldKey && (this.release !== undefined || this.listeners.size === 0)) return;
+		this.release?.();
+		this.release = undefined;
+		this.heldKey = key;
+		if (key !== undefined && this.listeners.size > 0) this.release = ListSnapshots.hold(key);
+	}
+
+	private cached(): CachedList<Value> {
+		return {
+			state: {
+				...this.state,
+				isLoading: false,
+				isLoadingMore: false,
+				errorMessage: undefined,
+				loadMoreError: undefined
+			},
+			sources: this.sources,
+			cursors: [...this.cursors]
+		};
+	}
+
+	private refreshCached() {
+		if (!this.loaded || this.reloading > 0) return;
+		if (!ListSnapshots.replace(this.loaded.key, this.cached(), this.loaded.stamp))
+			this.loaded = undefined;
+	}
 
 	subscribe = (listener: () => void) => {
 		this.listeners.add(listener);
+		this.hold(this.heldKey);
 		return () => {
 			this.listeners.delete(listener);
+			if (this.listeners.size > 0) return;
+			this.release?.();
+			this.release = undefined;
 		};
 	};
 
@@ -183,9 +262,21 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 	async reload(
 		environments: ListEnvironment[],
 		fetch: EnvironmentFetch<Value>,
-		options: { preservingLoadedRange?: boolean; aggregates?: boolean } = {}
+		options: {
+			preservingLoadedRange?: boolean;
+			aggregates?: boolean;
+			cacheKey?: ListCacheKey;
+			unavailableMessage?: string;
+		} = {}
 	): Promise<void> {
 		const request = ++this.generation;
+		const cacheKey = options.cacheKey;
+		this.hold(cacheKey?.key);
+		const cacheToken = cacheKey ? ListSnapshots.token(cacheKey.resource) : '';
+		const keepsContent = cacheKey !== undefined && cacheKey.key === this.loaded?.key;
+		if (!keepsContent) this.loaded = undefined;
+		this.reloading = request;
+		let cancelled = false;
 		const previousCursors = this.cursors;
 		const previousItems = new Map<EnvironmentID, EnvironmentItem<Value>[]>();
 		for (const item of this.state.items) {
@@ -198,7 +289,7 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 		this.update({
 			environments,
 			isLoadingMore: false,
-			isLoading: this.state.items.length === 0 ? true : this.state.isLoading,
+			isLoading: this.state.items.length === 0 && !keepsContent ? true : this.state.isLoading,
 			errorMessage: undefined,
 			loadMoreError: undefined
 		});
@@ -208,6 +299,12 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 			: this.sources;
 		if (request !== this.generation) return;
 		this.sources = sources;
+		if (sources.length === 0 && options.unavailableMessage !== undefined) {
+			this.reloading = 0;
+			this.loaded = undefined;
+			this.update({ isLoading: false, errorMessage: options.unavailableMessage });
+			return;
+		}
 		const previousOf = (source: Source) =>
 			source.environments.flatMap((environment) => previousItems.get(environment.id) ?? []);
 
@@ -250,7 +347,10 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 								)
 							]);
 						} else {
-							if (isCancellation(result.outcome.error)) continue;
+							if (isCancellation(result.outcome.error)) {
+								cancelled = true;
+								continue;
+							}
 							arrived.set(result.source.key, previousOf(result.source));
 							const message = friendlyErrorMessage(result.outcome.error);
 							for (const environment of result.source.environments)
@@ -277,8 +377,23 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 				}
 			);
 		} finally {
-			if (request === this.generation) this.update({ isLoading: false });
+			if (request === this.generation) {
+				this.reloading = 0;
+				this.update({ isLoading: false });
+			}
 		}
+		if (request !== this.generation || !cacheKey) return;
+		if (
+			cancelled ||
+			requests.length === 0 ||
+			resolvedCount !== requests.length ||
+			this.state.errorMessage !== undefined
+		) {
+			this.loaded = undefined;
+			return;
+		}
+		const stamp = ListSnapshots.store(cacheKey.key, cacheKey.resource, this.cached(), cacheToken);
+		this.loaded = stamp === undefined ? undefined : { key: cacheKey.key, stamp };
 	}
 
 	async loadMore(fetch: EnvironmentFetch<Value>): Promise<void> {
@@ -319,6 +434,7 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 				loadMoreError: failures[0],
 				isLoadingMore: false
 			});
+			this.refreshCached();
 		} finally {
 			if (request === this.generation) this.update({ isLoadingMore: false });
 		}
@@ -326,13 +442,15 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 
 	updateItems(body: (items: EnvironmentItem<Value>[]) => EnvironmentItem<Value>[]) {
 		this.update({ items: body([...this.state.items]) });
+		this.refreshCached();
 	}
 }
 
 export function useEnvironmentPagedList<Value extends Identifiable>(
-	pageSize?: number
+	pageSize?: number,
+	cacheKey?: () => ListCacheKey
 ): [EnvironmentPagedList<Value>, EnvironmentPagedListSnapshot<Value>] {
-	const [list] = useState(() => new EnvironmentPagedList<Value>(pageSize));
+	const [list] = useState(() => new EnvironmentPagedList<Value>(pageSize, cacheKey?.()));
 	const snapshot = useSyncExternalStore(list.subscribe, list.getSnapshot);
 	return [list, snapshot];
 }

@@ -59,7 +59,11 @@ function ProviderRow({ provider, model }: { provider: NotificationProvider; mode
 						<Text
 							modifiers={[
 								font({ textStyle: 'caption' }),
-								foregroundStyle(existing.enabled ? systemColors.green : 'secondary')
+								foregroundStyle(
+									existing.enabled
+										? systemColors.green
+										: { type: 'hierarchical', style: 'secondary' }
+								)
 							]}
 						>
 							{existing.enabled ? 'Enabled' : 'Disabled'}

@@ -61,8 +61,8 @@ export function useUserDetail() {
 		setIsSaving(true);
 		setErrorMessage(undefined);
 		const body: UpdateUser = {
-			displayName: displayName === '' ? undefined : displayName,
-			email: email === '' ? undefined : email
+			displayName: displayName === (user.displayName ?? '') ? undefined : displayName,
+			email: email === (user.email ?? '') ? undefined : email
 		};
 		const notifyUpdate = async () => {
 			await payload?.onUpdate();

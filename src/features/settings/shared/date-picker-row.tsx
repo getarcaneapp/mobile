@@ -8,6 +8,9 @@ import { colors } from '@/theme/colors';
 import { m3 } from '@/ui/components/material-colors';
 import { m3Type } from '@/ui/components/type-scale';
 
+const localDayAsUTC = (date: Date) =>
+	new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+
 export function DatePickerRow({
 	title,
 	value,
@@ -62,8 +65,8 @@ export function DatePickerRow({
 			{step === 'date' ? (
 				<Host matchContents>
 					<DatePickerDialog
-						initialDate={value.toISOString()}
-						selectableDates={minimumDate ? { start: minimumDate } : undefined}
+						initialDate={localDayAsUTC(value).toISOString()}
+						selectableDates={minimumDate ? { start: localDayAsUTC(minimumDate) } : undefined}
 						onDateSelected={pickDate}
 						onDismissRequest={() => setStep('closed')}
 					/>

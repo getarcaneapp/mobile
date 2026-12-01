@@ -97,7 +97,7 @@ function VariableRow({ variable, scopeLabel }: { variable: GlobalVariable; scope
 
 function VariableSyncStatusRow({ status }: { status: EnvironmentSyncStatus }) {
 	const { icon, color } = syncStatusPresentation(status.status);
-	const tintStyle = foregroundStyle(color ?? 'secondary');
+	const tintStyle = foregroundStyle(color ?? { type: 'hierarchical', style: 'secondary' });
 	const lastSyncedAt = parseArcaneDate(status.lastSyncedAt);
 	return (
 		<HStack alignment="top" spacing={10} modifiers={[accessibilityElement('combine')]}>
@@ -210,6 +210,8 @@ function VariableListRow({ model, variable }: { model: VariablesModel; variable:
 	);
 }
 
+const variableKey = (variable: { id: string }) => variable.id;
+
 function VariableList({ model }: { model: VariablesModel }) {
 	const { snapshot, summary } = model;
 	return (
@@ -224,7 +226,9 @@ function VariableList({ model }: { model: VariablesModel }) {
 							<Label
 								title={summary.text}
 								systemImage={summary.icon as SFSymbol}
-								modifiers={[foregroundStyle(summary.color ?? 'secondary')]}
+								modifiers={[
+									foregroundStyle(summary.color ?? { type: 'hierarchical', style: 'secondary' })
+								]}
 							/>
 						</DisclosureGroup.Label>
 						{snapshot.syncStatuses.map((status) => (
@@ -248,9 +252,13 @@ function VariableList({ model }: { model: VariablesModel }) {
 						description="Check the spelling or try a new search."
 					/>
 				) : (
-					model.displayedVariables.map((variable) => (
-						<VariableListRow key={variable.id} model={model} variable={variable} />
-					))
+					<List.ForEach
+						data={model.displayedVariables}
+						keyExtractor={variableKey}
+						estimatedItemSize={88}
+					>
+						{({ item: variable }) => <VariableListRow model={model} variable={variable} />}
+					</List.ForEach>
 				)}
 			</Section>
 		</List>

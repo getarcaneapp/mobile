@@ -213,7 +213,20 @@ export function useGitOpsSyncDetail() {
 	return {
 		sync,
 		isBackup,
+		pushesToGit: GitOpsSyncDetails.pushesToGit(sync),
+		modeDescription: isBackup
+			? 'Backs up to Git'
+			: GitOpsSyncDetails.isBidirectional(sync)
+				? 'Syncs with Git'
+				: 'Deploys from Git',
+		modeIcon: isBackup
+			? 'arrow.up.doc.fill'
+			: GitOpsSyncDetails.isBidirectional(sync)
+				? 'arrow.triangle.2.circlepath'
+				: 'arrow.triangle.merge',
 		status: GitOpsSyncDetails.statusPresentation(sync),
+		syncStatus: GitOpsSyncDetails.syncStatusPresentation(sync.lastSyncStatus),
+		backupStatus: GitOpsSyncDetails.backupStatePresentation(sync.backupState),
 		visibleError: GitOpsSyncDetails.visibleError(sync),
 		backupFailureDescription: GitOpsSyncDetails.backupFailureDescription(sync),
 		targetLabel: GitOpsSyncDetails.targetLabel(sync),

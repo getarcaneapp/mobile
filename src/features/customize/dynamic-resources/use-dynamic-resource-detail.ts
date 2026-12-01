@@ -2,6 +2,8 @@ import { useState } from 'react';
 
 import { friendlyErrorMessage } from '@/core/errors';
 import { useClientManager } from '@/stores/client-manager';
+import { presentDeleteConfirmation, singleActionConfig } from '@/ui/components/delete-confirmation';
+import { showToast, Toasts } from '@/ui/toast';
 
 import {
 	DynamicResource,
@@ -26,17 +28,43 @@ export function useDynamicResourceDetail() {
 	const edit = payload?.edit;
 	const basePath = payload?.basePath;
 
-	const run = async (action: BackendListAction) => {
+	const perform = async (action: BackendListAction) => {
 		const client = useClientManager.getState().client;
 		if (!client || !resource) return;
 		const suffix = action.pathSuffix.replaceAll('{id}', escapedPathComponent(resource.id));
 		const target = suffix.startsWith('/') ? (basePath ?? '') + suffix : suffix;
 		try {
 			await sendRequest(client, target, action.method);
-			setActionMessage(`${action.title} completed`);
 		} catch (error) {
+			setActionMessage(undefined);
 			setErrorMessage(friendlyErrorMessage(error));
+			return;
 		}
+		setErrorMessage(undefined);
+		payload?.onChange();
+		if (action.method === 'DELETE') {
+			showToast(Toasts.success(`${action.title} completed`));
+			nav.back();
+			return;
+		}
+		setActionMessage(`${action.title} completed`);
+	};
+
+	const run = (action: BackendListAction) => {
+		if (!resource) return;
+		if (!action.destructive) {
+			void perform(action);
+			return;
+		}
+		presentDeleteConfirmation(
+			singleActionConfig({
+				title: `${action.title} ${DynamicResource.title(resource)}?`,
+				message: 'This action cannot be undone.',
+				icon: action.systemImage,
+				confirmTitle: action.title,
+				onConfirm: () => void perform(action)
+			})
+		);
 	};
 
 	const presentEdit = () => {

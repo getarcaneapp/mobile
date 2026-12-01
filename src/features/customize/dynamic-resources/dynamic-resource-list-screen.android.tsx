@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { Alert, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { withCleanup } from '@/core/with-cleanup';
 import { useEnvironmentRowColor } from '@/features/containers/hooks';
@@ -18,6 +18,8 @@ import {
 } from '@/ui/components/environment-label';
 import { environmentActionIsMenu, environmentTitle } from '@/ui/components/environment-label.types';
 import { ResourceCountSectionHeader } from '@/ui/components/labels';
+import { presentDeleteConfirmation } from '@/ui/components/delete-confirmation';
+import { GroupedFlashList, groupPosition } from '@/ui/components/grouped-flash-list';
 import { PaginatedListFooter } from '@/ui/components/paginated-list';
 import { RowIcon } from '@/ui/components/row-icon';
 import { m3Type } from '@/ui/components/type-scale';
@@ -40,14 +42,19 @@ export function confirmBackendAction(
 	const message = pending.item
 		? `${pending.action.title} ${DynamicResource.title(pending.item.value)}?`
 		: `${pending.action.title}?`;
-	Alert.alert(pending.action.title, message, [
-		{ text: 'Cancel', style: 'cancel' },
-		{
-			text: pending.action.title,
-			style: pending.action.destructive ? 'destructive' : 'default',
-			onPress: () => void model.run(pending)
-		}
-	]);
+	presentDeleteConfirmation({
+		title: pending.action.title,
+		message,
+		icon: pending.action.destructive ? 'exclamationmark.triangle' : null,
+		actions: [
+			{
+				title: pending.action.title,
+				role: pending.action.destructive ? 'destructive' : null,
+				action: () => void model.run(pending)
+			}
+		],
+		dismissOnConfirm: false
+	});
 }
 
 export function DynamicResourceRow({
@@ -244,55 +251,6 @@ export function DynamicResourceListView(config: DynamicResourceListConfig) {
 				}
 			/>
 		);
-	} else {
-		content = (
-			<>
-				<EnvironmentLoadFailuresSection
-					failures={snapshot.failedEnvironments.map((failure) => ({
-						...failure,
-						id: failure.environment.id
-					}))}
-					retry={() => void model.load()}
-				/>
-				{model.actionMessage !== undefined ? (
-					<View style={{ paddingTop: 12 }}>
-						<MaterialListGroup>
-							<View
-								style={{
-									flexDirection: 'row',
-									alignItems: 'center',
-									gap: 12,
-									minHeight: 48,
-									paddingHorizontal: 16
-								}}
-							>
-								<Icon name="checkmark.circle" size={20} color={systemColors.green} />
-								<Text style={[m3Type.bodyLarge, { color: systemColors.green, flex: 1 }]}>
-									{model.actionMessage}
-								</Text>
-							</View>
-						</MaterialListGroup>
-					</View>
-				) : null}
-				<ResourceCountSectionHeader
-					title={model.title}
-					loadedCount={items.length}
-					totalCount={snapshot.totalItems}
-					hasMore={snapshot.hasMore}
-				/>
-				<MaterialListGroup>
-					{model.displayedItems.map((item) => (
-						<ResourceRow key={item.id} model={model} item={item} />
-					))}
-					<PaginatedListFooter
-						hasMore={snapshot.hasMore}
-						loadMoreError={snapshot.loadMoreError}
-						onRetry={() => void model.loadMore()}
-						onLoadMore={() => void model.loadMore()}
-					/>
-				</MaterialListGroup>
-			</>
-		);
 	}
 
 	return (
@@ -308,21 +266,91 @@ export function DynamicResourceListView(config: DynamicResourceListConfig) {
 				}}
 			/>
 			<AndroidToolbar items={toolbarItems(model)} />
-			<ScrollView
-				contentInsetAdjustmentBehavior="automatic"
-				style={{ backgroundColor: colors.systemGroupedBackground }}
-				contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
-				keyboardShouldPersistTaps="handled"
-				refreshControl={
-					<RefreshControl
-						refreshing={refreshing}
-						onRefresh={() => void onRefresh()}
-						colors={[systemColors.blue]}
-					/>
-				}
-			>
-				{content}
-			</ScrollView>
+			{content === undefined ? (
+				<GroupedFlashList
+					data={model.displayedItems.map((item, index) => ({
+						key: item.id,
+						type: 'resource',
+						item,
+						grouped: groupPosition(index, model.displayedItems.length)
+					}))}
+					extraData={model}
+					renderEntry={({ item }) => <ResourceRow model={model} item={item} />}
+					header={
+						<View>
+							<EnvironmentLoadFailuresSection
+								failures={snapshot.failedEnvironments.map((failure) => ({
+									...failure,
+									id: failure.environment.id
+								}))}
+								retry={() => void model.load()}
+							/>
+							{model.actionMessage !== undefined ? (
+								<View style={{ paddingTop: 12 }}>
+									<MaterialListGroup>
+										<View
+											style={{
+												flexDirection: 'row',
+												alignItems: 'center',
+												gap: 12,
+												minHeight: 48,
+												paddingHorizontal: 16
+											}}
+										>
+											<Icon name="checkmark.circle" size={20} color={systemColors.green} />
+											<Text style={[m3Type.bodyLarge, { color: systemColors.green, flex: 1 }]}>
+												{model.actionMessage}
+											</Text>
+										</View>
+									</MaterialListGroup>
+								</View>
+							) : null}
+							<ResourceCountSectionHeader
+								title={model.title}
+								loadedCount={items.length}
+								totalCount={snapshot.totalItems}
+								hasMore={snapshot.hasMore}
+							/>
+						</View>
+					}
+					footer={
+						<PaginatedListFooter
+							hasMore={snapshot.hasMore}
+							loadMoreError={snapshot.loadMoreError}
+							onRetry={() => void model.loadMore()}
+							onLoadMore={() => void model.loadMore()}
+						/>
+					}
+					refreshControl={
+						<RefreshControl
+							refreshing={refreshing}
+							onRefresh={() => void onRefresh()}
+							colors={[systemColors.blue]}
+						/>
+					}
+					onEndReached={
+						snapshot.hasMore && snapshot.loadMoreError === undefined
+							? () => void model.loadMore()
+							: undefined
+					}
+				/>
+			) : (
+				<ScrollView
+					contentInsetAdjustmentBehavior="automatic"
+					style={{ backgroundColor: colors.systemGroupedBackground }}
+					contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
+					keyboardShouldPersistTaps="handled"
+					refreshControl={
+						<RefreshControl
+							refreshing={refreshing}
+							onRefresh={() => void onRefresh()}
+							colors={[systemColors.blue]}
+						/>
+					}
+				>
+					{content}
+				</ScrollView>
+			)}
 		</>
 	);
 }

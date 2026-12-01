@@ -36,7 +36,7 @@ import {
 import {
 	actionableConsumers,
 	containsInsensitive,
-	makeBucket,
+	reloadingBuckets,
 	OutdatedImage,
 	outdatedImages,
 	primaryRef,
@@ -239,7 +239,7 @@ export function useImageUpdates({
 			return;
 		}
 
-		commit(envs.map((env) => makeBucket(env, true)));
+		commit(reloadingBuckets(envs, bucketsRef.current));
 		if (envs.length === 0) {
 			publishUpdateCount([]);
 			finish();

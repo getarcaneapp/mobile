@@ -6,7 +6,9 @@ import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import { isArcaneError } from '@/sdk/errors/ArcaneError';
 import type { BackupFileEntry } from '@/sdk/models/backup/BackupFileEntry';
 import type { PaginatedResponse } from '@/sdk/pagination/PaginatedResponse';
+import { useDebounced } from '@/features/containers/hooks';
 import { useClientManager } from '@/stores/client-manager';
+import { ListUX } from '@/ui/components/paginated-list.types';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { settingsPayloads } from '../shared/settings-routes';
@@ -115,16 +117,21 @@ export function useBackupFiles(target: BackupFilesTarget & { keyToken?: string }
 	const [loadMoreError, setLoadMoreError] = useState<string>();
 	const [confirm, setConfirm] = useState(false);
 
-	const listIdentity = `${clientGeneration}:${path}:${search}`;
+	const debouncedSearch = useDebounced(search, ListUX.searchDebounce);
+	const listBase = `${clientGeneration}:${path}`;
+	const listIdentity = `${listBase}:${debouncedSearch}`;
 	const identityRef = useRef(listIdentity);
-	const queryRef = useRef({ path, search });
+	const baseRef = useRef(listBase);
+	const queryRef = useRef({ path, search: debouncedSearch });
 	const loadedIdentity = useRef('');
+	const loadedBase = useRef('');
 	const loadingIdentity = useRef<string | undefined>(undefined);
 	const requestID = useRef(0);
 	const entriesRef = useRef(entries);
 	useLayoutEffect(() => {
 		identityRef.current = listIdentity;
-		queryRef.current = { path, search };
+		baseRef.current = listBase;
+		queryRef.current = { path, search: debouncedSearch };
 		entriesRef.current = entries;
 	});
 
@@ -139,10 +146,13 @@ export function useBackupFiles(target: BackupFilesTarget & { keyToken?: string }
 			loadingIdentity.current = key;
 			let current = entriesRef.current;
 			if (loadedIdentity.current !== key) {
+				if (loadedBase.current !== baseRef.current) {
+					setEntries([]);
+					setHasMore(false);
+				}
 				current = [];
-				setEntries([]);
-				setHasMore(false);
 				loadedIdentity.current = key;
+				loadedBase.current = baseRef.current;
 			}
 			setBusy(true);
 			setErrorMessage(undefined);

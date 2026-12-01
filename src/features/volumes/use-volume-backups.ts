@@ -15,6 +15,7 @@ import type { UploadFileSource } from '@/sdk/services/UploadsService';
 import { useClientManager } from '@/stores/client-manager';
 import { showToast, Toasts } from '@/ui/toast';
 
+import { BackupPageSize, backupRefreshCount, mergeRefreshedBackups } from './backup-refresh';
 import { uuidString } from './volume-model';
 import { routePayloads, useVolumeNavigation } from './volume-routes';
 import {
@@ -87,7 +88,7 @@ async function loadBackupsPage(params: {
 		const page = await client.volumes.listBackupsWithWarnings({
 			envID: environmentID,
 			name: volumeName,
-			query: { start: more ? backupsRef.current.length : 0, limit: 50 }
+			query: { start: more ? backupsRef.current.length : 0, limit: BackupPageSize }
 		});
 		scope.check(isUnmounted);
 		const next = more ? [...backupsRef.current, ...page.data] : page.data;
@@ -123,6 +124,46 @@ async function loadBackupsPage(params: {
 			if (more) params.setLoadMoreError(friendlyErrorMessage(error));
 			else params.setErrorMessage(friendlyErrorMessage(error));
 		}
+	}
+}
+
+function windowSize(length: number) {
+	return Math.max(1, Math.ceil(length / BackupPageSize)) * BackupPageSize;
+}
+
+async function fetchBackupWindow(
+	client: ArcaneClient,
+	environmentID: EnvironmentID,
+	volumeName: string,
+	count: number
+) {
+	const pages = await Promise.all(
+		Array.from({ length: Math.max(1, count / BackupPageSize) }, (_, index) =>
+			client.volumes.listBackupsWithWarnings({
+				envID: environmentID,
+				name: volumeName,
+				query: { start: index * BackupPageSize, limit: BackupPageSize }
+			})
+		)
+	);
+	const last = pages.at(-1);
+	return {
+		data: pages.flatMap((page) => page.data),
+		warnings: last?.warnings ?? [],
+		totalItems: last?.pagination.totalItems ?? 0
+	};
+}
+
+async function fetchBackupWindowQuietly(
+	client: ArcaneClient,
+	environmentID: EnvironmentID,
+	volumeName: string,
+	count: number
+) {
+	try {
+		return await fetchBackupWindow(client, environmentID, volumeName, count);
+	} catch {
+		return undefined;
 	}
 }
 
@@ -195,9 +236,14 @@ export function useVolumeBackups(environmentID: EnvironmentID, volumeName: strin
 		[createState]
 	);
 
+	const loadVersion = useRef(0);
+	const refreshing = useRef(0);
+	const refreshSequence = useRef(0);
+
 	const load = useCallback(
 		async (more = false) => {
 			if (busyRef.current) return;
+			loadVersion.current += 1;
 			setLoadMoreError(undefined);
 			const scope = new BackupRequestScope();
 			const client = useClientManager.getState().client;
@@ -239,6 +285,28 @@ export function useVolumeBackups(environmentID: EnvironmentID, volumeName: strin
 		]
 	);
 
+	const refreshWindow = useCallback(
+		async (count: number, quiet: boolean) => {
+			const client = useClientManager.getState().client;
+			if (!client || busyRef.current) return;
+			if (quiet && refreshing.current > 0) return;
+			const version = loadVersion.current;
+			refreshing.current += 1;
+			refreshSequence.current += 1;
+			const id = refreshSequence.current;
+			const result = await fetchBackupWindowQuietly(client, environmentID, volumeName, count);
+			refreshing.current -= 1;
+			if (!result || unmounted.current || busyRef.current) return;
+			if (version !== loadVersion.current || id !== refreshSequence.current) return;
+			const next = mergeRefreshedBackups(backupsRef.current, result.data, count);
+			backupsRef.current = next;
+			setBackups(next);
+			setWarnings(result.warnings);
+			setHasMore(next.length < result.totalItems);
+		},
+		[environmentID, volumeName, unmounted]
+	);
+
 	useEffect(() => {
 		void load();
 	}, [load, generation]);
@@ -248,13 +316,14 @@ export function useVolumeBackups(environmentID: EnvironmentID, volumeName: strin
 		let cancelled = false;
 		const timer = setInterval(() => {
 			if (cancelled) return;
-			if (backupsRef.current.some((b) => b.status === 'running')) void load();
+			const count = backupRefreshCount(backupsRef.current);
+			if (count > 0) void refreshWindow(count, true);
 		}, 5000);
 		return () => {
 			cancelled = true;
 			clearInterval(timer);
 		};
-	}, [load, generation, isFocused, isActive]);
+	}, [refreshWindow, generation, isFocused, isActive]);
 
 	useEffect(() => () => removeItem(downloadRef.current), []);
 
@@ -272,7 +341,7 @@ export function useVolumeBackups(environmentID: EnvironmentID, volumeName: strin
 		}
 		if (unmounted.current) return;
 		setBusy(false);
-		if (succeeded) await load();
+		if (succeeded) await refreshWindow(windowSize(backupsRef.current.length), false);
 	};
 
 	useLayoutEffect(() => {

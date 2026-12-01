@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
+import { useShallow } from 'zustand/react/shallow';
 
 import {
 	ConnectionProfileSync,
@@ -33,7 +34,22 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 export function useLoginModel() {
 	const router = useRouter();
 	const brandColor = useAccentColor();
-	const manager = useClientManager();
+	const manager = useClientManager(
+		useShallow((s) => ({
+			serverURL: s.serverURL,
+			authState: s.authState,
+			isLoading: s.isLoading,
+			isStartingDemo: s.isStartingDemo,
+			isOIDCSigningIn: s.isOIDCSigningIn,
+			isPasskeySigningIn: s.isPasskeySigningIn,
+			errorMessage: s.errorMessage,
+			isProxyBlocked: s.isProxyBlocked,
+			pendingMFAChallenge: s.pendingMFAChallenge,
+			loginCapabilities: s.loginCapabilities,
+			demoExpiredMessage: s.demoExpiredMessage,
+			clientGeneration: s.clientGeneration
+		}))
+	);
 	const credentialProfileIDs = useConnectionProfileStore((s) => s.credentialProfileIDs);
 	const isLaunchSplashPresented = useLaunchSplash((s) => s.isPresented);
 	const currentServerHasHeaders = useConnectionProfileStore((s) => {
@@ -64,8 +80,8 @@ export function useLoginModel() {
 	});
 
 	const isSetupMode = mode === 'setup' || showSetup;
-	const isLocalAuthAvailable = manager.isLocalAuthAvailable();
-	const isOIDCAvailable = manager.isOIDCAvailable();
+	const isLocalAuthAvailable = manager.loginCapabilities?.localAuthEnabled ?? true;
+	const isOIDCAvailable = manager.loginCapabilities?.oidcEnabled === true;
 	const shouldShowPasswordFields = isLocalAuthAvailable && (!isOIDCAvailable || showsPasswordForm);
 
 	const showsProxyNotice =
@@ -94,7 +110,8 @@ export function useLoginModel() {
 
 	const setServerURL = (value: string) => {
 		setServerURLState(value);
-		if (useClientManager.getState().errorMessage !== undefined) manager.setErrorMessage(undefined);
+		if (useClientManager.getState().errorMessage !== undefined)
+			useClientManager.getState().setErrorMessage(undefined);
 	};
 
 	const resetPasswordSignIn = () => {
@@ -279,7 +296,7 @@ export function useLoginModel() {
 
 	const connectToServer = () => {
 		focus(null);
-		manager.configure(serverURL);
+		useClientManager.getState().configure(serverURL);
 		const state = useClientManager.getState();
 		if (state.errorMessage !== undefined) return;
 		assignFields({ serverURL: state.serverURL });
@@ -420,7 +437,7 @@ export function useLoginModel() {
 				focus(!u ? 'username' : !p ? 'password' : null);
 			}, 200);
 		},
-		dismissDemoExpiredMessage: manager.dismissDemoExpiredMessage,
+		dismissDemoExpiredMessage: () => useClientManager.getState().dismissDemoExpiredMessage(),
 		openConnectionProfiles: () => {
 			focus(null);
 			useConnectionProfileSelection.getState().begin(connect);
@@ -434,12 +451,12 @@ export function useLoginModel() {
 		signInWithOIDC: () => {
 			focus(null);
 			pendingPasswordCredentialChange.current = undefined;
-			void manager.loginWithOIDC();
+			void useClientManager.getState().loginWithOIDC();
 		},
 		signInWithPasskey: () => {
 			focus(null);
 			pendingPasswordCredentialChange.current = undefined;
-			void manager.loginWithPasskey();
+			void useClientManager.getState().loginWithPasskey();
 		},
 		completeMFAWithPasskey: () =>
 			void finishMFA(() => useClientManager.getState().completePendingMFAWithPasskey()),
@@ -451,9 +468,9 @@ export function useLoginModel() {
 			focus(null);
 			assignFields({ recoveryCode: '' });
 			pendingPasswordCredentialChange.current = undefined;
-			manager.cancelPendingMFA();
+			useClientManager.getState().cancelPendingMFA();
 		},
-		startDemo: () => void manager.startDemo(),
+		startDemo: () => void useClientManager.getState().startDemo(),
 		acceptSavedSignIn: () => {
 			if (savedSignInOffer) applySavedSignIn(savedSignInOffer);
 		},

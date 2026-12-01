@@ -161,6 +161,19 @@ function matchesProfileURL(profile: ConnectionProfile, serverURL: string): boole
 	}
 }
 
+function readSavedProfileSecrets(profile: ConnectionProfile) {
+	try {
+		const store = useConnectionProfileStore.getState();
+		return {
+			ok: true as const,
+			credential: store.savedCredential(profile),
+			savedHeaders: store.savedHeaders(profile)
+		};
+	} catch (error) {
+		return { ok: false as const, error };
+	}
+}
+
 function credentialMatchesDraft(
 	credential: SavedConnectionCredential | undefined,
 	profile: ConnectionProfile,
@@ -205,28 +218,28 @@ export function useConnectionProfileEditor() {
 		}
 		setCredentialLoadState('loading');
 		setValidationMessage(undefined);
-		try {
-			const credential = useConnectionProfileStore.getState().savedCredential(profile);
-			if (credentialMatchesDraft(credential, profile, serverURL)) {
-				setUsernameState(credential.username);
-				setPasswordState(credential.password);
-				setFieldsRevision((r) => r + 1);
-				setHasExistingCredential(true);
-			} else if (credential) {
-				setSignInNotice('Re-enter the sign-in after changing the server address.');
-			}
-			const savedHeaders = useConnectionProfileStore.getState().savedHeaders(profile);
-			if (savedHeaders.length > 0 && matchesProfileURL(profile, serverURL)) {
-				setHeaders(savedHeaders.map((header) => ({ id: randomUUID(), ...header })));
-				setHasExistingHeaders(true);
-			} else if (savedHeaders.length > 0) {
-				setHeadersNotice(serverAddressChangedNotice);
-			}
-			setCredentialLoadState('ready');
-		} catch (error) {
+		const loaded = readSavedProfileSecrets(profile);
+		if (!loaded.ok) {
 			setCredentialLoadState('failed');
-			setValidationMessage(errorText(error));
+			setValidationMessage(errorText(loaded.error));
+			return;
 		}
+		const { credential, savedHeaders } = loaded;
+		if (credentialMatchesDraft(credential, profile, serverURL)) {
+			setUsernameState(credential.username);
+			setPasswordState(credential.password);
+			setFieldsRevision((r) => r + 1);
+			setHasExistingCredential(true);
+		} else if (credential) {
+			setSignInNotice('Re-enter the sign-in after changing the server address.');
+		}
+		if (savedHeaders.length > 0 && matchesProfileURL(profile, serverURL)) {
+			setHeaders(savedHeaders.map((header) => ({ id: randomUUID(), ...header })));
+			setHasExistingHeaders(true);
+		} else if (savedHeaders.length > 0) {
+			setHeadersNotice(serverAddressChangedNotice);
+		}
+		setCredentialLoadState('ready');
 	};
 
 	const loadInitialCredential = useEffectEvent(loadCredential);
