@@ -144,13 +144,15 @@ export function ContainerRow({
 	isPinned = false,
 	environmentName,
 	environmentColor,
-	metrics = { kind: 'hidden' }
+	metrics = { kind: 'hidden' },
+	hostname
 }: {
 	container: ContainerSummary;
 	isPinned?: boolean;
 	environmentName?: string;
 	environmentColor?: string;
 	metrics?: ContainerRowMetrics;
+	hostname?: string;
 }) {
 	const isDark = useIsDark();
 	const reduceMotion = useReduceMotion();
@@ -159,10 +161,12 @@ export function ContainerRow({
 	const statusText = containerStatusText(container.status);
 	const updateState = imageUpdateState(container.updateInfo);
 	const sample = metrics.kind === 'sample' ? metrics.sample : undefined;
-	const name = containerDisplayName(container);
+	const dockerName = containerDisplayName(container);
+	const name = hostname || dockerName;
 
 	const description = [
 		name,
+		...(name !== dockerName ? [dockerName] : []),
 		...(isPinned ? ['pinned'] : []),
 		running ? 'running' : 'stopped',
 		container.image,

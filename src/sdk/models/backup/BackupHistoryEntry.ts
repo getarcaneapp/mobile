@@ -17,4 +17,8 @@ export interface BackupHistoryEntry {
 	type: string;
 	resourceType: string;
 	resourceName: string;
+	resourceId?: string;
+	resourceMissing?: boolean;
+	environmentId?: string;
+	environmentName?: string;
 }

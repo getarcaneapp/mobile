@@ -329,6 +329,97 @@ export const environmentAutomationSections: SettingsSectionDef[] = [
 			{ key: 'scheduledPruneEnabled', label: 'Scheduled Pruning', type: boolean },
 			{ key: 'vulnerabilityScanEnabled', label: 'Scheduled Vulnerability Scans', type: boolean }
 		]
+	},
+	{
+		id: 'metrics-history',
+		title: 'Metrics History',
+		fields: [
+			{
+				key: 'metricsEnabled',
+				label: 'Record Metrics',
+				type: boolean,
+				hiddenWhenUnsupported: true
+			},
+			{
+				key: 'metricsSampleInterval',
+				label: 'Sample Interval (s)',
+				type: number,
+				minValue: 10,
+				maxValue: 3600,
+				hiddenWhenUnsupported: true,
+				visibleWhen: { key: 'metricsEnabled', value: 'true' }
+			},
+			{
+				key: 'metricsRetentionDays',
+				label: 'Retention (days)',
+				type: number,
+				minValue: 1,
+				maxValue: 90,
+				hiddenWhenUnsupported: true,
+				visibleWhen: { key: 'metricsEnabled', value: 'true' }
+			}
+		]
+	},
+	{
+		id: 'metrics-alerts',
+		title: 'Metrics Alerts',
+		fields: [
+			{
+				key: 'metricsAlertsEnabled',
+				label: 'Threshold Alerts',
+				type: boolean,
+				hiddenWhenUnsupported: true
+			},
+			{
+				key: 'metricsAlertCpuPercent',
+				label: 'CPU (%)',
+				type: number,
+				minValue: 0,
+				maxValue: 100,
+				description: '0 turns it off.',
+				hiddenWhenUnsupported: true,
+				visibleWhen: { key: 'metricsAlertsEnabled', value: 'true' }
+			},
+			{
+				key: 'metricsAlertMemoryPercent',
+				label: 'Memory (%)',
+				type: number,
+				minValue: 0,
+				maxValue: 100,
+				description: '0 turns it off.',
+				hiddenWhenUnsupported: true,
+				visibleWhen: { key: 'metricsAlertsEnabled', value: 'true' }
+			},
+			{
+				key: 'metricsAlertDiskPercent',
+				label: 'Disk (%)',
+				type: number,
+				minValue: 0,
+				maxValue: 100,
+				description: '0 turns it off.',
+				hiddenWhenUnsupported: true,
+				visibleWhen: { key: 'metricsAlertsEnabled', value: 'true' }
+			},
+			{
+				key: 'metricsAlertCpuTemperature',
+				label: 'CPU Temperature (°C)',
+				type: number,
+				minValue: 0,
+				maxValue: 150,
+				description: '0 turns it off.',
+				hiddenWhenUnsupported: true,
+				visibleWhen: { key: 'metricsAlertsEnabled', value: 'true' }
+			},
+			{
+				key: 'metricsAlertDurationMinutes',
+				label: 'Sustained For (min)',
+				type: number,
+				minValue: 1,
+				maxValue: 1440,
+				hiddenWhenUnsupported: true,
+				visibleWhen: { key: 'metricsAlertsEnabled', value: 'true' }
+			}
+		]
 	}
 ];
 

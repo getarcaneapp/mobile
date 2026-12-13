@@ -12,7 +12,7 @@ import { ToastHost } from '@/ui/toast';
 
 import { FormErrorSection } from '../shared/form-error-section';
 
-import { RolePicker, ScopeSection } from './scope-pickers';
+import { ResourceScopeSection, RolePicker, ScopeSection } from './scope-pickers';
 import { useAddRoleAssignment } from './use-add-role-assignment';
 import { sheetGlassModifiers } from '@/ui/components/swiftui-surfaces';
 
@@ -47,6 +47,7 @@ export function AddRoleAssignmentScreen() {
 								globalFooter="Global assignments apply across every agent."
 								environmentFooter="Agent assignments only apply inside the selected agent."
 							/>
+							<ResourceScopeSection model={model} />
 							<FormErrorSection message={model.errorMessage} />
 						</Form>
 						<Toolbar.Content>

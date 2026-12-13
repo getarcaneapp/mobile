@@ -127,3 +127,92 @@ export interface AutoUpdateRecord {
 	createdAt: ISODateString;
 	updatedAt?: ISODateString;
 }
+
+export interface UpdaterOverviewTotals {
+	updated: number;
+	failed: number;
+	blocked: number;
+	containers: number;
+	projects: number;
+}
+
+export interface UpdaterTrendPoint {
+	date: string;
+	updated: number;
+	failed: number;
+}
+
+export interface UpdatedResource {
+	name: string;
+	project?: string;
+	updates: number;
+	lastUpdatedAt: ISODateString;
+}
+
+export interface RecentUpdate {
+	name: string;
+	project?: string;
+	image?: string;
+	updatedAt: ISODateString;
+}
+
+export interface UpdaterOverview {
+	totals: UpdaterOverviewTotals;
+	trend: UpdaterTrendPoint[];
+	topContainers: UpdatedResource[];
+	topProjects: UpdatedResource[];
+	recent: RecentUpdate[];
+	projectsUnavailable: boolean;
+}
+
+const count = (o: Record<string, unknown>, key: string) => D.coerceNumber(o[key]) ?? 0;
+
+function decodeUpdatedResource(raw: unknown): UpdatedResource {
+	const o = D.object(raw, 'UpdatedResource');
+	return {
+		name: D.optString(o, 'name') ?? '',
+		project: D.optString(o, 'project') || undefined,
+		updates: count(o, 'updates'),
+		lastUpdatedAt: D.optString(o, 'lastUpdatedAt') ?? ''
+	};
+}
+
+function decodeRecentUpdate(raw: unknown): RecentUpdate {
+	const o = D.object(raw, 'RecentUpdate');
+	return {
+		name: D.optString(o, 'name') ?? '',
+		project: D.optString(o, 'project') || undefined,
+		image: D.optString(o, 'image') || undefined,
+		updatedAt: D.optString(o, 'updatedAt') ?? ''
+	};
+}
+
+function decodeTrendPoint(raw: unknown): UpdaterTrendPoint {
+	const o = D.object(raw, 'UpdaterTrendPoint');
+	return {
+		date: D.optString(o, 'date') ?? '',
+		updated: count(o, 'updated'),
+		failed: count(o, 'failed')
+	};
+}
+
+export const UpdaterOverview = {
+	decode(this: void, raw: unknown): UpdaterOverview {
+		const o = D.object(raw, 'UpdaterOverview');
+		const totals = D.isRecord(o.totals) ? o.totals : {};
+		return {
+			totals: {
+				updated: count(totals, 'updated'),
+				failed: count(totals, 'failed'),
+				blocked: count(totals, 'blocked'),
+				containers: count(totals, 'containers'),
+				projects: count(totals, 'projects')
+			},
+			trend: D.optArray(o, 'trend', decodeTrendPoint) ?? [],
+			topContainers: D.optArray(o, 'topContainers', decodeUpdatedResource) ?? [],
+			topProjects: D.optArray(o, 'topProjects', decodeUpdatedResource) ?? [],
+			recent: D.optArray(o, 'recent', decodeRecentUpdate) ?? [],
+			projectsUnavailable: D.optBoolean(o, 'projectsUnavailable') ?? false
+		};
+	}
+} as const;

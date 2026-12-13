@@ -1,6 +1,5 @@
 import { D } from '../base/decoding';
 import { User } from '../user/User';
-import { Permission } from './Permission';
 
 export type PermissionResourceScope = 'global' | 'env';
 
@@ -297,13 +296,8 @@ function userHasPermissionInternal(
 			return User.hasPermission(user, permission);
 		case AccessSurfaceScopeMode.selectedEnvironmentPlusGlobal:
 			return User.hasPermission(user, permission, selectedEnvironmentID);
-		case AccessSurfaceScopeMode.anyEffectiveScope: {
-			const permissionsByEnv = user.permissionsByEnv;
-			if (permissionsByEnv === undefined) return User.isGlobalAdmin(user);
-			return Object.values(permissionsByEnv).some(
-				(permissions) => permissions.includes(Permission.sudo) || permissions.includes(permission)
-			);
-		}
+		case AccessSurfaceScopeMode.anyEffectiveScope:
+			return User.hasPermissionInAnyScope(user, permission);
 		default:
 			return false;
 	}

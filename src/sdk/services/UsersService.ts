@@ -60,6 +60,10 @@ export class UsersService {
 		return this.rest.postVoid('auth/password', { body: args.body });
 	}
 
+	syncLdap(): Promise<void> {
+		return this.rest.postVoid('ldap/sync');
+	}
+
 	getRoleAssignments(args: { userId: string }): Promise<RoleAssignment[]> {
 		return this.rest.get(`users/${args.userId}/role-assignments`);
 	}

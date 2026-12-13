@@ -20,6 +20,13 @@ export function BackupSettingsScreen() {
 						systemImage="externaldrive"
 						onPress={model.openVolumePolicies}
 					/>
+					{model.showsProjectPolicies ? (
+						<NavigationLabelRow
+							title="Project Backup Policies"
+							systemImage="square.stack.3d.up"
+							onPress={model.openProjectPolicies}
+						/>
+					) : null}
 				</Section>
 			) : null}
 			{model.canListS3 ? (
@@ -38,6 +45,13 @@ export function BackupSettingsScreen() {
 							title="Recovery Key"
 							systemImage="key"
 							onPress={model.openRecoveryKey}
+						/>
+					) : null}
+					{model.canVerifyRecoveryKey ? (
+						<NavigationLabelRow
+							title="Verify Recovery Key"
+							systemImage="checkmark.shield"
+							onPress={model.openVerifyRecoveryKey}
 						/>
 					) : null}
 					{model.canManage ? (

@@ -92,6 +92,7 @@ export function useSwarmServiceDetail() {
 	const can = useCan(environmentID);
 	const client = useClientManager((s) => s.client);
 	const swarmVersion = useSwarmVersion(environmentID);
+	const isV3 = useClientManager((s) => s.apiGeneration === 'v3');
 
 	const [summary, setSummary] = useState<SwarmServiceSummary | undefined>(() =>
 		screenCache.get<SwarmServiceSummary>(swarmKeys.service(environmentID, serviceID))
@@ -167,6 +168,29 @@ export function useSwarmServiceDetail() {
 		);
 	};
 
+	const forceUpdate = async () => {
+		const current = useClientManager.getState().client;
+		if (!current) return;
+		setRunningActionID('force-update');
+		await withCleanup(
+			async () => {
+				try {
+					const response = await current.swarm.forceUpdateService({
+						serviceId: serviceID,
+						envID: environmentID
+					});
+					swarmChanged(environmentID);
+					showToast(Toasts.success('Force update started'));
+					const warning = firstWarning(response);
+					if (warning) showToast(Toasts.info(warning));
+				} catch (error) {
+					showToast(Toasts.error(friendlyErrorMessage(error)));
+				}
+			},
+			() => setRunningActionID(undefined)
+		);
+	};
+
 	const deleteService = async () => {
 		const current = useClientManager.getState().client;
 		if (!current) return;
@@ -220,7 +244,19 @@ export function useSwarmServiceDetail() {
 					tint: systemColors.orange,
 					confirmationMessage: 'Roll the service back to its previous spec.',
 					action: () => void rollback()
-				}
+				},
+				...(isV3
+					? [
+							{
+								id: 'force-update',
+								title: 'Force Update',
+								systemImage: 'arrow.triangle.2.circlepath',
+								tint: accent,
+								confirmationMessage: 'Restart every task on the newest image for its current tag.',
+								action: () => void forceUpdate()
+							}
+						]
+					: [])
 			];
 	const overflow: ActionButtonItem[] = !canManage
 		? []

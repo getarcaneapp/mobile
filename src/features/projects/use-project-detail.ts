@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
-import { hasPermission } from '@/core/auth/permissions';
+import { hasPermission, usePermissionCheck } from '@/core/auth/permissions';
 import { friendlyErrorMessage } from '@/core/errors';
 import { boundedAPIResponse, RemoteDataLimits } from '@/core/networking/remote-data-limits';
 import type { CachedClient } from '@/core/networking/cached-client';
@@ -34,6 +34,8 @@ import { showToast, Toasts } from '@/ui/toast';
 
 import { containerDisplayName, containerIsRunning } from '@/features/containers/container-model';
 import { useContainerNavigation } from '@/features/containers/container-routes';
+import { useActivityNavigation } from '@/features/activities/activity-routes';
+import { Activity } from '@/sdk/models/activity/Activity';
 import { useOnChange } from '@/features/containers/hooks';
 
 import {
@@ -50,6 +52,9 @@ import {
 	projectIsRunning
 } from './project-model';
 import { projectCache, useProjectNavigation } from './project-routes';
+import { projectTransferTargets } from './project-transfer-model';
+import { useProjectTransferSupport } from './project-transfer-support';
+import { useProjectBundleActions } from './use-project-bundle-actions';
 
 export type WorkspaceSection = 'services' | 'logs';
 
@@ -183,6 +188,17 @@ export function useProjectDetail(
 	const [fileBrowserErrorMessage, setFileBrowserErrorMessage] = useState<string>();
 	useClientManager((s) => s.accessGeneration);
 	const supportsPost26 = useClientManager((s) => s.supportsPost26MobileFeatures);
+	const activityNav = useActivityNavigation();
+	const permissionCheck = usePermissionCheck();
+	const serverURL = useClientManager((s) => s.serverURL);
+	const transferUnsupported = useProjectTransferSupport((s) =>
+		Boolean(s.unsupportedServers[serverURL])
+	);
+	const isV3 = useClientManager((s) => s.apiGeneration === 'v3');
+	const hasTransferTargets = useEnvironmentsStore(
+		(s) =>
+			projectTransferTargets(s.enabledEnvironments(), environmentID, permissionCheck).length > 0
+	);
 
 	const currentProject = refreshedProject ?? project;
 	const isRunning = projectIsRunning(currentProject);
@@ -463,6 +479,7 @@ export function useProjectDetail(
 		}))
 	);
 	const canUpdateProject = useClientManager(() => hasPermission('projects:update', environmentID));
+	const bundleActions = useProjectBundleActions(environmentID, projectID, displayName);
 
 	const openDeployOptions = () =>
 		nav.openDeployOptions(environmentID, {
@@ -475,6 +492,27 @@ export function useProjectDetail(
 			onChange: (tags: ProjectTag[]) => {
 				setRefreshedProject((current) => ({ ...(current ?? project), tags }));
 				markChanged('projects');
+			}
+		});
+
+	const openTransfer = () =>
+		nav.openTransfer(environmentID, projectID, {
+			projectName: currentProject.name,
+			sourceRunning: isRunning,
+			onStarted: (activityID) => {
+				markChanged('projects');
+				if (activityID === '' || !hasPermission('activities:read', environmentID)) return;
+				activityNav.openActivity(
+					Activity.make({
+						id: activityID,
+						environmentID,
+						sourceEnvironmentID: environmentID,
+						type: '',
+						status: '',
+						startedAt: '',
+						createdAt: ''
+					})
+				);
 			}
 		});
 
@@ -576,6 +614,15 @@ export function useProjectDetail(
 			action: openTags
 		});
 	}
+	if (isV3 && !transferUnsupported && hasTransferTargets) {
+		actionOverflow.push({
+			id: 'transfer',
+			title: 'Copy or Move',
+			systemImage: 'arrow.left.arrow.right',
+			tint: accent,
+			action: openTransfer
+		});
+	}
 	if (currentProject.isArchived) {
 		actionOverflow.push({
 			id: 'unarchive',
@@ -593,6 +640,7 @@ export function useProjectDetail(
 			action: () => void archiveProject()
 		});
 	}
+	actionOverflow.push(...bundleActions);
 	actionOverflow.push({
 		id: 'delete',
 		title: 'Delete Project',

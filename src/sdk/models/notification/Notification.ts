@@ -76,6 +76,10 @@ export interface NotificationEvents {
 	vulnerabilityFound: boolean;
 	pruneReport: boolean;
 	autoHeal: boolean;
+	metricsAlert: boolean;
+	containerOom: boolean;
+	containerDied: boolean;
+	containerUnhealthy: boolean;
 }
 
 function makeNotificationEvents(init: Partial<NotificationEvents> = {}): NotificationEvents {
@@ -84,7 +88,11 @@ function makeNotificationEvents(init: Partial<NotificationEvents> = {}): Notific
 		containerUpdate: init.containerUpdate ?? true,
 		vulnerabilityFound: init.vulnerabilityFound ?? true,
 		pruneReport: init.pruneReport ?? false,
-		autoHeal: init.autoHeal ?? false
+		autoHeal: init.autoHeal ?? false,
+		metricsAlert: init.metricsAlert ?? true,
+		containerOom: init.containerOom ?? true,
+		containerDied: init.containerDied ?? true,
+		containerUnhealthy: init.containerUnhealthy ?? true
 	};
 }
 
@@ -100,7 +108,11 @@ export const NotificationEvents = {
 			containerUpdate: D.optBoolean(o, 'container_update') ?? true,
 			vulnerabilityFound: D.optBoolean(o, 'vulnerability_found') ?? true,
 			pruneReport: D.optBoolean(o, 'prune_report') ?? false,
-			autoHeal: D.optBoolean(o, 'auto_heal') ?? false
+			autoHeal: D.optBoolean(o, 'auto_heal') ?? false,
+			metricsAlert: D.optBoolean(o, 'metrics_alert') ?? true,
+			containerOom: D.optBoolean(o, 'container_oom') ?? true,
+			containerDied: D.optBoolean(o, 'container_died') ?? true,
+			containerUnhealthy: D.optBoolean(o, 'container_unhealthy') ?? true
 		};
 	},
 
@@ -110,7 +122,11 @@ export const NotificationEvents = {
 			container_update: value.containerUpdate,
 			vulnerability_found: value.vulnerabilityFound,
 			prune_report: value.pruneReport,
-			auto_heal: value.autoHeal
+			auto_heal: value.autoHeal,
+			metrics_alert: value.metricsAlert,
+			container_oom: value.containerOom,
+			container_died: value.containerDied,
+			container_unhealthy: value.containerUnhealthy
 		};
 	}
 } as const;
@@ -421,7 +437,9 @@ export type NotificationTestType =
 	| 'batch-image-update'
 	| 'vulnerability-found'
 	| 'prune-report'
-	| 'auto-heal';
+	| 'auto-heal'
+	| 'metrics-alert'
+	| 'container-event';
 
 export const NotificationTestType = {
 	simple: 'simple',
@@ -430,13 +448,17 @@ export const NotificationTestType = {
 	vulnerabilityFound: 'vulnerability-found',
 	pruneReport: 'prune-report',
 	autoHeal: 'auto-heal',
+	metricsAlert: 'metrics-alert',
+	containerEvent: 'container-event',
 	allCases: [
 		'simple',
 		'image-update',
 		'batch-image-update',
 		'vulnerability-found',
 		'prune-report',
-		'auto-heal'
+		'auto-heal',
+		'metrics-alert',
+		'container-event'
 	] as const satisfies readonly NotificationTestType[]
 } as const;
 

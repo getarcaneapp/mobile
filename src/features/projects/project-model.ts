@@ -217,7 +217,7 @@ export function projectLinks(project: Pick<ProjectDetails, 'urls'>): ProjectLink
 		if (seen.has(trimmed)) continue;
 		seen.add(trimmed);
 		const label = value.label?.trim();
-		links.push({ url: trimmed, title: label ? label : trimmed });
+		links.push({ url: trimmed, title: label ? label : url.host || trimmed });
 	}
 	return links;
 }

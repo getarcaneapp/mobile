@@ -214,6 +214,15 @@ export class SwarmService {
 		);
 	}
 
+	forceUpdateService(args: {
+		serviceId: string;
+		envID?: EnvironmentID;
+	}): Promise<SwarmServiceUpdateResponse> {
+		return this.rest.post(
+			this.rest.environmentPath(args.envID, `swarm/services/${args.serviceId}/force-update`)
+		);
+	}
+
 	scaleService(args: {
 		serviceId: string;
 		replicas: number;
@@ -257,6 +266,13 @@ export class SwarmService {
 			{
 				body: args.request
 			}
+		);
+	}
+
+	forceUpdateStack(args: { name: string; envID?: EnvironmentID }): Promise<MessageResponse> {
+		return this.rest.post(
+			this.rest.environmentPath(args.envID, `swarm/stacks/${args.name}/force-update`),
+			{ decode: MessageResponse.decode }
 		);
 	}
 

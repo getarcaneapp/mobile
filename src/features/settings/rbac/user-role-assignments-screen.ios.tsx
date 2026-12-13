@@ -22,7 +22,6 @@ import {
 import { Stack } from 'expo-router';
 import { AppToolbar } from '@/ui/app-toolbar';
 
-import { RoleAssignment, RoleAssignmentSource } from '@/sdk/models/role/RoleAssignment';
 import type { Role } from '@/sdk/models/role/Role';
 import { useAccentColor } from '@/theme/accent';
 import { systemColors } from '@/theme/colors';
@@ -31,17 +30,22 @@ import { RowIcon } from '@/ui/components/row-icon';
 
 import { ActionErrorAlert } from '../shared/action-error-alert';
 
-import { isManualAssignment, roleDisplayName, roleIconColor, roleSystemImage } from './rbac-models';
+import { roleDisplayName, roleIconColor, roleSystemImage } from './rbac-models';
+import { sourceCaption, type ScopedAssignment } from './rbac-scope';
 import { useUserRoleAssignments, type UserRoleAssignmentsModel } from './use-user-role-assignments';
+
+const secondary = { type: 'hierarchical', style: 'secondary' } as const;
 
 function AssignmentRow({
 	assignment,
-	role
+	role,
+	scopeCaption
 }: {
-	assignment: RoleAssignment;
+	assignment: ScopedAssignment;
 	role: Role | undefined;
+	scopeCaption: string | undefined;
 }) {
-	const fromSSO = RoleAssignment.sourceKind(assignment) === RoleAssignmentSource.oidc;
+	const source = sourceCaption(assignment.source);
 	return (
 		<HStack spacing={12}>
 			<RowIcon
@@ -53,19 +57,19 @@ function AssignmentRow({
 				<Text modifiers={[font({ textStyle: 'body' })]}>
 					{role ? roleDisplayName(role) : assignment.roleId}
 				</Text>
-				{fromSSO ? (
-					<Text
-						modifiers={[
-							font({ textStyle: 'caption' }),
-							foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-						]}
-					>
-						From SSO
+				{scopeCaption !== undefined ? (
+					<Text modifiers={[font({ textStyle: 'caption' }), foregroundStyle(secondary)]}>
+						{scopeCaption}
+					</Text>
+				) : null}
+				{source !== undefined ? (
+					<Text modifiers={[font({ textStyle: 'caption' }), foregroundStyle(secondary)]}>
+						{source}
 					</Text>
 				) : null}
 			</VStack>
 			<Spacer />
-			{fromSSO ? (
+			{source !== undefined ? (
 				<Image
 					systemName="lock.fill"
 					modifiers={[
@@ -83,10 +87,16 @@ function AssignmentItem({
 	assignment
 }: {
 	model: UserRoleAssignmentsModel;
-	assignment: RoleAssignment;
+	assignment: ScopedAssignment;
 }) {
-	const row = <AssignmentRow assignment={assignment} role={model.roleFor(assignment)} />;
-	if (!isManualAssignment(assignment)) return row;
+	const row = (
+		<AssignmentRow
+			assignment={assignment}
+			role={model.roleFor(assignment)}
+			scopeCaption={model.scopeCaption(assignment)}
+		/>
+	);
+	if (!model.canRemove(assignment)) return row;
 	return (
 		<SwipeActions>
 			{row}
@@ -126,7 +136,11 @@ export function UserRoleAssignmentsScreen() {
 			<ContentUnavailableView
 				title="No Role Assignments"
 				systemImage="person.crop.circle.badge.questionmark"
-				description="This user has no roles assigned and cannot perform actions."
+				description={
+					model.subjectKind === 'group'
+						? 'This group grants no roles to its members.'
+						: 'This user has no roles assigned and cannot perform actions.'
+				}
 			/>
 		);
 	} else {
@@ -146,14 +160,16 @@ export function UserRoleAssignmentsScreen() {
 	return (
 		<>
 			<Stack.Screen options={{ title: 'Role Assignments', headerLargeTitleEnabled: false }} />
-			<AppToolbar placement="right" tintColor={accent}>
-				<Stack.Toolbar.Button
-					icon="plus"
-					accessibilityLabel="Add Role Assignment"
-					disabled={!model.canAdd}
-					onPress={model.openAdd}
-				/>
-			</AppToolbar>
+			{model.canAdd || model.subjectKind === 'user' ? (
+				<AppToolbar placement="right" tintColor={accent}>
+					<Stack.Toolbar.Button
+						icon="plus"
+						accessibilityLabel="Add Role Assignment"
+						disabled={!model.canAdd}
+						onPress={model.openAdd}
+					/>
+				</AppToolbar>
+			) : null}
 			<Host style={{ flex: 1 }}>
 				{content}
 				<ActionErrorAlert

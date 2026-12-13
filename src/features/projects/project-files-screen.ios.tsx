@@ -67,6 +67,9 @@ import {
 	EnvPreviewEditorView
 } from '@/features/compose/ios/compose-preview-editor.ios';
 
+import { isMarkdownPath } from '@/ui/components/markdown-document';
+
+import { MarkdownFileView } from './markdown-file-view';
 import { ProjectFileBrowserRow } from './project-file-row';
 import {
 	encodeDestination,
@@ -452,10 +455,13 @@ function ManagedFileEditor({ model, path }: { model: Model; path: string }) {
 			/>
 		);
 	}
-	return (
+	const editor = (onEdited?: () => void) => (
 		<TextFileEditor
 			text={model.managedFileContent(path) ?? ''}
-			onChangeText={(text) => model.setManagedFileContent(path, text)}
+			onChangeText={(text) => {
+				onEdited?.();
+				model.setManagedFileContent(path, text);
+			}}
 			language={ProjectFileWorkspaceHelpers.language(path)}
 			readOnly={model.isEntryReadOnly(path)}
 			readOnlyMessage={model.readOnlyReason}
@@ -464,6 +470,19 @@ function ManagedFileEditor({ model, path }: { model: Model; path: string }) {
 			onRetry={() => void model.loadManagedFileContent(path, true)}
 		/>
 	);
+	if (isMarkdownPath(path)) {
+		return (
+			<MarkdownFileView
+				key={path}
+				text={model.managedFileContent(path) ?? ''}
+				isLoading={model.managedFileIsLoading(path)}
+				errorMessage={model.managedFileLoadError(path)}
+			>
+				{editor}
+			</MarkdownFileView>
+		);
+	}
+	return editor();
 }
 
 function EntryContextMenu({ model, entry }: { model: Model; entry: ManagedProjectFileEntry }) {

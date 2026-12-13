@@ -15,6 +15,7 @@ import { Stack } from 'expo-router';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import { withOpacity } from '@/theme/colors';
+import { DynamicNavigationRow } from '@/ui/components/rows';
 
 import { useEventDetail } from './use-event-detail';
 import { capitalized, severityIcon, severityTint } from './use-events';
@@ -83,6 +84,14 @@ export function EventDetailScreen() {
 							) : null}
 							{event.resourceName ? <Value label="Name" value={event.resourceName} /> : null}
 							{event.resourceId ? <Value label="ID" value={event.resourceId} mono /> : null}
+							{model.resourceLink ? (
+								<DynamicNavigationRow
+									title={model.resourceLink.title}
+									subtitle={model.resourceLink.subtitle}
+									systemImage={model.resourceLink.systemImage}
+									onPress={model.resourceLink.open}
+								/>
+							) : null}
 						</Section>
 					) : null}
 					{model.hasContext ? (

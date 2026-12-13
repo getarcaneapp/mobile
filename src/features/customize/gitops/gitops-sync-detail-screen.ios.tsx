@@ -33,6 +33,7 @@ import type { ReactNode } from 'react';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import { formatDate } from '@/core/date-formatting';
+import { pluralCount } from '@/core/plural';
 import { formatFileBytes } from '@/core/networking/remote-data-limits';
 import { relativeNamed } from '@/features/dashboard/use-all-environments-dashboard';
 import { systemColors } from '@/theme/colors';
@@ -250,6 +251,11 @@ function SourceSection({ model }: { model: GitOpsSyncDetailModel }) {
 					<MonospacedValue value={sync.composePath} lineLimit={2} />
 				</LabeledContent>
 			) : null}
+			{!model.isBackup && sync.composeOverridePath !== undefined ? (
+				<LabeledContent label="Compose Override">
+					<MonospacedValue value={sync.composeOverridePath} lineLimit={2} />
+				</LabeledContent>
+			) : null}
 			<ProjectRow model={model} />
 			{model.repositoryWebURL !== undefined ? (
 				<Link destination={model.repositoryWebURL}>
@@ -290,7 +296,13 @@ function AutomationSection({ model }: { model: GitOpsSyncDetailModel }) {
 				value={sync.syncDirectory ? 'Entire directory' : 'Compose file only'}
 			/>
 			<ValueRow label="Pull Images After Sync" value={sync.pullImageAfterSync ? 'On' : 'Off'} />
-			<ValueRow label="Redeploy After Sync" value={sync.redeployAfterSync ? 'On' : 'Off'} />
+			<ValueRow label="Redeploy After Sync" value={model.redeployDescription} />
+			{sync.envVariableCount > 0 ? (
+				<ValueRow
+					label="Environment Variables"
+					value={pluralCount(sync.envVariableCount, 'variable')}
+				/>
+			) : null}
 		</DetailSection>
 	);
 }

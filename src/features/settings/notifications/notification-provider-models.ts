@@ -63,7 +63,9 @@ export const testTypeDisplayName: Record<NotificationTestType, string> = {
 	'batch-image-update': 'Batch Image Update',
 	'vulnerability-found': 'Vulnerability Found',
 	'prune-report': 'Prune Report',
-	'auto-heal': 'Auto-Heal'
+	'auto-heal': 'Auto-Heal',
+	'metrics-alert': 'Metrics Alert',
+	'container-event': 'Container Crash'
 };
 
 let nextRowID = 0;

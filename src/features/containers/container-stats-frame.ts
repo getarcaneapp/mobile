@@ -166,7 +166,7 @@ export const StatsText = {
 	}
 };
 
-export type StatsAxisUnit = 'percent' | 'bytes' | 'bytesPerSecond';
+export type StatsAxisUnit = 'percent' | 'bytes' | 'bytesPerSecond' | 'celsius' | 'number';
 
 function axisDecimals(step: number) {
 	return step > 0 && step < 1 ? Math.min(Math.ceil(-Math.log10(step) - 1e-9) + 1, 6) : 1;
@@ -186,6 +186,8 @@ export function axisBytes(value: number): string {
 
 export function statsAxisLabel(value: number, step: number, unit: StatsAxisUnit): string {
 	if (unit === 'percent') return `${+value.toFixed(axisDecimals(step))}%`;
+	if (unit === 'celsius') return `${+value.toFixed(axisDecimals(step))}°`;
+	if (unit === 'number') return `${+value.toFixed(axisDecimals(step))}`;
 	const bytes = axisBytes(value);
 	return unit === 'bytesPerSecond' ? `${bytes}/s` : bytes;
 }

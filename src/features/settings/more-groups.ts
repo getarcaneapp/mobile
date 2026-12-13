@@ -37,6 +37,7 @@ export const serverSettingsGroups: MoreDestinationGroup[] = [
 		tabs: [
 			'users',
 			'roles',
+			'groups',
 			'apiKeys',
 			'authentication',
 			'oidcRoleMappings',

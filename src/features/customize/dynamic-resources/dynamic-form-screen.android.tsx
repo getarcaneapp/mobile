@@ -9,7 +9,7 @@ import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 
 import { useDynamicForm, type DynamicFormModel } from './use-dynamic-form';
-import { choiceLabel, type BackendFormField } from './dynamic-resource';
+import { choiceOptions, type BackendFormField } from './dynamic-resource';
 
 function FieldView({ model, field }: { model: DynamicFormModel; field: BackendFormField }) {
 	const text = model.value(field.id);
@@ -29,10 +29,7 @@ function FieldView({ model, field }: { model: DynamicFormModel; field: BackendFo
 					title={field.label}
 					selection={text}
 					onSelectionChange={onChangeText}
-					options={field.type.options.map((option) => ({
-						label: choiceLabel(option),
-						value: option
-					}))}
+					options={choiceOptions(field.type)}
 				/>
 			);
 		case 'secure':

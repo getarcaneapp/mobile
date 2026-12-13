@@ -29,6 +29,7 @@ import { FederatedCredentialsDestination } from '@/features/settings/federated/f
 import { MoreScreen } from '@/features/settings/more-screen';
 import { NotificationsDestination } from '@/features/settings/notifications/notification-settings-screen';
 import { OIDCRoleMappingsDestination } from '@/features/settings/rbac/oidc-role-mappings-screen';
+import { GroupsDestination } from '@/features/settings/rbac/groups-screen';
 import { RolesDestination } from '@/features/settings/rbac/roles-screen';
 import { ContainerRegistriesDestination } from '@/features/settings/registries/container-registries-destination';
 import { AuthenticationDestination } from '@/features/settings/system/authentication-settings-screen';
@@ -106,6 +107,8 @@ export function AppTabDestination({ tab }: { tab: AppTab }) {
 			return <UsersDestination />;
 		case 'roles':
 			return <RolesDestination />;
+		case 'groups':
+			return <GroupsDestination />;
 		case 'timeouts':
 			return <TimeoutsDestination />;
 		case 'tunnel':

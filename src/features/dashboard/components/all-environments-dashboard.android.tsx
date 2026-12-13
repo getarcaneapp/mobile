@@ -261,7 +261,14 @@ function UsageCard({ model }: { model: AllEnvironmentsDashboardModel }) {
 					onChange={model.setUsageMetric}
 				/>
 			</View>
-			{usage.waitingForStats ? (
+			{usage.statsError ? (
+				<View style={{ minHeight: 150, alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+					<Icon name="exclamationmark.triangle" size={20} color={m3.onSurfaceVariant} />
+					<Text style={[m3Type.bodyMedium, { color: m3.onSurfaceVariant, textAlign: 'center' }]}>
+						{usage.statsError}
+					</Text>
+				</View>
+			) : usage.waitingForStats ? (
 				<View style={{ minHeight: 150, alignItems: 'center', justifyContent: 'center' }}>
 					<ArcaneLoadingView label="Waiting for live stats…" variant="inline" />
 				</View>

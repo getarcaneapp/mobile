@@ -50,7 +50,7 @@ function SystemBackupDetail({ entry }: { entry: BackupHistoryEntry }) {
 						{entry.error !== undefined ? <AndroidErrorText message={entry.error} /> : null}
 					</M3Section>
 					<AndroidErrorText message={model.errorMessage} />
-					{!model.isVolume ? (
+					{!model.isVolume && !model.isProject ? (
 						<M3Section footer="Leave empty to use the server's configured key.">
 							<FormSecureField
 								title="Recovery key"
@@ -60,7 +60,7 @@ function SystemBackupDetail({ entry }: { entry: BackupHistoryEntry }) {
 							/>
 						</M3Section>
 					) : null}
-					{entry.status === 'succeeded' ? (
+					{entry.status === 'succeeded' && !model.isProject ? (
 						<>
 							<M3Section>
 								<NavItem title={model.filesTitle} onPress={model.openFiles} />

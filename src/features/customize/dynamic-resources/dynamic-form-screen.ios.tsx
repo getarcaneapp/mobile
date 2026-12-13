@@ -23,7 +23,7 @@ import { FormPicker, FormSecureField, FormTextField } from '@/ui/components/form
 import { ToastHost } from '@/ui/toast';
 
 import { useDynamicForm, type DynamicFormModel } from './use-dynamic-form';
-import { choiceLabel, type BackendFormField } from './dynamic-resource';
+import { choiceOptions, type BackendFormField } from './dynamic-resource';
 import { sheetGlassModifiers } from '@/ui/components/swiftui-surfaces';
 
 function FieldView({ model, field }: { model: DynamicFormModel; field: BackendFormField }) {
@@ -44,10 +44,7 @@ function FieldView({ model, field }: { model: DynamicFormModel; field: BackendFo
 					title={field.label}
 					selection={text}
 					onSelectionChange={onChangeText}
-					options={field.type.options.map((option) => ({
-						label: choiceLabel(option),
-						value: option
-					}))}
+					options={choiceOptions(field.type)}
 				/>
 			);
 		case 'secure':

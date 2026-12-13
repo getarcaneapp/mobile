@@ -2,12 +2,16 @@ import { PaginationLoader } from '@/core/networking/pagination-loader';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import { ArcaneConflictError, ArcaneValidationError } from '@/sdk/errors/ArcaneError';
 import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
+import { Group } from '@/sdk/models/group/Group';
+import type { ProjectDetails } from '@/sdk/models/project/Project';
 import { Permission } from '@/sdk/models/role/Permission';
 import { Role } from '@/sdk/models/role/Role';
 import { RoleAssignment, RoleAssignmentSource } from '@/sdk/models/role/RoleAssignment';
 import { User } from '@/sdk/models/user/User';
 import { useClientManager } from '@/stores/client-manager';
 import { systemColors } from '@/theme/colors';
+
+import { projectNameKey } from './rbac-scope';
 
 export function roleDisplayName(role: Role): string {
 	return role.name === '' ? role.id : role.name;
@@ -96,6 +100,49 @@ export function useCanManageOIDCMappings(): boolean {
 	const user = useClientManager((s) => s.currentUser);
 	if (!user) return false;
 	return User.isGlobalAdmin(user);
+}
+
+export function useIsGlobalAdmin(): boolean {
+	const user = useClientManager((s) => s.currentUser);
+	return user ? User.isGlobalAdmin(user) : false;
+}
+
+export function useSupportsGroups(): boolean {
+	const isV3 = useClientManager((s) => s.apiGeneration === 'v3');
+	const manifest = useClientManager((s) => s.permissionsManifest);
+	return isV3 && Group.isSupported(manifest);
+}
+
+export function collectAllProjects(
+	client: ArcaneClient,
+	environmentID: string
+): Promise<ProjectDetails[]> {
+	return PaginationLoader.collect(async (start, limit) => {
+		const response = await client.projects.list({
+			envID: environmentID,
+			query: { start, limit, sortBy: 'name', sortOrder: 'asc' },
+			archived: 'all'
+		});
+		return { items: response.data, pagination: response.pagination };
+	});
+}
+
+export async function collectProjectNames(
+	client: ArcaneClient,
+	environmentIDs: readonly string[]
+): Promise<Map<string, string>> {
+	const names = new Map<string, string>();
+	const results = await Promise.all(
+		environmentIDs.map((id) =>
+			collectAllProjects(client, id)
+				.then((projects) => ({ id, projects }))
+				.catch(() => ({ id, projects: [] as ProjectDetails[] }))
+		)
+	);
+	for (const { id, projects } of results) {
+		for (const project of projects) names.set(projectNameKey(id, project.id), project.name);
+	}
+	return names;
 }
 
 export function collectAllRoles(client: ArcaneClient): Promise<Role[]> {

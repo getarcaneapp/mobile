@@ -22,7 +22,11 @@ import {
 } from '../dynamic-resources/dynamic-resource';
 import { useDynamicResourceNavigation } from '../dynamic-resources/dynamic-resource-routes';
 import { GitOpsSyncDetails } from './gitops-sync-details';
-import { gitOpsSyncEditConfig, type GitOpsSyncPayload } from './gitops-routes';
+import {
+	gitOpsSyncEditConfig,
+	gitOpsSyncEditFields,
+	type GitOpsSyncPayload
+} from './gitops-routes';
 
 export function useGitOpsSyncDetail() {
 	const nav = useDynamicResourceNavigation();
@@ -120,7 +124,7 @@ export function useGitOpsSyncDetail() {
 		const config = gitOpsSyncEditConfig;
 		nav.openForm({
 			title: config.title,
-			fields: config.fields,
+			fields: gitOpsSyncEditFields(resource.values, sync),
 			initial: resource,
 			onSubmit: async (body) => {
 				const client = useClientManager.getState().client;
@@ -233,6 +237,7 @@ export function useGitOpsSyncDetail() {
 		shortCommit: GitOpsSyncDetails.shortCommit(sync),
 		commitURL: GitOpsSyncDetails.commitURL(sync),
 		syncIntervalDescription: GitOpsSyncDetails.syncIntervalDescription(sync),
+		redeployDescription: GitOpsSyncDetails.redeployDescription(sync),
 		projectLinks: sync.projectID !== undefined && !GitOpsSyncDetails.isSwarmStack(sync),
 		repositoryWebURL,
 		environmentName,

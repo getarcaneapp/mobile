@@ -1,13 +1,16 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 
+import { usePermissionCheck } from '@/core/auth/permissions';
+
 import { parseArcaneDate } from '@/sdk/models/base/date';
 import type { Event } from '@/sdk/models/event/Event';
 import { titleCasedWords } from '@/core/title-case';
 import { environmentDisplayName, useEnvironmentsStore } from '@/stores/environments-store';
 
-import { screenCache } from '@/features/networks/tab-routes';
+import { screenCache, useTabRouter } from '@/features/networks/tab-routes';
 
+import { eventResourceLink } from './event-resource-link';
 import { eventCacheKey, formattedEventDate, metadataMap } from './use-events';
 
 const datesDiffer = (a: string, b: string) =>
@@ -21,12 +24,24 @@ export function useEventDetail() {
 		environmentID === undefined ? undefined : s.environments.find((e) => e.id === environmentID)
 	);
 	const hasLoadedEnvironments = useEnvironmentsStore((s) => s.hasLoaded);
+	const nav = useTabRouter();
+	const can = usePermissionCheck();
 	useEffect(() => {
 		if (environmentID !== undefined && !hasLoadedEnvironments)
 			void useEnvironmentsStore.getState().load({ loadsEnvironmentDetails: false });
 	}, [environmentID, hasLoadedEnvironments]);
 	if (!event) return undefined;
 	const metadata = metadataMap(event);
+	const link = eventResourceLink(event);
+	const resourceLink =
+		link && can(link.permission, link.environmentID)
+			? {
+					title: link.title,
+					subtitle: event.resourceName ?? event.resourceId ?? '',
+					systemImage: link.systemImage,
+					open: () => nav.push(link.path, link.params)
+				}
+			: undefined;
 	return {
 		event,
 		typeTitle: event.type === '' ? 'Unknown' : titleCasedWords(event.type),
@@ -44,6 +59,7 @@ export function useEventDetail() {
 			event.resourceType !== undefined ||
 			event.resourceName !== undefined ||
 			event.resourceId !== undefined,
+		resourceLink,
 		hasContext:
 			event.username !== undefined ||
 			event.userId !== undefined ||

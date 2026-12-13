@@ -1,14 +1,6 @@
 import { Host } from '@/ui/host';
-import {
-	Button,
-	HStack,
-	Label,
-	LabeledContent,
-	List,
-	Spacer,
-	Text,
-	VStack
-} from '@expo/ui/swift-ui';
+import { Button, HStack, Label, List, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import { WellKnownLabelsList } from '@/ui/components/well-known-labels';
 import { Image } from '@/ui/components/swiftui-image';
 import {
 	accessibilityHidden,
@@ -28,10 +20,7 @@ import { useEffect, useState } from 'react';
 import type { ParsedEnvironmentVariable } from '@/core/environment-secret-detector';
 import { systemColors } from '@/theme/colors';
 
-import {
-	sortedLabelKeys,
-	useEnvironmentVariables
-} from '@/features/containers/use-container-subpages';
+import { useEnvironmentVariables } from '@/features/containers/use-container-subpages';
 
 import { useServiceLabels, useServiceVars } from './use-swarm-service-subpages';
 
@@ -157,13 +146,7 @@ export function SwarmServiceLabelsScreen() {
 		<>
 			<Stack.Screen options={{ title: 'Labels', headerLargeTitleEnabled: false }} />
 			<Host style={{ flex: 1 }}>
-				<List modifiers={[listStyle('insetGrouped')]}>
-					{sortedLabelKeys(labels).map((key) => (
-						<LabeledContent key={key} label={key}>
-							<Text modifiers={[textSelection(true)]}>{labels[key] ?? ''}</Text>
-						</LabeledContent>
-					))}
-				</List>
+				<WellKnownLabelsList labels={labels} />
 			</Host>
 		</>
 	);

@@ -28,6 +28,7 @@ import {
 } from '@/ui/components/grouped-flash-list';
 import { m3 } from '@/ui/components/material-colors';
 import { m3Type } from '@/ui/components/type-scale';
+import { isMarkdownPath } from '@/ui/components/markdown-document';
 import { Icon } from '@/ui/Icon';
 
 import { CenteredMessage, M3Section } from '@/features/containers/android-material';
@@ -49,6 +50,7 @@ import {
 } from '@/features/compose/compose-screens-android';
 import { useComposeSessionHost, type ComposeMenuAction } from '@/features/compose/compose-session';
 
+import { MarkdownFileView } from './markdown-file-view';
 import { ProjectFileBrowserRow } from './project-file-row';
 import { useProjectNavigation } from './project-routes';
 import {
@@ -334,10 +336,13 @@ function ManagedFileEditor({
 			/>
 		);
 	}
-	return (
+	const editor = (onEdited?: () => void) => (
 		<TextFileEditor
 			text={model.managedFileContent(path) ?? ''}
-			onChangeText={(text) => model.setManagedFileContent(path, text)}
+			onChangeText={(text) => {
+				onEdited?.();
+				model.setManagedFileContent(path, text);
+			}}
 			language={ProjectFileWorkspaceHelpers.language(path)}
 			readOnly={model.isEntryReadOnly(path)}
 			readOnlyMessage={model.readOnlyReason}
@@ -346,6 +351,19 @@ function ManagedFileEditor({
 			onRetry={() => void model.loadManagedFileContent(path, true)}
 		/>
 	);
+	if (isMarkdownPath(path)) {
+		return (
+			<MarkdownFileView
+				key={path}
+				text={model.managedFileContent(path) ?? ''}
+				isLoading={model.managedFileIsLoading(path)}
+				errorMessage={model.managedFileLoadError(path)}
+			>
+				{editor}
+			</MarkdownFileView>
+		);
+	}
+	return editor();
 }
 
 function entryMenu(model: Model, entry: ManagedProjectFileEntry): RowMenuItem[] {

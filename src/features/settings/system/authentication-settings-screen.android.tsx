@@ -1,13 +1,15 @@
 import { Stack } from 'expo-router';
 import { ScrollView, View } from 'react-native';
 
-import { colors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import {
 	FormNumberField,
 	FormPicker,
 	FormSecureField,
 	FormTextField
 } from '@/ui/components/form-fields';
+import { Icon } from '@/ui/Icon';
+import { MaterialListItem } from '@/ui/material/list';
 
 import { ErrorSection } from '../shared/android-error-section';
 import { M3Section, SwitchRow } from '../shared/android-material';
@@ -168,7 +170,7 @@ export function AuthenticationDestination() {
 
 				<M3Section
 					title="OIDC Options"
-					footer="Groups Claim is the token claim read for group memberships. Map groups to roles in the Arcane web app."
+					footer="Groups Claim is the token claim read for group memberships."
 				>
 					<FormTextField
 						title="Groups Claim"
@@ -198,6 +200,18 @@ export function AuthenticationDestination() {
 						onValueChange={(isOn) => update('oidcMergeAccounts', isOn)}
 					/>
 				</M3Section>
+
+				{model.ldapSupported ? (
+					<M3Section title="Directory">
+						<MaterialListItem
+							headline="LDAP"
+							icon="server.rack"
+							iconColor={systemColors.indigo}
+							trailing={<Icon name="chevron.right" size={20} color={colors.secondaryLabel} />}
+							onPress={model.openLdap}
+						/>
+					</M3Section>
+				) : null}
 
 				{model.errorMessage ? <ErrorSection message={model.errorMessage} /> : null}
 			</ScrollView>

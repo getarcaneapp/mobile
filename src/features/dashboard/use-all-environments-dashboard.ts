@@ -305,10 +305,16 @@ export function useUsageCard(model: AllEnvironmentsDashboardModel) {
 		];
 	});
 	const live = seriesList.flatMap((series) => (series?.latest ? [series.latest] : []));
+	const waitingForStats = usageLines.every((line) => line.samples.length < 2);
+	const statsError =
+		waitingForStats && live.length === 0
+			? seriesList.find((series) => series?.error !== undefined)?.error
+			: undefined;
 	return {
 		usageLines,
 		headline: usageHeadline(usageMetric, live),
-		waitingForStats: usageLines.every((line) => line.samples.length < 2)
+		waitingForStats,
+		statsError
 	};
 }
 

@@ -1,0 +1,157 @@
+import { randomUUID } from 'expo-crypto';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useEffectEvent, useState } from 'react';
+
+import { usePermission } from '@/core/auth/permissions';
+import { friendlyErrorMessage, isCancellation } from '@/core/errors';
+import { withCleanup } from '@/core/with-cleanup';
+import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
+import type { EnvironmentID } from '@/sdk/client/environment';
+import type { S3Destination } from '@/sdk/models/backup/S3Destination';
+import type { ProjectVolume } from '@/sdk/models/project/ProjectBackup';
+import { useClientManager } from '@/stores/client-manager';
+import { showToast, Toasts } from '@/ui/toast';
+
+import { ProjectBackupPolicyDraft } from './project-backup-model';
+import { useProjectBackupVersions } from './project-backup-routes';
+
+type Loaded = {
+	key: string;
+	policies: ProjectBackupPolicyDraft[];
+	volumes: ProjectVolume[];
+	destinations: S3Destination[];
+	errorMessage?: string;
+	ready: boolean;
+};
+
+async function loadPolicyEditor(
+	client: ArcaneClient,
+	environmentID: EnvironmentID,
+	projectID: string,
+	canListDestinations: boolean
+): Promise<Omit<Loaded, 'key'>> {
+	try {
+		const [collection, options, destinations] = await Promise.all([
+			client.projectBackups.policies({ envID: environmentID, projectID }),
+			client.projectBackups.backupOptions({ envID: environmentID, projectID }),
+			canListDestinations
+				? client.s3Destinations.options().catch(() => [] as S3Destination[])
+				: Promise.resolve([] as S3Destination[])
+		]);
+		return {
+			policies: collection.policies.map(ProjectBackupPolicyDraft.fromPolicy),
+			volumes: options.volumes,
+			destinations,
+			ready: true
+		};
+	} catch (error) {
+		return {
+			policies: [],
+			volumes: [],
+			destinations: [],
+			ready: false,
+			errorMessage: isCancellation(error) ? undefined : friendlyErrorMessage(error)
+		};
+	}
+}
+
+async function savePolicies(
+	client: ArcaneClient,
+	environmentID: EnvironmentID,
+	projectID: string,
+	policies: ProjectBackupPolicyDraft[]
+): Promise<string | undefined> {
+	try {
+		await client.projectBackups.updatePolicies({
+			envID: environmentID,
+			projectID,
+			policies: policies.map(ProjectBackupPolicyDraft.update)
+		});
+		return undefined;
+	} catch (error) {
+		return isCancellation(error) ? '' : friendlyErrorMessage(error);
+	}
+}
+
+export function useProjectBackupPolicies() {
+	const router = useRouter();
+	const { id = '', envID = '0' } = useLocalSearchParams<{ id?: string; envID?: string }>();
+	const client = useClientManager((s) => s.client);
+	const generation = useClientManager((s) => s.clientGeneration);
+	const canListDestinations = usePermission('s3-destinations:list', null);
+	const canEdit = usePermission('projects:backup', envID);
+	const key = `${generation}:${envID}:${id}`;
+	const [loaded, setLoaded] = useState<Loaded>();
+	const [busy, setBusy] = useState(false);
+	const [saveError, setSaveError] = useState<string>();
+
+	const load = useEffectEvent(async () => {
+		if (!client) return;
+		const result = await loadPolicyEditor(client, envID, id, canListDestinations);
+		setLoaded({ key, ...result });
+	});
+
+	useEffect(() => {
+		void load();
+	}, [key]);
+
+	const current = loaded?.key === key ? loaded : undefined;
+	const policies = current?.policies ?? [];
+	const volumes = current?.volumes ?? [];
+
+	const setPolicies = (
+		next: (policies: ProjectBackupPolicyDraft[]) => ProjectBackupPolicyDraft[]
+	) => setLoaded((l) => (l && l.key === key ? { ...l, policies: next(l.policies) } : l));
+
+	const update = (policyID: string, patch: Partial<ProjectBackupPolicyDraft>) =>
+		setPolicies((list) => list.map((p) => (p.id === policyID ? { ...p, ...patch } : p)));
+
+	const save = async () => {
+		if (!client || !current?.ready || busy) return;
+		setBusy(true);
+		setSaveError(undefined);
+		const error = await withCleanup(
+			() => savePolicies(client, envID, id, current.policies),
+			() => setBusy(false)
+		);
+		if (error === undefined) {
+			showToast(Toasts.success('Backup schedules saved'));
+			useProjectBackupVersions.getState().bump(envID, id);
+			if (router.canGoBack()) router.back();
+		} else if (error !== '') {
+			setSaveError(error);
+		}
+	};
+
+	return {
+		isLoading: current === undefined,
+		ready: current?.ready ?? false,
+		canEdit,
+		policies,
+		volumes,
+		destinations: current?.destinations ?? [],
+		busy,
+		errorMessage: saveError ?? current?.errorMessage,
+		canSave:
+			canEdit &&
+			(current?.ready ?? false) &&
+			!busy &&
+			policies.every(ProjectBackupPolicyDraft.isValid),
+		update,
+		isVolumeChecked: (policy: ProjectBackupPolicyDraft, volume: ProjectVolume) =>
+			ProjectBackupPolicyDraft.volumeChecked(policy, volume),
+		setVolumeChecked: (policy: ProjectBackupPolicyDraft, volume: ProjectVolume, checked: boolean) =>
+			setPolicies((list) =>
+				list.map((p) =>
+					p.id === policy.id
+						? ProjectBackupPolicyDraft.toggleVolume(p, volumes, volume.key, checked)
+						: p
+				)
+			),
+		remove: (policyID: string) => setPolicies((list) => list.filter((p) => p.id !== policyID)),
+		add: () => setPolicies((list) => [...list, ProjectBackupPolicyDraft.make(randomUUID())]),
+		save: () => void save()
+	};
+}
+
+export type ProjectBackupPoliciesModel = ReturnType<typeof useProjectBackupPolicies>;

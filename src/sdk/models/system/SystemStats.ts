@@ -17,4 +17,8 @@ export interface SystemStats {
 	hostname?: string;
 	gpuCount: number;
 	gpus?: GPUStats[];
+	cpuTemperature?: number;
+	memoryTemperature?: number;
+	diskTemperature?: number;
+	sampledAt?: string;
 }

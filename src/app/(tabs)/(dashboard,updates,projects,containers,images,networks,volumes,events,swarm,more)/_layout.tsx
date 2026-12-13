@@ -63,6 +63,9 @@ export default function TabStackLayout({ segment }: { segment?: string }) {
 				<Stack.Screen name="settings/rbac/new-role" options={plainLargeSheetOptions} />
 				<Stack.Screen name="settings/rbac/add-role-assignment" options={plainLargeSheetOptions} />
 				<Stack.Screen name="settings/rbac/oidc-mapping" options={plainLargeSheetOptions} />
+				<Stack.Screen name="settings/rbac/new-group" options={plainLargeSheetOptions} />
+				<Stack.Screen name="settings/rbac/add-group-members" options={plainLargeSheetOptions} />
+				<Stack.Screen name="settings/rbac/group-claim-mapping" options={plainLargeSheetOptions} />
 				<Stack.Screen name="settings/api-keys/create" options={plainLargeSheetOptions} />
 				<Stack.Screen name="settings/api-keys/edit" options={plainLargeSheetOptions} />
 				<Stack.Screen name="settings/api-keys/secret" options={plainLargeSheetOptions} />
@@ -74,6 +77,10 @@ export default function TabStackLayout({ segment }: { segment?: string }) {
 				<Stack.Screen name="settings/templates/editor" options={plainLargeSheetOptions} />
 				<Stack.Screen name="settings/customize/resource-form" options={plainLargeSheetOptions} />
 				<Stack.Screen name="settings/customize/variable-editor" options={largeSheetOptions} />
+				<Stack.Screen
+					name="settings/customize/secret-provider-editor"
+					options={largeSheetOptions}
+				/>
 				<Stack.Screen
 					name="settings/customize/variable-delete"
 					options={{ ...sheetOptions, sheetAllowedDetents: [mediumDetent] }}
@@ -105,6 +112,7 @@ export default function TabStackLayout({ segment }: { segment?: string }) {
 				<Stack.Screen name="create-project" options={largeSheetOptions} />
 				<Stack.Screen name="project-deploy-options" options={largeSheetOptions} />
 				<Stack.Screen name="project-tags" options={largeSheetOptions} />
+				<Stack.Screen name="project-transfer" options={largeSheetOptions} />
 				<Stack.Screen
 					name="project-files"
 					options={{ ...largeSheetOptions, sheetGrabberVisible: false }}
@@ -114,6 +122,10 @@ export default function TabStackLayout({ segment }: { segment?: string }) {
 				<Stack.Screen name="project-file-dialog" options={sheetOptions} />
 				<Stack.Screen name="deployment-activity" options={largeSheetOptions} />
 				<Stack.Screen name="project/[id]/logs" options={fullScreenOptions} />
+				<Stack.Screen name="project/[id]/backup-create" options={plainLargeSheetOptions} />
+				<Stack.Screen name="project/[id]/backup-restore" options={plainLargeSheetOptions} />
+				<Stack.Screen name="project/[id]/export" options={plainLargeSheetOptions} />
+				<Stack.Screen name="project-import" options={plainLargeSheetOptions} />
 				<Stack.Screen name="networks-filter" options={sheetOptions} />
 				<Stack.Screen name="network-create" options={sheetOptions} />
 				<Stack.Screen name="network/[id]/connect" options={largeSheetOptions} />

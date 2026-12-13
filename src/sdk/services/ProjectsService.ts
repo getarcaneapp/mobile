@@ -25,6 +25,12 @@ import {
 	type ProjectFileChangeOperation,
 	type ProjectWorkspaceFileContent
 } from '../models/project/ProjectFiles';
+import {
+	ProjectTransferPreflight,
+	ProjectTransferStarted,
+	type ProjectTransferRequest,
+	type ProjectTransferResource
+} from '../models/project/ProjectTransfer';
 import type { PaginatedResponse } from '../pagination/PaginatedResponse';
 import { NDJSONStream } from '../streaming/NDJSONStream';
 import { LogStream } from '../streaming/Streams';
@@ -418,6 +424,39 @@ export class ProjectsService {
 	unarchive(args: { envID?: EnvironmentID; projectID: string }): Promise<void> {
 		return this.rest.postVoid(
 			this.rest.environmentPath(args.envID, `projects/${args.projectID}/unarchive`)
+		);
+	}
+
+	preflightTransfer(args: {
+		envID?: EnvironmentID;
+		projectID: string;
+		request: ProjectTransferRequest;
+	}): Promise<ProjectTransferPreflight> {
+		return this.rest.post(
+			this.rest.environmentPath(args.envID, `projects/${args.projectID}/transfer/preflight`),
+			{ body: args.request, decode: ProjectTransferPreflight.decode }
+		);
+	}
+
+	startTransfer(args: {
+		envID?: EnvironmentID;
+		projectID: string;
+		request: ProjectTransferRequest;
+	}): Promise<ProjectTransferStarted> {
+		return this.rest.post(
+			this.rest.environmentPath(args.envID, `projects/${args.projectID}/transfer`),
+			{ body: args.request, decode: ProjectTransferStarted.decode }
+		);
+	}
+
+	createTransferResource(args: {
+		envID?: EnvironmentID;
+		projectID: string;
+		resource: ProjectTransferResource;
+	}): Promise<MessageResponse> {
+		return this.rest.post(
+			this.rest.environmentPath(args.envID, `projects/${args.projectID}/transfer/resources`),
+			{ body: args.resource, decode: MessageResponse.decode }
 		);
 	}
 

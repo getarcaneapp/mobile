@@ -26,7 +26,9 @@ import { useEnvironmentRowColor } from '@/features/containers/hooks';
 import { LongPressMenu, type RowMenuItem } from '@/features/containers/long-press-menu';
 
 import { projectDisplayName } from './project-model';
+import { useProjectBackupNavigation } from './project-backup-routes';
 import { ProjectRow } from './project-row';
+import { useCanImportProjects } from './use-project-bundle-actions';
 import {
 	useProjectsList,
 	type ProjectItem,
@@ -62,6 +64,8 @@ function ProjectListRow({ model, item }: { model: ProjectsListModel; item: Proje
 }
 
 function ProjectsToolbar({ model }: { model: ProjectsListModel }) {
+	const canImport = useCanImportProjects(model.environmentID) && !model.allEnvironments;
+	const backupNav = useProjectBackupNavigation();
 	const options: AndroidMenuItem[] = [];
 	if (model.allEnvironments) {
 		options.push(
@@ -99,6 +103,13 @@ function ProjectsToolbar({ model }: { model: ProjectsListModel }) {
 			id: 'archived',
 			title: 'Archived Projects',
 			onPress: () => model.openArchived(model.environmentID)
+		});
+	}
+	if (canImport) {
+		options.push({
+			id: 'import',
+			title: 'Import Project',
+			onPress: () => backupNav.openImport(model.environmentID)
 		});
 	}
 

@@ -46,6 +46,8 @@ export interface GitOpsSync {
 	repository?: GitRepository;
 	branch: string;
 	composePath: string;
+	composeOverridePath?: string;
+	envContent?: string;
 	targetType: string;
 	projectName: string;
 	projectId?: string;
@@ -68,11 +70,20 @@ export interface GitOpsSync {
 	lastBackupAt?: ISODateString;
 	pullImageAfterSync?: boolean;
 	redeployAfterSync?: boolean;
+	redeployPolicy?: GitOpsRedeployPolicy;
 	backupOnSave?: boolean;
 	backupPending?: boolean;
 	createdAt: ISODateString;
 	updatedAt: ISODateString;
 }
+
+export type GitOpsRedeployPolicy = 'running' | 'always' | 'never' | (string & {});
+
+export const GitOpsRedeployPolicy = {
+	running: 'running',
+	always: 'always',
+	never: 'never'
+} as const satisfies Record<string, GitOpsRedeployPolicy>;
 
 export const GitOpsSync = {
 	isBackup(sync: GitOpsSync): boolean {
@@ -94,6 +105,8 @@ export interface CreateGitOpsSync {
 	repositoryId: string;
 	branch: string;
 	composePath: string;
+	composeOverridePath?: string;
+	envContent?: string;
 	targetType?: string;
 	projectName?: string;
 	projectId?: string;
@@ -103,6 +116,7 @@ export interface CreateGitOpsSync {
 	backupOnSave?: boolean;
 	pullImageAfterSync?: boolean;
 	redeployAfterSync?: boolean;
+	redeployPolicy?: GitOpsRedeployPolicy;
 	autoSync?: boolean;
 	syncInterval?: number;
 	syncDirectory?: boolean;
@@ -116,6 +130,8 @@ export interface UpdateGitOpsSync {
 	repositoryId?: string;
 	branch?: string;
 	composePath?: string;
+	composeOverridePath?: string;
+	envContent?: string;
 	targetType?: string;
 	projectName?: string;
 	projectId?: string;
@@ -125,6 +141,7 @@ export interface UpdateGitOpsSync {
 	backupOnSave?: boolean;
 	pullImageAfterSync?: boolean;
 	redeployAfterSync?: boolean;
+	redeployPolicy?: GitOpsRedeployPolicy;
 	autoSync?: boolean;
 	syncInterval?: number;
 	syncDirectory?: boolean;

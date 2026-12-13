@@ -18,6 +18,13 @@ export function BackupSettingsScreen() {
 						icon="externaldrive"
 						onPress={model.openVolumePolicies}
 					/>
+					{model.showsProjectPolicies ? (
+						<NavItem
+							title="Project Backup Policies"
+							icon="square.stack.3d.up"
+							onPress={model.openProjectPolicies}
+						/>
+					) : null}
 				</M3Section>
 			) : null}
 			{model.canListS3 ? (
@@ -33,6 +40,13 @@ export function BackupSettingsScreen() {
 				<M3Section title="Recovery">
 					{model.canRecoveryKey ? (
 						<NavItem title="Recovery Key" icon="key" onPress={model.openRecoveryKey} />
+					) : null}
+					{model.canVerifyRecoveryKey ? (
+						<NavItem
+							title="Verify Recovery Key"
+							icon="checkmark.shield"
+							onPress={model.openVerifyRecoveryKey}
+						/>
 					) : null}
 					{model.canManage ? (
 						<NavItem

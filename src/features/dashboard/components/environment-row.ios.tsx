@@ -99,22 +99,31 @@ function RingGauge({
 	title,
 	percent,
 	tint,
-	revealed
+	revealed,
+	valueText,
+	spokenLabel,
+	spokenValue
 }: {
 	title: string;
 	percent: number | undefined;
 	tint: string;
 	revealed: boolean;
+	valueText?: string;
+	spokenLabel?: string;
+	spokenValue?: string;
 }) {
 	const value = Math.min(Math.max(percent ?? 0, 0), 100);
-	const valueText = ringValueText(percent);
+	const shownValue = valueText ?? ringValueText(percent);
+	const label = spokenLabel ?? title;
+	const spoken =
+		spokenValue ?? (percent === undefined ? 'Unavailable' : `${Math.round(percent)} percent`);
 	return (
 		<HStack
 			spacing={7}
 			modifiers={[
 				accessibilityElement('ignore'),
-				accessibilityLabel(title),
-				accessibilityValue(percent === undefined ? 'Unavailable' : `${Math.round(percent)} percent`)
+				accessibilityLabel(label),
+				accessibilityValue(spoken)
 			]}
 		>
 			<HStack modifiers={[frame({ width: 18, height: 18 })]}>
@@ -150,7 +159,7 @@ function RingGauge({
 					contentTransition('numericText')
 				]}
 			>
-				{valueText}
+				{shownValue}
 			</Text>
 		</HStack>
 	);
@@ -294,6 +303,20 @@ export function EnvironmentRow(props: EnvironmentRowProps) {
 							tint={systemColors.teal}
 							revealed={gaugesRevealed}
 						/>
+						{row.temperature ? (
+							<>
+								<Spacer minLength={12} />
+								<RingGauge
+									title="Temp"
+									percent={row.temperature.percent}
+									tint={systemColors[row.temperature.tint]}
+									revealed={gaugesRevealed}
+									valueText={row.temperature.text}
+									spokenLabel={row.temperature.accessibilityLabel}
+									spokenValue={row.temperature.text}
+								/>
+							</>
+						) : null}
 					</HStack>
 				</VStack>
 			</Button>

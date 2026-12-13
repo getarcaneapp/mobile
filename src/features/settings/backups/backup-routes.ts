@@ -4,6 +4,7 @@ import type { BackupHistoryEntry } from '@/sdk/models/backup/BackupHistoryEntry'
 import type { S3Destination } from '@/sdk/models/backup/S3Destination';
 
 import { settingsPayloads, useSettingsNavigation } from '../shared/settings-routes';
+import type { ProjectScheduleTarget } from './project-schedule-model';
 
 export const BackupRoutes = {
 	detail: 'settings/backups/detail',
@@ -11,10 +12,13 @@ export const BackupRoutes = {
 	runVolumes: 'settings/backups/run-volumes',
 	settings: 'settings/backups/settings',
 	policies: 'settings/backups/policies',
+	projectPolicies: 'settings/backups/project-policies',
+	projectTargets: 'settings/backups/project-targets',
 	s3: 'settings/backups/s3',
 	s3Editor: 'settings/backups/s3-editor',
 	s3Create: 'settings/backups/s3-create',
 	recoveryKey: 'settings/backups/recovery-key',
+	verifyRecoveryKey: 'settings/backups/verify-recovery-key',
 	discover: 'settings/backups/discover',
 	files: 'settings/backups/files'
 } as const;
@@ -56,11 +60,15 @@ export function useBackupNavigation() {
 				volumeName: target.kind === 'volume' ? target.volumeName : undefined,
 				environmentID: target.kind === 'volume' ? target.environmentID : undefined
 			}),
+		openProjectPolicies: () => navigation.push(BackupRoutes.projectPolicies),
+		openProjectScheduleTargets: (policyID: string, target: ProjectScheduleTarget) =>
+			navigation.push(BackupRoutes.projectTargets, { policyID, target }),
 		openS3: () => navigation.push(BackupRoutes.s3),
 		openS3Editor: (destination: S3Destination) =>
 			navigation.push(BackupRoutes.s3Editor, { destination: JSON.stringify(destination) }),
 		openS3Create: () => navigation.push(BackupRoutes.s3Create),
 		openRecoveryKey: () => navigation.push(BackupRoutes.recoveryKey),
+		openVerifyRecoveryKey: () => navigation.push(BackupRoutes.verifyRecoveryKey),
 		openDiscover: () => navigation.push(BackupRoutes.discover),
 		openFiles: (target: BackupFilesTarget) =>
 			navigation.push(BackupRoutes.files, {
@@ -92,6 +100,11 @@ export function usePolicyEditorParam(): BackupPolicyEditorTarget {
 	if (mode === 'volume' && volumeName) return { kind: 'volume', volumeName, environmentID };
 	if (mode === 'systemVolumes') return { kind: 'systemVolumes' };
 	return { kind: 'system' };
+}
+
+export function useProjectTargetsParam(): { policyID: string; target: ProjectScheduleTarget } {
+	const { policyID, target } = useLocalSearchParams<{ policyID?: string; target?: string }>();
+	return { policyID: policyID ?? '', target: target === 'volumes' ? 'volumes' : 'projects' };
 }
 
 export function useFilesParam(): BackupFilesTarget & { keyToken?: string } {

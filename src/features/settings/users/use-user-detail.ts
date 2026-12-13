@@ -3,10 +3,11 @@ import { useEffect, useState } from 'react';
 
 import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
-import { User, type UpdateUser } from '@/sdk/models/user/User';
+import { User, type UpdateUser, type UserGroupSummary } from '@/sdk/models/user/User';
 import { useClientManager } from '@/stores/client-manager';
 import { showToast, Toasts } from '@/ui/toast';
 
+import { useSupportsGroups } from '../rbac/rbac-models';
 import type { UserRoleAssignmentsPayload } from '../rbac/use-user-role-assignments';
 import { settingsPayloads, useSettingsNavigation } from '../shared/settings-routes';
 
@@ -22,6 +23,7 @@ export function useUserDetail() {
 	const [displayName, setDisplayName] = useState(payload?.user.displayName ?? '');
 	const [isSaving, setIsSaving] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string>();
+	const supportsGroups = useSupportsGroups();
 
 	useEffect(() => {
 		if (user || !params.id) return;
@@ -91,8 +93,15 @@ export function useUserDetail() {
 		});
 	};
 
+	const openGroup = (group: UserGroupSummary) => {
+		nav.push('settings/rbac/group', { id: group.id });
+	};
+
 	return {
 		user,
+		groups: supportsGroups ? (user?.groups ?? []) : [],
+		isLdapManaged: user !== undefined && User.isLdapManaged(user),
+		openGroup,
 		title: user ? (user.displayName ? user.displayName : user.username) : '',
 		email,
 		setEmail,

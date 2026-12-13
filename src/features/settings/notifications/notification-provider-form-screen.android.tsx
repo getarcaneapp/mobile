@@ -18,7 +18,6 @@ import { SettingsSaveBar, settingsSaveBarHeight } from '../shared/settings-save-
 import { testTypeDisplayName, type StableStringRow } from './notification-provider-models';
 import {
 	secretPlaceholder,
-	testTypeOptions,
 	useNotificationProviderForm,
 	type NotificationProviderFormModel
 } from './use-notification-provider-form';
@@ -661,6 +660,32 @@ function EventSection({ model }: { model: NotificationProviderFormModel }) {
 				value={events.autoHeal}
 				onValueChange={(isOn) => model.updateEvent('autoHeal', isOn)}
 			/>
+			{model.eventSupport.metricsAlerts ? (
+				<SwitchRow
+					title="Metrics Alerts"
+					value={events.metricsAlert}
+					onValueChange={(isOn) => model.updateEvent('metricsAlert', isOn)}
+				/>
+			) : null}
+			{model.eventSupport.containerEvents ? (
+				<>
+					<SwitchRow
+						title="Container Out of Memory"
+						value={events.containerOom}
+						onValueChange={(isOn) => model.updateEvent('containerOom', isOn)}
+					/>
+					<SwitchRow
+						title="Container Crashes"
+						value={events.containerDied}
+						onValueChange={(isOn) => model.updateEvent('containerDied', isOn)}
+					/>
+					<SwitchRow
+						title="Container Unhealthy"
+						value={events.containerUnhealthy}
+						onValueChange={(isOn) => model.updateEvent('containerUnhealthy', isOn)}
+					/>
+				</>
+			) : null}
 		</M3Section>
 	);
 }
@@ -730,7 +755,7 @@ export function NotificationProviderFormScreen() {
 								title="Test Type"
 								selection={model.selectedTestType}
 								onSelectionChange={model.setSelectedTestType}
-								options={testTypeOptions.map((type) => ({
+								options={model.testTypeOptions.map((type) => ({
 									label: testTypeDisplayName[type],
 									value: type
 								}))}

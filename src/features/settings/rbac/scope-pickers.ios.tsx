@@ -2,7 +2,9 @@ import { Picker, Section, Text } from '@expo/ui/swift-ui';
 import { tag } from '@expo/ui/swift-ui/modifiers';
 
 import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
+import { ResourceScopeType } from '@/sdk/models/role/ResourceScope';
 import type { Role } from '@/sdk/models/role/Role';
+import { FormTextField, FormValueRow } from '@/ui/components/form-fields';
 
 import {
 	assignmentScopeOptions,
@@ -10,6 +12,8 @@ import {
 	roleDisplayName,
 	type AssignmentScope
 } from './rbac-models';
+import { resourceScopeOptions } from './rbac-scope';
+import type { AddRoleAssignmentModel } from './use-add-role-assignment';
 
 export function RolePicker({
 	roles,
@@ -71,6 +75,52 @@ export function ScopeSection({
 					))}
 				</Picker>
 			) : null}
+		</Section>
+	);
+}
+
+function ResourceIdentifierField({ model }: { model: AddRoleAssignmentModel }) {
+	if (model.usesProjectPicker) {
+		return (
+			<Picker label="Project" selection={model.resourceId} onSelectionChange={model.setResourceId}>
+				<Text modifiers={[tag('')]}>Choose…</Text>
+				{model.projects.map((project) => (
+					<Text key={project.id} modifiers={[tag(project.id)]}>
+						{project.name}
+					</Text>
+				))}
+			</Picker>
+		);
+	}
+	if (model.isLoadingProjects) return <FormValueRow title="Project" value="Loading…" />;
+	return (
+		<FormTextField
+			title={`${ResourceScopeType.label(model.resourceType)} ID`}
+			placeholder="Name or ID"
+			text={model.resourceId}
+			onChangeText={model.setResourceId}
+			autocapitalization="never"
+			autocorrectionDisabled
+		/>
+	);
+}
+
+export function ResourceScopeSection({ model }: { model: AddRoleAssignmentModel }) {
+	if (!model.showsResourceScope) return null;
+	return (
+		<Section title="Resource">
+			<Picker
+				label="Applies To"
+				selection={model.resourceType}
+				onSelectionChange={model.setResourceType}
+			>
+				{resourceScopeOptions.map((option) => (
+					<Text key={option.value || 'all'} modifiers={[tag(option.value)]}>
+						{option.label}
+					</Text>
+				))}
+			</Picker>
+			{model.resourceType === '' ? null : <ResourceIdentifierField model={model} />}
 		</Section>
 	);
 }

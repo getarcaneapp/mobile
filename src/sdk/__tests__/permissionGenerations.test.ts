@@ -186,11 +186,12 @@ describe('resource-scoped access', () => {
 		]
 	});
 
-	it('decodes resource grants and allows list access', () => {
+	it('decodes resource grants and allows route entry for granted actions', () => {
 		expect(member.resourcePermissionsByEnv?.e1?.[0]?.id).toBe('p1');
 		expect(User.hasPermission(member, Permission.Containers.list, 'e1', 'v3')).toBe(true);
 		expect(User.hasPermission(member, Permission.Containers.list, 'e2', 'v3')).toBe(false);
-		expect(User.hasPermission(member, 'containers:edit', 'e1', 'v3')).toBe(false);
+		expect(User.hasPermission(member, 'containers:edit', 'e1', 'v3')).toBe(true);
+		expect(User.hasPermission(member, Permission.Containers.delete, 'e1', 'v3')).toBe(false);
 	});
 
 	it('keeps resource-scoped role assignments out of the role list', () => {

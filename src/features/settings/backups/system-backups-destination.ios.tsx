@@ -17,13 +17,16 @@ import { PaginatedListFooter } from '@/ui/components/paginated-list';
 import type { BackupHistoryEntry } from '@/sdk/models/backup/BackupHistoryEntry';
 
 import { useBackupNavigation } from './backup-routes';
+import { BackupStorageSection } from './backup-storage-section';
 import { AccentLabel, ErrorRetryRows, NavigationRow } from './backup-rows';
+import { useBackupStorage } from './use-backup-storage';
 import { backupEntryDate, backupEntrySummary, useSystemBackups } from './use-system-backups';
 
 const backupHistoryKey = (entry: BackupHistoryEntry) => entry.id;
 
 export function SystemBackupsDestination() {
 	const model = useSystemBackups();
+	const storage = useBackupStorage(model.canRead && model.supported);
 	const nav = useBackupNavigation();
 	const accent = useAccentColor();
 	const { entries, busy, errorMessage, search } = model;
@@ -67,8 +70,16 @@ export function SystemBackupsDestination() {
 				{!model.canRead ? (
 					<ContentUnavailableView title="Administrator Access Required" systemImage="lock" />
 				) : (
-					<List modifiers={[listStyle('insetGrouped'), refreshable(model.refresh)]}>
+					<List
+						modifiers={[
+							listStyle('insetGrouped'),
+							refreshable(async () => {
+								await Promise.all([model.refresh(), storage.load()]);
+							})
+						]}
+					>
 						<ErrorRetryRows message={errorMessage} onRetry={() => void model.load()} />
+						<BackupStorageSection model={storage} />
 						<Section title="History">
 							<List.ForEach data={entries} keyExtractor={backupHistoryKey} estimatedItemSize={72}>
 								{({ item: entry }) => (

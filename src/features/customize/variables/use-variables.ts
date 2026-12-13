@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { usePermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage } from '@/core/errors';
-import { useDebounced } from '@/features/containers/hooks';
+import { useDebounced, useIsScreenFocused } from '@/features/containers/hooks';
 import {
 	settingsPayloads,
 	useSettingsNavigation
@@ -12,12 +12,17 @@ import {
 import { ArcaneError } from '@/sdk/errors/ArcaneError';
 import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
 import { Permission } from '@/sdk/models/role/Permission';
+import type { SecretProvider } from '@/sdk/models/variable/SecretProvider';
 import type { GlobalVariable } from '@/sdk/models/variable/Variable';
 import { useClientManager } from '@/stores/client-manager';
 import { ListUX } from '@/ui/components/paginated-list.types';
 import { showToast, Toasts } from '@/ui/toast';
 
+import { filterSecretRows, secretRows, type SecretRow } from './secret-providers-logic';
+import { useProviderActions } from './use-secret-providers';
 import { syncSummary, useVariablesStore, type VariableSaveRequest } from './variables-store';
+
+export type VariablesSegment = 'variables' | 'secrets';
 
 export const VariablesRoutes = {
 	editor: 'settings/customize/variable-editor',
@@ -26,6 +31,7 @@ export const VariablesRoutes = {
 
 export interface VariableEditorPayload {
 	variable?: GlobalVariable;
+	defaultSecret?: boolean;
 	environments: Environment[];
 	onSave: (request: VariableSaveRequest) => Promise<void>;
 }
@@ -60,11 +66,18 @@ export function useVariables() {
 	const [searchText, setSearchText] = useState('');
 	const debouncedSearch = useDebounced(searchText, ListUX.searchDebounce);
 	const [showsSyncStatus, setShowsSyncStatus] = useState(false);
+	const [segment, setSegment] = useState<VariablesSegment>('variables');
+	const isFocused = useIsScreenFocused();
+	const providers = useProviderActions(() => {
+		const client = useClientManager.getState().client;
+		if (client) void store.loadProviders(client);
+	});
+	const canListProviders = providers.canList;
 
 	const load = async () => {
 		const client = useClientManager.getState().client;
 		if (!canRead || !client) return;
-		await store.load(client);
+		await store.load(client, { providers: canListProviders });
 	};
 
 	useEffect(() => {
@@ -73,6 +86,12 @@ export function useVariables() {
 		const client = useClientManager.getState().client;
 		if (client) void store.load(client);
 	}, [store, serverURL, canRead]);
+
+	useEffect(() => {
+		const client = useClientManager.getState().client;
+		if (!canRead || !canListProviders || !isFocused || !client) return;
+		void store.loadProviders(client);
+	}, [store, serverURL, canRead, canListProviders, isFocused]);
 
 	const pollingRevision = snapshot.pollingRevision;
 	useEffect(() => {
@@ -85,16 +104,40 @@ export function useVariables() {
 		};
 	}, [store, serverURL, clientGeneration, pollingRevision, canRead]);
 
+	const showsSegments = snapshot.providersAvailable;
+	const listedVariables = useMemo(
+		() =>
+			showsSegments
+				? snapshot.variables.filter((variable) => !variable.isSecret)
+				: snapshot.variables,
+		[snapshot.variables, showsSegments]
+	);
+
 	const displayedVariables = useMemo(() => {
 		const query = debouncedSearch.trim().toLowerCase();
-		if (query === '') return snapshot.variables;
-		return snapshot.variables.filter(
+		if (query === '') return listedVariables;
+		return listedVariables.filter(
 			(variable) =>
 				variable.key.toLowerCase().includes(query) ||
 				(!variable.isSecret && variable.value.toLowerCase().includes(query)) ||
 				store.scopeLabel(variable).toLowerCase().includes(query)
 		);
-	}, [snapshot.variables, debouncedSearch, store]);
+	}, [listedVariables, debouncedSearch, store]);
+
+	const rowScopeLabel = (row: SecretRow) =>
+		store.scopeLabel(row.kind === 'variable' ? row.variable : row.provider);
+
+	const displayedSecrets = useMemo(
+		() =>
+			showsSegments
+				? filterSecretRows(
+						secretRows(snapshot.variables, snapshot.providers),
+						debouncedSearch,
+						(row) => store.scopeLabel(row.kind === 'variable' ? row.variable : row.provider)
+					)
+				: [],
+		[showsSegments, snapshot.variables, snapshot.providers, debouncedSearch, store]
+	);
 
 	const syncVariables = async () => {
 		const client = useClientManager.getState().client;
@@ -111,6 +154,7 @@ export function useVariables() {
 	const openEditor = (variable?: GlobalVariable) => {
 		const payload: VariableEditorPayload = {
 			variable,
+			defaultSecret: variable === undefined && showsSegments && segment === 'secrets',
 			environments: store.getSnapshot().environments,
 			onSave: async (request) => {
 				if (
@@ -156,6 +200,15 @@ export function useVariables() {
 		setShowsSyncStatus,
 		summary: syncSummary(snapshot.syncStatuses),
 		scopeLabel: (variable: GlobalVariable) => store.scopeLabel(variable),
+		rowScopeLabel,
+		showsSegments,
+		segment: showsSegments ? segment : 'variables',
+		setSegment,
+		displayedSecrets,
+		providers,
+		openProviders: providers.openList,
+		openProviderEditor: (provider: SecretProvider) =>
+			providers.openEditor(store.getSnapshot().environments, provider),
 		showsToolbar: canRead && !snapshot.isUnsupported,
 		load,
 		syncVariables,

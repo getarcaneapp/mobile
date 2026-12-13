@@ -1,5 +1,6 @@
 import { D } from '../base/decoding';
 import { Permission, permissionForGeneration, type PermissionGeneration } from '../role/Permission';
+import { ResourceScopeType } from '../role/ResourceScope';
 import { Role } from '../role/Role';
 import type { RoleAssignmentSummary } from '../role/RoleAssignment';
 
@@ -35,6 +36,17 @@ export interface ResourceGrant {
 	permissions: string[];
 }
 
+export interface UserGroupSummary {
+	id: string;
+	name: string;
+	source: string;
+}
+
+export interface ResourceRef {
+	type: string;
+	id: string;
+}
+
 export interface User {
 	id: string;
 	username: string;
@@ -43,6 +55,9 @@ export interface User {
 	roles: string[];
 	canDelete: boolean;
 	oidcSubjectId?: string;
+	ldapId?: string;
+	disabled?: boolean;
+	groups?: UserGroupSummary[];
 	locale?: string;
 	createdAt?: string;
 	updatedAt?: string;
@@ -58,6 +73,7 @@ function decodeRoleAssignmentSummary(raw: unknown): RoleAssignmentSummary {
 	const o = D.object(raw, 'RoleAssignmentSummary');
 	return {
 		roleId: D.string(o, 'roleId'),
+		roleName: D.optString(o, 'roleName'),
 		environmentId: D.optString(o, 'environmentId'),
 		resourceType: D.optString(o, 'resourceType'),
 		resourceId: D.optString(o, 'resourceId'),
@@ -74,27 +90,47 @@ function decodeResourceGrant(raw: unknown): ResourceGrant {
 	};
 }
 
-const resourceTypesByPermissionPrefix: Readonly<Record<string, readonly string[]>> = {
-	projects: ['project'],
-	containers: ['container', 'project'],
-	volumes: ['volume', 'project'],
-	networks: ['network', 'project'],
-	images: ['image', 'project'],
-	gitops: ['gitops', 'project']
-};
-
-function isListOrReadPermission(permission: string): boolean {
-	return permission.endsWith(':list') || permission.endsWith(':read');
+function decodeGroupSummary(raw: unknown): UserGroupSummary {
+	const o = D.object(raw, 'UserGroupSummary');
+	return {
+		id: D.string(o, 'id'),
+		name: D.optString(o, 'name') ?? '',
+		source: D.optString(o, 'source') ?? 'manual'
+	};
 }
 
-function hasResourceGrant(user: User, permission: string, environmentID: string | undefined) {
-	if (environmentID === undefined || !isListOrReadPermission(permission)) return false;
+function resourceGrantAllows(
+	grant: ResourceGrant,
+	permission: string,
+	types: readonly string[]
+): boolean {
+	return types.includes(grant.type) && grant.permissions.includes(permission);
+}
+
+function hasAnyResourceGrant(user: User, permission: string, environmentID: string | undefined) {
+	if (environmentID === undefined || environmentID === User.globalPermissionsKey) return false;
+	const types = ResourceScopeType.forPermission(permission);
+	if (types.length === 0) return false;
 	const grants = user.resourcePermissionsByEnv?.[environmentID];
-	if (!grants) return false;
-	const types = resourceTypesByPermissionPrefix[permission.slice(0, permission.indexOf(':'))];
-	if (!types) return false;
-	return grants.some(
-		(grant) => types.includes(grant.type) && grant.permissions.includes(permission)
+	return grants?.some((grant) => resourceGrantAllows(grant, permission, types)) ?? false;
+}
+
+function hasExactResourceGrant(
+	user: User,
+	permission: string,
+	environmentID: string,
+	resource: ResourceRef
+): boolean {
+	const types = ResourceScopeType.forPermission(permission);
+	if (!types.includes(resource.type) || resource.id === '') return false;
+	const grants = user.resourcePermissionsByEnv?.[environmentID];
+	return (
+		grants?.some(
+			(grant) =>
+				grant.id === resource.id &&
+				grant.type === resource.type &&
+				grant.permissions.includes(permission)
+		) ?? false
 	);
 }
 
@@ -133,6 +169,9 @@ export const User = {
 			roles,
 			canDelete: D.optBoolean(o, 'canDelete') ?? false,
 			oidcSubjectId: D.optString(o, 'oidcSubjectId'),
+			ldapId: D.optString(o, 'ldapId'),
+			disabled: D.optBoolean(o, 'disabled'),
+			groups: D.optArray(o, 'groups', decodeGroupSummary),
 			locale: D.optString(o, 'locale'),
 			createdAt: D.optString(o, 'createdAt'),
 			updatedAt: D.optString(o, 'updatedAt'),
@@ -196,7 +235,53 @@ export const User = {
 		if (bucket.has(Permission.sudo) || bucket.has(perm)) return true;
 		const translated = permissionForGeneration(perm, generation);
 		if (translated !== perm && bucket.has(translated)) return true;
-		return hasResourceGrant(user, translated, environmentID);
+		return hasAnyResourceGrant(user, translated, environmentID);
+	},
+
+	hasResourcePermission(
+		this: void,
+		user: User,
+		perm: string,
+		environmentID: string,
+		resources: readonly ResourceRef[],
+		generation?: PermissionGeneration
+	): boolean {
+		const bucket = User.permissions(user, environmentID);
+		if (bucket.has(Permission.sudo) || bucket.has(perm)) return true;
+		const translated = permissionForGeneration(perm, generation);
+		if (translated !== perm && bucket.has(translated)) return true;
+		return resources.some((resource) =>
+			hasExactResourceGrant(user, translated, environmentID, resource)
+		);
+	},
+
+	hasPermissionInAnyScope(this: void, user: User, perm: string): boolean {
+		const permissionsByEnv = user.permissionsByEnv;
+		if (permissionsByEnv === undefined) return User.isGlobalAdmin(user);
+		const scoped = Object.values(permissionsByEnv).some(
+			(permissions) => permissions.includes(Permission.sudo) || permissions.includes(perm)
+		);
+		if (scoped) return true;
+		const types = ResourceScopeType.forPermission(perm);
+		if (types.length === 0) return false;
+		return Object.values(user.resourcePermissionsByEnv ?? {}).some((grants) =>
+			grants.some((grant) => resourceGrantAllows(grant, perm, types))
+		);
+	},
+
+	accessibleEnvironmentIDs(this: void, user: User): string[] {
+		const ids = new Set<string>();
+		for (const [id, permissions] of Object.entries(user.permissionsByEnv ?? {})) {
+			if (id !== User.globalPermissionsKey && permissions.length > 0) ids.add(id);
+		}
+		for (const [id, grants] of Object.entries(user.resourcePermissionsByEnv ?? {})) {
+			if (grants.some((grant) => grant.permissions.length > 0)) ids.add(id);
+		}
+		return [...ids];
+	},
+
+	isLdapManaged(this: void, user: User): boolean {
+		return user.ldapId !== undefined && user.ldapId !== '';
 	},
 
 	hasAnyPermission(

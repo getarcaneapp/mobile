@@ -10,6 +10,7 @@ import {
 	Text,
 	VStack
 } from '@expo/ui/swift-ui';
+import { WellKnownLabelsList } from '@/ui/components/well-known-labels';
 import { Image } from '@/ui/components/swiftui-image';
 import {
 	accessibilityHidden,
@@ -31,11 +32,7 @@ import type { ParsedEnvironmentVariable } from '@/core/environment-secret-detect
 import { systemColors } from '@/theme/colors';
 
 import { formattedHealthDate, mountRows } from './container-detail-logic';
-import {
-	sortedLabelKeys,
-	useCachedDetails,
-	useEnvironmentVariables
-} from './use-container-subpages';
+import { useCachedDetails, useEnvironmentVariables } from './use-container-subpages';
 
 function VariableRow({
 	variable,
@@ -161,13 +158,7 @@ export function LabelsScreen() {
 		<>
 			<Stack.Screen options={{ title: 'Labels', headerLargeTitleEnabled: false }} />
 			<Host style={{ flex: 1 }}>
-				<List modifiers={[listStyle('insetGrouped')]}>
-					{sortedLabelKeys(labels).map((key) => (
-						<LabeledContent key={key} label={key}>
-							<Text modifiers={[textSelection(true)]}>{labels[key] ?? ''}</Text>
-						</LabeledContent>
-					))}
-				</List>
+				<WellKnownLabelsList labels={labels} />
 			</Host>
 		</>
 	);

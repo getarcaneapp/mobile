@@ -13,12 +13,15 @@ import { AndroidToolbar, type AndroidToolbarItem } from '../shared/android-toolb
 import { CenteredMessage } from '../shared/android-material';
 import { useBackupNavigation } from './backup-routes';
 import { AndroidErrorRetry } from './backup-android';
+import { BackupStorageSection } from './backup-storage-section';
+import { useBackupStorage } from './use-backup-storage';
 import { backupEntryDate, backupEntrySummary, useSystemBackups } from './use-system-backups';
 
 const listContentStyle = { paddingBottom: 32 };
 
 export function SystemBackupsDestination() {
 	const model = useSystemBackups();
+	const storage = useBackupStorage(model.canRead && model.supported);
 	const nav = useBackupNavigation();
 	const [refreshing, setRefreshing] = useState(false);
 	const { entries, busy, errorMessage, search } = model;
@@ -84,6 +87,7 @@ export function SystemBackupsDestination() {
 					header={
 						<View>
 							<AndroidErrorRetry message={errorMessage} onRetry={() => void model.load()} />
+							<BackupStorageSection model={storage} />
 							<MaterialSectionHeader title="History" />
 						</View>
 					}
@@ -117,7 +121,9 @@ export function SystemBackupsDestination() {
 							refreshing={refreshing}
 							onRefresh={() => {
 								setRefreshing(true);
-								void model.refresh().finally(() => setRefreshing(false));
+								void Promise.all([model.refresh(), storage.load()]).finally(() =>
+									setRefreshing(false)
+								);
 							}}
 						/>
 					}

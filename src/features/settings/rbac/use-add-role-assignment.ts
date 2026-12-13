@@ -1,44 +1,93 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
 import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
+import type { ProjectDetails } from '@/sdk/models/project/Project';
 import type { Role } from '@/sdk/models/role/Role';
-import type { RoleAssignment, UserAssignmentInput } from '@/sdk/models/role/RoleAssignment';
 import { useClientManager } from '@/stores/client-manager';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { settingsPayloads, useSettingsNavigation } from '../shared/settings-routes';
 
 import {
+	collectAllProjects,
 	formatValidationFields,
-	isManualAssignment,
+	useSupportsGroups,
 	validationFields,
 	type AssignmentScope
 } from './rbac-models';
+import { withAddedAssignment, type ResourceScopeChoice, type ScopedAssignment } from './rbac-scope';
+import { writeAssignments, type AssignmentSubject } from './use-user-role-assignments';
 
 export type AddRoleAssignmentPayload = {
-	userId: string;
+	subject: AssignmentSubject;
 	availableRoles: Role[];
 	availableEnvironments: Environment[];
-	existingAssignments: RoleAssignment[];
+	existingAssignments: ScopedAssignment[];
 	onSaved: () => Promise<void>;
 };
+
+type ProjectOptions = { environmentId: string; projects: ProjectDetails[]; failed: boolean };
 
 export function useAddRoleAssignment() {
 	const nav = useSettingsNavigation();
 	const { token } = useLocalSearchParams<{ token?: string }>();
 	const [payload] = useState(() => settingsPayloads.get<AddRoleAssignmentPayload>(token));
+	const supportsResourceScopes = useSupportsGroups();
 
 	const [selectedRoleId, setSelectedRoleId] = useState('');
 	const [scope, setScope] = useState<AssignmentScope>('global');
 	const [selectedEnvironmentId, setSelectedEnvironmentId] = useState('');
+	const [resourceType, setResourceType] = useState<ResourceScopeChoice>('');
+	const [resourceId, setResourceId] = useState('');
+	const [projectOptions, setProjectOptions] = useState<ProjectOptions>();
 	const [isSaving, setIsSaving] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string>();
 
+	const showsResourceScope =
+		supportsResourceScopes && scope === 'environment' && selectedEnvironmentId !== '';
+	const effectiveResourceType = showsResourceScope ? resourceType : '';
+	const needsProjects = effectiveResourceType === 'project';
+
+	useEffect(() => {
+		if (!needsProjects) return;
+		const client = useClientManager.getState().client;
+		if (!client) return;
+		let cancelled = false;
+		const environmentId = selectedEnvironmentId;
+		collectAllProjects(client, environmentId)
+			.then((projects) => {
+				if (!cancelled) setProjectOptions({ environmentId, projects, failed: false });
+			})
+			.catch(() => {
+				if (!cancelled) setProjectOptions({ environmentId, projects: [], failed: true });
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [needsProjects, selectedEnvironmentId]);
+
+	const currentProjects =
+		projectOptions?.environmentId === selectedEnvironmentId ? projectOptions : undefined;
+
+	const chooseEnvironment = (id: string) => {
+		setSelectedEnvironmentId(id);
+		setResourceId('');
+	};
+
+	const chooseResourceType = (value: ResourceScopeChoice) => {
+		setResourceType(value);
+		setResourceId('');
+	};
+
+	const trimmedResourceId = resourceId.trim();
 	const canSave =
-		selectedRoleId !== '' && (scope === 'global' || selectedEnvironmentId !== '') && !isSaving;
+		selectedRoleId !== '' &&
+		(scope === 'global' || selectedEnvironmentId !== '') &&
+		(effectiveResourceType === '' || trimmedResourceId !== '') &&
+		!isSaving;
 
 	const save = async () => {
 		const client = useClientManager.getState().client;
@@ -46,29 +95,16 @@ export function useAddRoleAssignment() {
 		setIsSaving(true);
 		setErrorMessage(undefined);
 		const environmentId = scope === 'global' ? undefined : selectedEnvironmentId;
-		const inputs: UserAssignmentInput[] = payload.existingAssignments
-			.filter(isManualAssignment)
-			.map((assignment) => ({
-				roleId: assignment.roleId,
-				environmentId: assignment.environmentId,
-				resourceType: assignment.resourceType,
-				resourceId: assignment.resourceId
-			}));
-		const added: UserAssignmentInput = { roleId: selectedRoleId, environmentId };
-		if (
-			!inputs.some(
-				(input) =>
-					input.roleId === added.roleId &&
-					input.environmentId === added.environmentId &&
-					input.resourceId === undefined
-			)
-		) {
-			inputs.push(added);
-		}
+		const inputs = withAddedAssignment(payload.existingAssignments, {
+			roleId: selectedRoleId,
+			environmentId,
+			resourceType: effectiveResourceType === '' ? undefined : effectiveResourceType,
+			resourceId: effectiveResourceType === '' ? undefined : trimmedResourceId
+		});
 		await withCleanup(
 			async () => {
 				try {
-					await client.users.setRoleAssignments({ userId: payload.userId, assignments: inputs });
+					await writeAssignments(client, payload.subject, inputs);
 					showToast(Toasts.success('Role assigned'));
 					await payload.onSaved();
 					nav.back();
@@ -89,7 +125,15 @@ export function useAddRoleAssignment() {
 		scope,
 		setScope,
 		selectedEnvironmentId,
-		setSelectedEnvironmentId,
+		setSelectedEnvironmentId: chooseEnvironment,
+		showsResourceScope,
+		resourceType: effectiveResourceType,
+		setResourceType: chooseResourceType,
+		resourceId,
+		setResourceId,
+		projects: currentProjects?.projects ?? [],
+		isLoadingProjects: needsProjects && currentProjects === undefined,
+		usesProjectPicker: needsProjects && (currentProjects?.projects.length ?? 0) > 0,
 		errorMessage,
 		canSave,
 		save: () => void save(),

@@ -9,6 +9,7 @@ import {
 	HStack,
 	Label,
 	List,
+	Picker,
 	Section,
 	Spacer,
 	SwipeActions,
@@ -26,9 +27,13 @@ import {
 	foregroundStyle,
 	frame,
 	labelStyle,
+	listRowBackground,
+	listRowInsets,
 	listStyle,
+	pickerStyle,
 	refreshable,
 	shapes,
+	tag,
 	tint
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
@@ -37,6 +42,7 @@ import { ActivityIndicator } from 'react-native';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import { parseArcaneDate } from '@/sdk/models/base/date';
+import type { SecretProvider } from '@/sdk/models/variable/SecretProvider';
 import type { EnvironmentSyncStatus, GlobalVariable } from '@/sdk/models/variable/Variable';
 import { useAccentColor } from '@/theme/accent';
 import { systemColors } from '@/theme/colors';
@@ -45,7 +51,8 @@ import { DestructiveLabel, ResourceCountSectionHeader } from '@/ui/components/la
 
 import { maskedSecret, relativeDuration } from './variable-format';
 import { syncStateDisplayName, syncStatusPresentation } from './variables-store';
-import { useVariables, type VariablesModel } from './use-variables';
+import type { SecretRow } from './secret-providers-logic';
+import { useVariables, type VariablesModel, type VariablesSegment } from './use-variables';
 
 const tertiary = foregroundStyle({ type: 'hierarchical', style: 'tertiary' });
 
@@ -212,6 +219,161 @@ function VariableListRow({ model, variable }: { model: VariablesModel; variable:
 
 const variableKey = (variable: { id: string }) => variable.id;
 
+function ProviderSecretRow({ row, scopeLabel }: { row: SecretRow; scopeLabel: string }) {
+	if (row.kind !== 'provider') return null;
+	return (
+		<VStack
+			alignment="leading"
+			spacing={6}
+			modifiers={[contentShape(shapes.rectangle()), accessibilityElement('combine')]}
+		>
+			<HStack spacing={8}>
+				<Text
+					modifiers={[
+						font({ textStyle: 'body', design: 'monospaced' }),
+						foregroundStyle({ type: 'hierarchical', style: 'primary' })
+					]}
+				>
+					{row.key}
+				</Text>
+				<Label
+					title={row.provider.name}
+					systemImage="key.horizontal.fill"
+					modifiers={[
+						font({ textStyle: 'caption2', weight: 'semibold' }),
+						foregroundStyle(systemColors.purple),
+						labelStyle('titleAndIcon')
+					]}
+				/>
+				<Spacer />
+			</HStack>
+			<Text
+				modifiers={[
+					font({ textStyle: 'subheadline', design: 'monospaced' }),
+					foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+				]}
+			>
+				{maskedSecret}
+			</Text>
+			<Label
+				title={scopeLabel}
+				systemImage={row.provider.allEnvironments ? 'globe' : 'server.rack'}
+				modifiers={[font({ textStyle: 'caption' }), tertiary]}
+			/>
+		</VStack>
+	);
+}
+
+function ProviderMenuItems({
+	model,
+	provider
+}: {
+	model: VariablesModel;
+	provider: SecretProvider;
+}) {
+	return (
+		<>
+			{model.providers.canUpdate ? (
+				<Button
+					label="Edit Provider"
+					systemImage="pencil"
+					onPress={() => model.openProviderEditor(provider)}
+				/>
+			) : null}
+			{model.providers.canRefresh ? (
+				<Button
+					label="Refresh Provider"
+					systemImage="arrow.clockwise"
+					onPress={() => model.providers.refresh(provider)}
+				/>
+			) : null}
+		</>
+	);
+}
+
+function SecretListRow({ model, row }: { model: VariablesModel; row: SecretRow }) {
+	if (row.kind === 'variable') return <VariableListRow model={model} variable={row.variable} />;
+	const content = <ProviderSecretRow row={row} scopeLabel={model.rowScopeLabel(row)} />;
+	return (
+		<SwipeActions>
+			<ContextMenu>
+				<ContextMenu.Trigger>
+					{model.providers.canUpdate ? (
+						<Button
+							onPress={() => model.openProviderEditor(row.provider)}
+							modifiers={[buttonStyle('plain'), accessibilityHint('Opens provider editor')]}
+						>
+							{content}
+						</Button>
+					) : (
+						content
+					)}
+				</ContextMenu.Trigger>
+				<ContextMenu.Items>
+					<Button
+						label="Copy Key"
+						systemImage="doc.on.doc"
+						onPress={() => model.providers.copyKey(row.key)}
+					/>
+					<ProviderMenuItems model={model} provider={row.provider} />
+				</ContextMenu.Items>
+			</ContextMenu>
+			<SwipeActions.Actions edge="leading" allowsFullSwipe={false}>
+				<Button
+					label="Copy Key"
+					systemImage="doc.on.doc"
+					onPress={() => model.providers.copyKey(row.key)}
+					modifiers={[tint(systemColors.blue)]}
+				/>
+			</SwipeActions.Actions>
+		</SwipeActions>
+	);
+}
+
+const segmentTitles: Record<VariablesSegment, string> = {
+	variables: 'Variables',
+	secrets: 'Secrets'
+};
+
+function SegmentPicker({ model }: { model: VariablesModel }) {
+	return (
+		<Section
+			modifiers={[
+				listRowBackground('#00000000'),
+				listRowInsets({ top: 0, leading: 0, bottom: 0, trailing: 0 })
+			]}
+		>
+			<Picker
+				label="Show"
+				selection={model.segment}
+				onSelectionChange={(value: VariablesSegment) => model.setSegment(value)}
+				modifiers={[pickerStyle('segmented')]}
+			>
+				{(['variables', 'secrets'] as const).map((segment) => (
+					<Text key={segment} modifiers={[tag(segment)]}>
+						{segmentTitles[segment]}
+					</Text>
+				))}
+			</Picker>
+		</Section>
+	);
+}
+
+function NoResults({ model }: { model: VariablesModel }) {
+	return model.searchText.trim() === '' ? (
+		<ContentUnavailableView
+			title={model.segment === 'secrets' ? 'No Secrets' : 'No Variables'}
+			systemImage={model.segment === 'secrets' ? 'lock' : 'curlybraces'}
+		/>
+	) : (
+		<ContentUnavailableView
+			title={`No Results for “${model.searchText}”`}
+			systemImage="magnifyingglass"
+			description="Check the spelling or try a new search."
+		/>
+	);
+}
+
 function VariableList({ model }: { model: VariablesModel }) {
 	const { snapshot, summary } = model;
 	return (
@@ -237,30 +399,51 @@ function VariableList({ model }: { model: VariablesModel }) {
 					</DisclosureGroup>
 				</Section>
 			) : null}
-			<Section
-				header={
-					<ResourceCountSectionHeader
-						title="Variables"
-						loadedCount={model.displayedVariables.length}
-					/>
-				}
-			>
-				{model.displayedVariables.length === 0 ? (
-					<ContentUnavailableView
-						title={`No Results for “${model.searchText}”`}
-						systemImage="magnifyingglass"
-						description="Check the spelling or try a new search."
-					/>
-				) : (
-					<List.ForEach
-						data={model.displayedVariables}
-						keyExtractor={variableKey}
-						estimatedItemSize={88}
-					>
-						{({ item: variable }) => <VariableListRow model={model} variable={variable} />}
-					</List.ForEach>
-				)}
-			</Section>
+			{model.showsSegments ? <SegmentPicker model={model} /> : null}
+			{model.segment === 'secrets' ? (
+				<Section
+					header={
+						<ResourceCountSectionHeader
+							title="Secrets"
+							loadedCount={model.displayedSecrets.length}
+						/>
+					}
+				>
+					{model.displayedSecrets.length === 0 ? (
+						<NoResults model={model} />
+					) : (
+						<List.ForEach
+							data={model.displayedSecrets}
+							keyExtractor={variableKey}
+							estimatedItemSize={88}
+						>
+							{({ item: row }) => <SecretListRow model={model} row={row} />}
+						</List.ForEach>
+					)}
+				</Section>
+			) : null}
+			{model.segment === 'variables' ? (
+				<Section
+					header={
+						<ResourceCountSectionHeader
+							title="Variables"
+							loadedCount={model.displayedVariables.length}
+						/>
+					}
+				>
+					{model.displayedVariables.length === 0 ? (
+						<NoResults model={model} />
+					) : (
+						<List.ForEach
+							data={model.displayedVariables}
+							keyExtractor={variableKey}
+							estimatedItemSize={88}
+						>
+							{({ item: variable }) => <VariableListRow model={model} variable={variable} />}
+						</List.ForEach>
+					)}
+				</Section>
+			) : null}
 		</List>
 	);
 }
@@ -283,11 +466,18 @@ function VariablesToolbar({ model }: { model: VariablesModel }) {
 					/>
 				)
 			) : null}
+			{model.showsSegments ? (
+				<Stack.Toolbar.Button
+					icon="key.horizontal"
+					accessibilityLabel="Secret providers"
+					onPress={model.openProviders}
+				/>
+			) : null}
 			{model.canCreate ? (
 				<Stack.Toolbar.Button
 					icon="plus"
 					separateBackground
-					accessibilityLabel="Create variable"
+					accessibilityLabel={model.segment === 'secrets' ? 'Create secret' : 'Create variable'}
 					onPress={() => model.openEditor()}
 				/>
 			) : null}
@@ -332,7 +522,10 @@ export function VariablesScreen() {
 				actions={[{ title: 'Try Again', onPress: () => void model.load() }]}
 			/>
 		);
-	} else if (snapshot.variables.length === 0) {
+	} else if (
+		snapshot.variables.length === 0 &&
+		!(model.showsSegments && snapshot.providers.length > 0)
+	) {
 		content = (
 			<UnavailableView
 				title="No Variables"

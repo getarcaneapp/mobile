@@ -1,6 +1,13 @@
 import { Button, HStack, Label, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import { Image } from '@/ui/components/swiftui-image';
-import { buttonStyle, disabled, font, foregroundStyle } from '@expo/ui/swift-ui/modifiers';
+import {
+	buttonStyle,
+	contentShape,
+	disabled,
+	font,
+	foregroundStyle,
+	shapes
+} from '@expo/ui/swift-ui/modifiers';
 import { useState } from 'react';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
@@ -77,7 +84,7 @@ export function DynamicNavigationRow({
 }: DynamicNavigationRowProps) {
 	return (
 		<Button onPress={onPress} modifiers={[buttonStyle('plain')]}>
-			<HStack>
+			<HStack modifiers={[contentShape(shapes.rectangle())]}>
 				<Label
 					icon={
 						<Image

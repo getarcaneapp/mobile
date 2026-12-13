@@ -1,6 +1,8 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ScrollView } from 'react-native';
 
+import { Keys, useStoredBool } from '@/core/storage';
+import { useClientManager } from '@/stores/client-manager';
 import { colors } from '@/theme/colors';
 import { EnvironmentFilterSection } from '@/ui/components/environment-label';
 
@@ -21,6 +23,8 @@ export function ContainersFilterScreen() {
 	const router = useRouter();
 	const { key = '' } = useLocalSearchParams<{ key?: string }>();
 	const filter = useContainersFilter(key);
+	const isV3 = useClientManager((s) => s.apiGeneration === 'v3');
+	const [showsHostnames, setShowsHostnames] = useStoredBool(Keys.showSwarmTaskHostnames, false);
 	const update = (patch: Partial<ContainersFilterState>) =>
 		useContainersFilterStore.getState().update(key, patch);
 
@@ -88,6 +92,15 @@ export function ContainersFilterScreen() {
 						onChangeText={(labelFilter) => update({ labelFilter })}
 					/>
 				</M3Section>
+				{isV3 ? (
+					<M3Section title="Display" footer="Search and sort use Docker names.">
+						<SwitchRow
+							title="Show Swarm task hostnames"
+							value={showsHostnames}
+							onValueChange={setShowsHostnames}
+						/>
+					</M3Section>
+				) : null}
 			</ScrollView>
 		</>
 	);

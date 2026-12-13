@@ -3,7 +3,7 @@ import { describe, it, vi } from 'vite-plus/test';
 
 vi.mock('@/theme/colors', () => ({ systemColors: {} }));
 
-import { projectIsPartiallyRunning, projectIsRunning } from '../project-model';
+import { projectIsPartiallyRunning, projectIsRunning, projectLinks } from '../project-model';
 
 describe('projectIsRunning', () => {
 	it('counts the statuses the backend treats as running', () => {
@@ -18,5 +18,25 @@ describe('projectIsRunning', () => {
 	it('detects partially running projects', () => {
 		assert.equal(projectIsPartiallyRunning({ status: 'partially running' }), true);
 		assert.equal(projectIsPartiallyRunning({ status: 'running' }), false);
+	});
+});
+
+describe('projectLinks', () => {
+	it('uses labels, falls back to the host and skips invalid or duplicate URLs', () => {
+		assert.deepEqual(
+			projectLinks({
+				urls: [
+					{ url: 'https://docs.example.com/guide', label: ' Docs ' },
+					{ url: 'https://app.example.com:8443/' },
+					{ url: 'https://app.example.com:8443/', label: 'Dup' },
+					{ url: 'ftp://files.example.com' },
+					{ url: 'not a url' }
+				]
+			}),
+			[
+				{ url: 'https://docs.example.com/guide', title: 'Docs' },
+				{ url: 'https://app.example.com:8443/', title: 'app.example.com:8443' }
+			]
+		);
 	});
 });

@@ -23,6 +23,8 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
+import { Keys, useStoredBool } from '@/core/storage';
+import { useClientManager } from '@/stores/client-manager';
 import { EnvironmentFilterSection } from '@/ui/components/environment-label';
 
 import {
@@ -41,6 +43,8 @@ export function ContainersFilterScreen() {
 	const router = useRouter();
 	const { key = '' } = useLocalSearchParams<{ key?: string }>();
 	const filter = useContainersFilter(key);
+	const isV3 = useClientManager((s) => s.apiGeneration === 'v3');
+	const [showsHostnames, setShowsHostnames] = useStoredBool(Keys.showSwarmTaskHostnames, false);
 	const update = (
 		patch: Parameters<ReturnType<typeof useContainersFilterStore.getState>['update']>[1]
 	) => useContainersFilterStore.getState().update(key, patch);
@@ -119,6 +123,15 @@ export function ContainersFilterScreen() {
 								modifiers={[textInputAutocapitalization('never'), autocorrectionDisabled()]}
 							/>
 						</Section>
+						{isV3 ? (
+							<Section title="Display" footer={<Text>Search and sort use Docker names.</Text>}>
+								<Toggle
+									label="Show Swarm task hostnames"
+									isOn={showsHostnames}
+									onIsOnChange={setShowsHostnames}
+								/>
+							</Section>
+						) : null}
 					</Form>
 					<Toolbar.Content>
 						<ToolbarItem placement="confirmationAction">

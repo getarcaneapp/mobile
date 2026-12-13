@@ -7,6 +7,7 @@ import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import { isArcaneError } from '@/sdk/errors/ArcaneError';
 import { ArcaneRequestOptions } from '@/sdk/http/requestOptions';
 import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
+import type { SecretProvider } from '@/sdk/models/variable/SecretProvider';
 import type {
 	CreateGlobalVariableRequest,
 	EnvironmentSyncStatus,
@@ -22,6 +23,8 @@ export type VariableSaveRequest =
 
 export interface VariablesSnapshot {
 	variables: GlobalVariable[];
+	providers: SecretProvider[];
+	providersAvailable: boolean;
 	environments: Environment[];
 	syncStatuses: EnvironmentSyncStatus[];
 	isLoading: boolean;
@@ -33,6 +36,8 @@ export interface VariablesSnapshot {
 
 const initialSnapshot: VariablesSnapshot = {
 	variables: [],
+	providers: [],
+	providersAvailable: false,
 	environments: [],
 	syncStatuses: [],
 	isLoading: false,
@@ -87,9 +92,10 @@ export class VariablesStore {
 		this.update(initialSnapshot);
 	}
 
-	async load(client: ArcaneClient) {
+	async load(client: ArcaneClient, options: { providers?: boolean } = {}) {
 		if (this.state.variables.length === 0) this.update({ isLoading: true });
 		this.update({ errorMessage: undefined });
+		const providerTask = options.providers ? this.loadProviders(client) : undefined;
 		try {
 			const statusTask = client.variables.syncStatus().catch(() => undefined);
 			const environmentTask = PaginationLoader.collect(async (start, limit) => {
@@ -115,6 +121,7 @@ export class VariablesStore {
 				isUnsupported: false
 			});
 			this.requestPollingIfNeeded();
+			await providerTask;
 		} catch (error) {
 			if (isArcaneError(error, 'notFound')) {
 				this.update({ isUnsupported: true, variables: [], syncStatuses: [] });
@@ -124,6 +131,30 @@ export class VariablesStore {
 		} finally {
 			this.update({ isLoading: false });
 		}
+	}
+
+	async loadProviders(client: ArcaneClient) {
+		try {
+			const providers = await client.variables.providers();
+			this.update({
+				providers: [...providers].sort((lhs, rhs) =>
+					lhs.name.localeCompare(rhs.name, undefined, { sensitivity: 'base' })
+				),
+				providersAvailable: true
+			});
+		} catch (error) {
+			if (isArcaneError(error, 'notFound') || isArcaneError(error, 'forbidden'))
+				this.update({ providers: [], providersAvailable: false });
+		}
+	}
+
+	setProviders(providers: SecretProvider[]) {
+		this.update({ providers, providersAvailable: true });
+	}
+
+	mergeProviderSync(statuses: EnvironmentSyncStatus[]) {
+		this.mergeSyncStatuses(statuses);
+		this.requestPolling();
 	}
 
 	async save(request: VariableSaveRequest, client: ArcaneClient) {
@@ -181,7 +212,7 @@ export class VariablesStore {
 		}
 	}
 
-	scopeLabel(variable: GlobalVariable): string {
+	scopeLabel(variable: Pick<GlobalVariable, 'allEnvironments' | 'environmentIDs'>): string {
 		if (variable.allEnvironments) return 'All agents';
 		if (variable.environmentIDs.length === 0) return 'No agents';
 		return variable.environmentIDs.map((id) => this.environmentNamesByID.get(id) ?? id).join(', ');

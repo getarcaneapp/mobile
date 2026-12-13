@@ -45,5 +45,3 @@ export function useEnvironmentVariables(vars: readonly string[]) {
 	}, [entries, searchText]);
 	return { displayedEntries, setSearchText, revealReset };
 }
-
-export const sortedLabelKeys = (labels: Record<string, string>) => Object.keys(labels).sort();

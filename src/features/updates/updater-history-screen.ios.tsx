@@ -53,7 +53,9 @@ import {
 	updaterStatusTint
 } from './updates-logic';
 import { updaterHistoryRecords, useUpdatesNavigation } from './updates-routes';
+import { UpdaterOverviewSections } from './updater-overview';
 import { useUpdaterHistory } from './use-updater-history';
+import { useUpdaterOverview } from './use-updater-overview';
 
 function UpdaterStatusBadge({ text, tint }: { text: string; tint: string }) {
 	return (
@@ -135,6 +137,12 @@ export function UpdaterHistoryScreen() {
 	const model = useUpdaterHistory(envID);
 	const navigation = useUpdatesNavigation();
 	const icon = useToolbarIcons(['arrow.clockwise']);
+	const overview = useUpdaterOverview(envID);
+	const showsOverview = overview.overview !== undefined && model.searchText === '';
+	const refresh = async () => {
+		overview.reload();
+		await model.load(true);
+	};
 
 	let content;
 	if (model.isLoading && model.records.length === 0) {
@@ -157,24 +165,27 @@ export function UpdaterHistoryScreen() {
 		);
 	} else {
 		content = (
-			<List modifiers={[listStyle('insetGrouped'), refreshable(() => model.load(true))]}>
-				<List.ForEach
-					data={model.displayedRecords}
-					keyExtractor={stableItemKey}
-					estimatedItemSize={64}
-				>
-					{({ item }) => (
-						<Button
-							onPress={() => navigation.openHistoryRecord(envID, item)}
-							modifiers={[buttonStyle('plain')]}
-						>
-							<HStack modifiers={[contentShape(shapes.rectangle())]}>
-								<UpdaterHistoryRow record={item} />
-								<DisclosureChevron />
-							</HStack>
-						</Button>
-					)}
-				</List.ForEach>
+			<List modifiers={[listStyle('insetGrouped'), refreshable(refresh)]}>
+				{showsOverview ? <UpdaterOverviewSections model={overview} /> : null}
+				<Section title={showsOverview ? 'History' : undefined}>
+					<List.ForEach
+						data={model.displayedRecords}
+						keyExtractor={stableItemKey}
+						estimatedItemSize={64}
+					>
+						{({ item }) => (
+							<Button
+								onPress={() => navigation.openHistoryRecord(envID, item)}
+								modifiers={[buttonStyle('plain')]}
+							>
+								<HStack modifiers={[contentShape(shapes.rectangle())]}>
+									<UpdaterHistoryRow record={item} />
+									<DisclosureChevron />
+								</HStack>
+							</Button>
+						)}
+					</List.ForEach>
+				</Section>
 				<PaginatedListFooter
 					hasMore={model.hasMore && model.searchText === ''}
 					loadMoreError={model.loadMoreError}
@@ -203,7 +214,7 @@ export function UpdaterHistoryScreen() {
 					icon={icon('arrow.clockwise')}
 					accessibilityLabel="Refresh"
 					disabled={model.isLoading}
-					onPress={() => void model.load(true)}
+					onPress={() => void refresh()}
 				/>
 			</AppToolbar>
 			<Host style={{ flex: 1 }}>{content}</Host>

@@ -49,7 +49,7 @@ export function useDynamicForm() {
 		);
 
 	const placeholder = (field: BackendFormField, fallback: string) => {
-		if (isEditing && payload?.initial?.values[field.id] === undefined)
+		if (isEditing && !field.clearable && payload?.initial?.values[field.id] === undefined)
 			return 'Leave blank to keep current value';
 		return field.placeholder === '' ? fallback : field.placeholder;
 	};

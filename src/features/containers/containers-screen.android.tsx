@@ -20,6 +20,7 @@ import { useEnvironmentRowColor } from './hooks';
 import { LongPressMenu, type RowMenuItem } from './long-press-menu';
 import {
 	useContainerRowMetrics,
+	useSwarmTaskHostname,
 	useContainersList,
 	type ContainerItem,
 	type ContainersListModel,
@@ -98,6 +99,7 @@ function ContainerListRow({ model, item }: { model: ContainersListModel; item: C
 	const isPinned = model.pinnedIDs.has(item.id);
 	const environmentColor = useEnvironmentRowColor(item.environmentID, item.environmentName);
 	const metrics = useContainerRowMetrics(model.samples, item);
+	const hostname = useSwarmTaskHostname(model.hostnames, model.hostnamesEnabled, item);
 	const row = (
 		<ContainerRow
 			container={item.value}
@@ -105,6 +107,7 @@ function ContainerListRow({ model, item }: { model: ContainersListModel; item: C
 			environmentName={item.environmentName}
 			environmentColor={environmentColor}
 			metrics={metrics}
+			hostname={hostname}
 		/>
 	);
 	if (model.isSelecting) {

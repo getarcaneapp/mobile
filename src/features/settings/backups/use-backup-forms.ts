@@ -2,6 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useNavigation } from 'expo-router';
 import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 
+import { usePermission } from '@/core/auth/permissions';
 import { withCleanup } from '@/core/with-cleanup';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
 import type { S3Destination } from '@/sdk/models/backup/S3Destination';
@@ -17,6 +18,7 @@ import {
 	useGlobalPermissions
 } from './backup-scope';
 import { trackSystemBackup } from './backup-live-activity';
+import { discoveredBackupsMessage, discoverProjectBackups } from './project-backup-discovery';
 
 export function useDismiss() {
 	const navigation = useNavigation();
@@ -61,6 +63,9 @@ export function useSystemBackupCreate(discover: boolean) {
 	const [busy, setBusy] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const destinations = useDestinationOptions(setErrorMessage);
+	const isV3 = useClientManager((s) => s.apiGeneration === 'v3');
+	const canUpdateBackups = usePermission('system-backups:update', null);
+	const discoversProjects = discover && isV3 && canUpdateBackups;
 
 	const submit = async () => {
 		const scope = backupRequestScope(() => alive.current);
@@ -75,8 +80,9 @@ export function useSystemBackupCreate(discover: boolean) {
 						const count = await client.systemBackups.discover({
 							request: { s3DestinationId: s3ID, recoveryKey }
 						});
+						const projectCount = await discoverProjectBackups(client, s3ID, discoversProjects);
 						scope.check();
-						showToast(Toasts.info(`Found ${count} backups`));
+						showToast(Toasts.info(discoveredBackupsMessage(count, projectCount)));
 					} else {
 						const run = await client.systemBackups.create({
 							request: {

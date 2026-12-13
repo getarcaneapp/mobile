@@ -12,6 +12,8 @@ import { showToast, Toasts } from '@/ui/toast';
 
 import { swiftInt } from '@/ui/components/settings-form.types';
 
+import { useSettingsNavigation } from '../shared/settings-routes';
+
 export const AuthenticationSettingsValidation = {
 	sessionTimeoutMinutes: { lowerBound: 15, upperBound: 525_600 },
 	passwordMinLength: { lowerBound: 8, upperBound: 128 },
@@ -114,6 +116,10 @@ function formFromSettings(dict: Record<string, string>): AuthenticationForm {
 	};
 }
 
+type LdapAvailability = { supported: boolean };
+
+const ldapUnavailable: LdapAvailability = { supported: false };
+
 const formKeys = Object.keys(initialForm) as (keyof AuthenticationForm)[];
 const sameForm = (lhs: AuthenticationForm, rhs: AuthenticationForm) =>
 	formKeys.every((key) => lhs[key] === rhs[key]);
@@ -121,7 +127,7 @@ const sameForm = (lhs: AuthenticationForm, rhs: AuthenticationForm) =>
 async function fetchAuthenticationForm(
 	client: ArcaneClient,
 	environmentID: EnvironmentID
-): Promise<{ form: AuthenticationForm; oidcLocked: boolean }> {
+): Promise<{ form: AuthenticationForm; oidcLocked: boolean; ldap: LdapAvailability }> {
 	const dtos =
 		(await client.apiGeneration()) === 'v3'
 			? await client.settings.getGlobalSettings({ scope: 'authentication' })
@@ -129,7 +135,8 @@ async function fetchAuthenticationForm(
 	const dict: Record<string, string> = {};
 	for (const dto of dtos) dict[dto.key] = dto.value;
 	const oidcLocked = PublicSetting.isLocked(dtos.find((dto) => dto.key === 'oidcEnabled'));
-	return { form: formFromSettings(dict), oidcLocked };
+	const ldap: LdapAvailability = { supported: dict.ldapEnabled !== undefined };
+	return { form: formFromSettings(dict), oidcLocked, ldap };
 }
 
 async function writeAuthenticationSettings(
@@ -187,9 +194,9 @@ export function authenticationSettingsBody(
 }
 
 async function loadAuthenticationState(client: ArcaneClient, environmentID: EnvironmentID) {
-	const { form, oidcLocked } = await fetchAuthenticationForm(client, environmentID);
+	const { form, oidcLocked, ldap } = await fetchAuthenticationForm(client, environmentID);
 	const status = await client.auth.oidcStatus().catch(() => undefined);
-	return { form, oidcEnvForced: oidcLocked || status?.envForced === true };
+	return { form, ldap, oidcEnvForced: oidcLocked || status?.envForced === true };
 }
 
 async function persistAuthenticationSettings(
@@ -214,6 +221,8 @@ export function useAuthenticationSettings() {
 	const [isSaving, setIsSaving] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [oidcEnvForced, setOidcEnvForced] = useState(false);
+	const [ldap, setLdap] = useState<LdapAvailability>(ldapUnavailable);
+	const nav = useSettingsNavigation();
 
 	const latestForm = useRef(form);
 	useLayoutEffect(() => {
@@ -240,6 +249,7 @@ export function useAuthenticationSettings() {
 					const loaded = await loadAuthenticationState(client, activeEnvironmentID);
 					setForm(loaded.form);
 					setOidcEnvForced(loaded.oidcEnvForced);
+					setLdap(loaded.ldap);
 					setOriginalState(loaded.form);
 				} catch (error) {
 					setErrorMessage(friendlyErrorMessage(error));
@@ -299,6 +309,8 @@ export function useAuthenticationSettings() {
 		isSaving,
 		errorMessage,
 		oidcEnvForced,
+		ldapSupported: ldap.supported,
+		openLdap: () => nav.push('settings/system/ldap'),
 		hasChanges,
 		save,
 		revertChanges

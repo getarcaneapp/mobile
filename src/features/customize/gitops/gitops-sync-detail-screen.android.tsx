@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { formatDate } from '@/core/date-formatting';
+import { pluralCount } from '@/core/plural';
 import { formatFileBytes } from '@/core/networking/remote-data-limits';
 import { withCleanup } from '@/core/with-cleanup';
 import { relativeNamed } from '@/features/dashboard/use-all-environments-dashboard';
@@ -302,6 +303,11 @@ export function GitOpsSyncDetailScreen() {
 							<Mono value={sync.composePath} lines={2} />
 						</LabeledRow>
 					) : null}
+					{!isBackup && sync.composeOverridePath !== undefined ? (
+						<LabeledRow title="Compose Override">
+							<Mono value={sync.composeOverridePath} lines={2} />
+						</LabeledRow>
+					) : null}
 					{model.projectLinks ? (
 						<Pressable
 							onPress={model.openProject}
@@ -389,7 +395,13 @@ export function GitOpsSyncDetailScreen() {
 								title="Pull Images After Sync"
 								value={sync.pullImageAfterSync ? 'On' : 'Off'}
 							/>
-							<ValueRow title="Redeploy After Sync" value={sync.redeployAfterSync ? 'On' : 'Off'} />
+							<ValueRow title="Redeploy After Sync" value={model.redeployDescription} />
+							{sync.envVariableCount > 0 ? (
+								<ValueRow
+									title="Environment Variables"
+									value={pluralCount(sync.envVariableCount, 'variable')}
+								/>
+							) : null}
 						</DetailSection>
 						{sync.preDeployScriptPath !== undefined ? (
 							<DetailSection title="Pre-Deploy Hook" systemImage="terminal">

@@ -44,7 +44,6 @@ import { BoundTextField } from '../shared/swiftui-text-field';
 import { testTypeDisplayName, type StableStringRow } from './notification-provider-models';
 import {
 	secretPlaceholder,
-	testTypeOptions,
 	useNotificationProviderForm,
 	type NotificationProviderFormModel
 } from './use-notification-provider-form';
@@ -654,6 +653,32 @@ function EventSection({ model }: { model: NotificationProviderFormModel }) {
 				isOn={events.autoHeal}
 				onIsOnChange={(isOn) => model.updateEvent('autoHeal', isOn)}
 			/>
+			{model.eventSupport.metricsAlerts ? (
+				<Toggle
+					label="Metrics Alerts"
+					isOn={events.metricsAlert}
+					onIsOnChange={(isOn) => model.updateEvent('metricsAlert', isOn)}
+				/>
+			) : null}
+			{model.eventSupport.containerEvents ? (
+				<>
+					<Toggle
+						label="Container Out of Memory"
+						isOn={events.containerOom}
+						onIsOnChange={(isOn) => model.updateEvent('containerOom', isOn)}
+					/>
+					<Toggle
+						label="Container Crashes"
+						isOn={events.containerDied}
+						onIsOnChange={(isOn) => model.updateEvent('containerDied', isOn)}
+					/>
+					<Toggle
+						label="Container Unhealthy"
+						isOn={events.containerUnhealthy}
+						onIsOnChange={(isOn) => model.updateEvent('containerUnhealthy', isOn)}
+					/>
+				</>
+			) : null}
 		</Section>
 	);
 }
@@ -706,7 +731,7 @@ export function NotificationProviderFormScreen() {
 									model.setSelectedTestType(value)
 								}
 							>
-								{testTypeOptions.map((type) => (
+								{model.testTypeOptions.map((type) => (
 									<Text key={type} modifiers={[tag(type)]}>
 										{testTypeDisplayName[type]}
 									</Text>

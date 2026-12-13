@@ -1,6 +1,7 @@
 import type { EnvironmentID } from '../client/environment';
 import type { RESTService } from '../http/RESTService';
 import {
+	UpdaterOverview,
 	UpdaterResult,
 	type AutoUpdateRecord,
 	type UpdaterOptions,
@@ -28,6 +29,13 @@ export class UpdaterService {
 	history(args: { limit?: number; envID?: EnvironmentID } = {}): Promise<AutoUpdateRecord[]> {
 		return this.rest.get(this.rest.environmentPath(args.envID, 'updater/history'), {
 			query: [{ name: 'limit', value: String(args.limit ?? 50) }]
+		});
+	}
+
+	overview(args: { days?: number; envID?: EnvironmentID } = {}): Promise<UpdaterOverview> {
+		return this.rest.get(this.rest.environmentPath(args.envID, 'updater/overview'), {
+			query: [{ name: 'days', value: String(args.days ?? 30) }],
+			decode: UpdaterOverview.decode
 		});
 	}
 

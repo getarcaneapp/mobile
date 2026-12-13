@@ -92,12 +92,32 @@
         }
       },
       "urls": {
-        "description": "Project links.",
+        "description": "Project links. Each entry is a URL or a label and URL.",
         "oneOf": [
           {
             "type": "array",
             "items": {
-              "type": "string"
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "description": "Name shown for the link. Defaults to the URL host."
+                    },
+                    "url": {
+                      "type": "string",
+                      "description": "Link target."
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ]
+                }
+              ]
             }
           },
           {

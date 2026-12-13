@@ -28,6 +28,11 @@ export const projectCache = {
 };
 
 export type DeployOptionsPayload = { deploy: (options: DeployOptions) => void };
+export type ProjectTransferPayload = {
+	projectName: string;
+	sourceRunning: boolean;
+	onStarted: (activityID: string, mode: 'copy' | 'move') => void;
+};
 export type ProjectTagsPayload = { tags: ProjectTag[]; onChange: (tags: ProjectTag[]) => void };
 export type CreateProjectPayload = {
 	prefilledName?: string;
@@ -119,6 +124,19 @@ export function useProjectNavigation() {
 			openTags: (environmentID: EnvironmentID, projectID: string, payload: ProjectTagsPayload) => {
 				router.push(
 					href('project-tags', {
+						envID: environmentID,
+						projectID,
+						token: routePayloads.put(payload)
+					})
+				);
+			},
+			openTransfer: (
+				environmentID: EnvironmentID,
+				projectID: string,
+				payload: ProjectTransferPayload
+			) => {
+				router.push(
+					href('project-transfer', {
 						envID: environmentID,
 						projectID,
 						token: routePayloads.put(payload)

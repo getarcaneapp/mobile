@@ -28,6 +28,7 @@ export const AppTabIDs = [
 	'jobs',
 	'users',
 	'roles',
+	'groups',
 	'activities',
 	'oidcRoleMappings',
 	'systemBackups',
@@ -80,6 +81,7 @@ export const tabTitle: Record<AppTab, string> = {
 	jobs: 'Jobs',
 	users: 'Users',
 	roles: 'Roles',
+	groups: 'Groups',
 	activities: 'Activities',
 	systemBackups: 'Backups',
 	federatedCredentials: 'Federated Credentials',
@@ -139,6 +141,7 @@ export const systemImage: Record<AppTab, string> = {
 	jobs: 'calendar.badge.clock',
 	users: 'person.2.fill',
 	roles: 'person.crop.rectangle.stack.fill',
+	groups: 'person.3.fill',
 	activities: 'clock.arrow.circlepath',
 	systemBackups: 'externaldrive.badge.timemachine',
 	federatedCredentials: 'key.horizontal.fill',
@@ -158,6 +161,7 @@ export function iconColor(tab: AppTab): SystemColorName {
 		case 'containers':
 		case 'images':
 		case 'users':
+		case 'groups':
 		case 'authentication':
 			return 'blue';
 		case 'updates':
@@ -250,6 +254,7 @@ export function children(tab: AppTab): AppTab[] {
 				'jobs',
 				'users',
 				'roles',
+				'groups',
 				'timeouts',
 				'activityHistory',
 				'builds',
@@ -281,6 +286,7 @@ export function parent(tab: AppTab): AppTab | undefined {
 		case 'jobs':
 		case 'users':
 		case 'roles':
+		case 'groups':
 		case 'systemBackups':
 		case 'federatedCredentials':
 		case 'timeouts':
@@ -338,6 +344,7 @@ export function requiresAdmin(tab: AppTab): boolean {
 		case 'jobs':
 		case 'users':
 		case 'roles':
+		case 'groups':
 		case 'oidcRoleMappings':
 		case 'timeouts':
 		case 'activityHistory':
@@ -356,6 +363,7 @@ export function requiresAccessSurface(tab: AppTab): boolean {
 		case 'branding':
 		case 'tunnel':
 		case 'diagnostics':
+		case 'groups':
 			return true;
 		default:
 			return false;
@@ -436,6 +444,7 @@ export function accessSurfaceIDs(tab: AppTab): string[] {
 				'settings.category.jobschedule',
 				'settings.category.users',
 				'settings.category.roles',
+				'settings.category.groups',
 				'settings.category.appearance',
 				'settings.category.build',
 				'settings.category.timeouts',
@@ -467,6 +476,8 @@ export function accessSurfaceIDs(tab: AppTab): string[] {
 			return ['settings.category.users'];
 		case 'roles':
 			return ['settings.category.roles'];
+		case 'groups':
+			return ['settings.category.groups'];
 		case 'timeouts':
 			return ['settings.category.timeouts'];
 		case 'activityHistory':

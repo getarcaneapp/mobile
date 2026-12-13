@@ -14,6 +14,7 @@ import { PaginatedListFooter } from '@/ui/components/paginated-list';
 import { RowIcon } from '@/ui/components/row-icon';
 import { m3Type, monoFamily } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
+import { MaterialSectionHeader } from '@/ui/material/list';
 
 import {
 	abbreviatedDuration,
@@ -28,7 +29,9 @@ import {
 	updaterStatusTint
 } from './updates-logic';
 import { updaterHistoryRecords, useUpdatesNavigation } from './updates-routes';
+import { UpdaterOverviewSections } from './updater-overview';
 import { useUpdaterHistory } from './use-updater-history';
+import { useUpdaterOverview } from './use-updater-overview';
 
 function UpdaterStatusBadge({ text, tint }: { text: string; tint: string }) {
 	return (
@@ -130,13 +133,19 @@ export function UpdaterHistoryScreen() {
 	const model = useUpdaterHistory(envID);
 	const navigation = useUpdatesNavigation();
 	const [refreshing, setRefreshing] = useState(false);
+	const overview = useUpdaterOverview(envID);
+	const showsOverview = overview.overview !== undefined && model.searchText === '';
+	const refresh = () => {
+		overview.reload();
+		return model.load(true);
+	};
 
 	const refreshControl = (
 		<RefreshControl
 			refreshing={refreshing}
 			onRefresh={() => {
 				setRefreshing(true);
-				void model.load(true).finally(() => setRefreshing(false));
+				void refresh().finally(() => setRefreshing(false));
 			}}
 			colors={[systemColors.blue]}
 		/>
@@ -182,7 +191,7 @@ export function UpdaterHistoryScreen() {
 						icon: 'arrow.clockwise',
 						label: 'Refresh',
 						disabled: model.isLoading,
-						onPress: () => void model.load(true)
+						onPress: () => void refresh()
 					}
 				]}
 			/>
@@ -200,6 +209,14 @@ export function UpdaterHistoryScreen() {
 							onPress={() => navigation.openHistoryRecord(envID, record)}
 						/>
 					)}
+					header={
+						showsOverview ? (
+							<View>
+								<UpdaterOverviewSections model={overview} />
+								<MaterialSectionHeader title="History" />
+							</View>
+						) : null
+					}
 					footer={
 						<PaginatedListFooter
 							hasMore={hasMore}

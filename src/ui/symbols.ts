@@ -119,6 +119,7 @@ export const sfToMaterial: Record<string, string> = {
 	folder: 'folder',
 	'folder.badge.plus': 'create_new_folder',
 	'folder.fill': 'folder',
+	'gauge.with.dots.needle.33percent': 'speed',
 	gearshape: 'settings',
 	'gearshape.2': 'settings_suggest',
 	'gearshape.fill': 'settings',
@@ -188,6 +189,8 @@ export const sfToMaterial: Record<string, string> = {
 	person: 'person',
 	'person.2': 'group',
 	'person.2.fill': 'group',
+	'person.3': 'groups',
+	'person.3.fill': 'groups',
 	'person.badge.key': 'passkey',
 	'person.badge.key.fill': 'passkey',
 	'person.badge.plus': 'person_add',
@@ -257,6 +260,8 @@ export const sfToMaterial: Record<string, string> = {
 	'terminal.fill': 'terminal',
 	'text.alignleft': 'format_align_left',
 	'text.justify.left': 'notes',
+	thermometer: 'thermostat',
+	'thermometer.medium': 'device_thermostat',
 	timer: 'timer',
 	trash: 'delete',
 	'trash.circle.fill': 'delete',
@@ -274,6 +279,8 @@ export const sfToMaterial: Record<string, string> = {
 	'xmark.circle.fill': 'cancel',
 	'xmark.octagon': 'report',
 	'xmark.octagon.fill': 'report',
+	'xmark.shield': 'gpp_bad',
+	'xmark.shield.fill': 'gpp_bad',
 	minus: 'remove'
 };
 

@@ -23,6 +23,7 @@ import {
 	contentTransition,
 	fixedSize,
 	font,
+	multilineTextAlignment,
 	foregroundStyle,
 	frame,
 	lineLimit,
@@ -321,7 +322,23 @@ function UsageCard({ model }: { model: AllEnvironmentsDashboardModel }) {
 					</Picker>
 				</HStack>
 
-				{usage.waitingForStats ? (
+				{usage.statsError ? (
+					<VStack spacing={8} modifiers={[frame({ maxWidth: Infinity, minHeight: 150 })]}>
+						<Image
+							systemName="exclamationmark.triangle"
+							modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}
+						/>
+						<Text
+							modifiers={[
+								font({ textStyle: 'footnote' }),
+								foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
+								multilineTextAlignment('center')
+							]}
+						>
+							{usage.statsError}
+						</Text>
+					</VStack>
+				) : usage.waitingForStats ? (
 					<VStack modifiers={[frame({ maxWidth: Infinity, minHeight: 150 })]}>
 						<ArcaneLoadingViewSwiftUI label="Waiting for live stats…" variant="inline" />
 					</VStack>

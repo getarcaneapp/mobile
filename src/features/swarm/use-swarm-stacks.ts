@@ -95,6 +95,7 @@ export function useSwarmStackDetail() {
 	const [runningActionID, setRunningActionID] = useState<string>();
 	const canManage = can(Permission.Swarm.stacks);
 	const [advanced] = useAdvancedFeatures();
+	const isV3 = useClientManager((s) => s.apiGeneration === 'v3');
 
 	const tabs: ScrollableTabOption<StackDetailTab>[] = [
 		{
@@ -141,6 +142,24 @@ export function useSwarmStackDetail() {
 		);
 	};
 
+	const forceUpdate = async () => {
+		const client = useClientManager.getState().client;
+		if (!client) return;
+		setRunningActionID('force-update');
+		await withCleanup(
+			async () => {
+				try {
+					await client.swarm.forceUpdateStack({ name, envID: environmentID });
+					swarmChanged(environmentID);
+					showToast(Toasts.success('Force update started'));
+				} catch (error) {
+					showToast(Toasts.error(friendlyErrorMessage(error)));
+				}
+			},
+			() => setRunningActionID(undefined)
+		);
+	};
+
 	const primary: ActionButtonItem | undefined =
 		canManage && advanced
 			? {
@@ -153,6 +172,19 @@ export function useSwarmStackDetail() {
 			: undefined;
 	const overflow: ActionButtonItem[] = canManage
 		? [
+				...(isV3
+					? [
+							{
+								id: 'force-update',
+								title: 'Force Update',
+								systemImage: 'arrow.triangle.2.circlepath',
+								tint: accent,
+								confirmationMessage:
+									'Restart every service’s tasks on the newest image for its current tag.',
+								action: () => void forceUpdate()
+							}
+						]
+					: []),
 				{
 					id: 'delete',
 					title: 'Delete',

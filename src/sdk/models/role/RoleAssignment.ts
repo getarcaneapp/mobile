@@ -1,12 +1,13 @@
 import type { ISODateString } from '../base/date';
 
-export type RoleAssignmentSource = 'manual' | 'oidc';
+export type RoleAssignmentSource = 'manual' | 'oidc' | 'ldap';
 
 export const RoleAssignmentSource = {
 	manual: 'manual',
 	oidc: 'oidc',
+	ldap: 'ldap',
 	fromRawValue(raw: string): RoleAssignmentSource | undefined {
-		return raw === 'manual' || raw === 'oidc' ? raw : undefined;
+		return raw === 'manual' || raw === 'oidc' || raw === 'ldap' ? raw : undefined;
 	}
 } as const;
 
@@ -47,6 +48,7 @@ export const RoleAssignment = {
 
 export interface RoleAssignmentSummary {
 	roleId: string;
+	roleName?: string;
 	environmentId?: string;
 	resourceType?: string;
 	resourceId?: string;

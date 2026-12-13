@@ -18,6 +18,7 @@ import { usePermissionCheck } from '@/core/auth/permissions';
 import { BulkActionRunner, type BulkResult } from '@/core/bulk-action-runner';
 import { friendlyErrorMessage } from '@/core/errors';
 import { ResourcePruneAction } from '@/core/resource-prune-action';
+import { Keys, useStoredBool } from '@/core/storage';
 import { nextInstanceKey, withCleanup } from '@/core/with-cleanup';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import type {
@@ -83,6 +84,7 @@ import {
 } from './container-model';
 import { useContainerNavigation } from './container-routes';
 import { useContainersFilter, useContainersFilterStore } from './containers-filter-store';
+import { SwarmTaskHostnameStore, type HostnameTarget } from './swarm-task-hostnames';
 import { useAppIsActive, useDebounced, useIsScreenFocused, useOnChange } from './hooks';
 
 const pageSize = 50;
@@ -123,6 +125,19 @@ export function useContainerRowMetrics(
 		if (sample) return { kind: 'sample', sample };
 		return pending ? loadingMetrics : hiddenMetrics;
 	}, [item.value, supported, sample, pending]);
+}
+
+export function useSwarmTaskHostname(
+	store: SwarmTaskHostnameStore,
+	enabled: boolean,
+	item: ContainerItem
+): string | undefined {
+	const containerID = item.value.id;
+	const environmentID = item.environmentID;
+	const hostname = useSyncExternalStore(store.subscribe, () =>
+		store.hostname(environmentID, containerID)
+	);
+	return enabled ? hostname : undefined;
 }
 
 const bulkTint = () =>
@@ -200,6 +215,10 @@ export function useContainersList({
 	const containers = snapshot.items;
 
 	const [samples] = useState(() => new ContainerResourceSampleStore());
+	const [hostnames] = useState(() => new SwarmTaskHostnameStore());
+	const [showsTaskHostnames] = useStoredBool(Keys.showSwarmTaskHostnames, false);
+	const isV3 = useClientManager((s) => s.apiGeneration === 'v3');
+	const hostnamesEnabled = showsTaskHostnames && isV3;
 
 	const pinVersion = usePinnedItemsStore((s) => s.version);
 	const environmentsStoreEnabled = useEnvironmentsStore((s) => s.environments);
@@ -314,9 +333,31 @@ export function useContainersList({
 		};
 	}, [isFocused, isActive, environmentIDs, refreshResourceSamples]);
 
+	const can = usePermissionCheck();
+	const hostnameTargets = useMemo(
+		(): HostnameTarget[] =>
+			hostnamesEnabled
+				? containers
+						.filter((item) => can(Permission.Containers.read, item.environmentID))
+						.map((item) => ({ environmentID: item.environmentID, container: item.value }))
+				: [],
+		[containers, hostnamesEnabled, can]
+	);
+	useEffect(() => {
+		const current = useClientManager.getState().client;
+		if (current && hostnameTargets.length > 0) void hostnames.load(current, hostnameTargets);
+	}, [hostnames, hostnameTargets, client]);
+
 	const refresh = useCallback(async () => {
-		await Promise.all([refreshResourceSamples(), loadContainers()]);
-	}, [refreshResourceSamples, loadContainers]);
+		const current = useClientManager.getState().client;
+		await Promise.all([
+			refreshResourceSamples(),
+			loadContainers(),
+			current && hostnameTargets.length > 0
+				? hostnames.load(current, hostnameTargets, true)
+				: undefined
+		]);
+	}, [refreshResourceSamples, loadContainers, hostnames, hostnameTargets]);
 
 	const resourceSample = useCallback(
 		(item: ContainerItem) =>
@@ -369,7 +410,6 @@ export function useContainersList({
 		});
 	}, [containers]);
 
-	const can = usePermissionCheck();
 	const listEnvironments: ListEnvironment[] = allEnvironments
 		? snapshot.environments
 		: [{ id: environmentID }];
@@ -722,6 +762,8 @@ export function useContainersList({
 		sections,
 		pinnedIDs,
 		samples,
+		hostnames,
+		hostnamesEnabled,
 		searchText,
 		setSearchText,
 		filter,

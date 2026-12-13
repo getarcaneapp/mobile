@@ -80,6 +80,7 @@ const GLOBAL_RULES: readonly RouteRule[] = [
 		path: 'backups/recovery/key',
 		action: 'generate'
 	})),
+	rule(POST, /^backups\/recovery-key\/verify$/, () => ({ path: 'backups/recovery/key/verify' })),
 	rule(ANY, /^backups\/recovery-key$/, () => ({ path: 'backups/recovery/key' })),
 	rule(POST, /^backups\/([^/]+)\/(restore|restore-files)$/, (m) => ({
 		path: `environments/0/backups/${g(m, 1)}`,
@@ -239,9 +240,9 @@ const ENVIRONMENT_RULES: readonly RouteRule[] = [
 		path: `swarm/nodes/${g(m, 1)}`,
 		action: g(m, 2)
 	})),
-	rule(POST, /^swarm\/services\/([^/]+)\/rollback$/, (m) => ({
+	rule(POST, /^swarm\/services\/([^/]+)\/(rollback|force-update)$/, (m) => ({
 		path: `swarm/services/${g(m, 1)}`,
-		action: 'rollback'
+		action: g(m, 2)
 	})),
 	rule(POST, /^swarm\/services\/([^/]+)\/scale$/, (m) => ({
 		method: 'PATCH',
@@ -288,7 +289,8 @@ const ENVIRONMENT_PATH = /^environments\/([^/]+)\/(.+)$/;
 const TOTAL_COUNT_PATHS: readonly RegExp[] = [
 	/^backups(\/history)?$/,
 	/^events(\/environment\/[^/]+)?$/,
-	/^environments\/[^/]+\/(activities|images\/builds|images\/patches|volumes\/[^/]+\/backups)$/
+	/^environments\/[^/]+\/(activities|images\/builds|images\/patches|volumes\/[^/]+\/backups)$/,
+	/^environments\/[^/]+\/projects\/[^/]+\/backups$/
 ];
 
 function withTotals(route: APIRoute): APIRoute {

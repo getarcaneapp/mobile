@@ -44,7 +44,7 @@ function SystemBackupDetail({ entry }: { entry: BackupHistoryEntry }) {
 								{entry.error !== undefined ? <RedText>{entry.error}</RedText> : null}
 							</Section>
 							{model.errorMessage !== undefined ? <RedText>{model.errorMessage}</RedText> : null}
-							{!model.isVolume ? (
+							{!model.isVolume && !model.isProject ? (
 								<Section footer={<Text>Leave empty to use the server's configured key.</Text>}>
 									<FormSecureField
 										title="Recovery key"
@@ -54,7 +54,7 @@ function SystemBackupDetail({ entry }: { entry: BackupHistoryEntry }) {
 									/>
 								</Section>
 							) : null}
-							{entry.status === 'succeeded' ? (
+							{entry.status === 'succeeded' && !model.isProject ? (
 								<>
 									<NavigationTextRow title={model.filesTitle} onPress={model.openFiles} />
 									{model.canRestore ? (

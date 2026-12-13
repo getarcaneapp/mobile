@@ -49,7 +49,9 @@ import {
 	projectStatusColor,
 	projectThemedIconUrl
 } from './project-model';
+import { useProjectBackupNavigation } from './project-backup-routes';
 import { ProjectRow } from './project-row';
+import { useCanImportProjects } from './use-project-bundle-actions';
 import {
 	useProjectsList,
 	type ProjectItem,
@@ -149,6 +151,8 @@ function ProjectsToolbar({ model }: { model: ProjectsListModel }) {
 			? 'line.3.horizontal.decrease.circle.fill'
 			: 'line.3.horizontal.decrease.circle';
 	const createEnvironments = model.createEnvironments;
+	const canImport = useCanImportProjects(model.environmentID) && !model.allEnvironments;
+	const backupNav = useProjectBackupNavigation();
 	return (
 		<>
 			{model.canBrowseTemplates ? (
@@ -200,6 +204,14 @@ function ProjectsToolbar({ model }: { model: ProjectsListModel }) {
 							Archived Projects
 						</Stack.Toolbar.MenuAction>
 					)}
+					{canImport ? (
+						<Stack.Toolbar.MenuAction
+							icon="square.and.arrow.down"
+							onPress={() => backupNav.openImport(model.environmentID)}
+						>
+							Import Project
+						</Stack.Toolbar.MenuAction>
+					) : null}
 				</Stack.Toolbar.Menu>
 				{!model.canCreateProject ? null : !model.allEnvironments ? (
 					<Stack.Toolbar.Button

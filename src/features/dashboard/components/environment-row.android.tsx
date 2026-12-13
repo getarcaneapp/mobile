@@ -55,21 +55,29 @@ function RingGauge({
 	title,
 	percent,
 	tint,
-	revealed
+	revealed,
+	valueText,
+	spokenLabel,
+	spokenValue
 }: {
 	title: string;
 	percent: number | undefined;
 	tint: string;
 	revealed: boolean;
+	valueText?: string;
+	spokenLabel?: string;
+	spokenValue?: string;
 }) {
 	const value = Math.min(Math.max(percent ?? 0, 0), 100);
+	const shownValue = valueText ?? ringValueText(percent);
+	const label = spokenLabel ?? title;
+	const spoken =
+		spokenValue ?? (percent === undefined ? 'Unavailable' : `${Math.round(percent)} percent`);
 	return (
 		<View
 			accessible
-			accessibilityLabel={title}
-			accessibilityValue={{
-				text: percent === undefined ? 'Unavailable' : `${Math.round(percent)} percent`
-			}}
+			accessibilityLabel={label}
+			accessibilityValue={{ text: spoken }}
 			style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1, minWidth: 0 }}
 		>
 			<MetricRing progress={(revealed ? value : 0) / 100} tint={tint} size={18} lineWidth={3} />
@@ -83,7 +91,7 @@ function RingGauge({
 				numberOfLines={1}
 				style={[m3Type.titleSmall, { color: colors.label, fontVariant: ['tabular-nums'] }]}
 			>
-				{ringValueText(percent)}
+				{shownValue}
 			</Text>
 		</View>
 	);
@@ -211,6 +219,17 @@ export function EnvironmentRow(props: EnvironmentRowProps) {
 							tint={systemColors.teal}
 							revealed={gaugesRevealed}
 						/>
+						{row.temperature ? (
+							<RingGauge
+								title="Temp"
+								percent={row.temperature.percent}
+								tint={systemColors[row.temperature.tint]}
+								revealed={gaugesRevealed}
+								valueText={row.temperature.text}
+								spokenLabel={row.temperature.accessibilityLabel}
+								spokenValue={row.temperature.text}
+							/>
+						) : null}
 					</View>
 				</Pressable>
 			</GlassCard>

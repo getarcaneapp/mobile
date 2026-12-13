@@ -11,6 +11,7 @@ import { CenteredMessage } from '@/features/settings/shared/android-material';
 import { LongPressMenu, type RowMenuItem } from '@/features/settings/shared/long-press-menu';
 import { parseArcaneDate } from '@/sdk/models/base/date';
 import type { EnvironmentSyncStatus, GlobalVariable } from '@/sdk/models/variable/Variable';
+import { MaterialSegmentedButtons } from '@/features/images/security/material-segmented';
 import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { ResourceCountSectionHeader } from '@/ui/components/labels';
@@ -21,7 +22,8 @@ import { MaterialListGroup } from '@/ui/material/list';
 
 import { maskedSecret, relativeDuration } from './variable-format';
 import { syncStateDisplayName, syncStatusPresentation } from './variables-store';
-import { useVariables, type VariablesModel } from './use-variables';
+import type { SecretRow } from './secret-providers-logic';
+import { useVariables, type VariablesModel, type VariablesSegment } from './use-variables';
 
 function VariableRow({ variable, scopeLabel }: { variable: GlobalVariable; scopeLabel: string }) {
 	return (
@@ -102,6 +104,121 @@ function rowMenu(model: VariablesModel, variable: GlobalVariable): RowMenuItem[]
 			onPress: () => model.requestDelete(variable)
 		});
 	return items;
+}
+
+function ProviderSecretRow({
+	row,
+	scopeLabel
+}: {
+	row: Extract<SecretRow, { kind: 'provider' }>;
+	scopeLabel: string;
+}) {
+	return (
+		<View style={{ gap: 6, flex: 1 }}>
+			<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+				<Text style={[m3Type.bodyLarge, { color: colors.label, fontFamily: monoFamily }]}>
+					{row.key}
+				</Text>
+				<View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+					<Icon name="key.horizontal.fill" size={11} color={systemColors.purple} />
+					<Text style={[m3Type.labelSmall, { color: systemColors.purple }]}>
+						{row.provider.name}
+					</Text>
+				</View>
+			</View>
+			<Text style={[m3Type.bodyMedium, { color: colors.secondaryLabel, fontFamily: monoFamily }]}>
+				{maskedSecret}
+			</Text>
+			<View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+				<Icon
+					name={row.provider.allEnvironments ? 'globe' : 'server.rack'}
+					size={12}
+					color={colors.tertiaryLabel}
+				/>
+				<Text style={[m3Type.bodySmall, { color: colors.tertiaryLabel }]}>{scopeLabel}</Text>
+			</View>
+		</View>
+	);
+}
+
+function providerRowMenu(
+	model: VariablesModel,
+	row: Extract<SecretRow, { kind: 'provider' }>
+): RowMenuItem[] {
+	const items: RowMenuItem[] = [
+		{ id: 'copy-key', title: 'Copy Key', onPress: () => model.providers.copyKey(row.key) }
+	];
+	if (model.providers.canUpdate)
+		items.push({
+			id: 'edit',
+			title: 'Edit Provider',
+			onPress: () => model.openProviderEditor(row.provider)
+		});
+	if (model.providers.canRefresh)
+		items.push({
+			id: 'refresh',
+			title: 'Refresh Provider',
+			onPress: () => model.providers.refresh(row.provider)
+		});
+	return items;
+}
+
+const segmentOptions: readonly { value: VariablesSegment; title: string }[] = [
+	{ value: 'variables', title: 'Variables' },
+	{ value: 'secrets', title: 'Secrets' }
+];
+
+type ListEntry =
+	| {
+			key: string;
+			type: 'variable';
+			variable: GlobalVariable;
+			grouped: { isFirst: boolean; isLast: boolean };
+	  }
+	| { key: string; type: 'secret'; row: SecretRow; grouped: { isFirst: boolean; isLast: boolean } };
+
+function listEntries(model: VariablesModel): ListEntry[] {
+	if (model.segment === 'secrets') {
+		return model.displayedSecrets.map((row, index) => ({
+			key: row.id,
+			type: 'secret',
+			row,
+			grouped: groupPosition(index, model.displayedSecrets.length)
+		}));
+	}
+	return model.displayedVariables.map((variable, index) => ({
+		key: variable.id,
+		type: 'variable',
+		variable,
+		grouped: groupPosition(index, model.displayedVariables.length)
+	}));
+}
+
+function VariableEntry({ model, variable }: { model: VariablesModel; variable: GlobalVariable }) {
+	return (
+		<LongPressMenu
+			items={rowMenu(model, variable)}
+			title={variable.key}
+			onPress={model.canUpdate ? () => model.openEditor(variable) : undefined}
+			style={{ paddingHorizontal: 16, paddingVertical: 12 }}
+		>
+			<VariableRow variable={variable} scopeLabel={model.scopeLabel(variable)} />
+		</LongPressMenu>
+	);
+}
+
+function SecretEntry({ model, row }: { model: VariablesModel; row: SecretRow }) {
+	if (row.kind === 'variable') return <VariableEntry model={model} variable={row.variable} />;
+	return (
+		<LongPressMenu
+			items={providerRowMenu(model, row)}
+			title={row.key}
+			onPress={model.providers.canUpdate ? () => model.openProviderEditor(row.provider) : undefined}
+			style={{ paddingHorizontal: 16, paddingVertical: 12 }}
+		>
+			<ProviderSecretRow row={row} scopeLabel={model.rowScopeLabel(row)} />
+		</LongPressMenu>
+	);
 }
 
 function SyncStatusSection({ model }: { model: VariablesModel }) {
@@ -186,7 +303,10 @@ export function VariablesScreen() {
 				action={{ title: 'Try Again', onPress: () => void model.load() }}
 			/>
 		);
-	} else if (snapshot.variables.length === 0) {
+	} else if (
+		snapshot.variables.length === 0 &&
+		!(model.showsSegments && snapshot.providers.length > 0)
+	) {
 		content = (
 			<CenteredMessage
 				icon="curlybraces"
@@ -215,12 +335,21 @@ export function VariablesScreen() {
 					}
 		);
 	}
+	if (model.showsToolbar && model.showsSegments) {
+		toolbar.push({
+			kind: 'button',
+			id: 'providers',
+			icon: 'key.horizontal',
+			label: 'Secret providers',
+			onPress: model.openProviders
+		});
+	}
 	if (model.showsToolbar && model.canCreate) {
 		toolbar.push({
 			kind: 'button',
 			id: 'create',
 			icon: 'plus',
-			label: 'Create variable',
+			label: model.segment === 'secrets' ? 'Create secret' : 'Create variable',
 			onPress: () => model.openEditor()
 		});
 	}
@@ -240,48 +369,60 @@ export function VariablesScreen() {
 			{toolbar.length > 0 ? <AndroidToolbar items={toolbar} /> : null}
 			{content === undefined ? (
 				<GroupedFlashList
-					data={model.displayedVariables.map((variable, index) => ({
-						key: variable.id,
-						type: 'variable',
-						variable,
-						grouped: groupPosition(index, model.displayedVariables.length)
-					}))}
+					data={listEntries(model)}
 					extraData={model}
-					renderEntry={({ variable }) => (
-						<LongPressMenu
-							items={rowMenu(model, variable)}
-							title={variable.key}
-							onPress={model.canUpdate ? () => model.openEditor(variable) : undefined}
-							style={{ paddingHorizontal: 16, paddingVertical: 12 }}
-						>
-							<VariableRow variable={variable} scopeLabel={model.scopeLabel(variable)} />
-						</LongPressMenu>
-					)}
+					renderEntry={(entry) =>
+						entry.type === 'secret' ? (
+							<SecretEntry model={model} row={entry.row} />
+						) : (
+							<VariableEntry model={model} variable={entry.variable} />
+						)
+					}
 					header={
 						<View>
 							{snapshot.syncStatuses.length > 0 ? <SyncStatusSection model={model} /> : null}
+							{model.showsSegments ? (
+								<MaterialSegmentedButtons
+									options={segmentOptions}
+									selection={model.segment}
+									onSelect={model.setSegment}
+									style={{ marginHorizontal: 16, marginTop: 12 }}
+								/>
+							) : null}
 							<ResourceCountSectionHeader
-								title="Variables"
-								loadedCount={model.displayedVariables.length}
+								title={model.segment === 'secrets' ? 'Secrets' : 'Variables'}
+								loadedCount={
+									model.segment === 'secrets'
+										? model.displayedSecrets.length
+										: model.displayedVariables.length
+								}
 							/>
 						</View>
 					}
 					footer={
-						model.displayedVariables.length === 0 ? (
+						(model.segment === 'secrets'
+							? model.displayedSecrets.length
+							: model.displayedVariables.length) === 0 ? (
 							<MaterialListGroup>
 								<View style={{ padding: 24, alignItems: 'center', gap: 6 }}>
 									<Icon name="magnifyingglass" size={32} color={colors.secondaryLabel} />
-									<Text
-										style={[m3Type.titleMedium, { color: colors.label, textAlign: 'center' }]}
-									>{`No Results for “${model.searchText}”`}</Text>
-									<Text
-										style={[
-											m3Type.bodyMedium,
-											{ color: colors.secondaryLabel, textAlign: 'center' }
-										]}
-									>
-										Check the spelling or try a new search.
+									<Text style={[m3Type.titleMedium, { color: colors.label, textAlign: 'center' }]}>
+										{model.searchText.trim() === ''
+											? model.segment === 'secrets'
+												? 'No Secrets'
+												: 'No Variables'
+											: `No Results for “${model.searchText}”`}
 									</Text>
+									{model.searchText.trim() !== '' ? (
+										<Text
+											style={[
+												m3Type.bodyMedium,
+												{ color: colors.secondaryLabel, textAlign: 'center' }
+											]}
+										>
+											Check the spelling or try a new search.
+										</Text>
+									) : null}
 								</View>
 							</MaterialListGroup>
 						) : null

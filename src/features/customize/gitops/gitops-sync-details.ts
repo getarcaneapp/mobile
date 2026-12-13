@@ -10,6 +10,18 @@ import {
 
 export type GitOpsSyncMode = 'deploy' | 'backup' | 'bidirectional';
 
+export type GitOpsRedeployPolicy = 'running' | 'always' | 'never';
+
+function redeployPolicy(value: string | undefined): GitOpsRedeployPolicy | undefined {
+	return value === 'running' || value === 'always' || value === 'never' ? value : undefined;
+}
+
+export const gitOpsRedeployPolicyLabels: Record<GitOpsRedeployPolicy, string> = {
+	running: 'When Running',
+	always: 'Always',
+	never: 'Never (Files Only)'
+};
+
 function syncMode(value: string | undefined): GitOpsSyncMode {
 	return value === 'backup' || value === 'bidirectional' ? value : 'deploy';
 }
@@ -30,6 +42,8 @@ export interface GitOpsSyncDetails {
 	repositoryProvider?: string;
 	branch?: string;
 	composePath?: string;
+	composeOverridePath?: string;
+	envVariableCount: number;
 	targetType?: string;
 	projectName?: string;
 	projectID?: string;
@@ -38,6 +52,7 @@ export interface GitOpsSyncDetails {
 	syncDirectory: boolean;
 	pullImageAfterSync: boolean;
 	redeployAfterSync: boolean;
+	redeployPolicy?: GitOpsRedeployPolicy;
 	syncedFiles: string[];
 	maxSyncFiles: number;
 	maxSyncTotalSize: number;
@@ -87,6 +102,14 @@ function reader(values: JSONObject) {
 	};
 }
 
+export function envVariableCount(content: string | undefined): number {
+	if (content === undefined) return 0;
+	return content.split(/\r?\n/).filter((line) => {
+		const trimmed = line.trim();
+		return trimmed !== '' && !trimmed.startsWith('#') && trimmed.includes('=');
+	}).length;
+}
+
 function decodeFileList(raw: string | undefined): string[] {
 	if (raw === undefined) return [];
 	try {
@@ -129,6 +152,8 @@ export const GitOpsSyncDetails = {
 			repositoryProvider: repository.string('provider'),
 			branch: r.string('branch'),
 			composePath: r.string('composePath'),
+			composeOverridePath: r.string('composeOverridePath'),
+			envVariableCount: envVariableCount(r.string('envContent')),
 			targetType: r.string('targetType'),
 			projectName: r.string('projectName'),
 			projectID: r.string('projectId'),
@@ -137,6 +162,7 @@ export const GitOpsSyncDetails = {
 			syncDirectory: r.bool('syncDirectory'),
 			pullImageAfterSync: r.bool('pullImageAfterSync'),
 			redeployAfterSync: r.bool('redeployAfterSync'),
+			redeployPolicy: redeployPolicy(r.string('redeployPolicy')),
 			syncedFiles: decodeFileList(r.string('syncedFiles')),
 			maxSyncFiles: r.integer('maxSyncFiles'),
 			maxSyncTotalSize: r.integer('maxSyncTotalSize'),
@@ -179,6 +205,17 @@ export const GitOpsSyncDetails = {
 			default:
 				return capitalized(sync.targetType.replace(/_/g, ' '));
 		}
+	},
+
+	redeployDescription(sync: GitOpsSyncDetails): string {
+		if (sync.redeployPolicy !== undefined) return gitOpsRedeployPolicyLabels[sync.redeployPolicy];
+		return sync.redeployAfterSync ? 'Always' : 'When Running';
+	},
+
+	redeployPolicyOptions(sync: GitOpsSyncDetails): GitOpsRedeployPolicy[] {
+		return GitOpsSyncDetails.isSwarmStack(sync)
+			? ['running', 'always']
+			: ['running', 'always', 'never'];
 	},
 
 	shortCommit: (sync: GitOpsSyncDetails) => sync.lastSyncCommit?.slice(0, 7),

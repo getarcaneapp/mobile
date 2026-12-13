@@ -30,6 +30,8 @@ import { m3Type, monoFamily } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 import { MaterialListGroup } from '@/ui/material/list';
 
+import { HostMetricsSummary } from '@/features/metrics/host-metrics-summary';
+
 import { EnvironmentConnectionView } from './environment-connection-view';
 import {
 	dockerInfoGroups,
@@ -269,6 +271,7 @@ function TabContent({ model }: { model: EnvironmentDetailModel }) {
 		case 'Info':
 			return (
 				<FlatRow>
+					<HostMetricsSummary environmentID={model.environmentID} onOpen={model.openMetrics} />
 					{model.dockerInfo ? (
 						<View style={{ gap: 12 }}>
 							{[

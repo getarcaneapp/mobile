@@ -43,8 +43,12 @@ export function useSystemBackupDetail(entry: BackupHistoryEntry) {
 	const [pending, setPending] = useState<BackupOperation>();
 
 	const isVolume = entry.resourceType === 'volume';
+	const isV3 = useClientManager((s) => s.apiGeneration === 'v3');
+	const isProject = entry.resourceType === 'project';
+	const projectEnvironmentID = entry.environmentId ?? EnvironmentID.localDocker;
+	const projectResourceID = entry.resourceId ?? '';
 	const volumeAccess = !isVolume || permissions.hasInLocal('volumes:backup');
-	const canRestore = permissions.has('system-backups:restore') && volumeAccess;
+	const canRestore = permissions.has('system-backups:restore') && volumeAccess && !isProject;
 	const canManage = permissions.has('system-backups:manage') && volumeAccess;
 	const canListDestinations = permissions.has('s3-destinations:list');
 
@@ -116,7 +120,13 @@ export function useSystemBackupDetail(entry: BackupHistoryEntry) {
 							Toasts.info('Restore request accepted. Refresh server state before further changes.')
 						);
 					} else {
-						if (isVolume) {
+						if (isProject) {
+							await client.projectBackups.delete({
+								envID: projectEnvironmentID,
+								projectID: projectResourceID,
+								backupID: entry.id
+							});
+						} else if (isVolume) {
 							await client.volumes.deleteBackup({
 								envID: EnvironmentID.localDocker,
 								backupID: entry.id
@@ -155,6 +165,7 @@ export function useSystemBackupDetail(entry: BackupHistoryEntry) {
 	return {
 		entry,
 		isVolume,
+		isProject,
 		canRestore,
 		canManage,
 		sizeText: formatFileBytes(entry.size),
@@ -171,7 +182,9 @@ export function useSystemBackupDetail(entry: BackupHistoryEntry) {
 		confirmAction: pending === 'restore' ? 'Restore' : 'Delete',
 		confirmMessage:
 			pending === 'restore'
-				? 'This replaces existing data. A server restore may disconnect the app. Reconnect and check server state before attempting another restore.'
+				? isV3 && !isVolume
+					? 'This replaces existing data. Project folders are restored only from backups that include them; restore projects from their project backups. A server restore may disconnect the app.'
+					: 'This replaces existing data. A server restore may disconnect the app. Reconnect and check server state before attempting another restore.'
 				: 'This removes the stored backup.',
 		confirm: () => {
 			if (pending) void perform(pending);

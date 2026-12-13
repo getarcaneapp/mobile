@@ -14,10 +14,20 @@ import type {
 } from '../models/container/ContainerEditing';
 import { ContainerStatsPayload } from '../models/container/ContainerStats';
 import type { ContainerCreated, ContainerStatusCounts } from '../models/container/ContainerSummary';
+import { D } from '../models/base/decoding';
 import { MessageResponse } from '../models/base/message';
 import { SearchPaginationSort } from '../models/base/pagination';
 import { LogStream, StatsStream } from '../streaming/Streams';
 import { TerminalSession, type TerminalSize } from '../streaming/TerminalSession';
+
+function decodeHostnames(raw: unknown): Record<string, string> {
+	const result: Record<string, string> = {};
+	if (!D.isRecord(raw)) return result;
+	for (const [id, value] of Object.entries(raw)) {
+		if (typeof value === 'string') result[id] = value;
+	}
+	return result;
+}
 
 export class ContainersService {
 	private readonly rest: RESTService;
@@ -67,6 +77,16 @@ export class ContainersService {
 		return this.rest.get(this.rest.environmentPath(args.envID, 'containers/counts'), {
 			query: items
 		});
+	}
+
+	swarmTaskHostnames(args: {
+		envID?: EnvironmentID;
+		containerIDs: string[];
+	}): Promise<Record<string, string>> {
+		return this.rest.post(
+			this.rest.environmentPath(args.envID, 'containers/swarm-tasks/hostnames'),
+			{ body: { containerIds: args.containerIDs }, decode: decodeHostnames }
+		);
 	}
 
 	inspect(args: { envID?: EnvironmentID; id: string }): Promise<ContainerDetails> {

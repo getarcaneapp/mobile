@@ -15,6 +15,13 @@ import { useStatsSeries } from '@/stores/system-stats-history-store';
 import { showToast, Toasts } from '@/ui/toast';
 
 import {
+	formatTemperature,
+	primaryTemperature,
+	temperatureLevel,
+	temperatureLevelTint
+} from '@/features/metrics/host-metrics-logic';
+
+import {
 	actionCount,
 	actionCountText,
 	environmentRowCounts,
@@ -84,6 +91,7 @@ export function useEnvironmentRow(
 
 	const counts = environmentRowCounts(streamState, dockerInfo);
 	const vulnerabilities = actionCount(actionItems, 'actionable_vulnerabilities');
+	const temperature = primaryTemperature(stats);
 	return {
 		streamState,
 		colorHex,
@@ -104,7 +112,15 @@ export function useEnvironmentRow(
 		vulnerabilities,
 		cpuPercent: stats ? SystemStatsDisplay.cpuPercent(stats) : undefined,
 		memoryPercent: memoryPercentFor(stats, dockerInfo),
-		diskPercent: SystemStatsDisplay.diskPercent(stats)
+		diskPercent: SystemStatsDisplay.diskPercent(stats),
+		temperature: temperature
+			? {
+					percent: Math.min(Math.max(temperature.value, 0), 100),
+					text: formatTemperature(temperature.value),
+					tint: temperatureLevelTint[temperatureLevel(temperature.value)],
+					accessibilityLabel: `${temperature.title} temperature`
+				}
+			: undefined
 	};
 }
 

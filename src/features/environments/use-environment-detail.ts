@@ -261,6 +261,10 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 			}),
 		[push, environmentID, environment?.name]
 	);
+	const openMetrics = useCallback(
+		() => push(`environment/${encodeURIComponent(environmentID)}/metrics`, { name: title }),
+		[push, environmentID, title]
+	);
 	const openGitOps = useCallback(
 		() => push(`environment/${encodeURIComponent(environmentID)}/gitops`, {}),
 		[push, environmentID]
@@ -305,7 +309,8 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 		revertSettings,
 		openUpgrade,
 		openSchedules,
-		openGitOps
+		openGitOps,
+		openMetrics
 	};
 }
 

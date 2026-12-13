@@ -1,11 +1,12 @@
 import type { ISODateString } from '../base/date';
 
-export type UploadKind = 'image' | 'volume-backup' | 'build-workspace';
+export type UploadKind = 'image' | 'volume-backup' | 'build-workspace' | 'project-archive';
 
 export const UploadKind = {
 	image: 'image',
 	volumeBackup: 'volume-backup',
-	buildWorkspace: 'build-workspace'
+	buildWorkspace: 'build-workspace',
+	projectArchive: 'project-archive'
 } as const satisfies Record<string, UploadKind>;
 
 export interface UploadSession {

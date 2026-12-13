@@ -192,6 +192,10 @@ export class ArcaneTransport {
 		return new ArcaneTransport({ ...this.config, defaultSignal: signal });
 	}
 
+	withTimeout(timeoutMs: number): ArcaneTransport {
+		return new ArcaneTransport({ ...this.config, timeoutMs });
+	}
+
 	currentAPIGeneration(): APIGeneration | undefined {
 		return this.generationState.current;
 	}

@@ -5,6 +5,7 @@ import { colors, systemColors } from '@/theme/colors';
 import { FormTextField, FormValueRow } from '@/ui/components/form-fields';
 import { MaterialListItem } from '@/ui/material/list';
 
+import { sourceCaption } from '../rbac/rbac-scope';
 import { M3Section } from '../shared/android-material';
 import { FormErrorSection } from '../shared/form-error-section';
 import { SettingsSaveBar, settingsSaveBarHeight } from '../shared/settings-save-bar';
@@ -23,24 +24,33 @@ export function UserDetailScreen() {
 				contentContainerStyle={{ paddingBottom: settingsSaveBarHeight + 16 }}
 				keyboardShouldPersistTaps="handled"
 			>
-				<M3Section title="Identity">
+				<M3Section title="Identity" footer={model.isLdapManaged ? 'Managed by LDAP' : undefined}>
 					<FormValueRow title="Username" value={user?.username ?? ''} />
-					<FormTextField
-						title="Email"
-						placeholder="Optional"
-						text={model.email}
-						onChangeText={model.setEmail}
-						keyboardType="email-address"
-						autocapitalization="never"
-						autocorrectionDisabled
-					/>
-					<FormTextField
-						title="Display Name"
-						placeholder="Optional"
-						text={model.displayName}
-						onChangeText={model.setDisplayName}
-						autocapitalization="words"
-					/>
+					{model.isLdapManaged ? (
+						<>
+							<FormValueRow title="Email" value={model.email} />
+							<FormValueRow title="Display Name" value={model.displayName} />
+						</>
+					) : (
+						<>
+							<FormTextField
+								title="Email"
+								placeholder="Optional"
+								text={model.email}
+								onChangeText={model.setEmail}
+								keyboardType="email-address"
+								autocapitalization="never"
+								autocorrectionDisabled
+							/>
+							<FormTextField
+								title="Display Name"
+								placeholder="Optional"
+								text={model.displayName}
+								onChangeText={model.setDisplayName}
+								autocapitalization="words"
+							/>
+						</>
+					)}
 				</M3Section>
 				<M3Section title="Access">
 					{
@@ -53,6 +63,20 @@ export function UserDetailScreen() {
 						/>
 					}
 				</M3Section>
+				{model.groups.length > 0 ? (
+					<M3Section title="Groups">
+						{model.groups.map((group) => (
+							<MaterialListItem
+								key={`${group.id}#${group.source}`}
+								headline={group.name}
+								supporting={sourceCaption(group.source)}
+								icon="person.3.fill"
+								iconColor={systemColors.blue}
+								onPress={() => model.openGroup(group)}
+							/>
+						))}
+					</M3Section>
+				) : null}
 				<FormErrorSection message={model.errorMessage} />
 			</ScrollView>
 			<SettingsSaveBar

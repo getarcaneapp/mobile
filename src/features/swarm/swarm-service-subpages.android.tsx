@@ -2,17 +2,14 @@ import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { WellKnownLabelsList } from '@/ui/components/well-known-labels';
 import type { ParsedEnvironmentVariable } from '@/core/environment-secret-detector';
 import { colors, systemColors } from '@/theme/colors';
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 import { MaterialListGroup } from '@/ui/material/list';
 
-import { ValueRow } from '@/features/containers/android-material';
-import {
-	sortedLabelKeys,
-	useEnvironmentVariables
-} from '@/features/containers/use-container-subpages';
+import { useEnvironmentVariables } from '@/features/containers/use-container-subpages';
 
 import { useServiceLabels, useServiceVars } from './use-swarm-service-subpages';
 
@@ -105,16 +102,7 @@ export function SwarmServiceLabelsScreen() {
 	return (
 		<>
 			<Stack.Screen options={{ title: 'Labels' }} />
-			<ScrollView
-				style={{ backgroundColor: colors.systemGroupedBackground }}
-				contentContainerStyle={{ paddingVertical: 12 }}
-			>
-				<MaterialListGroup>
-					{sortedLabelKeys(labels).map((key) => (
-						<ValueRow key={key} title={key} value={labels[key] ?? ''} />
-					))}
-				</MaterialListGroup>
-			</ScrollView>
+			<WellKnownLabelsList labels={labels} />
 		</>
 	);
 }

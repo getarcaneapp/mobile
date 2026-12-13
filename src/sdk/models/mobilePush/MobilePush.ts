@@ -9,7 +9,11 @@ export type MobilePushEvent =
 	| 'container_update'
 	| 'vulnerability_found'
 	| 'prune_report'
-	| 'auto_heal';
+	| 'auto_heal'
+	| 'metrics_alert'
+	| 'container_oom'
+	| 'container_died'
+	| 'container_unhealthy';
 
 export const MobilePushEvent = {
 	imageUpdate: 'image_update',
@@ -17,12 +21,20 @@ export const MobilePushEvent = {
 	vulnerabilityFound: 'vulnerability_found',
 	pruneReport: 'prune_report',
 	autoHeal: 'auto_heal',
+	metricsAlert: 'metrics_alert',
+	containerOom: 'container_oom',
+	containerDied: 'container_died',
+	containerUnhealthy: 'container_unhealthy',
 	allCases: [
 		'image_update',
 		'container_update',
 		'vulnerability_found',
 		'prune_report',
-		'auto_heal'
+		'auto_heal',
+		'metrics_alert',
+		'container_oom',
+		'container_died',
+		'container_unhealthy'
 	] as const satisfies readonly MobilePushEvent[]
 } as const;
 

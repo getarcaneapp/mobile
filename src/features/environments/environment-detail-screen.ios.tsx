@@ -64,6 +64,8 @@ import {
 import { AppToolbar } from '@/ui/components/toolbar';
 import { DisclosureChevron } from '@/ui/settings-row';
 
+import { HostMetricsSummary } from '@/features/metrics/host-metrics-summary';
+
 import { EnvironmentConnectionView } from './environment-connection-view';
 import {
 	dockerInfoGroups,
@@ -228,6 +230,7 @@ function TabContent({ model }: { model: EnvironmentDetailModel }) {
 		case 'Info':
 			return (
 				<FlatRow>
+					<HostMetricsSummary environmentID={model.environmentID} onOpen={model.openMetrics} />
 					{model.dockerInfo ? (
 						<VStack alignment="leading" spacing={12}>
 							{[

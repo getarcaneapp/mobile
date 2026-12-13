@@ -8,8 +8,10 @@ import {
 	backendFormField,
 	dynamicEditConfig,
 	type BackendFormField,
-	type DynamicResource
+	type DynamicResource,
+	type JSONObject
 } from '../dynamic-resources/dynamic-resource';
+import { gitOpsRedeployPolicyLabels, GitOpsSyncDetails } from './gitops-sync-details';
 
 export const gitOpsSyncFields: BackendFormField[] = [
 	backendFormField('name', 'Name', { required: true }),
@@ -20,6 +22,39 @@ export const gitOpsSyncFields: BackendFormField[] = [
 ];
 
 export const gitOpsSyncEditConfig = dynamicEditConfig('Edit GitOps Sync', gitOpsSyncFields);
+
+export function gitOpsSyncEditFields(
+	values: JSONObject,
+	sync: GitOpsSyncDetails
+): BackendFormField[] {
+	if (!Object.prototype.hasOwnProperty.call(values, 'redeployPolicy')) return gitOpsSyncFields;
+	const fields = [...gitOpsSyncFields];
+	if (sync.mode === 'deploy') {
+		fields.push(
+			backendFormField('composeOverridePath', 'Compose Override Path', {
+				placeholder: 'compose.override.yaml',
+				clearable: true
+			})
+		);
+	}
+	if (sync.mode !== 'backup') {
+		fields.push(
+			backendFormField('envContent', 'Environment Variables', {
+				type: { kind: 'multiline' },
+				placeholder: 'KEY=VALUE',
+				clearable: true
+			}),
+			backendFormField('redeployPolicy', 'Redeploy After Sync', {
+				type: {
+					kind: 'choice',
+					options: GitOpsSyncDetails.redeployPolicyOptions(sync),
+					labels: gitOpsRedeployPolicyLabels
+				}
+			})
+		);
+	}
+	return fields;
+}
 
 export const GitOpsRoutes = {
 	sync: 'settings/customize/gitops-sync'

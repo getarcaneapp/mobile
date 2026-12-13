@@ -10,6 +10,69 @@ export type ReleaseNote = {
 
 export const releaseNotes: ReleaseNote[] = [
 	{
+		version: '0.14.0',
+		new: [
+			{
+				text: 'Project backups with volumes, schedules and restore as a new project on Arcane v3.'
+			},
+			{
+				text: 'Export, import, copy or move projects with their volumes between environments.'
+			},
+			{
+				text: 'Metrics history, host temperatures and threshold alerts for agents on Arcane v3.'
+			},
+			{
+				text: 'Notifications for container OOM kills, crashes and failing health checks.'
+			},
+			{
+				text: 'User groups, group claim mappings and resource-scoped role assignments.'
+			},
+			{
+				text: 'LDAP settings with Sync Now, and LDAP sign-in when local login is off.'
+			},
+			{
+				text: 'Secret providers for variables, with a Secrets tab on Arcane v3.'
+			},
+			{
+				text: 'Backup storage statistics and recovery key verification on Arcane v3.'
+			},
+			{
+				text: 'Update overview with a daily trend and the most updated containers.'
+			},
+			{
+				text: 'Projects and Swarm stacks using an image on image detail.'
+			},
+			{
+				text: 'Readable Traefik, Compose, OCI, Ofelia and Arcane labels.'
+			},
+			{
+				text: 'Force Update for Swarm services and stacks, and Swarm task hostnames option.'
+			},
+			{
+				text: 'GitOps redeploy policy, compose override file and sync environment variables.'
+			},
+			{
+				text: 'Markdown preview for project files, and event links to their resources.'
+			}
+		],
+		changed: [
+			{
+				text: 'Project links show their label or host.'
+			},
+			{
+				text: 'Actions granted on specific resources show in their lists.'
+			}
+		],
+		fixed: [
+			{
+				text: 'Project backups in system backup history offering system restore actions.'
+			},
+			{
+				text: 'Dashboard Usage chart waiting forever when live stats fail to connect.'
+			}
+		]
+	},
+	{
 		version: '0.13.1',
 		new: [
 			{

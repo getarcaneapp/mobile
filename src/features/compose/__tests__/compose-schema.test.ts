@@ -267,6 +267,17 @@ describe('Arcane Compose metadata', () => {
 		}
 	});
 
+	it('url items accept a URL or a label and URL', () => {
+		const url = [...metadata, k('urls'), i(0)];
+		assert.deepEqual(set(required(ComposeSchema.value(url)).kinds), set(['string', 'mapping']));
+		assert.deepEqual(
+			set(ComposeSchema.fields(url).map((field) => field.name)),
+			set(['label', 'url'])
+		);
+		for (const name of ['label', 'url'])
+			assert.deepEqual(required(ComposeSchema.value([...url, k(name)])).kinds, ['string']);
+	});
+
 	it('updater and tag items have typed fields and enums', () => {
 		for (const path of [metadata, serviceMetadata]) {
 			const updater = [...path, k('updater')];

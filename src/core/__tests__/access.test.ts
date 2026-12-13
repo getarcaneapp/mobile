@@ -28,10 +28,20 @@ describe('LoginCapabilities', () => {
 		] as never);
 		assert.deepEqual(caps, {
 			localAuthEnabled: false,
+			ldapEnabled: false,
 			oidcEnabled: true,
 			oidcProviderName: 'Pocket ID',
 			oidcProviderLogoURL: ''
 		});
+	});
+
+	it('keeps password sign-in available when LDAP is enabled', () => {
+		const caps = LoginCapabilities.fromPublicSettings([
+			{ key: 'authLocalEnabled', value: 'false' },
+			{ key: 'ldapEnabled', value: 'true' }
+		] as never);
+		assert.equal(caps.ldapEnabled, true);
+		assert.equal(caps.localAuthEnabled, true);
 	});
 });
 
@@ -152,5 +162,72 @@ describe('canAccessTab podman', () => {
 			canAccessTab('podman', { ...base, currentUser: user({ permissionsByEnv: {} } as never) }),
 			false
 		);
+	});
+});
+
+describe('canAccessTab groups', () => {
+	const groupsSurface = {
+		id: 'settings.category.groups',
+		kind: 'settings-category',
+		label: 'Groups',
+		accessMode: 'permissions',
+		matchMode: 'any-of',
+		scopeMode: 'global-only',
+		permissions: ['groups:list', 'groups:read'],
+		children: []
+	};
+	const manifest = { resources: [], presets: [], accessSurfaces: [groupsSurface] } as never;
+	const reader = user({ permissionsByEnv: { global: ['groups:list'] } } as never);
+	const base = context({ currentUser: reader, apiGeneration: 'v3', permissionsManifest: manifest });
+
+	it('needs Arcane v3 with groups in the manifest and groups:list', () => {
+		assert.equal(canAccessTab('groups', base), true);
+		assert.equal(canAccessTab('groups', { ...base, apiGeneration: 'legacy' }), false);
+		assert.equal(canAccessTab('groups', { ...base, permissionsManifest: undefined }), false);
+		assert.equal(
+			canAccessTab('groups', {
+				...base,
+				permissionsManifest: { resources: [], presets: [], accessSurfaces: [] } as never
+			}),
+			false
+		);
+		assert.equal(
+			canAccessTab('groups', { ...base, currentUser: user({ permissionsByEnv: {} } as never) }),
+			false
+		);
+	});
+
+	it('includes environments reachable only through resource grants in all-environments mode', () => {
+		const containersSurface = {
+			id: 'route.containers',
+			kind: 'route',
+			label: 'Containers',
+			accessMode: 'permissions',
+			matchMode: 'any-of',
+			scopeMode: 'selected-env-plus-global',
+			permissions: ['containers:list'],
+			children: []
+		};
+		const scoped = user({
+			permissionsByEnv: {},
+			resourcePermissionsByEnv: {
+				'2': [{ type: 'project', id: 'p1', permissions: ['containers:list'] }]
+			}
+		} as never);
+		const scopedContext = context({
+			currentUser: scoped,
+			apiGeneration: 'v3',
+			permissionsManifest: {
+				resources: [],
+				presets: [],
+				accessSurfaces: [containersSurface]
+			} as never
+		});
+		assert.equal(canAccessTab('containers', scopedContext), false);
+		assert.equal(
+			canAccessTab('containers', { ...scopedContext, allEnvironmentsPreview: true }),
+			true
+		);
+		assert.equal(canAccessTab('containers', { ...scopedContext, activeEnvironmentID: '2' }), true);
 	});
 });

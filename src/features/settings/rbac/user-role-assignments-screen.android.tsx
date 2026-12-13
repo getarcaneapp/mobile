@@ -2,7 +2,6 @@ import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 
-import { RoleAssignment, RoleAssignmentSource } from '@/sdk/models/role/RoleAssignment';
 import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { m3 } from '@/ui/components/material-colors';
@@ -16,7 +15,8 @@ import { CenteredMessage } from '../shared/android-material';
 import { AndroidToolbar } from '../shared/android-toolbar';
 import { LongPressMenu } from '../shared/long-press-menu';
 
-import { isManualAssignment, roleDisplayName, roleIconColor, roleSystemImage } from './rbac-models';
+import { roleDisplayName, roleIconColor, roleSystemImage } from './rbac-models';
+import { sourceCaption, type ScopedAssignment } from './rbac-scope';
 import { useUserRoleAssignments, type UserRoleAssignmentsModel } from './use-user-role-assignments';
 
 const rowStyle = {
@@ -33,10 +33,11 @@ function AssignmentItem({
 	assignment
 }: {
 	model: UserRoleAssignmentsModel;
-	assignment: RoleAssignment;
+	assignment: ScopedAssignment;
 }) {
 	const role = model.roleFor(assignment);
-	const fromSSO = RoleAssignment.sourceKind(assignment) === RoleAssignmentSource.oidc;
+	const source = sourceCaption(assignment.source);
+	const scopeCaption = model.scopeCaption(assignment);
 	const name = role ? roleDisplayName(role) : assignment.roleId;
 	const content = (
 		<>
@@ -47,16 +48,25 @@ function AssignmentItem({
 			/>
 			<View style={{ flex: 1, gap: 2 }}>
 				<Text style={[m3Type.bodyLarge, { color: colors.label }]}>{name}</Text>
-				{fromSSO ? (
-					<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>From SSO</Text>
+				{scopeCaption !== undefined ? (
+					<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>{scopeCaption}</Text>
+				) : null}
+				{source !== undefined ? (
+					<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>{source}</Text>
 				) : null}
 			</View>
-			{fromSSO ? <Icon name="lock.fill" size={16} color={colors.tertiaryLabel} /> : null}
+			{source !== undefined ? (
+				<Icon name="lock.fill" size={16} color={colors.tertiaryLabel} />
+			) : null}
 		</>
 	);
-	if (!isManualAssignment(assignment)) {
+	if (!model.canRemove(assignment)) {
 		return (
-			<View style={rowStyle} accessible accessibilityLabel={fromSSO ? `${name}, from SSO` : name}>
+			<View
+				style={rowStyle}
+				accessible
+				accessibilityLabel={[name, scopeCaption, source].filter(Boolean).join(', ')}
+			>
 				{content}
 			</View>
 		);
@@ -100,7 +110,11 @@ export function UserRoleAssignmentsScreen() {
 			<CenteredMessage
 				icon="person.crop.circle.badge.questionmark"
 				title="No Role Assignments"
-				message="This user has no roles assigned and cannot perform actions."
+				message={
+					model.subjectKind === 'group'
+						? 'This group grants no roles to its members.'
+						: 'This user has no roles assigned and cannot perform actions.'
+				}
 			/>
 		);
 	} else {
@@ -125,16 +139,20 @@ export function UserRoleAssignmentsScreen() {
 		<>
 			<Stack.Screen options={{ title: 'Role Assignments' }} />
 			<AndroidToolbar
-				items={[
-					{
-						kind: 'button',
-						id: 'add',
-						icon: 'plus',
-						label: 'Add Role Assignment',
-						disabled: !model.canAdd,
-						onPress: model.openAdd
-					}
-				]}
+				items={
+					model.canAdd || model.subjectKind === 'user'
+						? [
+								{
+									kind: 'button',
+									id: 'add',
+									icon: 'plus',
+									label: 'Add Role Assignment',
+									disabled: !model.canAdd,
+									onPress: model.openAdd
+								}
+							]
+						: []
+				}
 			/>
 			<ScrollView
 				style={{ backgroundColor: colors.systemGroupedBackground }}

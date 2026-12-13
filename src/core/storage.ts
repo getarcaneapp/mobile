@@ -99,5 +99,6 @@ export const Keys = {
 	advancedFeatures: 'arcane.advancedFeatures',
 	appLockEnabled: 'arcane.appLockEnabled',
 	appLockGraceSeconds: 'arcane.appLockGraceSeconds',
-	shortcutToken: 'arcane.shortcutToken'
+	shortcutToken: 'arcane.shortcutToken',
+	showSwarmTaskHostnames: 'arcane.showSwarmTaskHostnames'
 } as const;

@@ -23,7 +23,7 @@ export function useVariableEditor() {
 
 	const [key, setKey] = useState(variable?.key ?? '');
 	const [value, setValue] = useState(variable?.isSecret ? '' : (variable?.value ?? ''));
-	const [isSecret, setIsSecret] = useState(variable?.isSecret ?? false);
+	const [isSecret, setIsSecret] = useState(variable?.isSecret ?? payload?.defaultSecret ?? false);
 	const [allEnvironments, setAllEnvironments] = useState(variable?.allEnvironments ?? true);
 	const supportsInjection = useClientManager((s) =>
 		variable ? variable.injectIntoContainers !== undefined : s.apiGeneration === 'v3'
@@ -120,7 +120,13 @@ export function useVariableEditor() {
 	};
 
 	return {
-		title: isEditing ? 'Edit Variable' : 'New Variable',
+		title: isEditing
+			? variable.isSecret
+				? 'Edit Secret'
+				: 'Edit Variable'
+			: payload?.defaultSecret
+				? 'New Secret'
+				: 'New Variable',
 		isEditing,
 		key,
 		setKey,

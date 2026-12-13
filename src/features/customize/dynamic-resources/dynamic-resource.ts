@@ -166,7 +166,7 @@ export type BackendFieldType =
 	| { kind: 'multiline' }
 	| { kind: 'toggle' }
 	| { kind: 'number' }
-	| { kind: 'choice'; options: string[] };
+	| { kind: 'choice'; options: string[]; labels?: Readonly<Record<string, string>> };
 
 export interface BackendFormField {
 	id: string;
@@ -174,19 +174,26 @@ export interface BackendFormField {
 	type: BackendFieldType;
 	required: boolean;
 	placeholder: string;
+	clearable?: boolean;
 }
 
 export function backendFormField(
 	id: string,
 	label: string,
-	options: { type?: BackendFieldType; required?: boolean; placeholder?: string } = {}
+	options: {
+		type?: BackendFieldType;
+		required?: boolean;
+		placeholder?: string;
+		clearable?: boolean;
+	} = {}
 ): BackendFormField {
 	return {
 		id,
 		label,
 		type: options.type ?? { kind: 'text' },
 		required: options.required ?? false,
-		placeholder: options.placeholder ?? ''
+		placeholder: options.placeholder ?? '',
+		...(options.clearable ? { clearable: true } : {})
 	};
 }
 
@@ -283,15 +290,22 @@ export function formBody(
 				break;
 			}
 			default:
-				if (raw !== '') object[field.id] = raw;
+				if (raw !== '' || field.clearable) object[field.id] = raw;
 		}
 	}
 	return object;
 }
 
+export function choiceOptions(type: BackendFieldType): { label: string; value: string }[] {
+	if (type.kind !== 'choice') return [];
+	return type.options.map((option) => ({ label: choiceLabel(option, type.labels), value: option }));
+}
+
 const choiceAcronyms = new Set(['http', 'https', 'ssh', 'tls', 'oidc', 's3']);
 
-export function choiceLabel(option: string): string {
+export function choiceLabel(option: string, labels?: Readonly<Record<string, string>>): string {
+	const label = labels?.[option];
+	if (label !== undefined) return label;
 	if (choiceAcronyms.has(option.toLowerCase())) return option.toUpperCase();
 	return option.charAt(0).toUpperCase() + option.slice(1);
 }

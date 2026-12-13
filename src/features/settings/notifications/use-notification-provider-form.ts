@@ -18,6 +18,8 @@ import {
 	StableStringRow,
 	type EventSubscriptions
 } from './notification-provider-models';
+import { useNotificationEventSupport } from './notification-event-support';
+import { supportedTestTypes } from './notification-event-types';
 import type { NotificationProviderFormPayload } from './use-notification-settings';
 
 type StringRowsKey = 'recipients' | 'tags' | 'devices';
@@ -37,6 +39,7 @@ export function useNotificationProviderForm() {
 	const client = useClientManager((s) => s.client);
 	const activeEnvironmentID = useClientManager((s) => s.activeEnvironmentID);
 	const supportsPost26Features = useClientManager((s) => s.supportsPost26MobileFeatures);
+	const eventSupport = useNotificationEventSupport();
 	const navigation = useSettingsNavigation();
 
 	const [state, setState] = useState(() => NotificationProviderFormState.make(provider, existing));
@@ -189,6 +192,8 @@ export function useNotificationProviderForm() {
 		title: providerDisplayName[provider],
 		isNew: existing === undefined,
 		supportsPost26Features,
+		eventSupport,
+		testTypeOptions: supportedTestTypes(NotificationTestType.allCases, eventSupport),
 		state,
 		update,
 		updateEvent,
@@ -216,5 +221,3 @@ export type NotificationProviderFormModel = ReturnType<typeof useNotificationPro
 
 export const secretPlaceholder = (model: NotificationProviderFormModel) =>
 	model.isNew ? 'Required' : 'Keep current value';
-
-export const testTypeOptions = NotificationTestType.allCases;

@@ -7,7 +7,7 @@ import { M3Section } from '../shared/android-material';
 import { AndroidToolbar } from '../shared/android-toolbar';
 import { FormErrorSection } from '../shared/form-error-section';
 
-import { RolePicker, ScopeSection } from './scope-pickers';
+import { ResourceScopeSection, RolePicker, ScopeSection } from './scope-pickers';
 import { useAddRoleAssignment } from './use-add-role-assignment';
 
 export function AddRoleAssignmentScreen() {
@@ -47,6 +47,7 @@ export function AddRoleAssignmentScreen() {
 					globalFooter="Global assignments apply across every agent."
 					environmentFooter="Agent assignments only apply inside the selected agent."
 				/>
+				<ResourceScopeSection model={model} />
 				<FormErrorSection message={model.errorMessage} />
 			</ScrollView>
 		</>

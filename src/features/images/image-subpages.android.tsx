@@ -2,13 +2,11 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
+import { WellKnownLabelsList } from '@/ui/components/well-known-labels';
 import type { ParsedEnvironmentVariable } from '@/core/environment-secret-detector';
 import { M3Section, TextButtonRow, ValueRow } from '@/features/containers/android-material';
 import { routePayloads } from '@/features/containers/container-routes';
-import {
-	sortedLabelKeys,
-	useEnvironmentVariables
-} from '@/features/containers/use-container-subpages';
+import { useEnvironmentVariables } from '@/features/containers/use-container-subpages';
 import type { ImageAttestation } from '@/sdk/models/image/ImageAttestation';
 import { colors, systemColors } from '@/theme/colors';
 import { m3Type, monoFamily } from '@/ui/components/type-scale';
@@ -233,16 +231,7 @@ export function ImageLabelsScreen() {
 	return (
 		<>
 			<Stack.Screen options={{ title: 'Labels' }} />
-			<ScrollView
-				style={{ backgroundColor: colors.systemGroupedBackground }}
-				contentContainerStyle={{ paddingVertical: 12 }}
-			>
-				<MaterialListGroup>
-					{sortedLabelKeys(labels).map((key) => (
-						<ValueRow key={key} title={key} value={labels[key] ?? ''} />
-					))}
-				</MaterialListGroup>
-			</ScrollView>
+			<WellKnownLabelsList labels={labels} />
 		</>
 	);
 }

@@ -8,12 +8,14 @@ import {
 import { isAdvancedTab } from '@/core/advanced-tabs';
 import type { APIGeneration } from '@/sdk/client/apiGeneration';
 import type { ServerCapabilities } from '@/sdk/client/ServerCapabilities';
+import { Group } from '@/sdk/models/group/Group';
 import { PermissionsManifest } from '@/sdk/models/role/PermissionsManifest';
 import type { PublicSetting } from '@/sdk/models/settings/Settings';
 import { User } from '@/sdk/models/user/User';
 
 export interface LoginCapabilities {
 	localAuthEnabled: boolean;
+	ldapEnabled: boolean;
 	oidcEnabled: boolean;
 	oidcProviderName: string;
 	oidcProviderLogoURL: string;
@@ -24,8 +26,10 @@ export const LoginCapabilities = {
 		const values = new Map<string, string>();
 		for (const setting of publicSettings) values.set(setting.key, setting.value);
 		const localAuthValue = values.get('authLocalEnabled')?.trim().toLowerCase();
+		const ldapEnabled = values.get('ldapEnabled')?.trim().toLowerCase() === 'true';
 		return {
-			localAuthEnabled: localAuthValue !== 'false',
+			localAuthEnabled: localAuthValue !== 'false' || ldapEnabled,
+			ldapEnabled,
 			oidcEnabled: values.get('oidcEnabled')?.trim().toLowerCase() === 'true',
 			oidcProviderName: values.get('oidcProviderName') ?? '',
 			oidcProviderLogoURL: values.get('oidcProviderLogoUrl') ?? ''
@@ -52,6 +56,10 @@ export function canAccessTab(tab: AppTab, context: AccessContext): boolean {
 	switch (tab) {
 		case 'federatedCredentials':
 			return User.hasPermission(user, 'federated:list');
+		case 'groups':
+			if (context.apiGeneration !== 'v3' || !Group.isSupported(context.permissionsManifest))
+				return false;
+			break;
 		case 'systemBackups':
 			return User.isGlobalAdmin(user) && User.hasPermission(user, 'system-backups:read');
 		case 'podman':
@@ -74,7 +82,7 @@ export function canAccessTab(tab: AppTab, context: AccessContext): boolean {
 	if (manifest && surfaces.length > 0) {
 		const scopes =
 			context.allEnvironmentsPreview && isEnvironmentScoped(tab)
-				? [...new Set([context.activeEnvironmentID, ...Object.keys(user.permissionsByEnv ?? {})])]
+				? [...new Set([context.activeEnvironmentID, ...User.accessibleEnvironmentIDs(user)])]
 				: [context.activeEnvironmentID];
 		return scopes.some((scope) =>
 			surfaces.some((surfaceID) =>

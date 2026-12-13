@@ -44,6 +44,7 @@ import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-sw
 import { useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import { UpdateStateBadge } from '@/ui/components/labels';
 import { StatusIcon } from '@/ui/components/resource-status-badge';
+import { RowIcon } from '@/ui/components/row-icon';
 import { ScrollableTabBar } from '@/ui/components/scrollable-tab-bar';
 import type { ActionButtonItem } from '@/ui/components/toolbar';
 import { DisclosureChevron } from '@/ui/settings-row';
@@ -60,6 +61,7 @@ import {
 	type ImageDetailModel
 } from './use-image-detail';
 import { useImageAttestations, type ImageAttestationsModel } from './use-image-tabs';
+import { useImageUsage, type ImageUsageRow } from './use-image-usage';
 
 function ImageHeader({ model }: { model: ImageDetailModel }) {
 	const { details } = model;
@@ -168,9 +170,49 @@ function MonospacedRow({
 	);
 }
 
+function ImageUsageRowView({ row }: { row: ImageUsageRow }) {
+	const content = (
+		<HStack spacing={12} modifiers={[contentShape(shapes.rectangle())]}>
+			<RowIcon
+				systemImage={row.group.kind === 'project' ? 'folder.fill' : 'square.stack.3d.up'}
+				tint={row.group.kind === 'project' ? systemColors.blue : systemColors.indigo}
+			/>
+			<VStack alignment="leading" spacing={2}>
+				<Text
+					modifiers={[
+						font({ textStyle: 'subheadline', weight: 'semibold' }),
+						foregroundStyle({ type: 'hierarchical', style: 'primary' }),
+						lineLimit(1)
+					]}
+				>
+					{row.group.name}
+				</Text>
+				<Text
+					modifiers={[
+						font({ textStyle: 'caption' }),
+						foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
+						lineLimit(1)
+					]}
+				>
+					{row.subtitle}
+				</Text>
+			</VStack>
+			<Spacer minLength={8} />
+			{row.open ? <DisclosureChevron /> : null}
+		</HStack>
+	);
+	if (!row.open) return content;
+	return (
+		<Button onPress={row.open} modifiers={[buttonStyle('plain')]}>
+			{content}
+		</Button>
+	);
+}
+
 function OverviewTab({ model }: { model: ImageDetailModel }) {
 	const { details, usingContainers } = model;
 	const configRows = details ? imageConfigRows(details.config, imageLabels(model.image)) : [];
+	const usage = useImageUsage(model.environmentID, usingContainers);
 	return (
 		<List modifiers={[listStyle('insetGrouped'), refreshable(model.refresh)]}>
 			<Section>
@@ -194,6 +236,13 @@ function OverviewTab({ model }: { model: ImageDetailModel }) {
 				</>
 			) : model.isLoading ? (
 				<ArcaneLoadingViewSwiftUI fillsWidth />
+			) : null}
+			{usage.length > 0 ? (
+				<Section title="Projects and Stacks">
+					{usage.map((row) => (
+						<ImageUsageRowView key={row.group.key} row={row} />
+					))}
+				</Section>
 			) : null}
 			{usingContainers.length > 0 ? (
 				<Section title={`Used By (${usingContainers.length})`}>

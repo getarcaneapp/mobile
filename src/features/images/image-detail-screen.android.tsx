@@ -30,6 +30,7 @@ import {
 	type ImageDetailModel
 } from './use-image-detail';
 import { useImageAttestations, type ImageAttestationsModel } from './use-image-tabs';
+import { useImageUsage, type ImageUsageRow } from './use-image-usage';
 
 function LinkItem({
 	title,
@@ -56,6 +57,41 @@ function LinkItem({
 			{leading}
 			<Text style={[m3Type.bodyLarge, { color: colors.label, flex: 1 }]}>{title}</Text>
 			<Icon name="chevron.right" size={16} color={colors.secondaryLabel} />
+		</Pressable>
+	);
+}
+
+function ImageUsageItem({ row }: { row: ImageUsageRow }) {
+	const isProject = row.group.kind === 'project';
+	return (
+		<Pressable
+			onPress={row.open}
+			disabled={!row.open}
+			accessibilityRole={row.open ? 'button' : undefined}
+			android_ripple={row.open ? { color: colors.separator as string } : undefined}
+			style={{
+				flexDirection: 'row',
+				alignItems: 'center',
+				gap: 16,
+				minHeight: 64,
+				paddingHorizontal: 16,
+				paddingVertical: 8
+			}}
+		>
+			<Icon
+				name={isProject ? 'folder.fill' : 'square.stack.3d.up'}
+				size={24}
+				color={isProject ? systemColors.blue : systemColors.indigo}
+			/>
+			<View style={{ flex: 1, gap: 2 }}>
+				<Text style={[m3Type.bodyLarge, { color: colors.label }]} numberOfLines={1}>
+					{row.group.name}
+				</Text>
+				<Text style={[m3Type.bodyMedium, { color: colors.secondaryLabel }]} numberOfLines={1}>
+					{row.subtitle}
+				</Text>
+			</View>
+			{row.open ? <Icon name="chevron.right" size={16} color={colors.secondaryLabel} /> : null}
 		</Pressable>
 	);
 }
@@ -102,6 +138,7 @@ function OverviewTab({ model }: { model: ImageDetailModel }) {
 	const [refreshing, setRefreshing] = useState(false);
 	const { details, usingContainers } = model;
 	const configRows = details ? imageConfigRows(details.config, imageLabels(model.image)) : [];
+	const usage = useImageUsage(model.environmentID, usingContainers);
 	return (
 		<ScrollView
 			style={{ backgroundColor: colors.systemGroupedBackground }}
@@ -137,6 +174,13 @@ function OverviewTab({ model }: { model: ImageDetailModel }) {
 				<View style={{ padding: 24, alignItems: 'center' }}>
 					<ArcaneLoadingView />
 				</View>
+			) : null}
+			{usage.length > 0 ? (
+				<M3Section title="Projects and Stacks">
+					{usage.map((row) => (
+						<ImageUsageItem key={row.group.key} row={row} />
+					))}
+				</M3Section>
 			) : null}
 			{usingContainers.length > 0 ? (
 				<M3Section title={`Used By (${usingContainers.length})`}>

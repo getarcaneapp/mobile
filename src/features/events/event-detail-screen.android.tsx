@@ -3,6 +3,7 @@ import { ScrollView, Text, View } from 'react-native';
 
 import { colors, withOpacity } from '@/theme/colors';
 import { m3Type } from '@/ui/components/type-scale';
+import { DynamicNavigationRow } from '@/ui/components/rows';
 import { Icon } from '@/ui/Icon';
 
 import { M3Section, ValueRow } from '@/features/containers/android-material';
@@ -67,6 +68,14 @@ export function EventDetailScreen() {
 						) : null}
 						{event.resourceName ? <ValueRow title="Name" value={event.resourceName} /> : null}
 						{event.resourceId ? <ValueRow title="ID" value={event.resourceId} monospaced /> : null}
+						{model.resourceLink ? (
+							<DynamicNavigationRow
+								title={model.resourceLink.title}
+								subtitle={model.resourceLink.subtitle}
+								systemImage={model.resourceLink.systemImage}
+								onPress={model.resourceLink.open}
+							/>
+						) : null}
 					</M3Section>
 				) : null}
 				{model.hasContext ? (

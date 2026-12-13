@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { WellKnownLabelsList } from '@/ui/components/well-known-labels';
 import type { ParsedEnvironmentVariable } from '@/core/environment-secret-detector';
 import { colors, systemColors } from '@/theme/colors';
 import { m3Type, monoFamily } from '@/ui/components/type-scale';
@@ -10,11 +11,7 @@ import { MaterialListGroup } from '@/ui/material/list';
 
 import { M3Section, ValueRow } from './android-material';
 import { formattedHealthDate, mountRows } from './container-detail-logic';
-import {
-	sortedLabelKeys,
-	useCachedDetails,
-	useEnvironmentVariables
-} from './use-container-subpages';
+import { useCachedDetails, useEnvironmentVariables } from './use-container-subpages';
 
 const Separator = () => (
 	<View style={{ height: 0.5, marginLeft: 16, backgroundColor: colors.separator }} />
@@ -113,16 +110,7 @@ export function LabelsScreen() {
 	return (
 		<>
 			<Stack.Screen options={{ title: 'Labels' }} />
-			<ScrollView
-				style={{ backgroundColor: colors.systemGroupedBackground }}
-				contentContainerStyle={{ paddingVertical: 12 }}
-			>
-				<MaterialListGroup>
-					{sortedLabelKeys(labels).map((key) => (
-						<ValueRow key={key} title={key} value={labels[key] ?? ''} />
-					))}
-				</MaterialListGroup>
-			</ScrollView>
+			<WellKnownLabelsList labels={labels} />
 		</>
 	);
 }
