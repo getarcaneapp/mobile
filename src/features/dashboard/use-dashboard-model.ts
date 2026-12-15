@@ -1,5 +1,5 @@
 import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTabStackGroup } from '@/features/navigation/tab-stack-group';
 import { AppState, Platform } from 'react-native';
 import { useStore } from 'zustand';
@@ -9,6 +9,8 @@ import '@/stores/environment-detail-streams';
 
 import { AppTabIDs, type AppTab } from '@/core/app-tab';
 import { hasPermission } from '@/core/auth/permissions';
+import { canonicalServerOrigin } from '@/core/networking/server-identity';
+import { storage } from '@/core/storage';
 import { nextInstanceKey } from '@/core/with-cleanup';
 import { Permission } from '@/sdk/models/role/Permission';
 import { User } from '@/sdk/models/user/User';
@@ -28,11 +30,15 @@ import { useResourceMutationStore } from '@/stores/resource-mutation-store';
 import { useMaxStatsStreams } from '@/stores/system-stats-history-store';
 
 import { presentDeleteConfirmation } from '@/ui/components/delete-confirmation';
-import type { PickerEnvironment } from '@/ui/components/environment-context.types';
+import {
+	recordRecentEnvironment,
+	type PickerEnvironment
+} from '@/ui/components/environment-context.types';
 
 import {
 	arcaneUpgradeConfirmation,
 	countAvailabilityIssues,
+	dashboardWarningMessage,
 	displayName,
 	liveStatsLimitMessage,
 	needsAttentionItems,
@@ -45,6 +51,42 @@ import {
 } from './dashboard-logic';
 import type { OverviewAttentionAction } from './dashboard-overview-logic';
 import { createDashboardViewStore } from './dashboard-view-store';
+
+const recentEnvironmentsKey = 'arcane.recentEnvironmentsByServer';
+const emptyRecentEnvironments: readonly string[] = [];
+let cachedRecentRaw: string | undefined;
+let cachedRecentMap: Record<string, string[]> = {};
+
+function readRecentEnvironmentsMap(): Record<string, string[]> {
+	const raw = storage.string(recentEnvironmentsKey);
+	if (raw === cachedRecentRaw) return cachedRecentMap;
+	cachedRecentRaw = raw;
+	if (!raw) {
+		cachedRecentMap = {};
+		return cachedRecentMap;
+	}
+	try {
+		const parsed = JSON.parse(raw) as unknown;
+		if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+			cachedRecentMap = {};
+			return cachedRecentMap;
+		}
+		const map: Record<string, string[]> = {};
+		for (const [origin, value] of Object.entries(parsed)) {
+			if (Array.isArray(value)) {
+				map[origin] = value.filter((id): id is string => typeof id === 'string');
+			}
+		}
+		cachedRecentMap = map;
+	} catch {
+		cachedRecentMap = {};
+	}
+	return cachedRecentMap;
+}
+
+function subscribeRecentEnvironments(listener: () => void) {
+	return storage.subscribe(recentEnvironmentsKey, listener);
+}
 
 function createViewState() {
 	let unmounted = false;
@@ -80,16 +122,26 @@ export function useDashboardModel() {
 			isLoading: s.isLoading,
 			hasLoadedOnce: s.hasLoadedOnce,
 			hasLoadedEnvironments: s.hasLoadedEnvironments,
-			cardRefreshToken: s.cardRefreshToken
+			cardRefreshToken: s.cardRefreshToken,
+			lastSuccessfulRefreshAt: s.lastSuccessfulRefreshAt
 		}))
 	);
 
 	const client = useClientManager((s) => s.client);
+	const parsedServerURL = useClientManager((s) => s.parsedServerURL);
 	const currentUser = useClientManager((s) => s.currentUser);
 	const activeEnvironmentID = useClientManager((s) => s.activeEnvironmentID);
 	const allEnvironmentsPreview = useClientManager((s) => s.allEnvironmentsPreview);
 	const refreshedDashboardPreview = useClientManager((s) => s.refreshedDashboardPreview);
 	useClientManager((s) => s.accessGeneration);
+
+	const serverOrigin = parsedServerURL ? canonicalServerOrigin(parsedServerURL) : undefined;
+	const recentEnvironmentsMap = useSyncExternalStore(
+		subscribeRecentEnvironments,
+		readRecentEnvironmentsMap
+	);
+	const recentEnvironmentIDs =
+		(serverOrigin ? recentEnvironmentsMap[serverOrigin] : undefined) ?? emptyRecentEnvironments;
 
 	const catalogRevision = useEnvironmentsStore((s) => s.environmentCatalogRevision);
 	const dockerRevision = useEnvironmentsStore((s) => s.dockerInformationRevision);
@@ -99,6 +151,8 @@ export function useDashboardModel() {
 	const attention = useDashboardStreamStore((s) => s.attention);
 	const streamFailed = useDashboardStreamStore((s) => s.streamFailed);
 	const streamUnsupported = useDashboardStreamStore((s) => s.streamUnsupported);
+	const streamOffline = useDashboardStreamStore((s) => s.offline);
+	const streamLastUpdatedAt = useDashboardStreamStore((s) => s.lastUpdatedAt);
 	const latestClear = useActivityHistoryMutationStore((s) => s.latestClear);
 	const mutationVersions = useResourceMutationStore((s) => s.versions);
 	usePinnedItemsStore((s) => s.version);
@@ -198,6 +252,17 @@ export function useDashboardModel() {
 		});
 		return () => subscription.remove();
 	}, [acquireStreams, releaseStreams, store]);
+
+	useEffect(() => {
+		if (!serverOrigin || allEnvironmentsPreview) return;
+		const map = readRecentEnvironmentsMap();
+		const current = map[serverOrigin] ?? [];
+		if (current[0] === activeEnvironmentID) return;
+		storage.setJSON(recentEnvironmentsKey, {
+			...map,
+			[serverOrigin]: recordRecentEnvironment(current, activeEnvironmentID)
+		});
+	}, [serverOrigin, activeEnvironmentID, allEnvironmentsPreview]);
 
 	const firstActive = useRef(true);
 	useEffect(() => {
@@ -328,13 +393,18 @@ export function useDashboardModel() {
 				s.diskUsage.status
 			].includes('failed')
 	);
-	const dashboardWarning = catalogFailed
-		? 'Could not load agents.'
-		: streamFailed && !streamUnsupported
-			? 'Live updates paused. Counts may be out of date.'
-			: overviewFailed && enabledEnvironments.some(environmentIsOnline)
-				? 'Some dashboard data could not be loaded.'
-				: undefined;
+	const dashboardWarning = dashboardWarningMessage({
+		catalogFailed,
+		streamFailed,
+		streamUnsupported,
+		streamOffline,
+		overviewFailed,
+		hasOnlineEnvironment: enabledEnvironments.some(environmentIsOnline)
+	});
+	const lastUpdatedAt =
+		streamLastUpdatedAt !== undefined && view.lastSuccessfulRefreshAt !== undefined
+			? Math.max(streamLastUpdatedAt, view.lastSuccessfulRefreshAt)
+			: (streamLastUpdatedAt ?? view.lastSuccessfulRefreshAt);
 
 	const pinned = useNavTabsStore((s) => s.pinnedTabs);
 	const canAccess = useClientManager((s) => s.canAccess);
@@ -497,6 +567,7 @@ export function useDashboardModel() {
 		store,
 		activeEnvironmentName,
 		pickerEnvironments,
+		recentEnvironmentIDs,
 		selectEnvironment,
 		view,
 		client,
@@ -514,6 +585,7 @@ export function useDashboardModel() {
 		countIssues,
 		liveStatsMessage,
 		dashboardWarning,
+		lastUpdatedAt,
 		showsSkeleton,
 		showsEmptyState,
 		hasPinnedDashboardResources,

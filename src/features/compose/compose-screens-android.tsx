@@ -20,7 +20,7 @@ import {
 } from '@/features/containers/android-toolbar';
 import { LongPressMenu } from '@/features/containers/long-press-menu';
 import { colors, systemColors } from '@/theme/colors';
-import { CodeEditor } from '@/ui/components/code-editor';
+import { CodeEditor, type CodeEditorJumpTarget } from '@/ui/components/code-editor';
 import { m3 } from '@/ui/components/material-colors';
 import { RowIcon } from '@/ui/components/row-icon';
 import { ScrollableTabBar } from '@/ui/components/scrollable-tab-bar';
@@ -43,7 +43,7 @@ import {
 	entryName,
 	fieldNames,
 	mappingNativeFallback,
-	parseError,
+	parseErrorDetail,
 	policyOptions,
 	projectResourceKeys,
 	removingAttachments,
@@ -82,6 +82,7 @@ import {
 import { nativeFieldsDestination, type ComposeDestination } from './compose-destinations';
 import {
 	useComposeBinding,
+	useComposeJumpTarget,
 	useComposeMenuActions,
 	withTransform,
 	type ComposeBinding,
@@ -325,12 +326,35 @@ function EditorScreen({
 	const push = usePush();
 	const { readOnly } = destination;
 	const menuActions = useComposeMenuActions(destination.binding.session);
+	const sessionJump = useComposeJumpTarget(destination.binding.session);
 	const [advanced] = useAdvancedFeatures();
 	const [tab, setTab] = useState<'editor' | 'source'>('editor');
 	const [addingConfiguration, setAddingConfiguration] = useState(false);
+	const [jumpTarget, setJumpTarget] = useState<CodeEditorJumpTarget>();
+	const jumpCounterRef = useRef(0);
+	const lastSessionTokenRef = useRef<number | undefined>(undefined);
 	const { error, mutate } = useMutate(binding, readOnly);
 	const document = ComposeDocument.tryParse(binding.text);
+	const errorDetail = document ? undefined : parseErrorDetail(binding.text);
 	const yaml = advanced && tab === 'source';
+
+	useEffect(() => {
+		if (!sessionJump || sessionJump.token === lastSessionTokenRef.current || !advanced) return;
+		lastSessionTokenRef.current = sessionJump.token;
+		setTab('source');
+		jumpCounterRef.current += 1;
+		setJumpTarget({
+			line: sessionJump.line,
+			column: sessionJump.column,
+			token: jumpCounterRef.current
+		});
+	}, [sessionJump, advanced]);
+
+	const jumpToLine = (line: number, column?: number) => {
+		setTab('source');
+		jumpCounterRef.current += 1;
+		setJumpTarget({ line, column, token: jumpCounterRef.current });
+	};
 
 	const items: AndroidMenuItem[] = [];
 	if (!readOnly && !yaml)
@@ -379,6 +403,7 @@ function EditorScreen({
 						onChangeText={binding.setText}
 						language="yaml"
 						readOnly={readOnly}
+						jumpTo={jumpTarget}
 					/>
 				</View>
 			) : document ? (
@@ -530,8 +555,20 @@ function EditorScreen({
 				<UnavailableView
 					title={advanced ? 'Open YAML to continue' : 'Compose file unavailable'}
 					systemImage="doc.text"
-					description={parseError(binding.text)}
-					actions={advanced ? [{ title: 'Edit YAML', onPress: () => setTab('source') }] : []}
+					description={errorDetail?.message}
+					actions={
+						advanced
+							? errorDetail?.location
+								? [
+										{
+											title: 'Go to Error',
+											onPress: () =>
+												jumpToLine(errorDetail.location!.line, errorDetail.location!.column)
+										}
+									]
+								: [{ title: 'Edit YAML', onPress: () => setTab('source') }]
+							: []
+					}
 				/>
 			)}
 			{yaml ? <ErrorText error={error} /> : null}

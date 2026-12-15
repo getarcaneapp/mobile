@@ -3,8 +3,10 @@ import {
 	buildSettingsBody,
 	buildSettingsError,
 	buildSettingsState,
+	manualBuildDedupeKey,
 	manualBuildDefaults,
-	manualBuildRequest
+	manualBuildRequest,
+	manualBuildTargetName
 } from '../build-settings';
 
 const defaults = [
@@ -71,5 +73,14 @@ describe('build settings', () => {
 			load: true
 		});
 		expect(manualBuildDefaults(settings)).toEqual(draft);
+	});
+	it('derives manual build target names and dedupe keys', () => {
+		expect(
+			manualBuildTargetName({ contextDir: '/builds/my-app/', tags: ['app:latest', 'app:1'] })
+		).toBe('app:latest');
+		expect(manualBuildTargetName({ contextDir: '/builds/my-app/', tags: [] })).toBe('my-app');
+		expect(
+			manualBuildDedupeKey('env-1', { contextDir: '/builds/my-app', tags: ['app:latest'] })
+		).toBe('image-build:env-1:/builds/my-app:app:latest');
 	});
 });

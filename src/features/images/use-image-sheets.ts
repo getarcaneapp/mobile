@@ -12,6 +12,7 @@ import { isArcaneError } from '@/sdk/errors/ArcaneError';
 import type { ImageSearchResult } from '@/sdk/models/image/ImageOperations';
 import { useClientManager } from '@/stores/client-manager';
 import { useEnvironmentsStore } from '@/stores/environments-store';
+import { useOperationSheet } from '@/stores/operation-sheet';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { imagesChanged, startImagePull } from './image-actions';
@@ -36,6 +37,7 @@ export function useDismissOnContextChange(onDismiss: () => void) {
 
 export function usePullImage(environmentID: EnvironmentID) {
 	const router = useRouter();
+	const openOperationSheet = useOperationSheet();
 	const [imageName, setImageName] = useState('');
 	const [searchTerm, setSearchTerm] = useState('');
 	const [searchResults, setSearchResults] = useState<ImageSearchResult[]>([]);
@@ -92,7 +94,8 @@ export function usePullImage(environmentID: EnvironmentID) {
 		startImagePull(
 			environmentID,
 			reference,
-			useEnvironmentsStore.getState().displayName(environmentID) ?? manager.activeEnvironmentName
+			useEnvironmentsStore.getState().displayName(environmentID) ?? manager.activeEnvironmentName,
+			openOperationSheet
 		);
 	};
 

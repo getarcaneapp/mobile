@@ -3,6 +3,7 @@ import {
 	Button,
 	Circle,
 	HStack,
+	ProgressView,
 	Rectangle,
 	ScrollView,
 	Spacer,
@@ -18,13 +19,13 @@ import {
 	background,
 	buttonStyle,
 	contentTransition,
+	defaultScrollAnchorForRole,
 	disabled,
 	environment,
 	fixedSize,
 	font,
 	foregroundStyle,
 	frame,
-	defaultScrollAnchorForRole,
 	lineLimit,
 	onGeometryChange,
 	opacity,
@@ -37,7 +38,7 @@ import * as Clipboard from 'expo-clipboard';
 import { memo, useEffect, useState } from 'react';
 
 import { useAccentColor } from '@/theme/accent';
-import { systemColors } from '@/theme/colors';
+import { systemColors, withOpacity } from '@/theme/colors';
 import { Motion } from '@/theme/tokens';
 import { Toasts, showToast } from '@/ui/toast';
 
@@ -94,12 +95,14 @@ export function InstallStreamSheet({
 	operation,
 	onCancel,
 	onDone,
-	onHide
+	onHide,
+	onRetry
 }: InstallStreamSheetProps) {
 	const accent = useAccentColor();
 	const reduceMotion = useReduceMotion();
 	const status = operation.status;
 	const terminal = isTerminal(status);
+	const isStatusMode = operation.presentation === 'status';
 	const tint = phaseTint(status) ?? accent;
 	const [cursorOn, setCursorOn] = useState(false);
 	const [ruleWidth, setRuleWidth] = useState(0);
@@ -129,6 +132,132 @@ export function InstallStreamSheet({
 			</Text>
 		</Button>
 	);
+
+	const statusBanner = (() => {
+		if (status.kind === 'failure') {
+			const cancelled = status.message === 'Cancelled';
+			return (
+				<HStack
+					alignment="top"
+					spacing={10}
+					modifiers={[
+						frame({ maxWidth: Infinity, alignment: 'leading' }),
+						padding({ horizontal: 14, vertical: 12 }),
+						background(
+							withOpacity(systemColors.red, 0.16),
+							shapes.roundedRectangle({ cornerRadius: 14 })
+						)
+					]}
+				>
+					<Image
+						systemName={cancelled ? 'slash.circle.fill' : 'exclamationmark.triangle.fill'}
+						modifiers={[
+							font({ textStyle: 'subheadline', weight: 'semibold' }),
+							foregroundStyle(systemColors.red)
+						]}
+					/>
+					<VStack alignment="leading" spacing={3}>
+						<Text
+							modifiers={[
+								font({ textStyle: 'subheadline', weight: 'semibold' }),
+								foregroundStyle(palette.text)
+							]}
+						>
+							{cancelled ? 'Operation cancelled' : 'Operation failed'}
+						</Text>
+						{!cancelled ? (
+							<Text
+								modifiers={[
+									font({ textStyle: 'caption' }),
+									foregroundStyle(palette.text),
+									fixedSize({ horizontal: false, vertical: true }),
+									textSelection(true)
+								]}
+							>
+								{status.message}
+							</Text>
+						) : null}
+					</VStack>
+				</HStack>
+			);
+		}
+		if (status.kind === 'success') {
+			return (
+				<HStack
+					spacing={10}
+					modifiers={[
+						frame({ maxWidth: Infinity, alignment: 'leading' }),
+						padding({ horizontal: 14, vertical: 12 }),
+						background(
+							withOpacity(systemColors.green, 0.16),
+							shapes.roundedRectangle({ cornerRadius: 14 })
+						)
+					]}
+				>
+					<Image
+						systemName="checkmark.circle.fill"
+						modifiers={[
+							font({ textStyle: 'subheadline', weight: 'semibold' }),
+							foregroundStyle(systemColors.green)
+						]}
+					/>
+					<Text
+						modifiers={[
+							font({ textStyle: 'subheadline', weight: 'semibold' }),
+							foregroundStyle(palette.text),
+							fixedSize({ horizontal: false, vertical: true })
+						]}
+					>
+						{operation.statusDetail ?? 'Completed successfully'}
+					</Text>
+				</HStack>
+			);
+		}
+		if (!isStatusMode) return null;
+		const percent =
+			operation.progressFraction !== undefined
+				? `${Math.round(operation.progressFraction * 100)}%`
+				: undefined;
+		return (
+			<HStack
+				spacing={12}
+				modifiers={[
+					frame({ maxWidth: Infinity, alignment: 'leading' }),
+					padding({ horizontal: 14, vertical: 12 }),
+					background(palette.buttonFill, shapes.roundedRectangle({ cornerRadius: 14 }))
+				]}
+			>
+				{percent !== undefined ? (
+					<Text modifiers={[mono('subheadline', 'semibold'), foregroundStyle(accent)]}>
+						{percent}
+					</Text>
+				) : (
+					<ProgressView />
+				)}
+				<VStack alignment="leading" spacing={2}>
+					<Text
+						modifiers={[
+							font({ textStyle: 'subheadline', weight: 'semibold' }),
+							foregroundStyle(palette.text)
+						]}
+					>
+						{operation.currentPhase ?? 'Working…'}
+					</Text>
+					{operation.statusDetail ? (
+						<Text
+							modifiers={[
+								font({ textStyle: 'caption' }),
+								foregroundStyle(palette.dim),
+								fixedSize({ horizontal: false, vertical: true })
+							]}
+						>
+							{operation.statusDetail}
+						</Text>
+					) : null}
+				</VStack>
+			</HStack>
+		);
+	})();
 
 	return (
 		<Host style={{ flex: 1, backgroundColor: palette.background }}>
@@ -198,6 +327,10 @@ export function InstallStreamSheet({
 								animation(swiftAnimation(Motion.gauge), operation.progressFraction)
 							]}
 						/>
+					) : isStatusMode && !terminal ? (
+						<Rectangle
+							modifiers={[foregroundStyle(tint), opacity(dimmed ? 0.25 : 0.85), ...pulse]}
+						/>
 					) : terminal ? (
 						<Rectangle modifiers={[foregroundStyle(tint)]} />
 					) : null}
@@ -217,10 +350,13 @@ export function InstallStreamSheet({
 							padding({ horizontal: 20, vertical: 14 })
 						]}
 					>
+						{statusBanner ? (
+							<VStack modifiers={[padding({ bottom: 8 })]}>{statusBanner}</VStack>
+						) : null}
 						{operation.lines.map((line) => (
 							<LineRow key={line.id} line={line} accent={accent} />
 						))}
-						{!terminal ? (
+						{!terminal && !isStatusMode ? (
 							<Text
 								modifiers={[
 									mono('caption'),
@@ -231,7 +367,7 @@ export function InstallStreamSheet({
 							>
 								{operation.lines.length === 0 ? 'starting ▊' : '▊'}
 							</Text>
-						) : operation.lines.length === 0 ? (
+						) : terminal && !isStatusMode && operation.lines.length === 0 ? (
 							<Text modifiers={[mono('caption'), foregroundStyle(palette.dim)]}>no output</Text>
 						) : null}
 					</VStack>
@@ -262,6 +398,14 @@ export function InstallStreamSheet({
 							<>
 								{flatButton('Cancel', systemColors.red, palette.buttonFill, onCancel)}
 								{flatButton('Hide', 'white', accent, onHide)}
+							</>
+						) : status.kind === 'failure' && onRetry ? (
+							<>
+								{flatButton('Close', palette.text, palette.buttonFill, () => {
+									onDone();
+									onHide();
+								})}
+								{flatButton('Retry', 'white', accent, onRetry)}
 							</>
 						) : (
 							flatButton(doneLabel(status), 'white', tint, () => {

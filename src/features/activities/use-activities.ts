@@ -1,8 +1,8 @@
 import * as Haptics from 'expo-haptics';
 import { useShallow } from 'zustand/react/shallow';
 import { useFocusEffect } from 'expo-router';
-import { useProjectNavigation } from '@/features/projects/project-routes';
-import { useProjectDeploymentStore } from '@/stores/project-deployment-store';
+import { useOperationSheet } from '@/stores/operation-sheet';
+import { useOperationStore } from '@/stores/operation-store';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
@@ -91,12 +91,13 @@ export function useActivitiesScreen(
 	const { client, currentUser, notBackground, taskID } = useActivitySession();
 	const recordClear = useActivityHistoryMutationStore((s) => s.recordClear);
 	const navigation = useActivityNavigation();
-	const { openDeployment } = useProjectNavigation();
-	const deploymentLabel = useProjectDeploymentStore(({ operation, isSheetPresented }) =>
-		operation?.status.kind === 'running' && !isSheetPresented
-			? `View progress: ${operation.targetName} · ${operation.environmentName}`
-			: undefined
-	);
+	const openOperationSheet = useOperationSheet();
+	const operationLabel = useOperationStore(({ operation, isSheetPresented }) => {
+		if (!operation || isSheetPresented) return undefined;
+		if (operation.status.kind === 'running') return `View progress: ${operation.reopenLabel}`;
+		if (operation.status.kind === 'failure') return `View failed: ${operation.reopenLabel}`;
+		return undefined;
+	});
 
 	const state = useActivityCenter(store, useShallow(withoutActivityDetails));
 	const [searchText, setSearchText] = useState('');
@@ -185,9 +186,9 @@ export function useActivitiesScreen(
 	return {
 		store,
 		state,
-		deploymentLabel,
-		openDeployment: () => {
-			if (useProjectDeploymentStore.getState().isRunning()) openDeployment();
+		operationLabel,
+		openOperation: () => {
+			if (useOperationStore.getState().operation) openOperationSheet();
 		},
 		searchText,
 		setSearchText,

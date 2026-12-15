@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect } from 'react';
 import { create } from 'zustand';
 
+import type { CodeEditorJumpTarget } from '@/ui/components/code-editor';
+
 import { ComposeDocument } from './model/compose-document';
 
 export type ComposeTransform =
@@ -18,10 +20,16 @@ export type ComposeMenuAction = {
 	onPress: () => void;
 };
 
-type Session = { text: string; setText: (text: string) => void; menuActions?: ComposeMenuAction[] };
+type Session = {
+	text: string;
+	setText: (text: string) => void;
+	menuActions?: ComposeMenuAction[];
+	jumpTarget?: CodeEditorJumpTarget;
+};
 
 type ComposeSessionState = {
 	sessions: Record<string, Session>;
+	jumpSequence: number;
 	register: (
 		id: string,
 		text: string,
@@ -29,18 +37,38 @@ type ComposeSessionState = {
 		menuActions?: ComposeMenuAction[]
 	) => void;
 	update: (id: string, text: string) => void;
+	requestJump: (id: string, line: number, column?: number) => void;
 	remove: (id: string) => void;
 };
 
 export const useComposeSessionStore = create<ComposeSessionState>((set) => ({
 	sessions: {},
+	jumpSequence: 0,
 	register: (id, text, setText, menuActions) =>
-		set((state) => ({ sessions: { ...state.sessions, [id]: { text, setText, menuActions } } })),
+		set((state) => ({
+			sessions: {
+				...state.sessions,
+				[id]: { text, setText, menuActions, jumpTarget: state.sessions[id]?.jumpTarget }
+			}
+		})),
 	update: (id, text) =>
 		set((state) => {
 			const session = state.sessions[id];
 			if (!session || session.text === text) return state;
 			return { sessions: { ...state.sessions, [id]: { ...session, text } } };
+		}),
+	requestJump: (id, line, column) =>
+		set((state) => {
+			const session = state.sessions[id];
+			if (!session) return state;
+			const nextToken = state.jumpSequence + 1;
+			return {
+				jumpSequence: nextToken,
+				sessions: {
+					...state.sessions,
+					[id]: { ...session, jumpTarget: { line, column, token: nextToken } }
+				}
+			};
 		}),
 	remove: (id) =>
 		set((state) => {
@@ -92,6 +120,13 @@ export function useComposeSessionHost(
 
 export const useComposeMenuActions = (session: string) =>
 	useComposeSessionStore((state) => state.sessions[session]?.menuActions);
+
+export const useComposeJumpTarget = (session: string) =>
+	useComposeSessionStore((state) => state.sessions[session]?.jumpTarget);
+
+export function requestComposeJump(session: string, line: number, column?: number) {
+	useComposeSessionStore.getState().requestJump(session, line, column);
+}
 
 function applyTransforms(text: string, transforms: readonly ComposeTransform[]): string {
 	let result = text;

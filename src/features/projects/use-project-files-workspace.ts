@@ -1,5 +1,14 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+	useCallback,
+	useEffect,
+	useEffectEvent,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState
+} from 'react';
+import { AppState } from 'react-native';
 
 import { useAdvancedFeatures } from '@/core/advanced-features';
 import { hasPermission, usePermission } from '@/core/auth/permissions';
@@ -15,6 +24,16 @@ import {
 	workspaceServerPath,
 	type WorkspaceFolderListing
 } from '@/core/workspace-folders';
+import { composeDraftStore } from '@/features/compose/compose-draft-storage';
+import {
+	composeFileDraftKey,
+	draftAccountID,
+	envFileDraftKey,
+	makeProjectDraftScope,
+	managedFileDraftKey,
+	type SavedFileDraft
+} from '@/features/compose/model/compose-draft-store';
+import { ComposeDocumentError } from '@/features/compose/model/compose-errors';
 import { makeComposePreviewSession } from '@/features/compose/model/compose-preview-session';
 import {
 	canStageRevision,
@@ -33,6 +52,7 @@ import { useClientManager } from '@/stores/client-manager';
 import { useEnvironmentsStore } from '@/stores/environments-store';
 import { useProjectDeploymentStore } from '@/stores/project-deployment-store';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
+import type { CodeEditorJumpTarget } from '@/ui/components/code-editor';
 import {
 	useDeleteConfirmation,
 	useItemDeleteConfirmation
@@ -57,6 +77,21 @@ import { projectDisplayName } from './project-model';
 import { projectCache, useProjectNavigation } from './project-routes';
 
 export const projectFilesConfirmationHost = 'project-files';
+
+export type ProjectValidationError = {
+	message: string;
+	line?: number;
+	column?: number;
+	target: { kind: 'compose' } | { kind: 'managedFile'; path: string };
+};
+
+type PendingFileDrafts = {
+	compose?: SavedFileDraft;
+	env?: SavedFileDraft;
+	managed: Record<string, SavedFileDraft>;
+};
+
+const draftPersistDelayMs = 300;
 
 const overrideNames = [
 	'compose.override.yml',
@@ -169,6 +204,15 @@ export function useProjectFilesWorkspace() {
 	} = useLocalSearchParams<{ envID?: string; projectID?: string; selection?: string }>();
 	const [initialProject] = useState(() => projectCache.get(envID, projectID));
 	const [sessionIdentity] = useState(() => useClientManager.getState().cacheSessionIdentity);
+	const [draftScope] = useState(() => {
+		const state = useClientManager.getState();
+		return makeProjectDraftScope(
+			state.serverOrigin(),
+			draftAccountID(state.currentUser, state.isDemoActive),
+			envID,
+			projectID
+		);
+	});
 	useClientManager((s) => s.accessGeneration);
 	const currentSession = useClientManager((s) => s.cacheSessionIdentity);
 
@@ -207,12 +251,20 @@ export function useProjectFilesWorkspace() {
 	const [filesTruncated, setFilesTruncated] = useState(false);
 	const [isSaving, setIsSaving] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string>();
+	const [validationError, setValidationError] = useState<ProjectValidationError>();
+	const [editorJump, setEditorJump] = useState<{
+		target: ProjectValidationError['target'];
+		jump: CodeEditorJumpTarget;
+	}>();
+	const [pendingDrafts, setPendingDrafts] = useState<PendingFileDrafts>({ managed: {} });
 	const [showDiscard, setShowDiscard] = useState(false);
 	const [showReloadConfirmation, setShowReloadConfirmation] = useState(false);
 	const [pendingDelete, setPendingDelete] = useState<ManagedProjectFileEntry>();
 	const [previewSession] = useState(() => makeComposePreviewSession(storage.bool));
 	const previewEnabled = previewSession.isEnabled;
 	const [requestedDeployOptions, setRequestedDeployOptions] = useState<DeployOptions>();
+	const draftsSuppressedRef = useRef(false);
+	const jumpCounterRef = useRef(0);
 
 	const acceptsEnvironmentContext = useClientManager((s) => s.acceptsEnvironmentContext(envID));
 	const canUpdateProject = usePermission(Permission.Projects.update, envID);
@@ -254,21 +306,96 @@ export function useProjectFilesWorkspace() {
 	);
 
 	const latest = useRef({
+		composeContent,
+		originalComposeContent,
+		envContent,
+		originalEnvContent,
 		managedFileContents,
+		originalManagedFileContents,
 		displayedFiles,
 		projectFiles,
 		stagedChanges,
-		folderStates
+		folderStates,
+		canEdit,
+		canEditEnv,
+		hasLoaded,
+		pendingDrafts,
+		validationError
 	});
 	useLayoutEffect(() => {
 		latest.current = {
+			composeContent,
+			originalComposeContent,
+			envContent,
+			originalEnvContent,
 			managedFileContents,
+			originalManagedFileContents,
 			displayedFiles,
 			projectFiles,
 			stagedChanges,
-			folderStates
+			folderStates,
+			canEdit,
+			canEditEnv,
+			hasLoaded,
+			pendingDrafts,
+			validationError
 		};
 	});
+
+	const persistCurrentDrafts = useEffectEvent(() => {
+		if (!draftScope || !latest.current.hasLoaded || draftsSuppressedRef.current) return;
+		if (!isSessionCurrent(sessionIdentity, envID)) return;
+		const snap = latest.current;
+		if (snap.canEdit) {
+			if (snap.composeContent !== snap.originalComposeContent) {
+				composeDraftStore.saveFileDraft(draftScope, composeFileDraftKey, snap.composeContent);
+			} else if (!snap.pendingDrafts.compose) {
+				composeDraftStore.removeFileDraft(draftScope, composeFileDraftKey);
+			}
+			for (const [path, content] of Object.entries(snap.managedFileContents)) {
+				const original = snap.originalManagedFileContents[path];
+				if (original !== undefined && content !== original) {
+					composeDraftStore.saveFileDraft(draftScope, managedFileDraftKey(path), content);
+				} else if (original !== undefined && !snap.pendingDrafts.managed[path]) {
+					composeDraftStore.removeFileDraft(draftScope, managedFileDraftKey(path));
+				}
+			}
+		}
+		if (snap.canEditEnv) {
+			if (snap.envContent !== snap.originalEnvContent) {
+				composeDraftStore.saveFileDraft(draftScope, envFileDraftKey, snap.envContent);
+			} else if (!snap.pendingDrafts.env) {
+				composeDraftStore.removeFileDraft(draftScope, envFileDraftKey);
+			}
+		}
+	});
+
+	useEffect(() => {
+		if (!draftScope || !hasLoaded) return;
+		const timer = setTimeout(() => {
+			persistCurrentDrafts();
+		}, draftPersistDelayMs);
+		return () => clearTimeout(timer);
+	}, [
+		draftScope,
+		hasLoaded,
+		composeContent,
+		originalComposeContent,
+		envContent,
+		originalEnvContent,
+		managedFileContents,
+		originalManagedFileContents
+	]);
+
+	useEffect(() => {
+		const subscription = AppState.addEventListener('change', (state) => {
+			if (state === 'background' || state === 'inactive') persistCurrentDrafts();
+		});
+		return () => {
+			subscription.remove();
+			persistCurrentDrafts();
+		};
+	}, []);
 
 	const dismiss = () => {
 		if (router.canGoBack()) router.back();
@@ -337,7 +464,7 @@ export function useProjectFilesWorkspace() {
 				setFolderStates((states) => ({ ...states, [path]: 'loaded' }));
 			}
 		},
-		[envID, projectID, sessionIdentity]
+		[envID, projectID, sessionIdentity, draftScope]
 	);
 
 	const loadFiles = useCallback(async () => {
@@ -370,11 +497,43 @@ export function useProjectFilesWorkspace() {
 				])
 			);
 			setComposeFileName(compose.composeFileName ? compose.composeFileName : 'compose.yml');
-			setComposeContent(compose.composeContent ?? '');
-			setEnvContent(compose.envContent ?? '');
-			setOriginalComposeContent(compose.composeContent ?? '');
-			setOriginalEnvContent(compose.envContent ?? '');
-			setProjectLock(projectLockFor(compose));
+			const serverCompose = compose.composeContent ?? '';
+			const serverEnv = compose.envContent ?? '';
+			setComposeContent(serverCompose);
+			setEnvContent(serverEnv);
+			setOriginalComposeContent(serverCompose);
+			setOriginalEnvContent(serverEnv);
+			const nextLock = projectLockFor(compose);
+			setProjectLock(nextLock);
+			setValidationError(undefined);
+			draftsSuppressedRef.current = false;
+			if (draftScope) {
+				const saved = composeDraftStore.listProjectFileDrafts(draftScope);
+				const composeSaved = saved[composeFileDraftKey];
+				const envSaved = saved[envFileDraftKey];
+				const nextPending: PendingFileDrafts = { managed: {} };
+				const allowCompose =
+					nextLock === undefined && hasPermission(Permission.Projects.update, envID) && advanced;
+				const allowEnv =
+					nextLock !== 'archived' && hasPermission(Permission.Projects.update, envID) && advanced;
+				if (composeSaved) {
+					if (composeSaved.content === serverCompose) {
+						composeDraftStore.removeFileDraft(draftScope, composeFileDraftKey);
+					} else if (allowCompose) {
+						nextPending.compose = composeSaved;
+					}
+				}
+				if (envSaved) {
+					if (envSaved.content === serverEnv) {
+						composeDraftStore.removeFileDraft(draftScope, envFileDraftKey);
+					} else if (allowEnv) {
+						nextPending.env = envSaved;
+					}
+				}
+				setPendingDrafts(nextPending);
+			} else {
+				setPendingDrafts({ managed: {} });
+			}
 		};
 		const composeTask = withCleanup(
 			async () => {
@@ -392,7 +551,7 @@ export function useProjectFilesWorkspace() {
 			}
 		);
 		await Promise.all([composeTask, loadWorkspace()]);
-	}, [envID, projectID, sessionIdentity, loadWorkspace]);
+	}, [envID, projectID, sessionIdentity, loadWorkspace, draftScope, advanced]);
 
 	useEffect(() => {
 		void loadFiles();
@@ -425,6 +584,23 @@ export function useProjectFilesWorkspace() {
 						const content = workspaceFileText(file);
 						setManagedFileContents((current) => ({ ...current, [path]: content }));
 						setOriginalManagedFileContents((current) => ({ ...current, [path]: content }));
+						if (draftScope) {
+							const saved = composeDraftStore.getFileDraft(draftScope, managedFileDraftKey(path));
+							if (saved) {
+								const entry = latest.current.displayedFiles.find(
+									(item) => item.relativePath === path
+								);
+								const editable = latest.current.canEdit && (!entry || !isProtectedEntry(entry));
+								if (saved.content === content) {
+									composeDraftStore.removeFileDraft(draftScope, managedFileDraftKey(path));
+								} else if (editable) {
+									setPendingDrafts((current) => ({
+										...current,
+										managed: { ...current.managed, [path]: saved }
+									}));
+								}
+							}
+						}
 					} catch (error) {
 						const message = friendlyErrorMessage(error);
 						setManagedFileLoadErrors((current) => ({ ...current, [path]: message }));
@@ -438,7 +614,7 @@ export function useProjectFilesWorkspace() {
 					})
 			);
 		},
-		[envID, projectID, sessionIdentity]
+		[envID, projectID, sessionIdentity, draftScope]
 	);
 
 	const isDeleted = (path: string, changes: ProjectFileChange[]) =>
@@ -485,6 +661,174 @@ export function useProjectFilesWorkspace() {
 		useEnvironmentsStore.getState().displayName(envID) ??
 		useClientManager.getState().activeEnvironmentName;
 
+	const validateWorkspaceYAML = (
+		fileChanges: readonly ProjectFileChange[]
+	): ProjectValidationError | undefined => {
+		if (restored !== undefined || composeContent !== originalComposeContent) {
+			const issue = ProjectDraftReview.syntaxError(composeContent);
+			if (issue) {
+				return {
+					message: issue.message,
+					line: issue.location?.line,
+					column: issue.location?.column,
+					target: { kind: 'compose' }
+				};
+			}
+		}
+		for (const change of fileChanges) {
+			const lower = change.relativePath.toLowerCase();
+			if ((lower.endsWith('.yml') || lower.endsWith('.yaml')) && change.content !== undefined) {
+				const issue = ProjectDraftReview.syntaxError(change.content);
+				if (issue) {
+					return {
+						message: `${ProjectFileWorkspaceHelpers.basename(change.relativePath)}: ${issue.message}`,
+						line: issue.location?.line,
+						column: issue.location?.column,
+						target: { kind: 'managedFile', path: change.relativePath }
+					};
+				}
+			}
+		}
+		return undefined;
+	};
+
+	const updateComposeContent = useCallback((text: string) => {
+		draftsSuppressedRef.current = false;
+		setComposeContent(text);
+		setPendingDrafts((current) => (current.compose ? { ...current, compose: undefined } : current));
+		if (latest.current.validationError?.target.kind === 'compose') {
+			setValidationError(undefined);
+			setErrorMessage(undefined);
+		}
+	}, []);
+
+	const updateEnvContent = useCallback((text: string) => {
+		draftsSuppressedRef.current = false;
+		setEnvContent(text);
+		setPendingDrafts((current) => (current.env ? { ...current, env: undefined } : current));
+	}, []);
+
+	const updateManagedFileContent = useCallback((path: string, text: string) => {
+		draftsSuppressedRef.current = false;
+		setManagedFileContents((current) => ({ ...current, [path]: text }));
+		setPendingDrafts((current) =>
+			current.managed[path]
+				? { ...current, managed: ProjectFileWorkspaceHelpers.removeRecord(current.managed, path) }
+				: current
+		);
+		const currentValidation = latest.current.validationError;
+		if (
+			currentValidation?.target.kind === 'managedFile' &&
+			currentValidation.target.path === path
+		) {
+			setValidationError(undefined);
+			setErrorMessage(undefined);
+		}
+	}, []);
+
+	const clearAllDrafts = () => {
+		draftsSuppressedRef.current = true;
+		if (draftScope) composeDraftStore.clearProjectDrafts(draftScope);
+		setPendingDrafts({ managed: {} });
+	};
+
+	const restoreComposeDraft = () => {
+		const saved = pendingDrafts.compose;
+		if (!saved) return;
+		draftsSuppressedRef.current = false;
+		setComposeContent(saved.content);
+		setPendingDrafts((current) => ({ ...current, compose: undefined }));
+		setValidationError(undefined);
+		setErrorMessage(undefined);
+		showToast(Toasts.info('Draft restored'));
+	};
+
+	const discardComposeDraft = () => {
+		if (draftScope) composeDraftStore.removeFileDraft(draftScope, composeFileDraftKey);
+		setPendingDrafts((current) => ({ ...current, compose: undefined }));
+	};
+
+	const restoreEnvDraft = () => {
+		const saved = pendingDrafts.env;
+		if (!saved) return;
+		draftsSuppressedRef.current = false;
+		setEnvContent(saved.content);
+		setPendingDrafts((current) => ({ ...current, env: undefined }));
+		showToast(Toasts.info('Draft restored'));
+	};
+
+	const discardEnvDraft = () => {
+		if (draftScope) composeDraftStore.removeFileDraft(draftScope, envFileDraftKey);
+		setPendingDrafts((current) => ({ ...current, env: undefined }));
+	};
+
+	const restoreManagedFileDraft = (path: string) => {
+		const saved = pendingDrafts.managed[path];
+		if (!saved) return;
+		draftsSuppressedRef.current = false;
+		setManagedFileContents((current) => ({ ...current, [path]: saved.content }));
+		setPendingDrafts((current) => ({
+			...current,
+			managed: ProjectFileWorkspaceHelpers.removeRecord(current.managed, path)
+		}));
+		setValidationError((current) =>
+			current?.target.kind === 'managedFile' && current.target.path === path ? undefined : current
+		);
+		showToast(Toasts.info('Draft restored'));
+	};
+
+	const discardManagedFileDraft = (path: string) => {
+		if (draftScope) composeDraftStore.removeFileDraft(draftScope, managedFileDraftKey(path));
+		setPendingDrafts((current) => ({
+			...current,
+			managed: ProjectFileWorkspaceHelpers.removeRecord(current.managed, path)
+		}));
+	};
+
+	const restoreAllPendingDrafts = () => {
+		let restoredAny = false;
+		draftsSuppressedRef.current = false;
+		if (pendingDrafts.compose) {
+			setComposeContent(pendingDrafts.compose.content);
+			restoredAny = true;
+		}
+		if (pendingDrafts.env) {
+			setEnvContent(pendingDrafts.env.content);
+			restoredAny = true;
+		}
+		setPendingDrafts((current) => ({ ...current, compose: undefined, env: undefined }));
+		if (restoredAny) {
+			setValidationError(undefined);
+			setErrorMessage(undefined);
+			showToast(Toasts.info('Draft restored'));
+		}
+	};
+
+	const discardAllPendingDrafts = () => {
+		if (draftScope) {
+			if (pendingDrafts.compose) composeDraftStore.removeFileDraft(draftScope, composeFileDraftKey);
+			if (pendingDrafts.env) composeDraftStore.removeFileDraft(draftScope, envFileDraftKey);
+		}
+		setPendingDrafts((current) => ({ ...current, compose: undefined, env: undefined }));
+	};
+
+	const goToValidationError = (onNavigate?: (destination: ProjectFilesDestination) => void) => {
+		if (!validationError) return;
+		setSelected(validationError.target);
+		onNavigate?.(validationError.target);
+		if (validationError.line !== undefined) {
+			jumpCounterRef.current += 1;
+			setEditorJump({
+				target: validationError.target,
+				jump: {
+					line: validationError.line,
+					column: validationError.column,
+					token: jumpCounterRef.current
+				}
+			});
+		}
+	};
+
 	const saveChanges = async (deploy = false, deployOptions?: DeployOptions) => {
 		const client = useClientManager.getState().client;
 		if (
@@ -500,20 +844,25 @@ export function useProjectFilesWorkspace() {
 			(!canEdit || !v3 || !historyProject || !hasPermission(Permission.Projects.read, envID))
 		)
 			return;
+		const fileChanges = buildProjectFileSaveChanges();
+		const syntaxIssue = validateWorkspaceYAML(fileChanges);
+		if (syntaxIssue) {
+			setValidationError(syntaxIssue);
+			setErrorMessage(syntaxIssue.message);
+			showToast(
+				Toasts.error(
+					syntaxIssue.line !== undefined
+						? `Invalid YAML at line ${syntaxIssue.line}`
+						: 'Invalid YAML'
+				)
+			);
+			return;
+		}
 		setIsSaving(true);
 		setErrorMessage(undefined);
-		const fileChanges = buildProjectFileSaveChanges();
+		setValidationError(undefined);
 		const progress = { savedCoreFiles: false };
 		const performSave = async () => {
-			if (previewEnabled) {
-				ProjectDraftReview.validateSyntax({ compose: composeContent, environment: envContent });
-				for (const change of fileChanges) {
-					const lower = change.relativePath.toLowerCase();
-					if ((lower.endsWith('.yml') || lower.endsWith('.yaml')) && change.content !== undefined) {
-						ProjectDraftReview.validateSyntax({ compose: change.content, environment: '' });
-					}
-				}
-			}
 			const latestCompose = await client.projects.compose({ envID, projectID });
 			if (!sessionIsCurrent()) return;
 			if (
@@ -566,6 +915,10 @@ export function useProjectFilesWorkspace() {
 				setHistoryProject(undefined);
 				setOriginalComposeContent(composeContent);
 				setOriginalEnvContent(envContent);
+				if (draftScope) {
+					composeDraftStore.removeFileDraft(draftScope, composeFileDraftKey);
+					composeDraftStore.removeFileDraft(draftScope, envFileDraftKey);
+				}
 				progress.savedCoreFiles = true;
 			}
 			if (!sessionIsCurrent()) return;
@@ -578,6 +931,7 @@ export function useProjectFilesWorkspace() {
 				});
 			}
 			if (!sessionIsCurrent()) return;
+			clearAllDrafts();
 			showToast(Toasts.success('Saved'));
 			if (deploy && hasPermission(Permission.Projects.deploy, envID)) {
 				const started = useProjectDeploymentStore.getState().start({
@@ -598,6 +952,14 @@ export function useProjectFilesWorkspace() {
 		};
 		const reportFailure = (error: unknown) => {
 			setErrorMessage(friendlyErrorMessage(error));
+			if (error instanceof ComposeDocumentError) {
+				setValidationError({
+					message: error.message,
+					line: error.location?.line,
+					column: error.location?.column,
+					target: { kind: 'compose' }
+				});
+			}
 			showToast(
 				Toasts.error(
 					progress.savedCoreFiles
@@ -654,6 +1016,11 @@ export function useProjectFilesWorkspace() {
 			(current) =>
 				new Set([...current].filter((path) => !ProjectFileWorkspaceHelpers.pathMatches(path, root)))
 		);
+		setPendingDrafts((current) => ({
+			...current,
+			managed: ProjectFileWorkspaceHelpers.removeRecord(current.managed, root)
+		}));
+		if (draftScope) composeDraftStore.removeFileDraft(draftScope, managedFileDraftKey(root));
 	};
 
 	const submitFileDialog = (result: ProjectFileDialogResult): string | undefined => {
@@ -765,7 +1132,15 @@ export function useProjectFilesWorkspace() {
 		setShowDiscard,
 		{
 			title: 'Discard unsaved changes?',
-			actions: [{ title: 'Discard', action: dismiss }],
+			actions: [
+				{
+					title: 'Discard',
+					action: () => {
+						clearAllDrafts();
+						dismiss();
+					}
+				}
+			],
 			dismissOnConfirm: false
 		},
 		projectFilesConfirmationHost
@@ -775,7 +1150,15 @@ export function useProjectFilesWorkspace() {
 		setShowReloadConfirmation,
 		{
 			title: 'Reload and discard unsaved changes?',
-			actions: [{ title: 'Reload', action: () => void loadFiles() }],
+			actions: [
+				{
+					title: 'Reload',
+					action: () => {
+						clearAllDrafts();
+						void loadFiles();
+					}
+				}
+			],
 			dismissOnConfirm: false
 		},
 		projectFilesConfirmationHost
@@ -877,6 +1260,47 @@ export function useProjectFilesWorkspace() {
 	const restoreNotice = restored
 		? `Unsaved revision ${restored.id.slice(0, 8)}${restored.overrideFileName ? ` · Restore ${restored.overrideFileName}` : historyProject?.overrideFileName ? ` · Remove ${historyProject.overrideFileName}` : ''}`
 		: undefined;
+	const openDraftReview = () => {
+		const fileChanges = buildProjectFileSaveChanges();
+		const syntaxIssue = validateWorkspaceYAML(fileChanges);
+		if (syntaxIssue) {
+			setValidationError(syntaxIssue);
+			setErrorMessage(syntaxIssue.message);
+			showToast(
+				Toasts.error(
+					syntaxIssue.line !== undefined
+						? `Invalid YAML at line ${syntaxIssue.line}`
+						: 'Invalid YAML'
+				)
+			);
+			return;
+		}
+		setValidationError(undefined);
+		setErrorMessage(undefined);
+		nav.openDraftReview({
+			originalCompose: originalComposeContent,
+			compose: composeContent,
+			environmentChanged: envContent !== originalEnvContent,
+			additionalChanges: [
+				...(restoreNotice ? [restoreNotice] : []),
+				...changedManagedFilePaths,
+				...stagedChanges.map((change) => change.relativePath)
+			],
+			canDeploy: hasPermission(Permission.Projects.deploy, envID),
+			onDismiss: (deploy) => {
+				if (deploy && useClientManager.getState().supportsPost26MobileFeatures) {
+					nav.openDeployOptions(envID, {
+						deploy: (options) => {
+							setRequestedDeployOptions(options);
+							void saveChanges(true, options);
+						}
+					});
+				} else {
+					void saveChanges(deploy, requestedDeployOptions);
+				}
+			}
+		});
+	};
 	return {
 		openHistory,
 		restoreNotice,
@@ -887,6 +1311,29 @@ export function useProjectFilesWorkspace() {
 		isLoading,
 		isSaving,
 		errorMessage,
+		validationError,
+		editorJump,
+		goToValidationError,
+		hasPendingComposeDraft: pendingDrafts.compose !== undefined,
+		hasPendingEnvDraft: pendingDrafts.env !== undefined,
+		hasPendingCoreDrafts: pendingDrafts.compose !== undefined || pendingDrafts.env !== undefined,
+		pendingCoreDraftSummary:
+			pendingDrafts.compose && pendingDrafts.env
+				? `${composeFileName} and .env`
+				: pendingDrafts.compose
+					? composeFileName
+					: pendingDrafts.env
+						? '.env'
+						: undefined,
+		hasPendingManagedDraft: (path: string) => pendingDrafts.managed[path] !== undefined,
+		restoreComposeDraft,
+		discardComposeDraft,
+		restoreEnvDraft,
+		discardEnvDraft,
+		restoreManagedFileDraft,
+		discardManagedFileDraft,
+		restoreAllPendingDrafts,
+		discardAllPendingDrafts,
 		filesLoading,
 		filesError,
 		filesTruncated,
@@ -902,9 +1349,9 @@ export function useProjectFilesWorkspace() {
 		projectName,
 		composeFileName,
 		composeContent,
-		setComposeContent,
+		setComposeContent: updateComposeContent,
 		envContent,
-		setEnvContent,
+		setEnvContent: updateEnvContent,
 		composeChanged: !!restored || composeContent !== originalComposeContent,
 		envChanged: envContent !== originalEnvContent,
 		composeRelatedPaths,
@@ -918,8 +1365,7 @@ export function useProjectFilesWorkspace() {
 		fileHasUnsavedContent,
 		entryFor,
 		managedFileContent: (path: string) => managedFileContents[path],
-		setManagedFileContent: (path: string, text: string) =>
-			setManagedFileContents((current) => ({ ...current, [path]: text })),
+		setManagedFileContent: updateManagedFileContent,
 		managedFileIsLoading: (path: string) => managedFileLoading.has(path),
 		managedFileLoadError: (path: string) => managedFileLoadErrors[path],
 		loadManagedFileContent,
@@ -941,30 +1387,9 @@ export function useProjectFilesWorkspace() {
 				void saveChanges();
 				return;
 			}
-			nav.openDraftReview({
-				originalCompose: originalComposeContent,
-				compose: composeContent,
-				environmentChanged: envContent !== originalEnvContent,
-				additionalChanges: [
-					...(restoreNotice ? [restoreNotice] : []),
-					...changedManagedFilePaths,
-					...stagedChanges.map((change) => change.relativePath)
-				],
-				canDeploy: hasPermission(Permission.Projects.deploy, envID),
-				onDismiss: (deploy) => {
-					if (deploy && useClientManager.getState().supportsPost26MobileFeatures) {
-						nav.openDeployOptions(envID, {
-							deploy: (options) => {
-								setRequestedDeployOptions(options);
-								void saveChanges(true, options);
-							}
-						});
-					} else {
-						void saveChanges(deploy, requestedDeployOptions);
-					}
-				}
-			});
+			openDraftReview();
 		},
+		reviewAndDeploy: openDraftReview,
 		deploySaved: () => {
 			if (!sessionIsCurrent()) return;
 			useProjectDeploymentStore.getState().start({
@@ -988,7 +1413,7 @@ export function useProjectFilesWorkspace() {
 			nav.openRenderCompose(envID, {
 				initialCompose: composeContent,
 				initialEnv: envContent,
-				onApply: setComposeContent
+				onApply: updateComposeContent
 			})
 	};
 }

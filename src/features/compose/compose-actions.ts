@@ -1,6 +1,11 @@
 import { ComposeDocument } from './model/compose-document';
 import { ComposeEntryDraft, type ComposeEntryKind } from './model/compose-entry-draft';
-import { composeErrorMessage, ComposeFormError } from './model/compose-errors';
+import {
+	composeErrorLocation,
+	composeErrorMessage,
+	ComposeFormError,
+	type ComposeErrorLocation
+} from './model/compose-errors';
 import {
 	keyPath,
 	pathsEqual,
@@ -33,13 +38,23 @@ export const projectResourceKeys = [
 	'x-arcane'
 ];
 
-export function parseError(text: string): string {
+export function parseErrorDetail(text: string): {
+	message: string;
+	location?: ComposeErrorLocation;
+} {
 	try {
 		ComposeDocument.parse(text);
-		return 'This document requires YAML editing.';
+		return { message: 'This document requires YAML editing.' };
 	} catch (error) {
-		return composeErrorMessage(error);
+		return {
+			message: composeErrorMessage(error),
+			location: composeErrorLocation(error)
+		};
 	}
+}
+
+export function parseError(text: string): string {
+	return parseErrorDetail(text).message;
 }
 
 export function resourceSummary(document: ComposeDocument, kind: string): string {

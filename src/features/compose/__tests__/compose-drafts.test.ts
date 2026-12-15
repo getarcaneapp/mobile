@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vite-plus/test';
 
+import { parseErrorDetail } from '../compose-actions';
 import { ComposeDocument } from '../model/compose-document';
+import { ComposeDocumentError } from '../model/compose-errors';
 import { ComposeEntryDraft, type ComposeEntryKind } from '../model/compose-entry-draft';
 import type { ComposeFieldPathComponent } from '../model/compose-native-field';
 import {
@@ -21,6 +23,7 @@ import {
 	snapshotsEqual,
 	type ProjectDraftSnapshot
 } from '../model/project-draft-snapshot';
+import { lineColumnToOffset, offsetToLineColumn } from '../model/yaml-syntax';
 
 const k = (name: string): ComposeFieldPathComponent => ({ key: name });
 const i = (value: number): ComposeFieldPathComponent => ({ index: value });
@@ -313,10 +316,40 @@ describe('ProjectDraftSnapshot', () => {
 		assert.deepEqual(ProjectDraftReview.serviceChanges(draft, old), []);
 		assert.equal(ProjectDraftReview.sourceDiff(draft, old), '- # first\n+ # second');
 	});
-	it('invalid raw YAML is rejected before saving', () => {
-		const malformed = snapshot('services: [unterminated');
-		assert.throws(() => ProjectDraftReview.validateSyntax(malformed));
+	it('invalid raw YAML is rejected before saving with line and column', () => {
+		const malformed = snapshot('services:\n  web:\n    ports: [80\n');
+		const issue = ProjectDraftReview.syntaxError(malformed.compose);
+		assert.ok(issue);
+		assert.ok(issue.location);
+		assert.ok(issue.location.line >= 3);
+		assert.ok(issue.message.includes(`line ${issue.location.line}`));
+		assert.throws(
+			() => ProjectDraftReview.validateSyntax(malformed),
+			(error: unknown) =>
+				error instanceof ComposeDocumentError &&
+				error.location?.line === issue.location?.line &&
+				error.location?.column === issue.location?.column
+		);
 		assert.deepEqual(ProjectDraftReview.serviceChanges(malformed, snapshot('')), []);
+	});
+	it('compose parse errors report line and column for syntax and duplicate keys', () => {
+		const syntaxDetail = parseErrorDetail('services:\n  web:\n    ports: [80\n');
+		assert.ok(syntaxDetail.location);
+		assert.ok(syntaxDetail.message.includes(`line ${syntaxDetail.location.line}`));
+
+		const duplicateDetail = parseErrorDetail(
+			'services:\n  web:\n    image: nginx\n    image: alpine\n'
+		);
+		assert.deepEqual(duplicateDetail.location, { line: 4, column: 5 });
+		assert.ok(duplicateDetail.message.includes('line 4, column 5'));
+
+		assert.deepEqual(offsetToLineColumn('abc\ndef\nghi', 0), { line: 1, column: 1 });
+		assert.deepEqual(offsetToLineColumn('abc\ndef\nghi', 5), { line: 2, column: 2 });
+		assert.equal(lineColumnToOffset('abc\ndef\nghi', 1, 1), 0);
+		assert.equal(lineColumnToOffset('abc\ndef\nghi', 2, 2), 5);
+		assert.equal(lineColumnToOffset('abc\r\ndef', 1, 99), 3);
+		assert.equal(lineColumnToOffset('abc\ndef', 99, 1), 4);
+		assert.equal(lineColumnToOffset('', 1, 1), 0);
 	});
 	it('valid advanced YAML remains saveable', () => {
 		ProjectDraftReview.validateSyntax(

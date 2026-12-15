@@ -15,6 +15,30 @@ export type ReleaseNote = {
 
 export const releaseNotes: ReleaseNote[] = [
 	{
+		version: '0.15.2',
+		new: [
+			{ text: 'Quick agent switching from the dashboard toolbar menu.', appliesTo: 'both' },
+			{
+				text: 'Logs and start, stop or restart actions on pinned dashboard items.',
+				appliesTo: 'both'
+			},
+			{ text: 'Restore unsaved Compose and file drafts after interruptions.', appliesTo: 'both' },
+			{ text: 'Go to Error for Compose and YAML validation errors.', appliesTo: 'both' },
+			{ text: 'Review changes before saving and deploying project files.', appliesTo: 'both' }
+		],
+		changed: [
+			{ text: 'Last updated time on the dashboard while offline.', appliesTo: 'both' },
+			{
+				text: 'Image pulls and updates show progress, failures, Retry and Activity Center.',
+				appliesTo: 'both'
+			},
+			{
+				text: 'Manual image builds show progress, failures, Retry and Activity Center.',
+				appliesTo: 'v3'
+			}
+		]
+	},
+	{
 		version: '0.15.1',
 		new: [
 			{

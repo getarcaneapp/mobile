@@ -52,6 +52,7 @@ export type DashboardViewState = {
 	visibleEnvironmentCount: number;
 	needsRefreshOnAppear: boolean;
 	lastRefreshAt: number | undefined;
+	lastSuccessfulRefreshAt: number | undefined;
 
 	imageUpdatesTotal: () => number | undefined;
 	loadData: (refresh?: boolean) => Promise<void>;
@@ -190,6 +191,7 @@ export function createDashboardViewStore(isCancelled: () => boolean) {
 			visibleEnvironmentCount: environmentBatchSize,
 			needsRefreshOnAppear: false,
 			lastRefreshAt: undefined,
+			lastSuccessfulRefreshAt: undefined,
 
 			imageUpdatesTotal: () => {
 				const m = manager();
@@ -238,11 +240,16 @@ export function createDashboardViewStore(isCancelled: () => boolean) {
 					});
 
 					const enabledEnvironments = enabled(envs);
+					if (envResult !== undefined && !refresh && enabledEnvironments.length === 0) {
+						set({ lastSuccessfulRefreshAt: Date.now() });
+					}
 					const [volumes, updates] = await Promise.all([
 						loadVolumesTotal(enabledEnvironments),
 						loadImageUpdatesTotal(enabledEnvironments)
 					]);
 					if (!isCancelled()) {
+						const receivedCounts =
+							Object.keys(volumes.counts).length > 0 || Object.keys(updates.counts).length > 0;
 						set({
 							...(volumes.total !== undefined ? { volumesTotal: volumes.total } : {}),
 							volumeCounts: volumes.counts,
@@ -250,7 +257,8 @@ export function createDashboardViewStore(isCancelled: () => boolean) {
 							...(updates.total !== undefined
 								? { supplementalImageUpdatesTotal: updates.total }
 								: {}),
-							updateCountUnavailableEnvironmentIDs: updates.unavailableEnvironmentIDs
+							updateCountUnavailableEnvironmentIDs: updates.unavailableEnvironmentIDs,
+							...(receivedCounts ? { lastSuccessfulRefreshAt: Date.now() } : {})
 						});
 						get().updateLiveStateFromStore();
 						set({ hasLoadedEnvironmentCounts: true });

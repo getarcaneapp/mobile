@@ -32,18 +32,22 @@ import {
 	tint,
 	truncationMode
 } from '@expo/ui/swift-ui/modifiers';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { colors, systemColors } from '@/theme/colors';
-import { CodeEditor, type CodeEditorLanguage } from '@/ui/components/code-editor';
+import {
+	CodeEditor,
+	type CodeEditorJumpTarget,
+	type CodeEditorLanguage
+} from '@/ui/components/code-editor';
 import { DestructiveLabel } from '@/ui/components/labels';
 import { RowIcon } from '@/ui/components/row-icon';
 import { ScrollableTabBarContent } from '@/ui/components/scrollable-tab-bar';
 import { UnavailableView } from '@/ui/components/unavailable-view';
 
 import {
-	parseError,
+	parseErrorDetail,
 	projectResourceKeys,
 	removingServices,
 	resourceSummary,
@@ -53,6 +57,7 @@ import {
 import { nativeFieldsDestination, type ComposeDestination } from '../compose-destinations';
 import {
 	useComposeBinding,
+	useComposeJumpTarget,
 	useComposeMenuActions,
 	type ComposeBinding,
 	type ComposeBindingRef
@@ -105,11 +110,13 @@ function ModeContent({
 function SourceEditor({
 	binding,
 	language,
-	readOnly
+	readOnly,
+	jumpTo
 }: {
 	binding: ComposeBinding;
 	language: CodeEditorLanguage;
 	readOnly: boolean;
+	jumpTo?: CodeEditorJumpTarget;
 }) {
 	return (
 		<ZStack modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity })]}>
@@ -120,6 +127,7 @@ function SourceEditor({
 						onChangeText={binding.setText}
 						language={language}
 						readOnly={readOnly}
+						jumpTo={jumpTo}
 					/>
 				</View>
 			</RNHostView>
@@ -156,12 +164,35 @@ export function ComposePreviewEditorView({
 }) {
 	const binding = useComposeBinding(bindingRef);
 	const menuActions = useComposeMenuActions(bindingRef.session);
+	const sessionJump = useComposeJumpTarget(bindingRef.session);
 	const [advanced] = useAdvancedFeatures();
 	const [mode, setMode] = useState<Mode>('editor');
 	const [addingConfiguration, setAddingConfiguration] = useState(false);
 	const [error, setError] = useState<string>();
+	const [jumpTarget, setJumpTarget] = useState<CodeEditorJumpTarget>();
+	const jumpCounterRef = useRef(0);
+	const lastSessionTokenRef = useRef<number | undefined>(undefined);
 	const document = ComposeDocument.tryParse(binding.text);
+	const errorDetail = document ? undefined : parseErrorDetail(binding.text);
 	const yaml = advanced && mode === 'yaml';
+
+	useEffect(() => {
+		if (!sessionJump || sessionJump.token === lastSessionTokenRef.current || !advanced) return;
+		lastSessionTokenRef.current = sessionJump.token;
+		setMode('yaml');
+		jumpCounterRef.current += 1;
+		setJumpTarget({
+			line: sessionJump.line,
+			column: sessionJump.column,
+			token: jumpCounterRef.current
+		});
+	}, [sessionJump, advanced]);
+
+	const jumpToLine = (line: number, column?: number) => {
+		setMode('yaml');
+		jumpCounterRef.current += 1;
+		setJumpTarget({ line, column, token: jumpCounterRef.current });
+	};
 
 	const mutate = (change: () => string) => {
 		try {
@@ -194,7 +225,14 @@ export function ComposePreviewEditorView({
 				) : null}
 				<ModeContent
 					showsSource={yaml}
-					source={<SourceEditor binding={binding} language="yaml" readOnly={readOnly} />}
+					source={
+						<SourceEditor
+							binding={binding}
+							language="yaml"
+							readOnly={readOnly}
+							jumpTo={jumpTarget}
+						/>
+					}
 				>
 					{document ? (
 						<ServiceList
@@ -207,8 +245,20 @@ export function ComposePreviewEditorView({
 						<UnavailableView
 							title={advanced ? 'Open YAML to continue' : 'Compose file unavailable'}
 							systemImage="doc.text"
-							description={parseError(binding.text)}
-							actions={advanced ? [{ title: 'Edit YAML', onPress: () => setMode('yaml') }] : []}
+							description={errorDetail?.message}
+							actions={
+								advanced
+									? errorDetail?.location
+										? [
+												{
+													title: 'Go to Error',
+													onPress: () =>
+														jumpToLine(errorDetail.location!.line, errorDetail.location!.column)
+												}
+											]
+										: [{ title: 'Edit YAML', onPress: () => setMode('yaml') }]
+									: []
+							}
 						/>
 					)}
 				</ModeContent>

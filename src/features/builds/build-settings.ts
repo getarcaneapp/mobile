@@ -79,3 +79,15 @@ export function manualBuildRequest(
 		load: true
 	};
 }
+
+export function manualBuildTargetName(request: ImageBuildRequest): string {
+	const firstTag = request.tags?.find((tag) => tag.trim() !== '');
+	if (firstTag) return firstTag.trim();
+	const normalized = request.contextDir.replace(/\/+$/, '');
+	const parts = normalized.split('/').filter(Boolean);
+	return parts[parts.length - 1] ?? request.contextDir;
+}
+
+export function manualBuildDedupeKey(environmentID: string, request: ImageBuildRequest): string {
+	return `image-build:${environmentID}:${request.contextDir}:${(request.tags ?? []).join(',')}`;
+}

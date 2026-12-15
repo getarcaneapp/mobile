@@ -1,10 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
+import { usePermissionCheck } from '@/core/auth/permissions';
 import { friendlyErrorMessage } from '@/core/errors';
 import { cachedClient } from '@/core/networking/use-cached-client';
 import { withCleanup } from '@/core/with-cleanup';
+import { lightHaptic, performListAction } from '@/features/containers/container-actions';
+import { useContainerNavigation } from '@/features/containers/container-routes';
+import { useProjectNavigation } from '@/features/projects/project-routes';
 import type { ContainerSummary } from '@/sdk/models/container/ContainerSummary';
 import type { ProjectDetails } from '@/sdk/models/project/Project';
+import { Permission } from '@/sdk/models/role/Permission';
 import { useClientManager } from '@/stores/client-manager';
 import { usePinnedItemsStore } from '@/stores/pinned-items-store';
 import { useResourceMutationStore, useResourceVersion } from '@/stores/resource-mutation-store';
@@ -12,11 +17,16 @@ import { systemColors } from '@/theme/colors';
 import { showToast, Toasts } from '@/ui/toast';
 
 import {
+	canRunPinnedPrimaryAction,
 	capitalized,
 	containerDisplayName,
 	containerHealth,
 	containerIsRunning,
-	projectIsRunning
+	pinnedQuickActions,
+	projectIsRunning,
+	type PinnedPermissions,
+	type PinnedQuickAction,
+	type PinnedQuickActionKind
 } from './dashboard-logic';
 
 export type DashboardPinnedItem =
@@ -61,11 +71,47 @@ export const PinnedItem = {
 		PinnedItem.isRunning(item) ? systemColors.red : systemColors.green
 } as const;
 
+async function runProjectPrimaryAction(environmentID: string, project: ProjectDetails) {
+	const client = useClientManager.getState().client;
+	if (!client) return;
+	const cached = cachedClient();
+	const mutations = useResourceMutationStore.getState();
+	try {
+		if (projectIsRunning(project)) {
+			await client.projects.down({ envID: environmentID, projectID: project.id });
+			showToast(Toasts.success('Project stopped'));
+		} else {
+			await client.projects.deploy({ envID: environmentID, projectID: project.id });
+			showToast(Toasts.success('Project deployed'));
+		}
+		cached?.invalidate(environmentID, [
+			client.rest.environmentPath(environmentID, 'projects') + '*',
+			client.rest.environmentPath(environmentID, 'projects/*')
+		]);
+		mutations.markChanged('projects', environmentID);
+	} catch (error) {
+		showToast(Toasts.error(friendlyErrorMessage(error)));
+	}
+}
+
 export function useDashboardPinned(refreshToken: number) {
 	const environmentID = useClientManager((s) => s.activeEnvironmentID);
+	const can = usePermissionCheck();
+	const containerNav = useContainerNavigation();
+	const projectNav = useProjectNavigation();
 	const pinVersion = usePinnedItemsStore((s) => s.version);
 	const containerVersion = useResourceVersion('containers', environmentID);
 	const projectVersion = useResourceVersion('projects', environmentID);
+
+	const permissions: PinnedPermissions = {
+		canContainerLogs: can(Permission.Containers.logs, environmentID),
+		canContainerStart: can(Permission.Containers.start, environmentID),
+		canContainerStop: can(Permission.Containers.stop, environmentID),
+		canContainerRestart: can(Permission.Containers.restart, environmentID),
+		canProjectLogs: can(Permission.Projects.logs, environmentID),
+		canProjectDeploy: can(Permission.Projects.deploy, environmentID),
+		canProjectDown: can(Permission.Projects.down, environmentID)
+	};
 
 	const [containers, setContainers] = useState<ContainerSummary[]>([]);
 	const [projects, setProjects] = useState<ProjectDetails[]>([]);
@@ -145,52 +191,75 @@ export function useDashboardPinned(refreshToken: number) {
 		};
 	}, [environmentID, pinVersion, containerVersion, projectVersion, refreshToken]);
 
-	const runAction = async (item: DashboardPinnedItem) => {
-		const client = useClientManager.getState().client;
-		const cached = cachedClient();
-		if (!client || runningID !== undefined) return;
-		setRunningID(PinnedItem.id(item));
-		const mutations = useResourceMutationStore.getState();
-		const perform = async () => {
-			if (item.kind === 'container') {
-				if (containerIsRunning(item.container)) {
-					await client.containers.stop({ envID: environmentID, id: item.container.id });
-					showToast(Toasts.success('Container stopped'));
-				} else {
-					await client.containers.start({ envID: environmentID, id: item.container.id });
-					showToast(Toasts.success('Container started'));
-				}
-				cached?.invalidate(environmentID, [
-					client.rest.environmentPath(environmentID, 'containers'),
-					client.rest.environmentPath(environmentID, 'containers/*')
-				]);
-				mutations.markChanged('containers', environmentID);
-			} else {
-				if (projectIsRunning(item.project)) {
-					await client.projects.down({ envID: environmentID, projectID: item.project.id });
-					showToast(Toasts.success('Project stopped'));
-				} else {
-					await client.projects.deploy({ envID: environmentID, projectID: item.project.id });
-					showToast(Toasts.success('Project deployed'));
-				}
-				cached?.invalidate(environmentID, [
-					client.rest.environmentPath(environmentID, 'projects') + '*',
-					client.rest.environmentPath(environmentID, 'projects/*')
-				]);
-				mutations.markChanged('projects', environmentID);
-			}
-		};
+	const runContainerAction = async (
+		container: ContainerSummary,
+		action: 'start' | 'stop' | 'restart'
+	) => {
+		if (!useClientManager.getState().client || runningID !== undefined) return;
+		lightHaptic();
+		setRunningID(`container-${container.id}`);
 		await withCleanup(
-			async () => {
-				try {
-					await perform();
-				} catch (error) {
-					showToast(Toasts.error(friendlyErrorMessage(error)));
-				}
-			},
+			() => performListAction(action, environmentID, container.id),
 			() => setRunningID(undefined)
 		);
 	};
 
-	return { items, isLoading, runningID, runAction };
+	const runAction = async (item: DashboardPinnedItem) => {
+		if (!canRunPinnedPrimaryAction(item, permissions)) return;
+		if (item.kind === 'container') {
+			await runContainerAction(
+				item.container,
+				containerIsRunning(item.container) ? 'stop' : 'start'
+			);
+			return;
+		}
+		if (!useClientManager.getState().client || runningID !== undefined) return;
+		setRunningID(PinnedItem.id(item));
+		await withCleanup(
+			() => runProjectPrimaryAction(environmentID, item.project),
+			() => setRunningID(undefined)
+		);
+	};
+
+	const runQuickAction = (
+		item: DashboardPinnedItem,
+		kind: PinnedQuickActionKind,
+		open: (item: DashboardPinnedItem) => void
+	) => {
+		if (kind === 'open') {
+			open(item);
+			return;
+		}
+		if (kind === 'logs') {
+			if (item.kind === 'container') {
+				containerNav.openLogs(
+					environmentID,
+					item.container.id,
+					containerDisplayName(item.container)
+				);
+			} else {
+				projectNav.openLogs(environmentID, item.project.id, item.project.name);
+			}
+			return;
+		}
+		if (item.kind === 'container') {
+			void runContainerAction(item.container, kind);
+		}
+	};
+
+	const canRunPrimaryAction = (item: DashboardPinnedItem) =>
+		canRunPinnedPrimaryAction(item, permissions);
+
+	const quickActionsFor = (item: DashboardPinnedItem): PinnedQuickAction[] =>
+		pinnedQuickActions(item, permissions);
+
+	return {
+		items,
+		isLoading,
+		runningID,
+		runAction,
+		canRunPrimaryAction,
+		quickActionsFor,
+		runQuickAction
+	};
 }

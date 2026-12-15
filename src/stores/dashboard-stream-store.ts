@@ -41,6 +41,8 @@ type DashboardStreamState = {
 	connected: boolean;
 	streamFailed: boolean;
 	streamUnsupported: boolean;
+	offline: boolean;
+	lastUpdatedAt: number | undefined;
 	aggregate: AggregateCounts | undefined;
 	attention: AttentionSummary;
 
@@ -76,15 +78,23 @@ export const useDashboardStreamStore = create<DashboardStreamState>((set, get) =
 	let generation = 0;
 	let changeDriven = false;
 
-	const commit = (states: DashboardStates) => {
+	const commit = (states: DashboardStates, updatedAt?: number) => {
 		const aggregate = resolvedAggregate(states);
 		const attention = resolvedAttention(states);
 		const current = get();
 		set({
 			statesByEnvironmentID: states,
 			...(sameAggregate(aggregate, current.aggregate) ? {} : { aggregate }),
-			...(sameAttention(attention, current.attention) ? {} : { attention })
+			...(sameAttention(attention, current.attention) ? {} : { attention }),
+			...(updatedAt !== undefined ? { lastUpdatedAt: updatedAt } : {})
 		});
+	};
+
+	const markOnline = () => {
+		const current = get();
+		if (current.offline || (changeDriven && current.streamFailed)) {
+			set({ offline: false, ...(changeDriven ? { streamFailed: false } : {}) });
+		}
 	};
 
 	const refreshEnvironment = async (environmentID: string, forGeneration: number) => {
@@ -92,10 +102,12 @@ export const useDashboardStreamStore = create<DashboardStreamState>((set, get) =
 		try {
 			const snapshot: DashboardSnapshot = await client.dashboard.snapshot({ envID: environmentID });
 			if (forGeneration !== generation || !get().statesByEnvironmentID[environmentID]) return;
-			commit(applySnapshot(get().statesByEnvironmentID, environmentID, snapshot));
+			markOnline();
+			commit(applySnapshot(get().statesByEnvironmentID, environmentID, snapshot), Date.now());
 		} catch (error) {
 			if (forGeneration !== generation || !get().statesByEnvironmentID[environmentID]) return;
 			if (isCancellation(error)) return;
+			if (isArcaneError(error, 'transport')) set({ offline: true });
 			commit(
 				applyError(
 					get().statesByEnvironmentID,
@@ -113,15 +125,22 @@ export const useDashboardStreamStore = create<DashboardStreamState>((set, get) =
 			const { snapshots, failures } = await client.dashboard.snapshots({ envIDs: environmentIDs });
 			if (forGeneration !== generation) return;
 			let states = get().statesByEnvironmentID;
+			let updated = false;
 			for (const environmentID of environmentIDs) {
 				const snapshot = snapshots.get(environmentID);
-				states = snapshot
-					? applySnapshot(states, environmentID, snapshot)
-					: applyError(states, environmentID, failures.get(environmentID), undefined);
+				if (snapshot) {
+					const next = applySnapshot(states, environmentID, snapshot);
+					if (next !== states) updated = true;
+					states = next;
+				} else {
+					states = applyError(states, environmentID, failures.get(environmentID), undefined);
+				}
 			}
-			commit(states);
+			if (updated) markOnline();
+			commit(states, updated ? Date.now() : undefined);
 		} catch (error) {
 			if (forGeneration !== generation || isCancellation(error)) return;
+			if (isArcaneError(error, 'transport')) set({ offline: true });
 			const message = friendlyErrorMessage(error);
 			let states = get().statesByEnvironmentID;
 			for (const environmentID of environmentIDs)
@@ -134,8 +153,12 @@ export const useDashboardStreamStore = create<DashboardStreamState>((set, get) =
 		const environmentID = DashboardStreamEvent.resolvedEnvironmentID(event);
 		switch (event.type) {
 			case 'snapshot':
-				if (event.snapshot)
-					commit(applySnapshot(get().statesByEnvironmentID, environmentID, event.snapshot));
+				if (event.snapshot) {
+					const currentStates = get().statesByEnvironmentID;
+					const nextStates = applySnapshot(currentStates, environmentID, event.snapshot);
+					if (nextStates !== currentStates) markOnline();
+					commit(nextStates, nextStates !== currentStates ? Date.now() : undefined);
+				}
 				break;
 			case 'error':
 				commit(
@@ -209,18 +232,19 @@ export const useDashboardStreamStore = create<DashboardStreamState>((set, get) =
 						if (forGeneration !== generation || signal.aborted) return;
 						if (!receivedFirstEvent) {
 							receivedFirstEvent = true;
-							set({ connected: true, streamFailed: false });
+							set({ connected: true, streamFailed: false, offline: false });
 							commit(clearAllStreamErrors(get().statesByEnvironmentID));
 						}
 						apply(event);
 					}
 				} catch (error) {
 					if (isArcaneError(error, 'notFound')) {
-						set({ streamUnsupported: true, connected: false });
+						set({ streamUnsupported: true, connected: false, offline: false });
 						await get().refresh();
 						return;
 					}
 					if (isCancellation(error) || signal.aborted) return;
+					if (isArcaneError(error, 'transport')) set({ offline: true });
 				}
 
 				set({ connected: false });
@@ -251,6 +275,8 @@ export const useDashboardStreamStore = create<DashboardStreamState>((set, get) =
 		connected: false,
 		streamFailed: false,
 		streamUnsupported: false,
+		offline: false,
+		lastUpdatedAt: undefined,
 		aggregate: undefined,
 		attention: emptyAttention,
 
@@ -269,7 +295,9 @@ export const useDashboardStreamStore = create<DashboardStreamState>((set, get) =
 				aggregate: undefined,
 				attention: emptyAttention,
 				streamUnsupported: false,
-				streamFailed: false
+				streamFailed: false,
+				offline: false,
+				lastUpdatedAt: undefined
 			});
 		},
 
@@ -290,7 +318,7 @@ export const useDashboardStreamStore = create<DashboardStreamState>((set, get) =
 			changeDriven = false;
 			streamTask?.abort();
 			streamTask = undefined;
-			set({ connected: false, streamFailed: false });
+			set({ connected: false, streamFailed: false, offline: false });
 		},
 
 		retry: () => {

@@ -88,10 +88,45 @@ export class SyntaxNode {
 
 export class YAMLSyntaxError extends Error {
 	readonly line: number;
-	constructor(message: string, line: number) {
+	readonly column?: number;
+	constructor(message: string, line: number, column?: number) {
 		super(message);
 		this.line = line;
+		this.column = column;
 	}
+}
+
+export function offsetToLineColumn(
+	source: string,
+	offset: number
+): { line: number; column: number } {
+	const clamped = Math.max(0, Math.min(offset, source.length));
+	let line = 1;
+	let lineStart = 0;
+	for (let i = 0; i < clamped; i++) {
+		if (source.charCodeAt(i) === 10) {
+			line += 1;
+			lineStart = i + 1;
+		}
+	}
+	return { line, column: clamped - lineStart + 1 };
+}
+
+export function lineColumnToOffset(source: string, line: number, column = 1): number {
+	const targetLine = Math.max(1, Math.floor(line));
+	const targetColumn = Math.max(1, Math.floor(column));
+	let currentLine = 1;
+	let lineStart = 0;
+	while (currentLine < targetLine) {
+		const newline = source.indexOf('\n', lineStart);
+		if (newline === -1) break;
+		lineStart = newline + 1;
+		currentLine += 1;
+	}
+	const nextNewline = source.indexOf('\n', lineStart);
+	let lineEnd = nextNewline === -1 ? source.length : nextNewline;
+	if (lineEnd > lineStart && source.charCodeAt(lineEnd - 1) === 13) lineEnd -= 1;
+	return Math.min(lineStart + targetColumn - 1, lineEnd);
 }
 
 type SourceToken = CST.SourceToken;
@@ -353,7 +388,10 @@ export function parseSyntax(source: string): ParsedSyntax {
 	const list = Array.isArray(documents) ? documents : [documents];
 	for (const document of list) {
 		const error = document.errors[0];
-		if (error) throw new YAMLSyntaxError(error.message, error.linePos?.[0].line ?? 1);
+		if (error) {
+			const pos = error.linePos?.[0];
+			throw new YAMLSyntaxError(error.message, pos?.line ?? 1, pos?.col);
+		}
 	}
 	const builder = new Builder(source);
 	const root = new SyntaxNode('stream', 0, source.length);

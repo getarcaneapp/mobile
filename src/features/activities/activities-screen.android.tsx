@@ -505,9 +505,9 @@ export function ActivitiesScreen({
 				}}
 			/>
 			<ActivityToolbar items={toolbarItems(model)} />
-			{model.deploymentLabel ? (
-				<RowPressable onPress={model.openDeployment}>
-					<Text style={[m3Type.titleMedium, { color: colors.label }]}>{model.deploymentLabel}</Text>
+			{model.operationLabel ? (
+				<RowPressable onPress={model.openOperation}>
+					<Text style={[m3Type.titleMedium, { color: colors.label }]}>{model.operationLabel}</Text>
 				</RowPressable>
 			) : null}
 			{content === undefined ? (

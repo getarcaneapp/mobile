@@ -18,6 +18,8 @@ export type DeploymentOperation = {
 	currentPhase?: string;
 	lines: InstallStreamLine[];
 	isServerSynced?: boolean;
+	presentation?: 'stream' | 'status';
+	statusDetail?: string;
 };
 
 export function pillCaption(operation: DeploymentOperation) {
@@ -86,6 +88,7 @@ export type InstallStreamSheetProps = {
 	onCancel: () => void;
 	onDone: () => void;
 	onHide: () => void;
+	onRetry?: () => void;
 };
 
 export type DeploymentPillProps = {

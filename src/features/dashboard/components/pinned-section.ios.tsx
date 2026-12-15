@@ -1,6 +1,7 @@
 import {
 	Button,
 	Circle,
+	ContextMenu,
 	Divider,
 	HStack,
 	ProgressView,
@@ -14,6 +15,7 @@ import {
 	accessibilityAddTraits,
 	accessibilityElement,
 	accessibilityHidden,
+	accessibilityHint,
 	accessibilityLabel,
 	buttonStyle,
 	contentShape,
@@ -26,14 +28,16 @@ import {
 	offset,
 	padding,
 	shapes,
-	strokeBorder
+	strokeBorder,
+	tint
 } from '@expo/ui/swift-ui/modifiers';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import type { ContainerSummary } from '@/sdk/models/container/ContainerSummary';
 import type { ProjectDetails } from '@/sdk/models/project/Project';
-import { withOpacity } from '@/theme/colors';
+import { systemColors, withOpacity } from '@/theme/colors';
 import { groupedHex, useIsDark } from '@/ui/components/accessibility';
+import { DestructiveLabel } from '@/ui/components/labels';
 import { RowIcon } from '@/ui/components/row-icon';
 import { cardRowLinkStyle } from '@/ui/components/swiftui-motion';
 import { GlassCardBackground, glassEffectCompat } from '@/ui/components/swiftui-surfaces';
@@ -50,7 +54,15 @@ export function DashboardPinnedSection({
 	onOpenContainer: (container: ContainerSummary) => void;
 	onOpenProject: (project: ProjectDetails) => void;
 }) {
-	const { items, isLoading, runningID, runAction } = useDashboardPinned(refreshToken);
+	const {
+		items,
+		isLoading,
+		runningID,
+		runAction,
+		canRunPrimaryAction,
+		quickActionsFor,
+		runQuickAction
+	} = useDashboardPinned(refreshToken);
 	const isDark = useIsDark();
 
 	const open = (item: DashboardPinnedItem) =>
@@ -91,94 +103,140 @@ export function DashboardPinnedSection({
 							const title = PinnedItem.title(item);
 							const status = PinnedItem.status(item);
 							const statusTint = PinnedItem.statusTint(item);
+							const actions = quickActionsFor(item);
+							const canRunPrimary = canRunPrimaryAction(item);
 							return (
 								<VStack key={id} spacing={0}>
-									<HStack spacing={8} modifiers={[padding({ horizontal: 16, vertical: 10 })]}>
-										<Button onPress={() => open(item)} modifiers={[cardRowLinkStyle()]}>
-											<HStack
-												spacing={12}
-												modifiers={[
-													frame({ maxWidth: Infinity, alignment: 'leading' }),
-													contentShape(shapes.rectangle()),
-													accessibilityElement('ignore'),
-													accessibilityLabel(`${title}: ${status}`),
-													accessibilityAddTraits(['isButton'])
-												]}
-											>
-												<ZStack alignment="bottomTrailing" modifiers={[accessibilityHidden(true)]}>
-													<RowIcon
-														systemImage={PinnedItem.icon(item)}
-														tint={PinnedItem.tint(item)}
-														size={30}
-													/>
-													<Circle
+									<ContextMenu>
+										<ContextMenu.Trigger>
+											<HStack spacing={8} modifiers={[padding({ horizontal: 16, vertical: 10 })]}>
+												<Button
+													onPress={() => open(item)}
+													modifiers={[
+														cardRowLinkStyle(),
+														accessibilityHint('Hold for quick actions.')
+													]}
+												>
+													<HStack
+														spacing={12}
 														modifiers={[
-															foregroundStyle(statusTint ?? withOpacity('#8E8E93', 0.5)),
-															frame({ width: 9, height: 9 }),
-															strokeBorder({
-																color:
-																	groupedHex[isDark ? 'dark' : 'light']
-																		.secondarySystemGroupedBackground,
-																style: { lineWidth: 1.5 },
-																shape: 'circle'
-															}),
-															offset({ x: 2, y: 2 })
-														]}
-													/>
-												</ZStack>
-												<VStack alignment="leading" spacing={3}>
-													<Text
-														modifiers={[
-															font({ textStyle: 'subheadline', weight: 'medium' }),
-															foregroundStyle({ type: 'hierarchical', style: 'primary' }),
-															lineLimit(1)
+															frame({ maxWidth: Infinity, alignment: 'leading' }),
+															contentShape(shapes.rectangle()),
+															accessibilityElement('ignore'),
+															accessibilityLabel(`${title}: ${status}`),
+															accessibilityAddTraits(['isButton'])
 														]}
 													>
-														{title}
-													</Text>
-													<Text
+														<ZStack
+															alignment="bottomTrailing"
+															modifiers={[accessibilityHidden(true)]}
+														>
+															<RowIcon
+																systemImage={PinnedItem.icon(item)}
+																tint={PinnedItem.tint(item)}
+																size={30}
+															/>
+															<Circle
+																modifiers={[
+																	foregroundStyle(statusTint ?? withOpacity('#8E8E93', 0.5)),
+																	frame({ width: 9, height: 9 }),
+																	strokeBorder({
+																		color:
+																			groupedHex[isDark ? 'dark' : 'light']
+																				.secondarySystemGroupedBackground,
+																		style: { lineWidth: 1.5 },
+																		shape: 'circle'
+																	}),
+																	offset({ x: 2, y: 2 })
+																]}
+															/>
+														</ZStack>
+														<VStack alignment="leading" spacing={3}>
+															<Text
+																modifiers={[
+																	font({ textStyle: 'subheadline', weight: 'medium' }),
+																	foregroundStyle({ type: 'hierarchical', style: 'primary' }),
+																	lineLimit(1)
+																]}
+															>
+																{title}
+															</Text>
+															<Text
+																modifiers={[
+																	font({ textStyle: 'caption' }),
+																	foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
+																	lineLimit(1)
+																]}
+															>
+																{status}
+															</Text>
+														</VStack>
+														<Spacer minLength={8} />
+														<DashboardRowChevron />
+													</HStack>
+												</Button>
+												{canRunPrimary ? (
+													<Button
+														onPress={() => void runAction(item)}
 														modifiers={[
-															font({ textStyle: 'caption' }),
-															foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
-															lineLimit(1)
+															buttonStyle('borderless'),
+															glassEffectCompat({ interactive: true, shape: 'circle' }),
+															disabled(runningID !== undefined),
+															accessibilityLabel(`${PinnedItem.actionTitle(item)}: ${title}`)
 														]}
 													>
-														{status}
-													</Text>
-												</VStack>
-												<Spacer minLength={8} />
-												<DashboardRowChevron />
+														<ZStack
+															modifiers={[
+																frame({ width: 32, height: 32 }),
+																contentShape(shapes.circle())
+															]}
+														>
+															{runningID === id ? (
+																<ProgressView modifiers={[controlSize('small')]} />
+															) : (
+																<Image
+																	systemName={PinnedItem.actionSystemImage(item) as SFSymbol}
+																	modifiers={[
+																		font({ size: 14, weight: 'semibold' }),
+																		foregroundStyle(PinnedItem.actionTint(item))
+																	]}
+																/>
+															)}
+														</ZStack>
+													</Button>
+												) : null}
 											</HStack>
-										</Button>
-										<Button
-											onPress={() => void runAction(item)}
-											modifiers={[
-												buttonStyle('borderless'),
-												glassEffectCompat({ interactive: true, shape: 'circle' }),
-												disabled(runningID !== undefined),
-												accessibilityLabel(`${PinnedItem.actionTitle(item)}: ${title}`)
-											]}
-										>
-											<ZStack
-												modifiers={[
-													frame({ width: 32, height: 32 }),
-													contentShape(shapes.circle())
-												]}
-											>
-												{runningID === id ? (
-													<ProgressView modifiers={[controlSize('small')]} />
+										</ContextMenu.Trigger>
+										<ContextMenu.Items>
+											{actions.map((action) => {
+												const isDisabled =
+													runningID !== undefined &&
+													action.kind !== 'open' &&
+													action.kind !== 'logs';
+												return action.destructive ? (
+													<Button
+														key={action.kind}
+														role="destructive"
+														onPress={() => runQuickAction(item, action.kind, open)}
+														modifiers={[tint(systemColors.red), disabled(isDisabled)]}
+													>
+														<DestructiveLabel
+															text={action.title}
+															systemImage={action.systemImage}
+														/>
+													</Button>
 												) : (
-													<Image
-														systemName={PinnedItem.actionSystemImage(item) as SFSymbol}
-														modifiers={[
-															font({ size: 14, weight: 'semibold' }),
-															foregroundStyle(PinnedItem.actionTint(item))
-														]}
+													<Button
+														key={action.kind}
+														label={action.title}
+														systemImage={action.systemImage as SFSymbol}
+														onPress={() => runQuickAction(item, action.kind, open)}
+														modifiers={[disabled(isDisabled)]}
 													/>
-												)}
-											</ZStack>
-										</Button>
-									</HStack>
+												);
+											})}
+										</ContextMenu.Items>
+									</ContextMenu>
 									{index < items.length - 1 ? (
 										<Divider modifiers={[padding({ leading: 58 })]} />
 									) : null}

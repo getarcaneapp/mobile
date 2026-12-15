@@ -1,9 +1,27 @@
 import { parseAllDocuments } from 'yaml';
 
 import { ComposeDocument } from './compose-document';
-import { ComposeDocumentError } from './compose-errors';
+import {
+	ComposeDocumentError,
+	formatErrorLocation,
+	type ComposeErrorLocation
+} from './compose-errors';
 
 export type ProjectDraftSnapshot = { compose: string; environment: string };
+
+export type ComposeValidationError = {
+	message: string;
+	location?: ComposeErrorLocation;
+};
+
+function cleanYAMLErrorMessage(message: string): string {
+	const firstLine = message
+		.split('\n')
+		.map((line) => line.trim())
+		.find((line) => line.length > 0);
+	if (!firstLine) return '';
+	return firstLine.replace(/\s+at line \d+(?:,\s*column \d+)?:?$/i, '').trim();
+}
 
 export const snapshotsEqual = (a: ProjectDraftSnapshot, b: ProjectDraftSnapshot) =>
 	a.compose === b.compose && a.environment === b.environment;
@@ -93,12 +111,30 @@ export const ProjectDraftReview = {
 		].join('\n');
 	},
 
-	validateSyntax(draft: ProjectDraftSnapshot) {
-		const documents = parseAllDocuments(draft.compose, { uniqueKeys: false });
+	syntaxError(source: string): ComposeValidationError | undefined {
+		const documents = parseAllDocuments(source, { uniqueKeys: false });
 		const list = Array.isArray(documents) ? documents : [documents];
-		if (list.some((document) => document.errors.length > 0)) {
-			throw ComposeDocumentError.invalid('Invalid YAML. Correct the Compose source before saving.');
+		for (const document of list) {
+			const error = document.errors[0];
+			if (!error) continue;
+			const pos = error.linePos?.[0];
+			const location = pos ? { line: pos.line, column: pos.col } : undefined;
+			const summary = cleanYAMLErrorMessage(error.message);
+			const message = location
+				? summary
+					? `Invalid YAML at ${formatErrorLocation(location)}: ${summary}`
+					: `Invalid YAML at ${formatErrorLocation(location)}.`
+				: summary
+					? `Invalid YAML: ${summary}`
+					: 'Invalid YAML. Correct the Compose source before saving.';
+			return { message, location };
 		}
+		return undefined;
+	},
+
+	validateSyntax(draft: ProjectDraftSnapshot) {
+		const issue = ProjectDraftReview.syntaxError(draft.compose);
+		if (issue) throw ComposeDocumentError.invalid(issue.message, issue.location);
 	},
 
 	canApplyLoadedContent(

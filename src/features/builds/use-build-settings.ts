@@ -4,17 +4,23 @@ import { useEffect, useState } from 'react';
 import { usePermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
+import { imagesChanged } from '@/features/images/image-actions';
 import { Permission } from '@/sdk/models/role/Permission';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { useClientManager } from '@/stores/client-manager';
+import { useEnvironmentsStore } from '@/stores/environments-store';
+import { useOperationSheet } from '@/stores/operation-sheet';
+import { streamOperationEvents, useOperationStore } from '@/stores/operation-store';
 import { showToast, Toasts } from '@/ui/toast';
 
 import {
 	buildSettingsBody,
 	buildSettingsError,
 	buildSettingsState,
+	manualBuildDedupeKey,
 	manualBuildDefaults,
 	manualBuildRequest,
+	manualBuildTargetName,
 	type BuildSettingsFormState
 } from './build-settings';
 
@@ -29,6 +35,7 @@ export function useBuildSettings(environmentID: EnvironmentID) {
 	const isV3 = useClientManager((s) => s.apiGeneration === 'v3');
 	const canBuild = usePermission(Permission.Images.build, environmentID);
 	const canEdit = usePermission(Permission.EnvironmentSettings.update, environmentID);
+	const openOperationSheet = useOperationSheet();
 	const [locks, setLocks] = useState<Set<string>>(() => new Set());
 	const [form, setForm] = useState(() => buildSettingsState([], false));
 	const [original, setOriginal] = useState<BuildSettingsFormState>();
@@ -108,7 +115,7 @@ export function useBuildSettings(environmentID: EnvironmentID) {
 		);
 	};
 
-	const build = async () => {
+	const build = () => {
 		if (!client || !canBuild || !original || !manual?.contextDir.trim() || isSaving) return;
 		if (
 			manual.provider === 'depot' &&
@@ -117,19 +124,41 @@ export function useBuildSettings(environmentID: EnvironmentID) {
 			showToast(Toasts.error('Configure the Depot project ID and token in Builds first.'));
 			return;
 		}
-		setIsSaving(true);
-		await withCleanup(
-			async () => {
-				try {
-					await client.images.build({ envID: environmentID, request: manualBuildRequest(manual) });
-					setManual(undefined);
-					showToast(Toasts.success('Image built'));
-				} catch (error) {
-					showToast(Toasts.error(friendlyErrorMessage(error)));
-				}
+		const request = manualBuildRequest(manual);
+		const targetName = manualBuildTargetName(request);
+		const environmentName =
+			useEnvironmentsStore.getState().displayName(environmentID) ??
+			useClientManager.getState().activeEnvironmentName;
+		const title = `Build ${targetName}`;
+		const started = useOperationStore.getState().start({
+			kind: 'imageBuild',
+			dedupeKey: manualBuildDedupeKey(environmentID, request),
+			envID: environmentID,
+			targetID: request.contextDir,
+			targetName,
+			environmentName,
+			title,
+			reopenLabel: `${title} · ${environmentName}`,
+			systemImage: 'hammer.fill',
+			initialPhase: 'Building',
+			presentation: 'stream',
+			presentSheet: openOperationSheet,
+			presentImmediately: true,
+			run: async (ctx) => {
+				const activeClient = useClientManager.getState().client;
+				if (!activeClient) throw new Error('Not connected');
+				const stream = activeClient
+					.withSignal(ctx.signal)
+					.images.buildStream({ envID: environmentID, request });
+				await streamOperationEvents(stream.withSignal(ctx.signal), ctx, {
+					trackBuildSteps: true
+				});
 			},
-			() => setIsSaving(false)
-		);
+			onSuccess: () => {
+				imagesChanged(environmentID);
+			}
+		});
+		if (started) setManual(undefined);
 	};
 
 	const locked = (key: keyof BuildSettingsFormState) =>
@@ -154,7 +183,7 @@ export function useBuildSettings(environmentID: EnvironmentID) {
 		canBuild: canBuild && showDefaults && !!original && !hasChanges,
 		startBuild: () => original && setManual(manualBuildDefaults(original)),
 		cancelBuild: () => setManual(undefined),
-		build: () => void build(),
+		build,
 		setBuildProvider: (value: string) =>
 			manual ? editBuild({ provider: value }) : update({ buildProvider: value }),
 		setBuildTimeout: (value: string) => update({ buildTimeout: value }),

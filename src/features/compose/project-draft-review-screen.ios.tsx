@@ -8,11 +8,21 @@ import {
 	Section,
 	Text,
 	Toolbar,
-	ToolbarItem
+	ToolbarItem,
+	VStack
 } from '@expo/ui/swift-ui';
-import { font, foregroundStyle, navigationTitle, textSelection } from '@expo/ui/swift-ui/modifiers';
+import {
+	background,
+	font,
+	foregroundStyle,
+	frame,
+	navigationTitle,
+	padding,
+	textSelection
+} from '@expo/ui/swift-ui/modifiers';
 import { useState } from 'react';
 
+import { systemColors, withOpacity } from '@/theme/colors';
 import { useAppAccentToolbarSymbol } from '@/ui/components/swiftui-toolbar';
 import { Host } from '@/ui/host';
 
@@ -20,10 +30,13 @@ import { useProjectDraftReview } from './use-project-draft-review';
 import { AdvancedGate } from '@/features/navigation/advanced-gate';
 import { sheetGlassModifiers } from '@/ui/components/swiftui-surfaces';
 
+const maxStyledDiffLines = 200;
+
 function ProjectDraftReviewScreenContent() {
 	const toolbarSymbol = useAppAccentToolbarSymbol();
 	const model = useProjectDraftReview();
-	const [diffExpanded, setDiffExpanded] = useState(false);
+	const [diffExpanded, setDiffExpanded] = useState(true);
+	const useStyledLines = model.diffLines.length > 0 && model.diffLines.length <= maxStyledDiffLines;
 
 	return (
 		<Host style={{ flex: 1 }}>
@@ -62,14 +75,44 @@ function ProjectDraftReviewScreenContent() {
 										This diff may contain sensitive values.
 									</Text>
 									<ScrollView axes="horizontal">
-										<Text
-											modifiers={[
-												font({ textStyle: 'caption', design: 'monospaced' }),
-												textSelection(true)
-											]}
-										>
-											{model.sourceDiff}
-										</Text>
+										{useStyledLines ? (
+											<VStack alignment="leading" spacing={2}>
+												{model.diffLines.map((line, index) => (
+													<Text
+														key={index}
+														modifiers={[
+															font({ textStyle: 'caption', design: 'monospaced' }),
+															textSelection(true),
+															frame({ maxWidth: Infinity, alignment: 'leading' }),
+															...(line.kind === 'added' || line.kind === 'removed'
+																? [
+																		padding({ horizontal: 4, vertical: 1 }),
+																		background(
+																			withOpacity(
+																				line.kind === 'added'
+																					? systemColors.green
+																					: systemColors.red,
+																				0.16
+																			)
+																		)
+																	]
+																: [])
+														]}
+													>
+														{line.text}
+													</Text>
+												))}
+											</VStack>
+										) : (
+											<Text
+												modifiers={[
+													font({ textStyle: 'caption', design: 'monospaced' }),
+													textSelection(true)
+												]}
+											>
+												{model.sourceDiff}
+											</Text>
+										)}
 									</ScrollView>
 								</DisclosureGroup>
 							</Section>

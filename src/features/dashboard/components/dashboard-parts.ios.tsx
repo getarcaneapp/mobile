@@ -40,6 +40,7 @@ import {
 	typedGreetings,
 	type DashboardCountIssue
 } from '../dashboard-logic';
+import { useFreshnessLabel } from '../use-freshness-label';
 
 export function DashboardStatTile({
 	title,
@@ -153,7 +154,16 @@ export function DashboardRowChevron() {
 	);
 }
 
-export function StreamFailedBanner({ message, onRetry }: { message: string; onRetry: () => void }) {
+export function StreamFailedBanner({
+	message,
+	lastUpdatedAt,
+	onRetry
+}: {
+	message: string;
+	lastUpdatedAt?: number;
+	onRetry: () => void;
+}) {
+	const updated = useFreshnessLabel(lastUpdatedAt);
 	return (
 		<HStack
 			spacing={8}
@@ -175,14 +185,26 @@ export function StreamFailedBanner({ message, onRetry }: { message: string; onRe
 					foregroundStyle(systemColors.orange)
 				]}
 			/>
-			<Text
-				modifiers={[
-					font({ textStyle: 'subheadline' }),
-					foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-				]}
-			>
-				{message}
-			</Text>
+			<VStack alignment="leading" spacing={2}>
+				<Text
+					modifiers={[
+						font({ textStyle: 'subheadline' }),
+						foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+					]}
+				>
+					{message}
+				</Text>
+				{updated ? (
+					<Text
+						modifiers={[
+							font({ textStyle: 'caption' }),
+							foregroundStyle({ type: 'hierarchical', style: 'tertiary' })
+						]}
+					>
+						{updated}
+					</Text>
+				) : null}
+			</VStack>
 			<Spacer />
 			<Button
 				onPress={onRetry}

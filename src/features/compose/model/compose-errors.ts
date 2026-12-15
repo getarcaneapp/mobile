@@ -1,11 +1,28 @@
+export type ComposeErrorLocation = {
+	line: number;
+	column?: number;
+};
+
+export function formatErrorLocation(location: ComposeErrorLocation): string {
+	return location.column !== undefined
+		? `line ${location.line}, column ${location.column}`
+		: `line ${location.line}`;
+}
+
 export class ComposeDocumentError extends Error {
 	readonly kind: 'invalid' | 'unsupported' | 'missing';
-	private constructor(kind: 'invalid' | 'unsupported' | 'missing', message: string) {
+	readonly location?: ComposeErrorLocation;
+	private constructor(
+		kind: 'invalid' | 'unsupported' | 'missing',
+		message: string,
+		location?: ComposeErrorLocation
+	) {
 		super(message);
 		this.kind = kind;
+		this.location = location;
 	}
-	static invalid(message: string) {
-		return new ComposeDocumentError('invalid', message);
+	static invalid(message: string, location?: ComposeErrorLocation) {
+		return new ComposeDocumentError('invalid', message, location);
 	}
 	static get unsupported() {
 		return new ComposeDocumentError(
@@ -40,4 +57,9 @@ export class ComposeFormError extends Error {
 
 export function composeErrorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
+}
+
+export function composeErrorLocation(error: unknown): ComposeErrorLocation | undefined {
+	if (error instanceof ComposeDocumentError) return error.location;
+	return undefined;
 }

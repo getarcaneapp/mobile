@@ -2,22 +2,32 @@ import { Stack, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform, View } from 'react-native';
 
-import { useProjectDeploymentStore } from '@/stores/project-deployment-store';
+import { UpdaterRunActivity } from '@/features/updates/updater-run';
+import { useOperationStore } from '@/stores/operation-store';
 import { consolePalette } from '@/ui/components/install-stream.types';
 import { InstallStreamSheet } from '@/ui/components/install-stream-sheet';
 
 export function DeploymentActivityScreen() {
 	const router = useRouter();
-	const operation = useProjectDeploymentStore((s) => s.operation);
+	const operation = useOperationStore((s) => s.operation);
 
 	useEffect(() => {
-		useProjectDeploymentStore.getState().setSheetPresented(true);
-		return () => useProjectDeploymentStore.getState().setSheetPresented(false);
+		useOperationStore.getState().setSheetPresented(true);
+		return () => useOperationStore.getState().setSheetPresented(false);
 	}, []);
 
 	const hide = () => {
 		if (router.canGoBack()) router.back();
 	};
+
+	if (operation?.kind === 'updaterRun') {
+		return (
+			<View style={{ flex: 1 }}>
+				<Stack.Screen options={{ title: operation.title, headerShown: false }} />
+				<UpdaterRunActivity environmentID={operation.envID} onDismiss={hide} />
+			</View>
+		);
+	}
 
 	return (
 		<View style={{ flex: 1, backgroundColor: consolePalette.background }}>
@@ -27,9 +37,16 @@ export function DeploymentActivityScreen() {
 			{operation ? (
 				<InstallStreamSheet
 					operation={operation}
-					onCancel={() => useProjectDeploymentStore.getState().cancel()}
-					onDone={() => useProjectDeploymentStore.getState().acknowledge()}
+					onCancel={() => useOperationStore.getState().cancel()}
+					onDone={() => useOperationStore.getState().acknowledge()}
 					onHide={hide}
+					onRetry={
+						operation.status.kind === 'failure'
+							? () => {
+									useOperationStore.getState().retry();
+								}
+							: undefined
+					}
 				/>
 			) : null}
 		</View>

@@ -316,13 +316,16 @@ export function TextAction({
 	title,
 	icon,
 	onPress,
-	disabled
+	disabled,
+	destructive = false
 }: {
 	title: string;
 	icon?: string;
 	onPress: () => void;
 	disabled?: boolean;
+	destructive?: boolean;
 }) {
+	const color = destructive ? systemColors.red : m3.primary;
 	return (
 		<Pressable
 			onPress={onPress}
@@ -338,8 +341,8 @@ export function TextAction({
 				opacity: disabled ? 0.38 : 1
 			}}
 		>
-			{icon ? <Icon name={icon} size={20} color={m3.primary} /> : null}
-			<Text style={[m3Type.labelLarge, { color: m3.primary }]}>{title}</Text>
+			{icon ? <Icon name={icon} size={20} color={color} /> : null}
+			<Text style={[m3Type.labelLarge, { color }]}>{title}</Text>
 		</Pressable>
 	);
 }

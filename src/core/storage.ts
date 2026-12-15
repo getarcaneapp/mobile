@@ -104,5 +104,6 @@ export const Keys = {
 	appLockGraceSeconds: 'arcane.appLockGraceSeconds',
 	shortcutToken: 'arcane.shortcutToken',
 	showSwarmTaskHostnames: 'arcane.showSwarmTaskHostnames',
-	dashboardHiddenAgentFields: 'arcane.dashboardHiddenAgentFields'
+	dashboardHiddenAgentFields: 'arcane.dashboardHiddenAgentFields',
+	composeDrafts: 'arcane.composeDrafts'
 } as const;

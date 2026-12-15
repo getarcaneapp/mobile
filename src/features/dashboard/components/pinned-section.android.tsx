@@ -1,5 +1,6 @@
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
+import { LongPressMenu } from '@/features/containers/long-press-menu';
 import type { ContainerSummary } from '@/sdk/models/container/ContainerSummary';
 import type { ProjectDetails } from '@/sdk/models/project/Project';
 import { colors, withOpacity } from '@/theme/colors';
@@ -21,7 +22,15 @@ export function DashboardPinnedSection({
 	onOpenContainer: (container: ContainerSummary) => void;
 	onOpenProject: (project: ProjectDetails) => void;
 }) {
-	const { items, isLoading, runningID, runAction } = useDashboardPinned(refreshToken);
+	const {
+		items,
+		isLoading,
+		runningID,
+		runAction,
+		canRunPrimaryAction,
+		quickActionsFor,
+		runQuickAction
+	} = useDashboardPinned(refreshToken);
 	const open = (item: DashboardPinnedItem) =>
 		item.kind === 'container' ? onOpenContainer(item.container) : onOpenProject(item.project);
 
@@ -45,23 +54,40 @@ export function DashboardPinnedSection({
 				) : (
 					items.map((item, index) => {
 						const id = PinnedItem.id(item);
+						const title = PinnedItem.title(item);
+						const status = PinnedItem.status(item);
 						const statusTint = PinnedItem.statusTint(item);
+						const actions = quickActionsFor(item);
+						const canRunPrimary = canRunPrimaryAction(item);
 						return (
 							<View key={id}>
 								<View
-									style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 16 }}
+									style={{
+										flexDirection: 'row',
+										alignItems: 'center',
+										gap: 8,
+										paddingRight: canRunPrimary ? 16 : 0
+									}}
 								>
-									<Pressable
+									<LongPressMenu
+										items={actions.map((action) => ({
+											id: action.kind,
+											title: action.title,
+											destructive: action.destructive,
+											disabled:
+												runningID !== undefined && action.kind !== 'open' && action.kind !== 'logs',
+											onPress: () => runQuickAction(item, action.kind, open)
+										}))}
+										title={title}
 										onPress={() => open(item)}
-										android_ripple={{ color: colors.separator as string }}
-										accessibilityRole="button"
-										accessibilityLabel={`${PinnedItem.title(item)}: ${PinnedItem.status(item)}`}
+										accessibilityLabel={`${title}: ${status}`}
 										style={{
 											flex: 1,
 											flexDirection: 'row',
 											alignItems: 'center',
 											gap: 12,
 											paddingLeft: 16,
+											paddingRight: canRunPrimary ? 0 : 16,
 											paddingVertical: 10
 										}}
 									>
@@ -87,46 +113,48 @@ export function DashboardPinnedSection({
 										</View>
 										<View style={{ flex: 1, gap: 3 }}>
 											<Text numberOfLines={1} style={[m3Type.titleSmall, { color: colors.label }]}>
-												{PinnedItem.title(item)}
+												{title}
 											</Text>
 											<Text
 												numberOfLines={1}
 												style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}
 											>
-												{PinnedItem.status(item)}
+												{status}
 											</Text>
 										</View>
 										<DashboardRowChevron />
-									</Pressable>
-									<Pressable
-										onPress={() => void runAction(item)}
-										disabled={runningID !== undefined}
-										accessibilityRole="button"
-										accessibilityLabel={`${PinnedItem.actionTitle(item)}: ${PinnedItem.title(item)}`}
-										android_ripple={{
-											color: colors.separator as string,
-											borderless: true,
-											radius: 20
-										}}
-										style={{
-											width: 40,
-											height: 40,
-											borderRadius: 20,
-											alignItems: 'center',
-											justifyContent: 'center',
-											backgroundColor: m3.surfaceContainerHighest
-										}}
-									>
-										{runningID === id ? (
-											<ActivityIndicator size="small" color={m3.primary} />
-										) : (
-											<Icon
-												name={PinnedItem.actionSystemImage(item)}
-												size={18}
-												color={PinnedItem.actionTint(item)}
-											/>
-										)}
-									</Pressable>
+									</LongPressMenu>
+									{canRunPrimary ? (
+										<Pressable
+											onPress={() => void runAction(item)}
+											disabled={runningID !== undefined}
+											accessibilityRole="button"
+											accessibilityLabel={`${PinnedItem.actionTitle(item)}: ${title}`}
+											android_ripple={{
+												color: colors.separator as string,
+												borderless: true,
+												radius: 20
+											}}
+											style={{
+												width: 40,
+												height: 40,
+												borderRadius: 20,
+												alignItems: 'center',
+												justifyContent: 'center',
+												backgroundColor: m3.surfaceContainerHighest
+											}}
+										>
+											{runningID === id ? (
+												<ActivityIndicator size="small" color={m3.primary} />
+											) : (
+												<Icon
+													name={PinnedItem.actionSystemImage(item)}
+													size={18}
+													color={PinnedItem.actionTint(item)}
+												/>
+											)}
+										</Pressable>
+									) : null}
 								</View>
 								{index < items.length - 1 ? (
 									<View style={{ height: 1, marginLeft: 58, backgroundColor: colors.separator }} />

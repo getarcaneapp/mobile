@@ -23,6 +23,7 @@ import { useContainerDeploymentStore } from '@/stores/container-deployment-store
 import { shownEnvironments } from '@/stores/environment-filter';
 import { environmentDisplayName, useEnvironmentFilter } from '@/stores/environments-store';
 import { useImageUpdateCountStore } from '@/stores/image-update-count-store';
+import { useOperationSheet } from '@/stores/operation-sheet';
 import { useResourceVersionIn } from '@/stores/resource-mutation-store';
 import type { AllEnvironmentsMaintenanceAction } from '@/ui/components/all-environments-maintenance';
 import { useAllEnvironmentsMaintenanceConfirmation } from '@/ui/components/all-environments-maintenance';
@@ -143,6 +144,7 @@ export function useImageUpdates({
 	const currentUserID = useClientManager((s) => s.currentUser?.id);
 	const allEnvironmentsPreview = useClientManager((s) => s.allEnvironmentsPreview);
 	const deploymentRunning = useContainerDeploymentStore((s) => s.isRunning);
+	const openOperationSheet = useOperationSheet();
 
 	const [buckets, setBuckets] = useState<EnvUpdateBucket[]>([]);
 	const [isLoading, setIsLoading] = useState(false);
@@ -379,7 +381,8 @@ export function useImageUpdates({
 			targetID: first.id,
 			targetName: displayName,
 			environmentName: environmentDisplayName(bucket.env),
-			updateTargets: targets
+			updateTargets: targets,
+			presentSheet: openOperationSheet
 		});
 		if (!started) return;
 		setUpdatingKeys((keys) => new Set([...keys, key]));

@@ -1,4 +1,12 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import {
+	useEffect,
+	useId,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+	type ComponentRef
+} from 'react';
 import {
 	InputAccessoryView,
 	Keyboard,
@@ -11,6 +19,7 @@ import {
 	type TextInputSelectionChangeEvent
 } from 'react-native';
 
+import { lineColumnToOffset } from '@/features/compose/model/yaml-syntax';
 import { colors } from '@/theme/colors';
 import { Radius } from '@/theme/tokens';
 import { Icon } from '@/ui/Icon';
@@ -20,6 +29,12 @@ import { monoFamily } from './type-scale';
 
 export type CodeEditorLanguage = 'yaml' | 'env' | 'plaintext';
 
+export type CodeEditorJumpTarget = {
+	line: number;
+	column?: number;
+	token: number;
+};
+
 export type CodeEditorProps = {
 	text: string;
 	onChangeText?: (text: string) => void;
@@ -27,7 +42,10 @@ export type CodeEditorProps = {
 	readOnly?: boolean;
 	height?: number;
 	accessibilityLabel?: string;
+	jumpTo?: CodeEditorJumpTarget;
 };
+
+export { lineColumnToOffset };
 
 const noop = () => {};
 
@@ -176,14 +194,42 @@ export function CodeEditor({
 	language = 'yaml',
 	readOnly = false,
 	height,
-	accessibilityLabel
+	accessibilityLabel,
+	jumpTo
 }: CodeEditorProps) {
 	const isDark = useIsDark();
 	const accessoryID = useId();
+	const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+	const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+	const latestTextRef = useRef(text);
 	const selectionRef = useRef<Selection>({ start: 0, end: 0 });
+	const focusedRef = useRef(false);
+	const pendingFocusSelectionRef = useRef<Selection | undefined>(undefined);
+	const lastJumpTokenRef = useRef<number | undefined>(undefined);
 	const [pendingSelection, setPendingSelection] = useState<Selection>();
 	const [focused, setFocused] = useState(false);
 	const spans = useMemo(() => highlight(text, language), [text, language]);
+
+	useLayoutEffect(() => {
+		latestTextRef.current = text;
+	});
+
+	useEffect(() => {
+		if (!jumpTo || jumpTo.token === lastJumpTokenRef.current) return;
+		lastJumpTokenRef.current = jumpTo.token;
+		if (readOnly) {
+			scrollRef.current?.scrollTo({ y: Math.max(0, (jumpTo.line - 1) * 18), animated: true });
+			return;
+		}
+		const offset = lineColumnToOffset(latestTextRef.current, jumpTo.line, jumpTo.column);
+		const next = { start: offset, end: offset };
+		selectionRef.current = next;
+		setPendingSelection(next);
+		if (!focusedRef.current) {
+			pendingFocusSelectionRef.current = next;
+			inputRef.current?.focus();
+		}
+	}, [jumpTo, readOnly]);
 
 	const replaceSelection = (insertion: string, cursorOffset?: number) => {
 		const { start, end } = selectionRef.current;
@@ -319,6 +365,7 @@ export function CodeEditor({
 		return (
 			<View style={containerStyle}>
 				<ScrollView
+					ref={scrollRef}
 					style={{ flex: 1 }}
 					contentContainerStyle={editorPadding}
 					accessibilityLabel={accessibilityLabel}
@@ -334,6 +381,7 @@ export function CodeEditor({
 	return (
 		<View style={containerStyle}>
 			<TextInput
+				ref={inputRef}
 				multiline
 				autoCapitalize="none"
 				autoCorrect={false}
@@ -345,11 +393,23 @@ export function CodeEditor({
 				accessibilityLabel={accessibilityLabel}
 				inputAccessoryViewID={Platform.OS === 'ios' ? accessoryID : undefined}
 				selection={pendingSelection}
-				onFocus={() => setFocused(true)}
-				onBlur={() => setFocused(false)}
+				onFocus={() => {
+					focusedRef.current = true;
+					setFocused(true);
+					const pending = pendingFocusSelectionRef.current;
+					if (pending) {
+						pendingFocusSelectionRef.current = undefined;
+						selectionRef.current = pending;
+						setPendingSelection(pending);
+					}
+				}}
+				onBlur={() => {
+					focusedRef.current = false;
+					setFocused(false);
+				}}
 				onSelectionChange={(event: TextInputSelectionChangeEvent) => {
 					selectionRef.current = event.nativeEvent.selection;
-					if (pendingSelection) setPendingSelection(undefined);
+					if (pendingSelection && !pendingFocusSelectionRef.current) setPendingSelection(undefined);
 				}}
 				onChangeText={(next) => {
 					if (language === 'yaml') {

@@ -1,6 +1,13 @@
 import * as Clipboard from 'expo-clipboard';
 import { memo, useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, Text, View, type ListRenderItemInfo } from 'react-native';
+import {
+	ActivityIndicator,
+	FlatList,
+	Pressable,
+	Text,
+	View,
+	type ListRenderItemInfo
+} from 'react-native';
 import Animated, {
 	cancelAnimation,
 	useAnimatedStyle,
@@ -10,7 +17,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { useAccentColor } from '@/theme/accent';
-import { systemColors } from '@/theme/colors';
+import { systemColors, withOpacity } from '@/theme/colors';
 import { Icon } from '@/ui/Icon';
 import { Toasts, showToast } from '@/ui/toast';
 
@@ -72,12 +79,14 @@ export function InstallStreamSheet({
 	operation,
 	onCancel,
 	onDone,
-	onHide
+	onHide,
+	onRetry
 }: InstallStreamSheetProps) {
 	const accent = useAccentColor();
 	const reduceMotion = useReduceMotion();
 	const status = operation.status;
 	const terminal = isTerminal(status);
+	const isStatusMode = operation.presentation === 'status';
 	const tint = phaseTint(status) ?? accent;
 	const scroll = useRef<FlatList<InstallStreamLine>>(null);
 	const [width, setWidth] = useState(0);
@@ -93,6 +102,7 @@ export function InstallStreamSheet({
 	}, [terminal, reduceMotion, blink]);
 	const dotStyle = useAnimatedStyle(() => ({ opacity: 0.35 + 0.65 * blink.value }));
 	const cursorStyle = useAnimatedStyle(() => ({ opacity: 0.25 + 0.75 * blink.value }));
+	const indeterminateStyle = useAnimatedStyle(() => ({ opacity: 0.25 + 0.6 * blink.value }));
 
 	const copyTranscript = async () => {
 		await Clipboard.setStringAsync(operation.lines.map((l) => l.text).join('\n'));
@@ -118,6 +128,106 @@ export function InstallStreamSheet({
 			<Text style={{ color: textColor, fontSize: 14, fontWeight: '600' }}>{title}</Text>
 		</Pressable>
 	);
+
+	const statusBanner = (() => {
+		if (status.kind === 'failure') {
+			const cancelled = status.message === 'Cancelled';
+			return (
+				<View
+					style={{
+						flexDirection: 'row',
+						alignItems: 'flex-start',
+						gap: 10,
+						paddingHorizontal: 14,
+						paddingVertical: 12,
+						borderRadius: 14,
+						backgroundColor: withOpacity(systemColors.red, 0.16),
+						marginBottom: 8
+					}}
+				>
+					<Icon
+						name={cancelled ? 'slash.circle.fill' : 'exclamationmark.triangle.fill'}
+						size={18}
+						color={systemColors.red}
+					/>
+					<View style={{ flex: 1, gap: 3 }}>
+						<Text style={{ color: palette.text, fontSize: 14, fontWeight: '600' }}>
+							{cancelled ? 'Operation cancelled' : 'Operation failed'}
+						</Text>
+						{!cancelled ? (
+							<Text selectable style={{ color: palette.text, fontSize: 12 }}>
+								{status.message}
+							</Text>
+						) : null}
+					</View>
+				</View>
+			);
+		}
+		if (status.kind === 'success') {
+			return (
+				<View
+					style={{
+						flexDirection: 'row',
+						alignItems: 'center',
+						gap: 10,
+						paddingHorizontal: 14,
+						paddingVertical: 12,
+						borderRadius: 14,
+						backgroundColor: withOpacity(systemColors.green, 0.16),
+						marginBottom: 8
+					}}
+				>
+					<Icon name="checkmark.circle.fill" size={18} color={systemColors.green} />
+					<Text style={{ flex: 1, color: palette.text, fontSize: 14, fontWeight: '600' }}>
+						{operation.statusDetail ?? 'Completed successfully'}
+					</Text>
+				</View>
+			);
+		}
+		if (!isStatusMode) return undefined;
+		const percent =
+			operation.progressFraction !== undefined
+				? `${Math.round(operation.progressFraction * 100)}%`
+				: undefined;
+		return (
+			<View
+				style={{
+					flexDirection: 'row',
+					alignItems: 'center',
+					gap: 12,
+					paddingHorizontal: 14,
+					paddingVertical: 12,
+					borderRadius: 14,
+					backgroundColor: palette.buttonFill,
+					marginBottom: 8
+				}}
+			>
+				{percent !== undefined ? (
+					<Text
+						style={{
+							fontFamily: monoFamily,
+							fontSize: 14,
+							fontWeight: '600',
+							color: accent,
+							fontVariant: ['tabular-nums']
+						}}
+					>
+						{percent}
+					</Text>
+				) : (
+					<ActivityIndicator size="small" color={accent} />
+				)}
+				<View style={{ flex: 1, gap: 2 }}>
+					<Text style={{ color: palette.text, fontSize: 14, fontWeight: '600' }}>
+						{operation.currentPhase ?? 'Working…'}
+					</Text>
+					{operation.statusDetail ? (
+						<Text style={{ color: palette.dim, fontSize: 12 }}>{operation.statusDetail}</Text>
+					) : null}
+				</View>
+			</View>
+		);
+	})();
 
 	return (
 		<View style={{ flex: 1, backgroundColor: palette.background }}>
@@ -166,6 +276,8 @@ export function InstallStreamSheet({
 					<View
 						style={{ height: 2, width: width * operation.progressFraction, backgroundColor: tint }}
 					/>
+				) : isStatusMode && !terminal ? (
+					<Animated.View style={[{ height: 2, backgroundColor: tint }, indeterminateStyle]} />
 				) : terminal ? (
 					<View style={{ height: 2, backgroundColor: tint }} />
 				) : null}
@@ -183,8 +295,9 @@ export function InstallStreamSheet({
 				style={{ flex: 1 }}
 				contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 14, gap: 4 }}
 				onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
+				ListHeaderComponent={statusBanner}
 				ListFooterComponent={
-					!terminal ? (
+					!terminal && !isStatusMode ? (
 						<Animated.Text
 							style={[
 								{
@@ -197,7 +310,7 @@ export function InstallStreamSheet({
 						>
 							{operation.lines.length === 0 ? 'starting ▊' : '▊'}
 						</Animated.Text>
-					) : operation.lines.length === 0 ? (
+					) : terminal && !isStatusMode && operation.lines.length === 0 ? (
 						<Text style={{ fontFamily: monoFamily, fontSize: 12, color: palette.dim }}>
 							no output
 						</Text>
@@ -237,6 +350,14 @@ export function InstallStreamSheet({
 						<>
 							{flatButton('Cancel', systemColors.red, palette.buttonFill, onCancel)}
 							{flatButton('Hide', '#FFFFFF', accent, onHide)}
+						</>
+					) : status.kind === 'failure' && onRetry ? (
+						<>
+							{flatButton('Close', palette.text, palette.buttonFill, () => {
+								onDone();
+								onHide();
+							})}
+							{flatButton('Retry', '#FFFFFF', accent, onRetry)}
 						</>
 					) : (
 						flatButton(doneLabel(status), '#FFFFFF', tint, () => {

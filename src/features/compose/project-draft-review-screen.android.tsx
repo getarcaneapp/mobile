@@ -4,7 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { M3Section } from '@/features/containers/android-material';
 import { AndroidToolbar } from '@/features/containers/android-toolbar';
-import { colors } from '@/theme/colors';
+import { colors, systemColors, withOpacity } from '@/theme/colors';
 import { m3 } from '@/ui/components/material-colors';
 import { m3Type, monoFamily } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
@@ -12,6 +12,8 @@ import { Icon } from '@/ui/Icon';
 import { ripple, TextAction } from './compose-android-kit';
 import { useProjectDraftReview } from './use-project-draft-review';
 import { AdvancedGate } from '@/features/navigation/advanced-gate';
+
+const maxStyledDiffLines = 200;
 
 function ChangeRow({ icon, text }: { icon?: string; text: string }) {
 	return (
@@ -35,7 +37,8 @@ function ChangeRow({ icon, text }: { icon?: string; text: string }) {
 
 function ProjectDraftReviewScreenContent() {
 	const model = useProjectDraftReview();
-	const [diffExpanded, setDiffExpanded] = useState(false);
+	const [diffExpanded, setDiffExpanded] = useState(true);
+	const useStyledLines = model.diffLines.length > 0 && model.diffLines.length <= maxStyledDiffLines;
 	return (
 		<>
 			<Stack.Screen options={{ title: 'Review Changes' }} />
@@ -90,12 +93,43 @@ function ProjectDraftReviewScreenContent() {
 									This diff may contain sensitive values.
 								</Text>
 								<ScrollView horizontal>
-									<Text
-										selectable
-										style={[m3Type.bodySmall, { color: colors.label, fontFamily: monoFamily }]}
-									>
-										{model.sourceDiff}
-									</Text>
+									{useStyledLines ? (
+										<View style={{ gap: 2 }}>
+											{model.diffLines.map((line, index) => {
+												const tint =
+													line.kind === 'added'
+														? systemColors.green
+														: line.kind === 'removed'
+															? systemColors.red
+															: undefined;
+												return (
+													<Text
+														key={index}
+														selectable
+														style={[
+															m3Type.bodySmall,
+															{
+																color: colors.label,
+																fontFamily: monoFamily,
+																paddingHorizontal: 4,
+																paddingVertical: 1,
+																backgroundColor: tint ? withOpacity(tint, 0.16) : undefined
+															}
+														]}
+													>
+														{line.text}
+													</Text>
+												);
+											})}
+										</View>
+									) : (
+										<Text
+											selectable
+											style={[m3Type.bodySmall, { color: colors.label, fontFamily: monoFamily }]}
+										>
+											{model.sourceDiff}
+										</Text>
+									)}
 								</ScrollView>
 							</View>
 						) : null}

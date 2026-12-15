@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import Animated, {
 	cancelAnimation,
 	Easing,
@@ -374,23 +374,24 @@ function ResultCards({ result }: { result: UpdaterResult }) {
 
 export function UpdaterRunView({
 	environmentID,
-	onDismiss
+	onDismiss,
+	managePresentation = true
 }: {
 	environmentID: string;
 	onDismiss: () => void;
+	managePresentation?: boolean;
 }) {
-	const model = useUpdaterRun(environmentID);
+	const model = useUpdaterRun(environmentID, { managePresentation });
 	const { phase, liveStatus } = model;
 
-	useEffect(() => {
-		if (phase.kind !== 'starting') return;
-		const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
-		return () => subscription.remove();
-	}, [phase.kind]);
+	const handleDismiss = () => {
+		if (!model.isRunning) model.acknowledge();
+		onDismiss();
+	};
 
 	return (
-		<View>
-			<SheetHeader title="Run Updater" actionTitle={model.doneTitle} onAction={onDismiss} />
+		<View style={managePresentation ? undefined : { flex: 1 }}>
+			<SheetHeader title="Run Updater" actionTitle={model.doneTitle} onAction={handleDismiss} />
 			<ScrollView
 				contentContainerStyle={{
 					paddingHorizontal: 16,
@@ -438,6 +439,32 @@ export function UpdaterRunView({
 							) : null}
 						</>
 					) : null}
+					{model.isRunning ? (
+						<View style={{ gap: 10, alignItems: 'center' }}>
+							<Pressable
+								onPress={model.cancel}
+								accessibilityRole="button"
+								android_ripple={{ color: colors.separator as string }}
+								style={{
+									alignSelf: 'stretch',
+									flexDirection: 'row',
+									alignItems: 'center',
+									justifyContent: 'center',
+									gap: 8,
+									minHeight: 48,
+									borderRadius: 24,
+									borderWidth: 1,
+									borderColor: systemColors.red
+								}}
+							>
+								<Icon name="xmark.circle" size={18} color={systemColors.red} />
+								<Text style={[m3Type.labelLarge, { color: systemColors.red }]}>Cancel</Text>
+							</Pressable>
+							<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
+								Hiding keeps the updater running.
+							</Text>
+						</View>
+					) : null}
 					{phase.kind === 'completed' ? <ResultCards result={phase.result} /> : null}
 					{phase.kind === 'failed' ? (
 						<Pressable
@@ -456,11 +483,29 @@ export function UpdaterRunView({
 							}}
 						>
 							<Icon name="arrow.clockwise" size={18} color={m3.primary} />
-							<Text style={[m3Type.labelLarge, { color: m3.primary }]}>Try Again</Text>
+							<Text style={[m3Type.labelLarge, { color: m3.primary }]}>Retry</Text>
 						</Pressable>
 					) : null}
 				</View>
 			</ScrollView>
+		</View>
+	);
+}
+
+export function UpdaterRunActivity({
+	environmentID,
+	onDismiss
+}: {
+	environmentID: string;
+	onDismiss: () => void;
+}) {
+	return (
+		<View style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}>
+			<UpdaterRunView
+				environmentID={environmentID}
+				onDismiss={onDismiss}
+				managePresentation={false}
+			/>
 		</View>
 	);
 }

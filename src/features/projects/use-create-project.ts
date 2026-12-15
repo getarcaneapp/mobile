@@ -1,6 +1,7 @@
 import { File } from 'expo-file-system';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { hasPermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
@@ -8,10 +9,19 @@ import { boundedAPIResponse, RemoteDataLimits } from '@/core/networking/remote-d
 import { withCleanup } from '@/core/with-cleanup';
 import { cachedClient } from '@/core/networking/use-cached-client';
 import { storage } from '@/core/storage';
+import { composeDraftStore } from '@/features/compose/compose-draft-storage';
+import { requestComposeJump } from '@/features/compose/compose-session';
+import {
+	draftAccountID,
+	makeCreateDraftScope,
+	type SavedCreateProjectDraft
+} from '@/features/compose/model/compose-draft-store';
+import { ComposeDocumentError } from '@/features/compose/model/compose-errors';
 import { makeComposePreviewSession } from '@/features/compose/model/compose-preview-session';
 import {
 	ProjectDraftReview,
 	snapshotsEqual,
+	type ComposeValidationError,
 	type ProjectDraftSnapshot
 } from '@/features/compose/model/project-draft-snapshot';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
@@ -22,6 +32,7 @@ import { useClientManager } from '@/stores/client-manager';
 import { useEnvironmentsStore } from '@/stores/environments-store';
 import { useProjectDeploymentStore } from '@/stores/project-deployment-store';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
+import type { CodeEditorJumpTarget } from '@/ui/components/code-editor';
 import { useDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import { showToast, Toasts } from '@/ui/toast';
 
@@ -33,6 +44,8 @@ import {
 import { routePayloads, useProjectNavigation, type CreateProjectPayload } from './project-routes';
 
 export const createProjectConfirmationHost = 'create-project';
+
+const draftPersistDelayMs = 300;
 
 function announceCreatedProject(
 	envID: string,
@@ -136,7 +149,17 @@ export function useCreateProject() {
 	const [isLoadingTemplates, setIsLoadingTemplates] = useState(false);
 	const [isLoading, setIsLoading] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string>();
+	const [validationError, setValidationError] = useState<ComposeValidationError>();
+	const [composeJump, setComposeJump] = useState<CodeEditorJumpTarget>();
 	const [sessionIdentity] = useState(() => useClientManager.getState().cacheSessionIdentity);
+	const [draftScope] = useState(() => {
+		const state = useClientManager.getState();
+		return makeCreateDraftScope(
+			state.serverOrigin(),
+			draftAccountID(state.currentUser, state.isDemoActive),
+			envID
+		);
+	});
 	useClientManager((s) => s.accessGeneration);
 	const currentSession = useClientManager((s) => s.cacheSessionIdentity);
 
@@ -146,6 +169,25 @@ export function useCreateProject() {
 		compose: composeContent,
 		environment: envContent
 	}));
+	const [pendingDraft, setPendingDraft] = useState<SavedCreateProjectDraft | undefined>(() => {
+		if (payload.prefilledCompose !== undefined || !draftScope) return undefined;
+		const saved = composeDraftStore.getCreateProjectDraft(draftScope);
+		if (!saved) return undefined;
+		const initialName = payload.prefilledName ?? '';
+		const initialCompose = payload.prefilledCompose ?? defaultComposeStarter;
+		const initialEnv = payload.prefilledEnv ?? '';
+		if (
+			saved.name === initialName &&
+			saved.compose === initialCompose &&
+			saved.environment === initialEnv
+		) {
+			composeDraftStore.clearCreateProjectDraft(draftScope);
+			return undefined;
+		}
+		return saved;
+	});
+	const draftsSuppressedRef = useRef(false);
+	const jumpCounterRef = useRef(0);
 	const [showDiscard, setShowDiscard] = useState(false);
 	const [pendingTemplateID, setPendingTemplateID] = useState<string>();
 	const [showReplaceTemplate, setShowReplaceTemplate] = useState(false);
@@ -174,10 +216,115 @@ export function useCreateProject() {
 		composeContent !== (payload.prefilledCompose ?? defaultComposeStarter) ||
 		envContent !== (payload.prefilledEnv ?? '');
 
-	const latest = useRef({ name, draftSnapshot, selectedTemplateID });
-	useLayoutEffect(() => {
-		latest.current = { name, draftSnapshot, selectedTemplateID };
+	const latest = useRef({
+		name,
+		draftSnapshot,
+		selectedTemplateID,
+		hasDraftChanges,
+		pendingDraft,
+		validationError
 	});
+	useLayoutEffect(() => {
+		latest.current = {
+			name,
+			draftSnapshot,
+			selectedTemplateID,
+			hasDraftChanges,
+			pendingDraft,
+			validationError
+		};
+	});
+
+	const persistCurrentDraft = useEffectEvent(() => {
+		if (!draftScope || draftsSuppressedRef.current) return;
+		if (
+			sessionIdentity !== useClientManager.getState().cacheSessionIdentity ||
+			!useClientManager.getState().acceptsEnvironmentContext(envID)
+		) {
+			return;
+		}
+		const snap = latest.current;
+		if (snap.hasDraftChanges) {
+			composeDraftStore.saveCreateProjectDraft(draftScope, {
+				name: snap.name,
+				compose: snap.draftSnapshot.compose,
+				environment: snap.draftSnapshot.environment
+			});
+		} else if (!snap.pendingDraft) {
+			composeDraftStore.clearCreateProjectDraft(draftScope);
+		}
+	});
+
+	useEffect(() => {
+		if (!draftScope) return;
+		const timer = setTimeout(() => {
+			persistCurrentDraft();
+		}, draftPersistDelayMs);
+		return () => clearTimeout(timer);
+	}, [draftScope, name, composeContent, envContent, hasDraftChanges]);
+
+	useEffect(() => {
+		const subscription = AppState.addEventListener('change', (state) => {
+			if (state === 'background' || state === 'inactive') persistCurrentDraft();
+		});
+		return () => {
+			subscription.remove();
+			persistCurrentDraft();
+		};
+	}, []);
+
+	const updateName = (value: string) => {
+		draftsSuppressedRef.current = false;
+		setName(value);
+		if (latest.current.pendingDraft) setPendingDraft(undefined);
+	};
+
+	const updateComposeContent = (value: string) => {
+		draftsSuppressedRef.current = false;
+		setComposeContent(value);
+		if (latest.current.pendingDraft) setPendingDraft(undefined);
+		if (latest.current.validationError) {
+			setValidationError(undefined);
+			setErrorMessage(undefined);
+		}
+	};
+
+	const updateEnvContent = (value: string) => {
+		draftsSuppressedRef.current = false;
+		setEnvContent(value);
+		if (latest.current.pendingDraft) setPendingDraft(undefined);
+	};
+
+	const clearPersistedDraft = () => {
+		draftsSuppressedRef.current = true;
+		if (draftScope) composeDraftStore.clearCreateProjectDraft(draftScope);
+		setPendingDraft(undefined);
+	};
+
+	const restoreDraft = () => {
+		if (!pendingDraft) return;
+		draftsSuppressedRef.current = false;
+		setName(pendingDraft.name);
+		setComposeContent(pendingDraft.compose);
+		setEnvContent(pendingDraft.environment);
+		setPendingDraft(undefined);
+		setValidationError(undefined);
+		setErrorMessage(undefined);
+		showToast(Toasts.info('Draft restored'));
+	};
+
+	const discardPendingDraft = () => {
+		if (draftScope) composeDraftStore.clearCreateProjectDraft(draftScope);
+		setPendingDraft(undefined);
+	};
+
+	const goToError = (composeSession?: string) => {
+		const location = validationError?.location;
+		if (!location) return;
+		jumpCounterRef.current += 1;
+		setComposeJump({ line: location.line, column: location.column, token: jumpCounterRef.current });
+		if (composeSession) requestComposeJump(composeSession, location.line, location.column);
+	};
 
 	const dismiss = () => {
 		if (router.canGoBack()) router.back();
@@ -213,6 +360,16 @@ export function useCreateProject() {
 		setComposeContent(compose);
 		setEnvContent(defaults.envTemplate);
 		setBaseline({ compose, environment: defaults.envTemplate });
+		const saved = latest.current.pendingDraft;
+		if (
+			saved &&
+			saved.name === '' &&
+			saved.compose === compose &&
+			saved.environment === defaults.envTemplate
+		) {
+			if (draftScope) composeDraftStore.clearCreateProjectDraft(draftScope);
+			setPendingDraft(undefined);
+		}
 	};
 
 	const startInitialLoad = useEffectEvent(() => {
@@ -277,12 +434,25 @@ export function useCreateProject() {
 	const createProject = async (deploy = false, deployOptions?: DeployOptions) => {
 		const client = useClientManager.getState().client;
 		if (!sessionIsCurrent() || !hasPermission(Permission.Projects.create, envID) || !client) return;
+		const syntaxIssue = ProjectDraftReview.syntaxError(latest.current.draftSnapshot.compose);
+		if (syntaxIssue) {
+			setValidationError(syntaxIssue);
+			setErrorMessage(syntaxIssue.message);
+			showToast(
+				Toasts.error(
+					syntaxIssue.location
+						? `Invalid YAML at line ${syntaxIssue.location.line}`
+						: 'Invalid YAML'
+				)
+			);
+			return;
+		}
 		setIsLoading(true);
 		setErrorMessage(undefined);
+		setValidationError(undefined);
 		await withCleanup(
 			async () => {
 				try {
-					if (previewEnabled) ProjectDraftReview.validateSyntax(latest.current.draftSnapshot);
 					const created = await client.projects.create({
 						envID,
 						request: {
@@ -292,6 +462,7 @@ export function useCreateProject() {
 						}
 					});
 					if (!sessionIsCurrent()) return;
+					clearPersistedDraft();
 					announceCreatedProject(envID, created, deploy, deployOptions);
 					invalidateProjectsCache(client, envID);
 					useResourceMutationStore.getState().markChanged('projects', envID);
@@ -299,13 +470,31 @@ export function useCreateProject() {
 					dismiss();
 				} catch (error) {
 					setErrorMessage(friendlyErrorMessage(error));
+					if (error instanceof ComposeDocumentError) {
+						setValidationError({ message: error.message, location: error.location });
+					}
 				}
 			},
 			() => setIsLoading(false)
 		);
 	};
 
-	const review = () =>
+	const review = () => {
+		const syntaxIssue = ProjectDraftReview.syntaxError(composeContent);
+		if (syntaxIssue) {
+			setValidationError(syntaxIssue);
+			setErrorMessage(syntaxIssue.message);
+			showToast(
+				Toasts.error(
+					syntaxIssue.location
+						? `Invalid YAML at line ${syntaxIssue.location.line}`
+						: 'Invalid YAML'
+				)
+			);
+			return;
+		}
+		setValidationError(undefined);
+		setErrorMessage(undefined);
 		nav.openDraftReview({
 			originalCompose: '',
 			compose: composeContent,
@@ -321,6 +510,7 @@ export function useCreateProject() {
 				}
 			}
 		});
+	};
 
 	const importYAMLFile = async () => {
 		if (!sessionIsCurrent()) return;
@@ -347,6 +537,8 @@ export function useCreateProject() {
 					}
 					setComposeContent(result.dockerCompose);
 					setEnvContent(result.envVars);
+					setPendingDraft(undefined);
+					setValidationError(undefined);
 					if (latest.current.name === '') setName(result.serviceName);
 					setShowDockerRun(false);
 				} catch (error) {
@@ -362,7 +554,15 @@ export function useCreateProject() {
 		setShowDiscard,
 		{
 			title: 'Discard project draft?',
-			actions: [{ title: 'Discard', action: dismiss }],
+			actions: [
+				{
+					title: 'Discard',
+					action: () => {
+						clearPersistedDraft();
+						dismiss();
+					}
+				}
+			],
 			dismissOnConfirm: false
 		},
 		createProjectConfirmationHost
@@ -395,7 +595,7 @@ export function useCreateProject() {
 				{
 					title: 'Replace',
 					action: () => {
-						if (sessionIsCurrent()) setComposeContent(importedCompose);
+						if (sessionIsCurrent()) updateComposeContent(importedCompose);
 					}
 				}
 			],
@@ -408,15 +608,23 @@ export function useCreateProject() {
 		environmentID: envID,
 		previewEnabled,
 		name,
-		setName,
+		setName: updateName,
 		composeContent,
-		setComposeContent,
+		setComposeContent: updateComposeContent,
 		envContent,
-		setEnvContent,
+		setEnvContent: updateEnvContent,
+		hasPendingDraft: pendingDraft !== undefined,
+		restoreDraft,
+		discardPendingDraft,
+		validationError,
+		composeJump,
+		goToError,
 		templates,
 		selectedTemplateID,
 		selectedTemplate,
 		selectTemplate: (id: string) => {
+			setPendingDraft(undefined);
+			setValidationError(undefined);
 			if (!snapshotsEqual(draftSnapshot, baseline)) {
 				setPendingTemplateID(id);
 				setShowReplaceTemplate(true);
@@ -443,7 +651,7 @@ export function useCreateProject() {
 			nav.openRenderCompose(envID, {
 				initialCompose: composeContent,
 				initialEnv: envContent,
-				onApply: setComposeContent
+				onApply: updateComposeContent
 			}),
 		importYAMLFile: () => void importYAMLFile(),
 		showDockerRun,

@@ -1,14 +1,14 @@
 import { create } from 'zustand';
 
-import { cachedClient } from '@/core/networking/use-cached-client';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
-import { LiveActivities } from '@/core/live-activities';
+import { cachedClient } from '@/core/networking/use-cached-client';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import type { UpdaterResult } from '@/sdk/models/updater/Updater';
 import { useClientManager } from '@/stores/client-manager';
 import { useImageUpdateCountStore } from '@/stores/image-update-count-store';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
-import { finishActivityToast, showActivityToast, showToast, Toasts } from '@/ui/toast';
+
+import { useOperationStore, type TrackedOperation } from './operation-store';
 
 export type ContainerDeploymentKind = 'containerRedeploy' | 'containerUpdate';
 
@@ -24,6 +24,7 @@ type ContainerDeploymentState = {
 		environmentName: string;
 		updateTargets?: UpdateTarget[];
 		onRecreated?: (id: string) => void;
+		presentSheet?: () => void;
 	}) => boolean;
 };
 
@@ -46,10 +47,15 @@ function failureMessages(result: UpdaterResult): string[] {
 	);
 }
 
-let operationCounter = 0;
+function isContainerOperationRunning(operation: TrackedOperation | undefined): boolean {
+	return (
+		operation?.status.kind === 'running' &&
+		(operation.kind === 'containerRedeploy' || operation.kind === 'containerUpdate')
+	);
+}
 
-export const useContainerDeploymentStore = create<ContainerDeploymentState>((set, get) => ({
-	isRunning: false,
+export const useContainerDeploymentStore = create<ContainerDeploymentState>(() => ({
+	isRunning: isContainerOperationRunning(useOperationStore.getState().operation),
 
 	start: ({
 		kind,
@@ -58,73 +64,107 @@ export const useContainerDeploymentStore = create<ContainerDeploymentState>((set
 		targetName,
 		environmentName,
 		updateTargets = [],
-		onRecreated
+		onRecreated,
+		presentSheet
 	}) => {
-		if (get().isRunning) {
-			showToast(Toasts.info('Another deployment is running'));
-			return false;
-		}
-		const client = useClientManager.getState().client;
-		if (!client) return false;
-		const session = useClientManager.getState().clientGeneration;
-		const id = `container-deployment-${++operationCounter}`;
+		const baseClient = useClientManager.getState().client;
+		if (!baseClient) return false;
+		const targets: UpdateTarget[] =
+			kind === 'containerUpdate'
+				? updateTargets.length > 0
+					? updateTargets
+					: [{ id: targetID, name: targetName }]
+				: [];
+		const dedupeKey =
+			kind === 'containerRedeploy'
+				? `container-redeploy:${envID}:${targetID}`
+				: `container-update:${envID}:${targets
+						.map((t) => t.id)
+						.sort()
+						.join(',')}`;
 		const title = `${verb[kind]} ${targetName}`;
-		set({ isRunning: true });
-		showActivityToast(id, title);
-		LiveActivities.start(
-			id,
-			{ title, symbolName: kindSymbol[kind], environmentName },
-			{ phase: kindPhase[kind] }
-		);
+		let recreatedID: string | undefined;
 
-		void (async () => {
-			let failure: string | undefined;
-			let recreatedID: string | undefined;
-			try {
+		return useOperationStore.getState().start({
+			kind,
+			dedupeKey,
+			envID,
+			targetID,
+			targetName,
+			environmentName,
+			title,
+			reopenLabel: `${title} · ${environmentName}`,
+			systemImage: kindSymbol[kind],
+			initialPhase: kindPhase[kind],
+			presentation: 'status',
+			presentSheet,
+			presentImmediately: false,
+			run: async (ctx) => {
+				recreatedID = undefined;
+				const activeClient = useClientManager.getState().client;
+				if (!activeClient) throw new Error('Not connected');
+				const client = activeClient.withSignal(ctx.signal);
+
 				if (kind === 'containerRedeploy') {
+					ctx.setPhase('Redeploying');
+					ctx.setStatusDetail(`Redeploying ${targetName}…`);
+					ctx.append(`Redeploying ${targetName}…`, false);
 					const redeployed = await client.containers.redeploy({ envID, id: targetID });
 					recreatedID = redeployed.id || undefined;
-				} else {
-					const failures: string[] = [];
-					for (const [index, target] of updateTargets.entries()) {
-						if (updateTargets.length > 1) {
-							showActivityToast(id, `Updating ${target.name}`, index / updateTargets.length);
-							LiveActivities.update(id, {
-								phase: `Updating ${target.name}`,
-								progress: index / updateTargets.length
-							});
-						}
-						try {
-							const result = await client.updater.updateContainer({
-								containerId: target.id,
-								envID
-							});
-							failures.push(...failureMessages(result));
-						} catch (error) {
-							if (isCancellation(error)) throw error;
-							failures.push(`${target.name}: ${friendlyErrorMessage(error)}`);
-						}
-					}
-					const first = failures[0];
-					if (first !== undefined)
-						failure = failures.length > 1 ? `${first} (+${failures.length - 1} more)` : first;
+					ctx.append(`Redeployed ${targetName}`, false);
+					ctx.setStatusDetail(`Redeployed ${targetName}`);
+					return;
 				}
-			} catch (error) {
-				failure = isCancellation(error) ? 'Cancelled' : friendlyErrorMessage(error);
-			}
 
-			LiveActivities.finish(
-				id,
-				failure === undefined ? 'success' : failure === 'Cancelled' ? 'cancelled' : 'failure'
-			);
-			if (useClientManager.getState().clientGeneration !== session) {
-				finishActivityToast(id, title, 'cancelled');
-				set({ isRunning: false });
-				return;
-			}
-			const cached = cachedClient();
-			const envPath = (suffix: string) => client.rest.environmentPath(envID, suffix);
-			if (failure === undefined) {
+				const failures: string[] = [];
+				for (const [index, target] of targets.entries()) {
+					if (ctx.signal.aborted) throw new Error('Cancelled');
+					if (targets.length > 1) {
+						ctx.setProgress(index / targets.length);
+						ctx.setPhase(`Updating ${index + 1}/${targets.length}`);
+						ctx.setStatusDetail(`Updating ${target.name}…`);
+						ctx.setToastTitle(`Updating ${target.name}`);
+					} else {
+						ctx.setPhase('Updating');
+						ctx.setStatusDetail(`Updating ${target.name}…`);
+					}
+					ctx.append(`Updating ${target.name}…`, false);
+					try {
+						const result = await client.updater.updateContainer({
+							containerId: target.id,
+							envID
+						});
+						const itemErrors = failureMessages(result);
+						if (itemErrors.length > 0) {
+							for (const message of itemErrors) ctx.append(message, true);
+							failures.push(...itemErrors);
+						} else {
+							ctx.append(`Updated ${target.name}`, false);
+						}
+					} catch (error) {
+						if (isCancellation(error) || ctx.signal.aborted) throw error;
+						const message = `${target.name}: ${friendlyErrorMessage(error)}`;
+						ctx.append(message, true);
+						failures.push(message);
+					}
+					if (targets.length > 1) ctx.setProgress((index + 1) / targets.length);
+				}
+
+				const first = failures[0];
+				if (first !== undefined) {
+					const summary = failures.length > 1 ? `${first} (+${failures.length - 1} more)` : first;
+					throw new Error(summary);
+				}
+				ctx.setStatusDetail(
+					targets.length === 1
+						? `Updated ${targets[0]!.name}`
+						: `Updated ${targets.length} containers`
+				);
+			},
+			onSuccess: async () => {
+				const activeClient = useClientManager.getState().client ?? baseClient;
+				const cached = cachedClient();
+				const envPath = (suffix: string) => activeClient.rest.environmentPath(envID, suffix);
 				cached?.invalidate(
 					envID,
 					kind === 'containerRedeploy'
@@ -143,17 +183,20 @@ export const useContainerDeploymentStore = create<ContainerDeploymentState>((set
 					markChanged('projects', envID);
 					await useImageUpdateCountStore
 						.getState()
-						.refreshCount(envID, client, useClientManager.getState().currentUser?.id);
+						.refreshCount(envID, activeClient, useClientManager.getState().currentUser?.id);
 				}
-				finishActivityToast(id, title, 'success');
 				if (recreatedID !== undefined) onRecreated?.(recreatedID);
-			} else {
+			},
+			onFailure: () => {
 				useResourceMutationStore.getState().markChanged('containers', envID);
-				finishActivityToast(id, title, 'failure');
-				showToast(Toasts.error(failure));
 			}
-			set({ isRunning: false });
-		})();
-		return true;
+		});
 	}
 }));
+
+useOperationStore.subscribe((state, previous) => {
+	if (state.operation === previous.operation) return;
+	const running = isContainerOperationRunning(state.operation);
+	if (useContainerDeploymentStore.getState().isRunning !== running)
+		useContainerDeploymentStore.setState({ isRunning: running });
+});

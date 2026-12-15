@@ -1,3 +1,4 @@
+import { Host } from '@/ui/host';
 import {
 	Button,
 	ContentUnavailableView,
@@ -26,7 +27,6 @@ import {
 	font,
 	foregroundStyle,
 	frame,
-	interactiveDismissDisabled,
 	lineLimit,
 	listStyle,
 	navigationBarTitleDisplayMode,
@@ -428,15 +428,22 @@ function ResultItemsCard({ items }: { items: UpdaterResourceResult[] }) {
 
 export function UpdaterRunView({
 	environmentID,
-	onDismiss
+	onDismiss,
+	managePresentation = true
 }: {
 	environmentID: string;
 	onDismiss: () => void;
+	managePresentation?: boolean;
 }) {
-	const model = useUpdaterRun(environmentID);
+	const model = useUpdaterRun(environmentID, { managePresentation });
 	const accent = useAccentColor();
 	const [height, setHeight] = useState(0);
 	const { phase, liveStatus } = model;
+
+	const handleDismiss = () => {
+		if (!model.isRunning) model.acknowledge();
+		onDismiss();
+	};
 
 	let details = null;
 	switch (phase.kind) {
@@ -480,7 +487,7 @@ export function UpdaterRunView({
 			details = (
 				<Button onPress={model.retry} modifiers={[buttonStyle('bordered'), controlSize('large')]}>
 					<Label
-						title="Try Again"
+						title="Retry"
 						systemImage="arrow.clockwise"
 						modifiers={[frame({ maxWidth: Infinity }), padding({ vertical: 6 })]}
 					/>
@@ -495,8 +502,7 @@ export function UpdaterRunView({
 				modifiers={[
 					onGeometryChange((frame) => setHeight(frame.height)),
 					navigationTitle('Run Updater'),
-					navigationBarTitleDisplayMode('inline'),
-					interactiveDismissDisabled(phase.kind === 'starting')
+					navigationBarTitleDisplayMode('inline')
 				]}
 			>
 				<LazyVStack
@@ -510,17 +516,60 @@ export function UpdaterRunView({
 				>
 					<EnvironmentUpdateScene model={model.scene} />
 					{details}
+					{model.isRunning ? (
+						<VStack spacing={10} modifiers={[frame({ maxWidth: Infinity })]}>
+							<Button
+								onPress={model.cancel}
+								role="destructive"
+								modifiers={[buttonStyle('bordered'), controlSize('large')]}
+							>
+								<Label
+									title="Cancel"
+									systemImage="xmark.circle"
+									modifiers={[frame({ maxWidth: Infinity }), padding({ vertical: 6 })]}
+								/>
+							</Button>
+							<Text
+								modifiers={[
+									font({ textStyle: 'caption' }),
+									foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+								]}
+							>
+								Hiding keeps the updater running.
+							</Text>
+						</VStack>
+					) : null}
 				</LazyVStack>
 			</ScrollView>
 			<Toolbar.Content>
 				<ToolbarItem placement="cancellationAction">
 					<Button
 						label={model.doneTitle}
-						onPress={onDismiss}
+						onPress={handleDismiss}
 						modifiers={[foregroundStyle(accent)]}
 					/>
 				</ToolbarItem>
 			</Toolbar.Content>
 		</Toolbar>
+	);
+}
+
+export function UpdaterRunActivity({
+	environmentID,
+	onDismiss
+}: {
+	environmentID: string;
+	onDismiss: () => void;
+}) {
+	return (
+		<Host style={{ flex: 1 }}>
+			<NavigationStack>
+				<UpdaterRunView
+					environmentID={environmentID}
+					onDismiss={onDismiss}
+					managePresentation={false}
+				/>
+			</NavigationStack>
+		</Host>
 	);
 }

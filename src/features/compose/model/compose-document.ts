@@ -1,11 +1,11 @@
-import { ComposeDocumentError, ComposeFormError } from './compose-errors';
+import { ComposeDocumentError, ComposeFormError, formatErrorLocation } from './compose-errors';
 import {
 	isKey,
 	type ComposeFieldPath,
 	type ComposeNativeField,
 	type ComposeNativeKind
 } from './compose-native-field';
-import { parseSyntax, SyntaxNode, YAMLSyntaxError } from './yaml-syntax';
+import { offsetToLineColumn, parseSyntax, SyntaxNode, YAMLSyntaxError } from './yaml-syntax';
 
 type Range = { location: number; length: number };
 const maxRange = (range: Range) => range.location + range.length;
@@ -84,8 +84,13 @@ export class ComposeDocument {
 		try {
 			parsed = parseSyntax(source);
 		} catch (error) {
-			if (error instanceof YAMLSyntaxError)
-				throw ComposeDocumentError.invalid(`Invalid YAML at line ${error.line}.`);
+			if (error instanceof YAMLSyntaxError) {
+				const location = { line: error.line, column: error.column };
+				throw ComposeDocumentError.invalid(
+					`Invalid YAML at ${formatErrorLocation(location)}.`,
+					location
+				);
+			}
 			throw ComposeDocumentError.invalid('Unable to parse YAML.');
 		}
 		const document = new ComposeDocument(source, parsed.root);
@@ -321,8 +326,13 @@ export class ComposeDocument {
 				if (!keyNode || !ComposeDocument.isScalar(keyNode)) continue;
 				const decoded = ComposeDocument.decode(this.fragment(keyNode));
 				if (decoded === undefined) continue;
-				if (seen.has(decoded))
-					throw ComposeDocumentError.invalid(`Duplicate YAML key: ${decoded}.`);
+				if (seen.has(decoded)) {
+					const location = offsetToLineColumn(this.source, keyNode.start);
+					throw ComposeDocumentError.invalid(
+						`Duplicate YAML key: ${decoded} (${formatErrorLocation(location)}).`,
+						location
+					);
+				}
 				seen.add(decoded);
 			}
 		}

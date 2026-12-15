@@ -1,4 +1,5 @@
 import { formatFileBytes } from '@/core/networking/remote-data-limits';
+import { relativeTimeFormat, type RelativeTimeFormatter } from '@/core/relative-time';
 import { parseArcaneDate } from '@/sdk/models/base/date';
 import type { Activity } from '@/sdk/models/activity/Activity';
 import type { ActionItemKind, ActionItems } from '@/sdk/models/dashboard';
@@ -637,4 +638,112 @@ export function arcaneUpgradeConfirmation(upgrades: readonly ArcaneUpgrade[]): s
 			return versions ? `${upgrade.name}: ${versions}` : upgrade.name;
 		})
 		.join('\n');
+}
+
+export function freshnessLabel(
+	lastUpdatedAt: number | undefined,
+	now = Date.now(),
+	formatter: RelativeTimeFormatter = relativeTimeFormat()
+): string | undefined {
+	if (lastUpdatedAt === undefined) return undefined;
+	const elapsedSeconds = Math.max(0, Math.floor((now - lastUpdatedAt) / 1000));
+	if (elapsedSeconds < 60) return 'Updated just now';
+	if (elapsedSeconds < 3600) {
+		return `Updated ${formatter.format(-Math.floor(elapsedSeconds / 60), 'minute')}`;
+	}
+	if (elapsedSeconds < 86400) {
+		return `Updated ${formatter.format(-Math.floor(elapsedSeconds / 3600), 'hour')}`;
+	}
+	return `Updated ${formatter.format(-Math.floor(elapsedSeconds / 86400), 'day')}`;
+}
+
+export function dashboardWarningMessage(input: {
+	catalogFailed: boolean;
+	streamFailed: boolean;
+	streamUnsupported: boolean;
+	streamOffline: boolean;
+	overviewFailed: boolean;
+	hasOnlineEnvironment: boolean;
+}): string | undefined {
+	if (input.catalogFailed) return 'Could not load agents.';
+	if (input.streamFailed && !input.streamUnsupported)
+		return 'Live updates paused. Counts may be out of date.';
+	if (input.streamOffline) return 'Offline. Counts may be out of date.';
+	if (input.overviewFailed && input.hasOnlineEnvironment)
+		return 'Some dashboard data could not be loaded.';
+	return undefined;
+}
+
+export type PinnedQuickActionKind = 'open' | 'logs' | 'start' | 'stop' | 'restart';
+
+export type PinnedQuickAction = {
+	kind: PinnedQuickActionKind;
+	title: string;
+	systemImage: string;
+	destructive?: boolean;
+};
+
+export type PinnedPermissions = {
+	canContainerLogs: boolean;
+	canContainerStart: boolean;
+	canContainerStop: boolean;
+	canContainerRestart: boolean;
+	canProjectLogs: boolean;
+	canProjectDeploy: boolean;
+	canProjectDown: boolean;
+};
+
+export function canRunPinnedPrimaryAction(
+	item:
+		| { kind: 'container'; container: { state: string } }
+		| { kind: 'project'; project: { status: string } },
+	permissions: PinnedPermissions
+): boolean {
+	if (item.kind === 'container') {
+		return containerIsRunning(item.container)
+			? permissions.canContainerStop
+			: permissions.canContainerStart;
+	}
+	return projectIsRunning(item.project) ? permissions.canProjectDown : permissions.canProjectDeploy;
+}
+
+export function pinnedQuickActions(
+	item:
+		| { kind: 'container'; container: { state: string } }
+		| { kind: 'project'; project: { status: string } },
+	permissions: PinnedPermissions
+): PinnedQuickAction[] {
+	if (item.kind === 'container') {
+		const running = containerIsRunning(item.container);
+		const actions: PinnedQuickAction[] = [];
+		if (permissions.canContainerLogs) {
+			actions.push({ kind: 'logs', title: 'Logs', systemImage: 'text.alignleft' });
+		}
+		if (running) {
+			if (permissions.canContainerStop) {
+				actions.push({
+					kind: 'stop',
+					title: 'Stop',
+					systemImage: 'stop.fill',
+					destructive: true
+				});
+			}
+			if (permissions.canContainerRestart) {
+				actions.push({ kind: 'restart', title: 'Restart', systemImage: 'arrow.clockwise' });
+			}
+		} else if (permissions.canContainerStart) {
+			actions.push({ kind: 'start', title: 'Start', systemImage: 'play.fill' });
+		}
+		if (actions.length === 0) {
+			actions.push({ kind: 'open', title: 'Open', systemImage: 'info.circle' });
+		}
+		return actions;
+	}
+	const actions: PinnedQuickAction[] = [
+		{ kind: 'open', title: 'Open', systemImage: 'info.circle' }
+	];
+	if (permissions.canProjectLogs) {
+		actions.push({ kind: 'logs', title: 'Logs', systemImage: 'text.alignleft' });
+	}
+	return actions;
 }

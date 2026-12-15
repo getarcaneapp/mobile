@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { routePayloads, type DraftReviewPayload } from '@/features/projects/project-routes';
 
 import { ProjectDraftReview } from './model/project-draft-snapshot';
+import { revisionDiff } from './model/project-revisions';
 
 export function useProjectDraftReview() {
 	const router = useRouter();
@@ -26,13 +27,21 @@ export function useProjectDraftReview() {
 	};
 	const originalCompose = payload?.originalCompose ?? '';
 	const compose = payload?.compose ?? '';
+	const composeChanged = originalCompose !== compose;
 	const draft = { compose, environment: '' };
 	const original = { compose: originalCompose, environment: '' };
+	const diffLines = composeChanged
+		? revisionDiff(
+				{ composeFileName: 'compose', composeContent: originalCompose },
+				{ composeFileName: 'compose', composeContent: compose }
+			).filter((line) => line.kind !== 'file')
+		: [];
 
 	return {
-		composeChanged: originalCompose !== compose,
+		composeChanged,
 		serviceChanges: ProjectDraftReview.serviceChanges(draft, original),
 		sourceDiff: ProjectDraftReview.sourceDiff(draft, original),
+		diffLines,
 		environmentChanged: payload?.environmentChanged ?? false,
 		additionalChanges: [...new Set(payload?.additionalChanges ?? [])].sort(),
 		saveTitle: payload?.saveTitle ?? 'Save',

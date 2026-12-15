@@ -28,12 +28,16 @@ import {
 } from './use-create-project';
 import { AdvancedGate } from '@/features/navigation/advanced-gate';
 
-function ComposePreviewSection({ model }: { model: CreateProjectModel }) {
+function ComposePreviewSection({
+	model,
+	composeSession,
+	envSession
+}: {
+	model: CreateProjectModel;
+	composeSession: string;
+	envSession: string;
+}) {
 	const nav = useProjectNavigation();
-	const [composeSession] = useState(() => makeSessionID('create-compose'));
-	const [envSession] = useState(() => makeSessionID('create-env'));
-	useComposeSessionHost(composeSession, model.composeContent, model.setComposeContent);
-	useComposeSessionHost(envSession, model.envContent, model.setEnvContent);
 	return (
 		<M3Section title="Compose · Preview">
 			<NavRow
@@ -124,6 +128,11 @@ function DockerRunDialog({ model }: { model: CreateProjectModel }) {
 
 function CreateProjectScreenContent() {
 	const model = useCreateProject();
+	const nav = useProjectNavigation();
+	const [composeSession] = useState(() => makeSessionID('create-compose'));
+	const [envSession] = useState(() => makeSessionID('create-env'));
+	useComposeSessionHost(composeSession, model.composeContent, model.setComposeContent);
+	useComposeSessionHost(envSession, model.envContent, model.setEnvContent);
 	useFocusEffect(
 		useCallback(() => {
 			if (!model.dismissDisabled) return;
@@ -134,6 +143,21 @@ function CreateProjectScreenContent() {
 			return () => subscription.remove();
 		}, [model])
 	);
+	const goToError = () => {
+		if (model.previewEnabled) {
+			model.goToError(composeSession);
+			nav.openComposeEditor(
+				encodeComposeDestination({
+					screen: 'editor',
+					binding: { session: composeSession },
+					readOnly: false,
+					title: 'Edit Compose'
+				})
+			);
+		} else {
+			model.goToError();
+		}
+	};
 	return (
 		<>
 			<Stack.Screen options={{ title: 'Create Project', gestureEnabled: !model.dismissDisabled }} />
@@ -163,6 +187,19 @@ function CreateProjectScreenContent() {
 				keyboardShouldPersistTaps="handled"
 				pointerEvents={model.isLoading ? 'none' : 'auto'}
 			>
+				{model.hasPendingDraft ? (
+					<M3Section>
+						<View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
+							<Icon name="clock.arrow.circlepath" size={18} color={systemColors.orange} />
+							<Text style={[m3Type.bodyMedium, { color: colors.label, flex: 1 }]}>
+								Unsaved project draft available
+							</Text>
+						</View>
+						<TextAction title="Restore Draft" onPress={model.restoreDraft} />
+						<TextAction title="Discard Draft" onPress={model.discardPendingDraft} destructive />
+					</M3Section>
+				) : null}
+
 				<M3Section title="Project Name">
 					<FormTextField
 						title="Name"
@@ -223,7 +260,11 @@ function CreateProjectScreenContent() {
 				) : null}
 
 				{model.previewEnabled ? (
-					<ComposePreviewSection model={model} />
+					<ComposePreviewSection
+						model={model}
+						composeSession={composeSession}
+						envSession={envSession}
+					/>
 				) : (
 					<>
 						<View>
@@ -253,6 +294,7 @@ function CreateProjectScreenContent() {
 									onChangeText={model.setComposeContent}
 									language="yaml"
 									height={220}
+									jumpTo={model.composeJump}
 								/>
 							</MaterialListGroup>
 						</View>
@@ -277,6 +319,16 @@ function CreateProjectScreenContent() {
 						<Text style={[m3Type.bodyMedium, { color: systemColors.red, flex: 1 }]}>
 							{model.errorMessage}
 						</Text>
+						{model.validationError?.location !== undefined ? (
+							<Pressable
+								onPress={goToError}
+								accessibilityRole="button"
+								android_ripple={{ color: m3.primaryContainer, borderless: true }}
+								style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+							>
+								<Text style={[m3Type.labelLarge, { color: m3.primary }]}>Go to Error</Text>
+							</Pressable>
+						) : null}
 					</View>
 				) : null}
 			</ScrollView>

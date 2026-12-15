@@ -285,6 +285,8 @@ export function DashboardScreen() {
 					activeEnvironmentID={model.activeEnvironmentID}
 					activeEnvironmentName={model.activeEnvironmentName}
 					allEnvironmentsPreview={model.allEnvironmentsPreview}
+					recentEnvironmentIDs={model.recentEnvironmentIDs}
+					onSelect={model.selectEnvironment}
 					onPress={() => model.setShowEnvironmentPicker(true)}
 				/>
 			) : null}
@@ -337,7 +339,11 @@ export function DashboardScreen() {
 					}
 				/>
 				{model.dashboardWarning ? (
-					<StreamFailedBanner message={model.dashboardWarning} onRetry={model.refresh} />
+					<StreamFailedBanner
+						message={model.dashboardWarning}
+						lastUpdatedAt={model.lastUpdatedAt}
+						onRetry={model.refresh}
+					/>
 				) : null}
 				{model.showsArcaneUpgradeBanner ? (
 					<ArcaneUpgradeBanner

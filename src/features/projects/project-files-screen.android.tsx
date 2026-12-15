@@ -6,7 +6,8 @@ import {
 	useLayoutEffect,
 	useMemo,
 	useRef,
-	useState
+	useState,
+	type ReactNode
 } from 'react';
 import {
 	ActivityIndicator,
@@ -19,7 +20,11 @@ import {
 
 import { colors, systemColors, withOpacity } from '@/theme/colors';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
-import { CodeEditor, type CodeEditorLanguage } from '@/ui/components/code-editor';
+import {
+	CodeEditor,
+	type CodeEditorJumpTarget,
+	type CodeEditorLanguage
+} from '@/ui/components/code-editor';
 import { DeleteConfirmationHost } from '@/ui/components/delete-confirmation';
 import {
 	GroupedFlashList,
@@ -48,7 +53,11 @@ import {
 	ComposeNavigationContext,
 	type ComposeNavigation
 } from '@/features/compose/compose-screens-android';
-import { useComposeSessionHost, type ComposeMenuAction } from '@/features/compose/compose-session';
+import {
+	requestComposeJump,
+	useComposeSessionHost,
+	type ComposeMenuAction
+} from '@/features/compose/compose-session';
 
 import { MarkdownFileView } from './markdown-file-view';
 import { ProjectFileBrowserRow } from './project-file-row';
@@ -56,6 +65,7 @@ import { useProjectNavigation } from './project-routes';
 import {
 	isProtectedEntry,
 	ProjectFileWorkspaceHelpers,
+	sameDestination,
 	type ManagedProjectFileEntry,
 	type ProjectFilesDestination
 } from './project-files-model';
@@ -71,6 +81,48 @@ import { ToastHost } from '@/ui/toast';
 
 type Model = ProjectFilesWorkspaceModel;
 
+function DraftRestoreBanner({
+	label,
+	onRestore,
+	onDiscard
+}: {
+	label: string;
+	onRestore: () => void;
+	onDiscard: () => void;
+}) {
+	return (
+		<View
+			style={{
+				flexDirection: 'row',
+				alignItems: 'center',
+				gap: 8,
+				paddingHorizontal: 12,
+				paddingVertical: 10,
+				backgroundColor: withOpacity(systemColors.orange, 0.12)
+			}}
+		>
+			<Icon name="clock.arrow.circlepath" size={16} color={systemColors.orange} />
+			<Text style={[m3Type.bodySmall, { color: colors.label, flex: 1 }]}>{label}</Text>
+			<Pressable
+				onPress={onRestore}
+				accessibilityRole="button"
+				android_ripple={{ color: m3.primaryContainer, borderless: true }}
+				style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+			>
+				<Text style={[m3Type.labelMedium, { color: m3.primary }]}>Restore</Text>
+			</Pressable>
+			<Pressable
+				onPress={onDiscard}
+				accessibilityRole="button"
+				android_ripple={{ color: withOpacity(systemColors.red, 0.2), borderless: true }}
+				style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+			>
+				<Text style={[m3Type.labelMedium, { color: systemColors.red }]}>Discard</Text>
+			</Pressable>
+		</View>
+	);
+}
+
 function TextFileEditor({
 	text,
 	onChangeText,
@@ -79,7 +131,10 @@ function TextFileEditor({
 	readOnlyMessage,
 	isLoading,
 	errorMessage,
-	onRetry
+	onRetry,
+	onGoToError,
+	jumpTo,
+	draftBanner
 }: {
 	text: string;
 	onChangeText: (text: string) => void;
@@ -89,9 +144,13 @@ function TextFileEditor({
 	isLoading: boolean;
 	errorMessage?: string;
 	onRetry?: () => void;
+	onGoToError?: () => void;
+	jumpTo?: CodeEditorJumpTarget;
+	draftBanner?: ReactNode;
 }) {
 	return (
 		<View style={{ flex: 1, backgroundColor: colors.systemBackground }}>
+			{draftBanner}
 			{errorMessage !== undefined ? (
 				<View
 					style={{
@@ -106,6 +165,16 @@ function TextFileEditor({
 					<Text style={[m3Type.bodySmall, { color: systemColors.red, flex: 1 }]}>
 						{errorMessage}
 					</Text>
+					{onGoToError ? (
+						<Pressable
+							onPress={onGoToError}
+							accessibilityRole="button"
+							android_ripple={{ color: m3.primaryContainer, borderless: true }}
+							style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+						>
+							<Text style={[m3Type.labelMedium, { color: m3.primary }]}>Go to Error</Text>
+						</Pressable>
+					) : null}
 					{onRetry ? (
 						<Pressable onPress={onRetry} accessibilityRole="button">
 							<Text style={[m3Type.labelMedium, { color: m3.primary }]}>Retry</Text>
@@ -134,6 +203,7 @@ function TextFileEditor({
 					onChangeText={onChangeText}
 					language={language}
 					readOnly={readOnly}
+					jumpTo={jumpTo}
 				/>
 				{isLoading ? (
 					<View
@@ -156,6 +226,15 @@ function TextFileEditor({
 
 function projectFileActions(model: Model, folderPath: string): ComposeMenuAction[] {
 	const actions: ComposeMenuAction[] = [];
+	if (model.canEditEnv && model.canDeploy && model.hasChanges) {
+		actions.push({
+			id: 'review-deploy',
+			title: 'Save and Deploy…',
+			systemImage: 'play',
+			disabled: model.isSaving,
+			onPress: model.reviewAndDeploy
+		});
+	}
 	if (model.previewEnabled && model.canDeploy) {
 		actions.push({
 			id: 'deploy-saved',
@@ -193,18 +272,54 @@ function projectFileActions(model: Model, folderPath: string): ComposeMenuAction
 	return actions;
 }
 
-function EditorNotice({ model, readOnlyReason }: { model: Model; readOnlyReason?: string }) {
-	const message = model.errorMessage ?? readOnlyReason;
+function EditorNotice({
+	model,
+	readOnlyReason,
+	draftBanner,
+	onGoToError
+}: {
+	model: Model;
+	readOnlyReason?: string;
+	draftBanner?: ReactNode;
+	onGoToError?: () => void;
+}) {
 	return (
 		<>
-			{message !== undefined ? (
+			{draftBanner}
+			{model.errorMessage !== undefined ? (
+				<View
+					style={{
+						flexDirection: 'row',
+						alignItems: 'center',
+						gap: 8,
+						paddingHorizontal: 12,
+						paddingVertical: 10,
+						backgroundColor: withOpacity(systemColors.red, 0.1)
+					}}
+				>
+					<Icon name="exclamationmark.triangle.fill" size={16} color={systemColors.red} />
+					<Text style={[m3Type.bodySmall, { color: systemColors.red, flex: 1 }]}>
+						{model.errorMessage}
+					</Text>
+					{onGoToError ? (
+						<Pressable
+							onPress={onGoToError}
+							accessibilityRole="button"
+							android_ripple={{ color: m3.primaryContainer, borderless: true }}
+							style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+						>
+							<Text style={[m3Type.labelMedium, { color: m3.primary }]}>Go to Error</Text>
+						</Pressable>
+					) : null}
+				</View>
+			) : readOnlyReason !== undefined ? (
 				<Text
 					style={[
 						m3Type.bodySmall,
 						{ color: colors.secondaryLabel, paddingHorizontal: 16, paddingVertical: 6 }
 					]}
 				>
-					{message}
+					{readOnlyReason}
 				</Text>
 			) : null}
 			{!model.sessionIsCurrent ? (
@@ -233,7 +348,10 @@ function NativeEditor({
 	readOnly,
 	readOnlyReason,
 	folderPath,
-	navigation
+	navigation,
+	jumpTo,
+	draftBanner,
+	onGoToError
 }: {
 	model: Model;
 	session: string;
@@ -245,6 +363,9 @@ function NativeEditor({
 	readOnlyReason?: string;
 	folderPath: string;
 	navigation: ComposeNavigation;
+	jumpTo?: CodeEditorJumpTarget;
+	draftBanner?: ReactNode;
+	onGoToError?: () => void;
 }) {
 	const actions = projectFileActions(model, folderPath);
 	if (setText === model.setComposeContent && model.openHistory)
@@ -271,11 +392,22 @@ function NativeEditor({
 		menuActions = dispatchingMenuActions(actions, dispatch);
 		setMenu({ signature, actions: menuActions });
 	}
+	const lastJumpTokenRef = useRef<number | undefined>(undefined);
 	useComposeSessionHost(session, text, setText, menuActions);
+	useEffect(() => {
+		if (!jumpTo || jumpTo.token === lastJumpTokenRef.current) return;
+		lastJumpTokenRef.current = jumpTo.token;
+		requestComposeJump(session, jumpTo.line, jumpTo.column);
+	}, [jumpTo, session]);
 	const destination: ComposeDestination = { screen, binding: { session }, readOnly, title };
 	return (
 		<View style={{ flex: 1 }}>
-			<EditorNotice model={model} readOnlyReason={readOnlyReason} />
+			<EditorNotice
+				model={model}
+				readOnlyReason={readOnlyReason}
+				draftBanner={draftBanner}
+				onGoToError={onGoToError}
+			/>
 			<ComposeNavigationContext.Provider value={navigation}>
 				<ComposeDestinationScreen destination={destination} />
 			</ComposeNavigationContext.Provider>
@@ -293,11 +425,13 @@ function nativeManagedScreen(model: Model, path: string): 'editor' | 'envEditor'
 function ManagedFileEditor({
 	model,
 	path,
-	navigation
+	navigation,
+	onGoToError
 }: {
 	model: Model;
 	path: string;
 	navigation?: ComposeNavigation;
+	onGoToError?: () => void;
 }) {
 	const entry = model.entryFor(path);
 	const loadContent = useEffectEvent((target: string) => {
@@ -308,6 +442,23 @@ function ManagedFileEditor({
 	}, [path]);
 	if (entry?.isDirectory) return <CenteredMessage icon="folder" title="Folder" message={path} />;
 	const content = model.managedFileContent(path);
+	const jumpTo =
+		model.editorJump?.target.kind === 'managedFile' && model.editorJump.target.path === path
+			? model.editorJump.jump
+			: undefined;
+	const draftBanner = model.hasPendingManagedDraft(path) ? (
+		<DraftRestoreBanner
+			label="Saved draft available"
+			onRestore={() => model.restoreManagedFileDraft(path)}
+			onDiscard={() => model.discardManagedFileDraft(path)}
+		/>
+	) : undefined;
+	const loadError = model.managedFileLoadError(path);
+	const validationIssue =
+		model.validationError?.target.kind === 'managedFile' &&
+		model.validationError.target.path === path
+			? model.validationError
+			: undefined;
 	const nativeScreen = nativeManagedScreen(model, path);
 	if (nativeScreen && content !== undefined && navigation) {
 		return (
@@ -322,6 +473,9 @@ function ManagedFileEditor({
 				readOnlyReason={model.readOnlyReason}
 				folderPath={ProjectFileWorkspaceHelpers.parentPath(path)}
 				navigation={navigation}
+				jumpTo={jumpTo}
+				draftBanner={draftBanner}
+				onGoToError={onGoToError}
 			/>
 		);
 	}
@@ -336,8 +490,11 @@ function ManagedFileEditor({
 			readOnly={model.isEntryReadOnly(path)}
 			readOnlyMessage={model.readOnlyReason}
 			isLoading={model.managedFileIsLoading(path)}
-			errorMessage={model.managedFileLoadError(path)}
-			onRetry={() => void model.loadManagedFileContent(path, true)}
+			errorMessage={loadError ?? validationIssue?.message}
+			onRetry={loadError ? () => void model.loadManagedFileContent(path, true) : undefined}
+			onGoToError={!loadError && validationIssue?.line !== undefined ? onGoToError : undefined}
+			jumpTo={jumpTo}
+			draftBanner={draftBanner}
 		/>
 	);
 	if (isMarkdownPath(path)) {
@@ -558,11 +715,13 @@ function FilesStatus({
 function FilesBrowser({
 	model,
 	folderPath,
-	push
+	push,
+	onGoToError
 }: {
 	model: Model;
 	folderPath: string;
 	push: (d: ProjectFilesDestination) => void;
+	onGoToError?: () => void;
 }) {
 	const [refreshing, setRefreshing] = useState(false);
 	useProjectWorkspaceFolder(model, folderPath);
@@ -585,6 +744,19 @@ function FilesBrowser({
 			contentContainerStyle={{ paddingBottom: 32 }}
 			header={
 				<>
+					{folderPath === '' && model.hasPendingCoreDrafts ? (
+						<M3Section>
+							<DraftRestoreBanner
+								label={
+									model.pendingCoreDraftSummary
+										? `Unsaved draft for ${model.pendingCoreDraftSummary}`
+										: 'Unsaved draft available'
+								}
+								onRestore={model.restoreAllPendingDrafts}
+								onDiscard={model.discardAllPendingDrafts}
+							/>
+						</M3Section>
+					) : null}
 					{model.readOnlyReason !== undefined ? (
 						<M3Section>
 							<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16 }}>
@@ -642,6 +814,16 @@ function FilesBrowser({
 							<Text style={[m3Type.bodySmall, { color: systemColors.red, flex: 1 }]}>
 								{model.errorMessage}
 							</Text>
+							{onGoToError ? (
+								<Pressable
+									onPress={onGoToError}
+									accessibilityRole="button"
+									android_ripple={{ color: m3.primaryContainer, borderless: true }}
+									style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+								>
+									<Text style={[m3Type.labelLarge, { color: m3.primary }]}>Go to Error</Text>
+								</Pressable>
+							) : null}
 						</View>
 					) : null}
 				</>
@@ -654,13 +836,31 @@ function WorkspaceContent({
 	model,
 	destination,
 	push,
-	navigation
+	navigation,
+	onGoToError
 }: {
 	model: Model;
 	destination: ProjectFilesDestination;
 	push: (d: ProjectFilesDestination) => void;
 	navigation: ComposeNavigation;
+	onGoToError?: () => void;
 }) {
+	const composeJump =
+		model.editorJump?.target.kind === 'compose' ? model.editorJump.jump : undefined;
+	const composeDraftBanner = model.hasPendingComposeDraft ? (
+		<DraftRestoreBanner
+			label="Saved draft available"
+			onRestore={model.restoreComposeDraft}
+			onDiscard={model.discardComposeDraft}
+		/>
+	) : undefined;
+	const envDraftBanner = model.hasPendingEnvDraft ? (
+		<DraftRestoreBanner
+			label="Saved draft available"
+			onRestore={model.restoreEnvDraft}
+			onDiscard={model.discardEnvDraft}
+		/>
+	) : undefined;
 	switch (destination.kind) {
 		case 'compose':
 			if (model.previewEnabled) {
@@ -676,6 +876,9 @@ function WorkspaceContent({
 						readOnlyReason={model.readOnlyReason}
 						folderPath=""
 						navigation={navigation}
+						jumpTo={composeJump}
+						draftBanner={composeDraftBanner}
+						onGoToError={onGoToError}
 					/>
 				);
 			}
@@ -688,6 +891,9 @@ function WorkspaceContent({
 					readOnlyMessage={model.readOnlyReason}
 					isLoading={false}
 					errorMessage={model.errorMessage}
+					onGoToError={onGoToError}
+					jumpTo={composeJump}
+					draftBanner={composeDraftBanner}
 				/>
 			);
 		case 'env':
@@ -704,6 +910,8 @@ function WorkspaceContent({
 						readOnlyReason={model.envReadOnlyReason}
 						folderPath=""
 						navigation={navigation}
+						draftBanner={envDraftBanner}
+						onGoToError={onGoToError}
 					/>
 				);
 			}
@@ -716,14 +924,30 @@ function WorkspaceContent({
 					readOnlyMessage={model.envReadOnlyReason}
 					isLoading={false}
 					errorMessage={model.errorMessage}
+					onGoToError={onGoToError}
+					draftBanner={envDraftBanner}
 				/>
 			);
 		case 'files':
-			return <FilesBrowser model={model} folderPath="" push={push} />;
+			return <FilesBrowser model={model} folderPath="" push={push} onGoToError={onGoToError} />;
 		case 'folder':
-			return <FilesBrowser model={model} folderPath={destination.path} push={push} />;
+			return (
+				<FilesBrowser
+					model={model}
+					folderPath={destination.path}
+					push={push}
+					onGoToError={onGoToError}
+				/>
+			);
 		case 'managedFile':
-			return <ManagedFileEditor model={model} path={destination.path} navigation={navigation} />;
+			return (
+				<ManagedFileEditor
+					model={model}
+					path={destination.path}
+					navigation={navigation}
+					onGoToError={onGoToError}
+				/>
+			);
 	}
 }
 
@@ -735,6 +959,18 @@ export function ProjectFilesScreen() {
 	const push = (destination: ProjectFilesDestination) =>
 		setPath((stack) => [...stack, destination]);
 	const pop = () => setPath((stack) => stack.slice(0, -1));
+	const navigateTo = (destination: ProjectFilesDestination) => {
+		if (sameDestination(current, destination)) return;
+		setPath((stack) => {
+			const existing = stack.findIndex((item) => sameDestination(item, destination));
+			if (existing !== -1) return stack.slice(0, existing + 1);
+			return [...stack, destination];
+		});
+	};
+	const onGoToError =
+		model.validationError?.line !== undefined
+			? () => model.goToValidationError(navigateTo)
+			: undefined;
 
 	useFocusEffect(
 		useCallback(() => {
@@ -764,7 +1000,18 @@ export function ProjectFilesScreen() {
 			(current.kind === 'managedFile' && nativeManagedScreen(model, current.path) !== undefined));
 
 	const folderPath = destinationFolderPath(current);
+	const showReviewDeploy = model.canEditEnv && model.canDeploy && model.hasChanges;
 	const editorMenu: AndroidMenuItem[] = [
+		...(showReviewDeploy
+			? [
+					{
+						id: 'review-deploy',
+						title: 'Save and Deploy…',
+						disabled: model.isSaving,
+						onPress: model.reviewAndDeploy
+					}
+				]
+			: []),
 		...(model.openHistory
 			? [{ id: 'history', title: 'Compose History', onPress: model.openHistory }]
 			: []),
@@ -774,6 +1021,16 @@ export function ProjectFilesScreen() {
 		{ id: 'reload', title: 'Reload', onPress: model.reload }
 	];
 	const menu: AndroidMenuItem[] = [
+		...(showReviewDeploy
+			? [
+					{
+						id: 'review-deploy',
+						title: 'Save and Deploy…',
+						disabled: model.isSaving,
+						onPress: model.reviewAndDeploy
+					}
+				]
+			: []),
 		...(model.advanced
 			? [
 					{
@@ -831,7 +1088,10 @@ export function ProjectFilesScreen() {
 										items: editorMenu
 									} as const
 								]
-							: !model.previewEnabled && current.kind !== 'files' && current.kind !== 'folder'
+							: !model.previewEnabled &&
+								  current.kind !== 'files' &&
+								  current.kind !== 'folder' &&
+								  !showReviewDeploy
 								? []
 								: [
 										model.previewEnabled
@@ -845,8 +1105,16 @@ export function ProjectFilesScreen() {
 											: ({
 													kind: 'menu',
 													id: 'add',
-													icon: model.advanced ? 'plus' : 'ellipsis',
-													label: model.advanced ? 'Add file or folder' : 'Project file actions',
+													icon:
+														model.advanced &&
+														(current.kind === 'files' || current.kind === 'folder')
+															? 'plus'
+															: 'ellipsis',
+													label:
+														model.advanced &&
+														(current.kind === 'files' || current.kind === 'folder')
+															? 'Add file or folder'
+															: 'Project file actions',
 													items: menu
 												} as const)
 									]),
@@ -886,6 +1154,7 @@ export function ProjectFilesScreen() {
 						destination={current}
 						push={push}
 						navigation={navigation}
+						onGoToError={onGoToError}
 					/>
 				</View>
 			)}

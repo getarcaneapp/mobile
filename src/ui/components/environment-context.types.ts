@@ -34,6 +34,48 @@ export function filterEnvironments(environments: PickerEnvironment[], search: st
 	);
 }
 
+export const quickSwitchLimit = 8;
+
+export function recordRecentEnvironment(
+	recent: readonly string[],
+	environmentID: string,
+	limit = quickSwitchLimit
+): string[] {
+	return [environmentID, ...recent.filter((id) => id !== environmentID)].slice(0, limit);
+}
+
+export function quickSwitchEnvironments(
+	environments: PickerEnvironment[],
+	activeEnvironmentID: string,
+	recentIDs: readonly string[] = [],
+	limit = quickSwitchLimit
+): { items: PickerEnvironment[]; hasMore: boolean } {
+	const selectable = selectableEnvironments(environments, activeEnvironmentID);
+	const byID = new Map(selectable.map((environment) => [environment.id, environment]));
+	const ordered: PickerEnvironment[] = [];
+	const seen = new Set<string>();
+	const push = (id: string) => {
+		if (seen.has(id)) return;
+		const environment = byID.get(id);
+		if (!environment) return;
+		seen.add(id);
+		ordered.push(environment);
+	};
+	push(activeEnvironmentID);
+	for (const id of recentIDs) push(id);
+	for (const environment of selectable) push(environment.id);
+	return {
+		items: ordered.slice(0, limit),
+		hasMore: ordered.length > limit
+	};
+}
+
+export function environmentStatusLabel(status: string): string | undefined {
+	const trimmed = status.trim();
+	if (!trimmed) return undefined;
+	return trimmed.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+}
+
 export function environmentSubtitle({
 	allEnvironmentsPreview,
 	active,
@@ -45,8 +87,8 @@ export function environmentSubtitle({
 }) {
 	if (allEnvironmentsPreview) return 'All Agents · Preview';
 	if (!active) return activeEnvironmentName;
-	const status = active.status.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
-	return `${active.displayName}, ${status}`;
+	const status = environmentStatusLabel(active.status);
+	return status ? `${active.displayName}, ${status}` : active.displayName;
 }
 
 export type EnvironmentSwitcherButtonProps = {
@@ -54,6 +96,8 @@ export type EnvironmentSwitcherButtonProps = {
 	activeEnvironmentID: string;
 	activeEnvironmentName: string;
 	allEnvironmentsPreview: boolean;
+	recentEnvironmentIDs?: readonly string[];
+	onSelect?: (environment: PickerEnvironment) => void;
 	onPress: () => void;
 	placement?: 'left' | 'right';
 };

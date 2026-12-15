@@ -43,7 +43,11 @@ import { DeleteConfirmationHost } from '@/ui/components/delete-confirmation';
 
 import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
-import { CodeEditor, type CodeEditorLanguage } from '@/ui/components/code-editor';
+import {
+	CodeEditor,
+	type CodeEditorJumpTarget,
+	type CodeEditorLanguage
+} from '@/ui/components/code-editor';
 import { FormTextField } from '@/ui/components/form-fields';
 
 import {
@@ -58,12 +62,14 @@ function EditorRow({
 	text,
 	onChangeText,
 	language,
-	height
+	height,
+	jumpTo
 }: {
 	text: string;
 	onChangeText: (text: string) => void;
 	language: CodeEditorLanguage;
 	height: number;
+	jumpTo?: CodeEditorJumpTarget;
 }) {
 	return (
 		<VStack
@@ -71,7 +77,7 @@ function EditorRow({
 		>
 			<RNHostView>
 				<View style={{ flex: 1 }}>
-					<CodeEditor text={text} onChangeText={onChangeText} language={language} />
+					<CodeEditor text={text} onChangeText={onChangeText} language={language} jumpTo={jumpTo} />
 				</View>
 			</RNHostView>
 		</VStack>
@@ -177,6 +183,22 @@ function CreateProjectScreenContent() {
 	useComposeSessionHost(composeSession, model.composeContent, model.setComposeContent);
 	useComposeSessionHost(envSession, model.envContent, model.setEnvContent);
 
+	const goToError = () => {
+		if (model.previewEnabled) {
+			model.goToError(composeSession);
+			setPath([
+				encodeComposeDestination({
+					screen: 'editor',
+					binding: { session: composeSession },
+					readOnly: false,
+					title: ''
+				})
+			]);
+		} else {
+			model.goToError();
+		}
+	};
+
 	return (
 		<View style={{ flex: 1 }}>
 			<Stack.Screen options={{ gestureEnabled: !model.dismissDisabled }} />
@@ -191,6 +213,26 @@ function CreateProjectScreenContent() {
 								disabled(model.isLoading)
 							]}
 						>
+							{model.hasPendingDraft ? (
+								<Section>
+									<Label
+										title="Unsaved project draft available"
+										systemImage="clock.arrow.circlepath"
+										modifiers={[
+											font({ textStyle: 'subheadline' }),
+											foregroundStyle(systemColors.orange)
+										]}
+									/>
+									<Button label="Restore Draft" onPress={model.restoreDraft} />
+									<Button
+										label="Discard Draft"
+										role="destructive"
+										onPress={model.discardPendingDraft}
+										modifiers={[tint(systemColors.red)]}
+									/>
+								</Section>
+							) : null}
+
 							<Section title="Project Name">
 								<FormTextField
 									title="Name"
@@ -294,6 +336,7 @@ function CreateProjectScreenContent() {
 											onChangeText={model.setComposeContent}
 											language="yaml"
 											height={220}
+											jumpTo={model.composeJump}
 										/>
 									</Section>
 
@@ -315,6 +358,9 @@ function CreateProjectScreenContent() {
 										systemImage="exclamationmark.triangle"
 										modifiers={[foregroundStyle(systemColors.red)]}
 									/>
+									{model.validationError?.location !== undefined ? (
+										<Button label="Go to Error" onPress={goToError} />
+									) : null}
 								</Section>
 							) : null}
 						</Form>

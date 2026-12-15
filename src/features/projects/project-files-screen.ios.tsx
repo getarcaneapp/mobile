@@ -48,13 +48,18 @@ import { View } from 'react-native';
 import { systemColors, withOpacity } from '@/theme/colors';
 import { Radius } from '@/theme/tokens';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
-import { CodeEditor, type CodeEditorLanguage } from '@/ui/components/code-editor';
+import {
+	CodeEditor,
+	type CodeEditorJumpTarget,
+	type CodeEditorLanguage
+} from '@/ui/components/code-editor';
 import { DeleteConfirmationHost } from '@/ui/components/delete-confirmation';
 import { DestructiveLabel } from '@/ui/components/labels';
 import { glassEffectCompat } from '@/ui/components/swiftui-surfaces';
 
 import {
 	makeSessionID,
+	requestComposeJump,
 	useComposeSessionHost,
 	type ComposeMenuAction
 } from '@/features/compose/compose-session';
@@ -92,6 +97,41 @@ import { ToastHost } from '@/ui/toast';
 
 type Model = ProjectFilesWorkspaceModel;
 
+function DraftRestoreBanner({
+	label,
+	onRestore,
+	onDiscard
+}: {
+	label: string;
+	onRestore: () => void;
+	onDiscard: () => void;
+}) {
+	return (
+		<HStack
+			spacing={8}
+			modifiers={[padding({ all: 10 }), background(withOpacity(systemColors.orange, 0.12))]}
+		>
+			<Image
+				systemName="clock.arrow.circlepath"
+				modifiers={[foregroundStyle(systemColors.orange)]}
+			/>
+			<Text modifiers={[font({ textStyle: 'caption' })]}>{label}</Text>
+			<Spacer />
+			<Button
+				label="Restore"
+				onPress={onRestore}
+				modifiers={[font({ textStyle: 'caption', weight: 'semibold' })]}
+			/>
+			<Button
+				label="Discard"
+				role="destructive"
+				onPress={onDiscard}
+				modifiers={[font({ textStyle: 'caption' }), tint(systemColors.red)]}
+			/>
+		</HStack>
+	);
+}
+
 function TextFileEditor({
 	text,
 	onChangeText,
@@ -100,7 +140,10 @@ function TextFileEditor({
 	readOnlyMessage,
 	isLoading,
 	errorMessage,
-	onRetry
+	onRetry,
+	onGoToError,
+	jumpTo,
+	draftBanner
 }: {
 	text: string;
 	onChangeText: (text: string) => void;
@@ -110,9 +153,13 @@ function TextFileEditor({
 	isLoading: boolean;
 	errorMessage?: string;
 	onRetry?: () => void;
+	onGoToError?: () => void;
+	jumpTo?: CodeEditorJumpTarget;
+	draftBanner?: ReactNode;
 }) {
 	return (
 		<VStack spacing={0}>
+			{draftBanner}
 			{errorMessage !== undefined ? (
 				<HStack
 					spacing={8}
@@ -126,6 +173,13 @@ function TextFileEditor({
 						{errorMessage}
 					</Text>
 					<Spacer />
+					{onGoToError ? (
+						<Button
+							label="Go to Error"
+							onPress={onGoToError}
+							modifiers={[font({ textStyle: 'caption', weight: 'semibold' })]}
+						/>
+					) : null}
 					{onRetry ? (
 						<Button
 							label="Retry"
@@ -158,6 +212,7 @@ function TextFileEditor({
 							onChangeText={onChangeText}
 							language={language}
 							readOnly={readOnly}
+							jumpTo={jumpTo}
 						/>
 					</View>
 				</RNHostView>
@@ -183,8 +238,10 @@ function useProjectFileMenuActions(model: Model, folderPath: string): ComposeMen
 		advanced,
 		canWrite,
 		canEdit,
+		canEditEnv,
 		hasChanges,
 		isSaving,
+		reviewAndDeploy,
 		deploySaved,
 		newFile,
 		newFolder,
@@ -192,6 +249,15 @@ function useProjectFileMenuActions(model: Model, folderPath: string): ComposeMen
 	} = model;
 	return useMemo(() => {
 		const actions: ComposeMenuAction[] = [];
+		if (canEditEnv && canDeploy && hasChanges) {
+			actions.push({
+				id: 'review-deploy',
+				title: 'Save and Deploy…',
+				systemImage: 'play',
+				disabled: isSaving,
+				onPress: reviewAndDeploy
+			});
+		}
 		if (previewEnabled && canDeploy) {
 			actions.push({
 				id: 'deploy',
@@ -233,8 +299,10 @@ function useProjectFileMenuActions(model: Model, folderPath: string): ComposeMen
 		advanced,
 		canWrite,
 		canEdit,
+		canEditEnv,
 		hasChanges,
 		isSaving,
+		reviewAndDeploy,
 		deploySaved,
 		newFile,
 		newFolder,
@@ -244,8 +312,20 @@ function useProjectFileMenuActions(model: Model, folderPath: string): ComposeMen
 }
 
 function ProjectFileActions({ model, folderPath }: { model: Model; folderPath: string }) {
+	const showReviewDeploy = model.canEditEnv && model.canDeploy && model.hasChanges;
 	return (
 		<>
+			{showReviewDeploy ? (
+				<>
+					<Button
+						label="Save and Deploy…"
+						systemImage="play"
+						onPress={model.reviewAndDeploy}
+						modifiers={[disabled(model.isSaving)]}
+					/>
+					<Divider />
+				</>
+			) : null}
 			{model.previewEnabled && model.canDeploy ? (
 				<>
 					<Button
@@ -316,12 +396,27 @@ function WorkspaceToolbar({
 						</Button>
 					</ToolbarItem>
 				) : null}
-				{destination.kind === 'compose' && !combined && (model.openHistory || model.canEdit) ? (
+				{destination.kind === 'compose' &&
+				!combined &&
+				(model.openHistory ||
+					model.canEdit ||
+					(model.canEditEnv && model.canDeploy && model.hasChanges)) ? (
 					<ToolbarItem placement="topBarTrailing">
 						<Menu
 							label={<Image systemName="ellipsis" />}
 							modifiers={[accessibilityLabel('Editor actions'), ...toolbarSymbol]}
 						>
+							{model.canEditEnv && model.canDeploy && model.hasChanges ? (
+								<>
+									<Button
+										label="Save and Deploy…"
+										systemImage="play"
+										onPress={model.reviewAndDeploy}
+										modifiers={[disabled(model.isSaving)]}
+									/>
+									<Divider />
+								</>
+							) : null}
 							{model.openHistory ? (
 								<Button
 									label="Compose History"
@@ -341,15 +436,31 @@ function WorkspaceToolbar({
 					</ToolbarItem>
 				) : null}
 				{!combined &&
-				(model.previewEnabled || destination.kind === 'files' || destination.kind === 'folder') ? (
+				(model.previewEnabled ||
+					destination.kind === 'files' ||
+					destination.kind === 'folder' ||
+					(destination.kind !== 'compose' &&
+						model.canEditEnv &&
+						model.canDeploy &&
+						model.hasChanges)) ? (
 					<ToolbarItem placement="topBarTrailing">
 						<Menu
 							label={
-								<Image systemName={model.previewEnabled || !model.advanced ? 'ellipsis' : 'plus'} />
+								<Image
+									systemName={
+										model.previewEnabled ||
+										!model.advanced ||
+										(destination.kind !== 'files' && destination.kind !== 'folder')
+											? 'ellipsis'
+											: 'plus'
+									}
+								/>
 							}
 							modifiers={[
 								accessibilityLabel(
-									model.previewEnabled || !model.advanced
+									model.previewEnabled ||
+										!model.advanced ||
+										(destination.kind !== 'files' && destination.kind !== 'folder')
 										? 'Project file actions'
 										: 'Add file or folder'
 								),
@@ -372,11 +483,40 @@ export function managedFilePreviewKind(model: Model, path: string): 'compose' | 
 	return undefined;
 }
 
-function EditorNotice({ model, readOnlyReason }: { model: Model; readOnlyReason?: string }) {
-	const message = model.errorMessage ?? readOnlyReason;
+function EditorNotice({
+	model,
+	readOnlyReason,
+	draftBanner
+}: {
+	model: Model;
+	readOnlyReason?: string;
+	draftBanner?: ReactNode;
+}) {
 	return (
 		<>
-			{message !== undefined ? (
+			{draftBanner}
+			{model.errorMessage !== undefined ? (
+				<HStack
+					spacing={8}
+					modifiers={[padding({ all: 10 }), background(withOpacity(systemColors.red, 0.1))]}
+				>
+					<Image
+						systemName="exclamationmark.triangle.fill"
+						modifiers={[foregroundStyle(systemColors.red)]}
+					/>
+					<Text modifiers={[font({ textStyle: 'caption' }), foregroundStyle(systemColors.red)]}>
+						{model.errorMessage}
+					</Text>
+					<Spacer />
+					{model.validationError?.line !== undefined ? (
+						<Button
+							label="Go to Error"
+							onPress={() => model.goToValidationError()}
+							modifiers={[font({ textStyle: 'caption', weight: 'semibold' })]}
+						/>
+					) : null}
+				</HStack>
+			) : readOnlyReason !== undefined ? (
 				<Text
 					modifiers={[
 						font({ textStyle: 'caption' }),
@@ -384,7 +524,7 @@ function EditorNotice({ model, readOnlyReason }: { model: Model; readOnlyReason?
 						padding({ horizontal: 16, vertical: 6 })
 					]}
 				>
-					{message}
+					{readOnlyReason}
 				</Text>
 			) : null}
 			{!model.sessionIsCurrent ? (
@@ -402,7 +542,8 @@ function PreviewEditor({
 	setText,
 	readOnly,
 	menuActions,
-	notice
+	notice,
+	jumpTo
 }: {
 	kind: 'compose' | 'env';
 	text: string;
@@ -410,11 +551,18 @@ function PreviewEditor({
 	readOnly: boolean;
 	menuActions: ComposeMenuAction[];
 	notice?: ReactNode;
+	jumpTo?: CodeEditorJumpTarget;
 }) {
 	const [session] = useState(() =>
 		makeSessionID(kind === 'compose' ? 'files-compose' : 'files-env')
 	);
+	const lastJumpTokenRef = useRef<number | undefined>(undefined);
 	useComposeSessionHost(session, text, setText, menuActions);
+	useEffect(() => {
+		if (!jumpTo || jumpTo.token === lastJumpTokenRef.current) return;
+		lastJumpTokenRef.current = jumpTo.token;
+		requestComposeJump(session, jumpTo.line, jumpTo.column);
+	}, [jumpTo, session]);
 	return (
 		<VStack spacing={0}>
 			{notice}
@@ -446,6 +594,23 @@ function ManagedFileEditor({ model, path }: { model: Model; path: string }) {
 	}, [path]);
 	if (entry?.isDirectory)
 		return <ContentUnavailableView title="Folder" systemImage="folder" description={path} />;
+	const jumpTo =
+		model.editorJump?.target.kind === 'managedFile' && model.editorJump.target.path === path
+			? model.editorJump.jump
+			: undefined;
+	const draftBanner = model.hasPendingManagedDraft(path) ? (
+		<DraftRestoreBanner
+			label="Saved draft available"
+			onRestore={() => model.restoreManagedFileDraft(path)}
+			onDiscard={() => model.discardManagedFileDraft(path)}
+		/>
+	) : undefined;
+	const loadError = model.managedFileLoadError(path);
+	const validationIssue =
+		model.validationError?.target.kind === 'managedFile' &&
+		model.validationError.target.path === path
+			? model.validationError
+			: undefined;
 	const previewKind = managedFilePreviewKind(model, path);
 	if (previewKind) {
 		return (
@@ -455,6 +620,14 @@ function ManagedFileEditor({ model, path }: { model: Model; path: string }) {
 				setText={setText}
 				readOnly={model.isEntryReadOnly(path)}
 				menuActions={menuActions}
+				jumpTo={jumpTo}
+				notice={
+					<EditorNotice
+						model={model}
+						readOnlyReason={model.readOnlyReason}
+						draftBanner={draftBanner}
+					/>
+				}
 			/>
 		);
 	}
@@ -469,8 +642,15 @@ function ManagedFileEditor({ model, path }: { model: Model; path: string }) {
 			readOnly={model.isEntryReadOnly(path)}
 			readOnlyMessage={model.readOnlyReason}
 			isLoading={model.managedFileIsLoading(path)}
-			errorMessage={model.managedFileLoadError(path)}
-			onRetry={() => void model.loadManagedFileContent(path, true)}
+			errorMessage={loadError ?? validationIssue?.message}
+			onRetry={loadError ? () => void model.loadManagedFileContent(path, true) : undefined}
+			onGoToError={
+				!loadError && validationIssue?.line !== undefined
+					? () => model.goToValidationError()
+					: undefined
+			}
+			jumpTo={jumpTo}
+			draftBanner={draftBanner}
 		/>
 	);
 	if (isMarkdownPath(path)) {
@@ -627,6 +807,27 @@ function FilesBrowser({ model, folderPath }: { model: Model; folderPath: string 
 	const children = model.childEntries(folderPath);
 	return (
 		<List modifiers={[listStyle('insetGrouped'), refreshable(model.refresh)]}>
+			{folderPath === '' && model.hasPendingCoreDrafts ? (
+				<Section>
+					<Label
+						title={
+							model.pendingCoreDraftSummary
+								? `Unsaved draft for ${model.pendingCoreDraftSummary}`
+								: 'Unsaved draft available'
+						}
+						systemImage="clock.arrow.circlepath"
+						modifiers={[font({ textStyle: 'subheadline' }), foregroundStyle(systemColors.orange)]}
+					/>
+					<Button label="Restore Draft" onPress={model.restoreAllPendingDrafts} />
+					<Button
+						label="Discard Draft"
+						role="destructive"
+						onPress={model.discardAllPendingDrafts}
+						modifiers={[tint(systemColors.red)]}
+					/>
+				</Section>
+			) : null}
+
 			{model.readOnlyReason !== undefined ? (
 				<Section>
 					<Label
@@ -721,6 +922,9 @@ function FilesBrowser({ model, folderPath }: { model: Model; folderPath: string 
 						systemImage="exclamationmark.triangle"
 						modifiers={[font({ textStyle: 'caption' }), foregroundStyle(systemColors.red)]}
 					/>
+					{model.validationError?.line !== undefined ? (
+						<Button label="Go to Error" onPress={() => model.goToValidationError()} />
+					) : null}
 				</Section>
 			) : null}
 		</List>
@@ -742,6 +946,24 @@ function WorkspaceContent({
 		destination.kind === 'compose' ||
 		destination.kind === 'env' ||
 		destination.kind === 'managedFile';
+	const composeJump =
+		model.editorJump?.target.kind === 'compose' ? model.editorJump.jump : undefined;
+	const composeDraftBanner = model.hasPendingComposeDraft ? (
+		<DraftRestoreBanner
+			label="Saved draft available"
+			onRestore={model.restoreComposeDraft}
+			onDiscard={model.discardComposeDraft}
+		/>
+	) : undefined;
+	const envDraftBanner = model.hasPendingEnvDraft ? (
+		<DraftRestoreBanner
+			label="Saved draft available"
+			onRestore={model.restoreEnvDraft}
+			onDiscard={model.discardEnvDraft}
+		/>
+	) : undefined;
+	const onGoToError =
+		model.validationError?.line !== undefined ? () => model.goToValidationError() : undefined;
 	let content;
 	switch (destination.kind) {
 		case 'compose':
@@ -751,6 +973,7 @@ function WorkspaceContent({
 					text={model.composeContent}
 					setText={model.setComposeContent}
 					readOnly={!model.canEdit}
+					jumpTo={composeJump}
 					menuActions={
 						model.openHistory
 							? [
@@ -768,6 +991,7 @@ function WorkspaceContent({
 						<EditorNotice
 							model={model}
 							readOnlyReason={model.readOnlyReason ?? model.restoreNotice}
+							draftBanner={composeDraftBanner}
 						/>
 					}
 				/>
@@ -780,6 +1004,9 @@ function WorkspaceContent({
 					readOnlyMessage={model.readOnlyReason}
 					isLoading={false}
 					errorMessage={model.errorMessage}
+					onGoToError={onGoToError}
+					jumpTo={composeJump}
+					draftBanner={composeDraftBanner}
 				/>
 			);
 			break;
@@ -791,7 +1018,13 @@ function WorkspaceContent({
 					setText={model.setEnvContent}
 					readOnly={!model.canEditEnv}
 					menuActions={rootMenuActions}
-					notice={<EditorNotice model={model} readOnlyReason={model.envReadOnlyReason} />}
+					notice={
+						<EditorNotice
+							model={model}
+							readOnlyReason={model.envReadOnlyReason}
+							draftBanner={envDraftBanner}
+						/>
+					}
 				/>
 			) : (
 				<TextFileEditor
@@ -802,6 +1035,8 @@ function WorkspaceContent({
 					readOnlyMessage={model.envReadOnlyReason}
 					isLoading={false}
 					errorMessage={model.errorMessage}
+					onGoToError={onGoToError}
+					draftBanner={envDraftBanner}
 				/>
 			);
 			break;

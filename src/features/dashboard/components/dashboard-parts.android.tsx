@@ -18,6 +18,7 @@ import {
 	typedGreetings,
 	type DashboardCountIssue
 } from '../dashboard-logic';
+import { useFreshnessLabel } from '../use-freshness-label';
 import { MaterialSheet } from './material-sheet';
 
 export function DashboardStatTile({
@@ -84,7 +85,16 @@ export function DashboardRowChevron() {
 	return <Icon name="chevron.right" size={18} color={colors.tertiaryLabel} />;
 }
 
-export function StreamFailedBanner({ message, onRetry }: { message: string; onRetry: () => void }) {
+export function StreamFailedBanner({
+	message,
+	lastUpdatedAt,
+	onRetry
+}: {
+	message: string;
+	lastUpdatedAt?: number;
+	onRetry: () => void;
+}) {
+	const updated = useFreshnessLabel(lastUpdatedAt);
 	return (
 		<View
 			style={{
@@ -92,13 +102,18 @@ export function StreamFailedBanner({ message, onRetry }: { message: string; onRe
 				alignItems: 'center',
 				gap: 8,
 				paddingHorizontal: 14,
-				paddingVertical: 6,
+				paddingVertical: updated ? 10 : 6,
 				borderRadius: Radius.standard,
 				backgroundColor: withOpacity(systemColors.orange, 0.12)
 			}}
 		>
 			<Icon name="wifi.exclamationmark" size={18} color={systemColors.orange} />
-			<Text style={[m3Type.bodyMedium, { flex: 1, color: colors.secondaryLabel }]}>{message}</Text>
+			<View style={{ flex: 1, gap: 2 }}>
+				<Text style={[m3Type.bodyMedium, { color: colors.secondaryLabel }]}>{message}</Text>
+				{updated ? (
+					<Text style={[m3Type.bodySmall, { color: colors.tertiaryLabel }]}>{updated}</Text>
+				) : null}
+			</View>
 			<Pressable
 				accessibilityRole="button"
 				onPress={onRetry}

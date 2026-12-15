@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 
-import { friendlyErrorMessage } from '@/core/errors';
-import { withCleanup } from '@/core/with-cleanup';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import type { UpdaterResult, UpdaterStatus } from '@/sdk/models/updater/Updater';
 import { useClientManager } from '@/stores/client-manager';
+import { useEnvironmentsStore } from '@/stores/environments-store';
 import { useImageUpdateCountStore } from '@/stores/image-update-count-store';
+import { useOperationSheet } from '@/stores/operation-sheet';
+import { useOperationStore } from '@/stores/operation-store';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
 
 import {
@@ -24,11 +25,19 @@ export type UpdaterRunPhase =
 
 const sleep = (ms: number, signal: AbortSignal) =>
 	new Promise<void>((resolve) => {
-		const timer = setTimeout(resolve, ms);
-		signal.addEventListener('abort', () => {
+		if (signal.aborted) {
+			resolve();
+			return;
+		}
+		const onAbort = () => {
 			clearTimeout(timer);
 			resolve();
-		});
+		};
+		const timer = setTimeout(() => {
+			signal.removeEventListener('abort', onAbort);
+			resolve();
+		}, ms);
+		signal.addEventListener('abort', onAbort, { once: true });
 	});
 
 function plural(count: number, noun: string) {
@@ -77,7 +86,7 @@ export function sceneModel(
 		case 'failed':
 			return makeEnvironmentUpdateSceneModel({
 				kind: 'failed',
-				title: 'Updater failed',
+				title: phase.message === 'Cancelled' ? 'Updater cancelled' : 'Updater failed',
 				subtitle: phase.message
 			});
 	}
@@ -89,78 +98,209 @@ async function refreshImageUpdateCount(environmentID: EnvironmentID, client: Arc
 		.refreshCount(environmentID, client, useClientManager.getState().currentUser?.id);
 }
 
-export function useUpdaterRun(environmentID: EnvironmentID) {
-	const [phase, setPhase] = useState<UpdaterRunPhase>({ kind: 'starting' });
-	const [liveStatus, setLiveStatus] = useState<UpdaterStatus>();
-	const controller = useRef<AbortController | undefined>(undefined);
+export function startUpdaterRun(
+	environmentID: EnvironmentID,
+	environmentName: string,
+	presentSheet?: () => void
+): boolean {
+	const baseClient = useClientManager.getState().client;
+	if (!baseClient) return false;
+	const label = environmentName.trim();
+	const title = label !== '' ? `Update ${label}` : 'Run Updater';
+	const reopenLabel = label !== '' ? `Run Updater · ${label}` : 'Run Updater';
+	return useOperationStore.getState().start({
+		kind: 'updaterRun',
+		dedupeKey: `updater-run:${environmentID}`,
+		envID: environmentID,
+		targetID: environmentID,
+		targetName: label || environmentID,
+		environmentName: label || environmentID,
+		title,
+		reopenLabel,
+		systemImage: 'arrow.triangle.2.circlepath',
+		initialPhase: 'Starting',
+		presentation: 'status',
+		presentSheet,
+		presentImmediately: false,
+		run: async (ctx) => {
+			const activeClient = useClientManager.getState().client;
+			if (!activeClient) throw new Error('Not connected');
+			const poll = new AbortController();
+			const abortPoll = () => poll.abort();
+			ctx.signal.addEventListener('abort', abortPoll, { once: true });
+			ctx.setStatusDetail('Contacting the selected agent');
+			ctx.append('Starting updater…', false);
 
-	const start = useCallback(() => {
-		const client = useClientManager.getState().client;
-		if (!client) {
-			setPhase({ kind: 'failed', message: 'Not connected' });
+			const pollLoop = async () => {
+				let lastSubtitle = '';
+				await sleep(400, poll.signal);
+				if (poll.signal.aborted || !ctx.isActive()) return;
+				ctx.setPhase('Checking for available updates');
+				ctx.setStatusDetail('Checking for available updates');
+				while (!poll.signal.aborted && ctx.isActive()) {
+					try {
+						const status = await loadBoundedUpdaterStatus(activeClient, environmentID, poll.signal);
+						if (poll.signal.aborted || !ctx.isActive()) return;
+						const subtitle = runningSubtitle(status);
+						ctx.setUpdater({ liveStatus: status });
+						ctx.setPhase(subtitle);
+						ctx.setStatusDetail(subtitle);
+						if (subtitle !== lastSubtitle) {
+							lastSubtitle = subtitle;
+							ctx.append(subtitle, false);
+						}
+					} catch {}
+					await sleep(1500, poll.signal);
+				}
+			};
+			void pollLoop();
+
+			try {
+				const result = await runBoundedUpdater(activeClient, environmentID, ctx.signal);
+				poll.abort();
+				if (ctx.signal.aborted || !ctx.isActive()) return;
+				const summary = completionSubtitle(result);
+				ctx.setUpdater({ result });
+				ctx.setStatusDetail(summary);
+				ctx.append(summary, result.failed > 0);
+				for (const item of result.items) {
+					const name = item.resourceName ?? item.resourceId;
+					if (item.error) ctx.append(`${name}: ${item.error}`, true);
+					else ctx.append(`${name}: ${item.status}`, false);
+				}
+				await refreshImageUpdateCount(environmentID, activeClient);
+				useResourceMutationStore.getState().markChanged('images', environmentID);
+				useResourceMutationStore.getState().markChanged('containers', environmentID);
+				useResourceMutationStore.getState().markChanged('projects', environmentID);
+			} finally {
+				poll.abort();
+				ctx.signal.removeEventListener('abort', abortPoll);
+			}
+		}
+	});
+}
+
+function environmentNameFor(environmentID: EnvironmentID): string {
+	return (
+		useEnvironmentsStore.getState().displayName(environmentID) ??
+		useClientManager.getState().activeEnvironmentName
+	);
+}
+
+export function useUpdaterRun(
+	environmentID: EnvironmentID,
+	options: { managePresentation?: boolean } = {}
+) {
+	const managePresentation = options.managePresentation ?? true;
+	const openOperationSheet = useOperationSheet();
+	const operation = useOperationStore((s) =>
+		s.operation?.kind === 'updaterRun' && s.operation.envID === environmentID
+			? s.operation
+			: undefined
+	);
+	const [launchError, setLaunchError] = useState<string>();
+
+	const hasMatchingOperation = operation !== undefined;
+	useEffect(() => {
+		if (!managePresentation || !hasMatchingOperation) return undefined;
+		useOperationStore.getState().setSheetPresented(true);
+		return () => useOperationStore.getState().setSheetPresented(false);
+	}, [managePresentation, hasMatchingOperation]);
+
+	const ensureStarted = useEffectEvent(() => {
+		const current = useOperationStore.getState().operation;
+		if (!managePresentation) {
+			setLaunchError(undefined);
 			return;
 		}
-		if (controller.current) return;
-		const run = new AbortController();
-		const poll = new AbortController();
-		controller.current = run;
-		run.signal.addEventListener('abort', () => poll.abort());
-		setPhase({ kind: 'starting' });
-		setLiveStatus(undefined);
-
-		const pollLoop = async () => {
-			await sleep(400, poll.signal);
-			if (poll.signal.aborted) return;
-			setPhase((current) => (current.kind === 'starting' ? { kind: 'running' } : current));
-			while (!poll.signal.aborted) {
-				try {
-					const status = await loadBoundedUpdaterStatus(client, environmentID, poll.signal);
-					if (poll.signal.aborted) return;
-					setLiveStatus(status);
-					setPhase((current) => (current.kind === 'starting' ? { kind: 'running' } : current));
-				} catch {}
-				await sleep(1500, poll.signal);
-			}
-		};
-		void pollLoop();
-
-		void withCleanup(
-			async () => {
-				try {
-					const result = await runBoundedUpdater(client, environmentID, run.signal);
-					await refreshImageUpdateCount(environmentID, client);
-					useResourceMutationStore.getState().markChanged('images', environmentID);
-					poll.abort();
-					if (run.signal.aborted) return;
-					setPhase({ kind: 'completed', result });
-				} catch (error) {
-					poll.abort();
-					if (run.signal.aborted) return;
-					setPhase({ kind: 'failed', message: friendlyErrorMessage(error) });
-				}
-			},
-			() => {
-				if (controller.current === run) controller.current = undefined;
-			}
+		if (
+			current?.kind === 'updaterRun' &&
+			current.envID === environmentID &&
+			current.status.kind === 'running'
+		) {
+			setLaunchError(undefined);
+			return;
+		}
+		if (!useClientManager.getState().client) {
+			setLaunchError('Not connected');
+			return;
+		}
+		const started = startUpdaterRun(
+			environmentID,
+			environmentNameFor(environmentID),
+			openOperationSheet
 		);
-	}, [environmentID]);
-
-	const cancel = useCallback(() => {
-		controller.current?.abort();
-		controller.current = undefined;
-	}, []);
-
-	const retry = useCallback(() => {
-		cancel();
-		start();
-	}, [cancel, start]);
+		setLaunchError(started ? undefined : 'Another operation is already running.');
+	});
 
 	useEffect(() => {
-		start();
-		return cancel;
-	}, [start, cancel]);
+		ensureStarted();
+	}, [environmentID]);
 
-	const doneTitle = phase.kind === 'completed' || phase.kind === 'failed' ? 'Done' : 'Close';
+	const liveStatus = operation?.updater?.liveStatus;
+	const phase: UpdaterRunPhase = (() => {
+		if (launchError !== undefined) return { kind: 'failed', message: launchError };
+		if (!operation) return { kind: 'starting' };
+		if (operation.status.kind === 'failure')
+			return { kind: 'failed', message: operation.status.message };
+		if (operation.status.kind === 'success' && operation.updater?.result)
+			return { kind: 'completed', result: operation.updater.result };
+		if (operation.currentPhase === 'Starting' && liveStatus === undefined)
+			return { kind: 'starting' };
+		return { kind: 'running' };
+	})();
 
-	return { phase, liveStatus, retry, doneTitle, scene: sceneModel(phase, liveStatus) };
+	const isRunning = phase.kind === 'starting' || phase.kind === 'running';
+
+	const retry = useCallback(() => {
+		setLaunchError(undefined);
+		const current = useOperationStore.getState().operation;
+		if (
+			current?.kind === 'updaterRun' &&
+			current.envID === environmentID &&
+			current.status.kind === 'failure'
+		) {
+			useOperationStore.getState().retry();
+			return;
+		}
+		if (!useClientManager.getState().client) {
+			setLaunchError('Not connected');
+			return;
+		}
+		const started = startUpdaterRun(
+			environmentID,
+			environmentNameFor(environmentID),
+			openOperationSheet
+		);
+		if (!started) setLaunchError('Another operation is already running.');
+	}, [environmentID, openOperationSheet]);
+
+	const cancel = useCallback(() => {
+		const current = useOperationStore.getState().operation;
+		if (current?.kind === 'updaterRun' && current.envID === environmentID)
+			useOperationStore.getState().cancel();
+	}, [environmentID]);
+
+	const acknowledge = useCallback(() => {
+		const current = useOperationStore.getState().operation;
+		if (
+			current?.kind === 'updaterRun' &&
+			current.envID === environmentID &&
+			current.status.kind !== 'running'
+		)
+			useOperationStore.getState().acknowledge();
+	}, [environmentID]);
+
+	const doneTitle = isRunning ? 'Hide' : 'Done';
+
+	return {
+		phase,
+		liveStatus,
+		isRunning,
+		retry,
+		cancel,
+		acknowledge,
+		doneTitle,
+		scene: sceneModel(phase, liveStatus)
+	};
 }
