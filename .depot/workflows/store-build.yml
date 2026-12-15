@@ -168,6 +168,21 @@ jobs:
             echo "::error::The bundle has no Firebase configuration; Android push notifications would fail."
             exit 1
           fi
+      - name: Build APK
+        if: inputs.release
+        env:
+          GRADLE_OPTS: -Dorg.gradle.caching=true
+        run: |
+          version="$(node scripts/release-notes.mts version)"
+          vpx eas-cli@latest build --local --platform android --profile github --non-interactive --output "$RUNNER_TEMP/apk/Arcane-$version.apk"
+          cd "$RUNNER_TEMP/apk" && sha256sum "Arcane-$version.apk" > "Arcane-$version.apk.sha256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.release
+        with:
+          name: android-apk
+          path: ${{ runner.temp }}/apk/
+          if-no-files-found: error
+          retention-days: 7
       - name: Submit to Google Play
         env:
           PROFILE: ${{ inputs.release && 'closed' || 'internal' }}
