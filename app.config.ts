@@ -57,7 +57,7 @@ const config: ExpoConfig = {
 			foregroundImage: './assets/images/android-icon-foreground.png',
 			monochromeImage: './assets/images/android-icon-monochrome.png'
 		},
-		predictiveBackGestureEnabled: true,
+		predictiveBackGestureEnabled: false,
 		googleServicesFile
 	},
 	plugins: [

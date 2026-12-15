@@ -119,7 +119,12 @@ export function AndroidToolbar({
 									item.items.find((entry) => entry.id === nativeEvent.event)?.onPress()
 								}
 							>
-								<View accessible accessibilityRole="button" accessibilityLabel={item.label}>
+								<View
+									accessible
+									focusable
+									accessibilityRole="button"
+									accessibilityLabel={item.label}
+								>
 									<IconGlyph icon={item.icon} />
 								</View>
 							</MenuView>

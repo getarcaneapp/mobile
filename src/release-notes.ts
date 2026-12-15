@@ -35,7 +35,13 @@ export const releaseNotes: ReleaseNote[] = [
 			{
 				text: 'Manual image builds show progress, failures, Retry and Activity Center.',
 				appliesTo: 'v3'
-			}
+			},
+			{ text: 'Tab bar minimizes while scrolling down on iOS 26 and later.', appliesTo: 'both' }
+		],
+		fixed: [
+			{ text: 'Android back gesture and button closing the app.', appliesTo: 'both' },
+			{ text: 'Android keyboard covering the Compose and file editors.', appliesTo: 'both' },
+			{ text: 'Android header menus not opening, including Sign Out.', appliesTo: 'both' }
 		]
 	},
 	{

@@ -83,6 +83,7 @@ export function EnvironmentSwitcherToolbarButton({
 					>
 						<View
 							accessible
+							focusable
 							accessibilityRole="button"
 							accessibilityLabel="Switch Agent"
 							accessibilityValue={{ text: currentName }}

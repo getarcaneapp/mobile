@@ -46,7 +46,7 @@ export default function TabsLayout() {
 				<NativeTabs
 					hidden={layout !== 'tabBar'}
 					tintColor={accent}
-					minimizeBehavior="never"
+					minimizeBehavior="onScrollDown"
 					labelVisibilityMode={showTabLabels ? 'labeled' : 'unlabeled'}
 				>
 					{[...visible, ...pinnableTabs.filter((tab) => !visible.includes(tab))].map((tab) => {

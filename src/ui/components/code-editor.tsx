@@ -18,6 +18,7 @@ import {
 	View,
 	type TextInputSelectionChangeEvent
 } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 
 import { lineColumnToOffset } from '@/features/compose/model/yaml-syntax';
 import { colors } from '@/theme/colors';
@@ -378,8 +379,8 @@ export function CodeEditor({
 		);
 	}
 
-	return (
-		<View style={containerStyle}>
+	const editor = (
+		<>
 			<TextInput
 				ref={inputRef}
 				multiline
@@ -440,6 +441,16 @@ export function CodeEditor({
 				<InputAccessoryView nativeID={accessoryID}>{quickKeys}</InputAccessoryView>
 			) : null}
 			{Platform.OS === 'android' && focused ? quickKeys : null}
-		</View>
+		</>
 	);
+
+	if (Platform.OS === 'android' && height === undefined) {
+		return (
+			<KeyboardAvoidingView behavior="padding" automaticOffset style={containerStyle}>
+				{editor}
+			</KeyboardAvoidingView>
+		);
+	}
+
+	return <View style={containerStyle}>{editor}</View>;
 }

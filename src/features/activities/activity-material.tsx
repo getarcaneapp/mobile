@@ -223,7 +223,12 @@ export function ActivityToolbar({ items }: { items: ActivityToolbarItem[] }) {
 									findEntry(item.entries, nativeEvent.event)?.onPress?.()
 								}
 							>
-								<View accessible accessibilityRole="button" accessibilityLabel={item.label}>
+								<View
+									accessible
+									focusable
+									accessibilityRole="button"
+									accessibilityLabel={item.label}
+								>
 									<Glyph icon={item.icon} />
 								</View>
 							</MenuView>

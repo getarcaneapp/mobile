@@ -118,6 +118,7 @@ export function AndroidToolbar({ placement = 'right', items }: AndroidToolbarPro
 							>
 								<View
 									accessible
+									focusable
 									accessibilityRole="button"
 									accessibilityLabel={item.label}
 									accessibilityState={{ selected: isSelectedIcon(item.icon) || undefined }}
