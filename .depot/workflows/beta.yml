@@ -1,0 +1,38 @@
+name: Apple and Google Beta Builds
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to build and submit
+        type: choice
+        default: all
+        options: [all, ios, android]
+  push:
+    branches: [main]
+    paths:
+      - src/**
+      - assets/**
+      - modules/**
+      - targets/**
+      - plugins/**
+      - patches/**
+      - app.config.ts
+      - eas.json
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - '!**.md'
+      - '!src/**/__tests__/**'
+
+concurrency:
+  group: beta-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.depot/workflows/store-build.yml
+    with:
+      platform: ${{ inputs.platform || 'all' }}
+      release: false
+    secrets: inherit

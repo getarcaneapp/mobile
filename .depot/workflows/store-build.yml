@@ -1,33 +1,14 @@
-name: Apple and Google Beta Builds
+name: Store Builds
 
 on:
-  workflow_dispatch:
+  workflow_call:
     inputs:
       platform:
-        description: Platform to build and submit
-        type: choice
+        type: string
         default: all
-        options: [all, ios, android]
-  push:
-    branches: [main]
-    paths:
-      - src/**
-      - assets/**
-      - modules/**
-      - targets/**
-      - plugins/**
-      - patches/**
-      - app.config.ts
-      - eas.json
-      - package.json
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
-      - '!**.md'
-      - '!src/**/__tests__/**'
-
-concurrency:
-  group: beta-${{ github.ref }}
-  cancel-in-progress: true
+      release:
+        type: boolean
+        default: false
 
 env:
   NODE_VERSION: 26
@@ -36,9 +17,9 @@ env:
 
 jobs:
   ios:
-    if: github.event_name == 'push' || inputs.platform != 'android'
-    runs-on: xcode-27
-    timeout-minutes: 60
+    if: inputs.platform != 'android'
+    runs-on: depot-macos-27
+    timeout-minutes: 90
     env:
       USE_CCACHE: 1
       CCACHE_CPP2: 1
@@ -49,6 +30,15 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: true
+      - name: Xcode 27
+        run: |
+          xcode=$(ls -d /Applications/Xcode*27*.app 2>/dev/null | sort -V | tail -1)
+          if [[ -z "$xcode" ]]; then
+            echo "::error::No Xcode 27 on this runner. Installed: $(ls -d /Applications/Xcode*.app 2>/dev/null | tr '\n' ' ')"
+            exit 1
+          fi
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$xcode/Contents/Developer" xcodebuild -version
       - name: Build tools
         run: |
           command -v pod >/dev/null || brew install cocoapods
@@ -70,6 +60,11 @@ jobs:
           path: ~/Library/Caches/ccache
           key: ios-device-ccache-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: ios-device-ccache-
+      - name: Release notes
+        if: inputs.release
+        run: |
+          echo "APP_VERSION=$(node scripts/release-notes.mts version)" >> "$GITHUB_ENV"
+          node scripts/release-notes.mts | sed -e 's/^## //' -e 's/`//g' | head -c 4000 > "$RUNNER_TEMP/what-to-test.txt"
       - name: Build number
         run: echo "ARCANE_BUILD_NUMBER=$(( ($(date +%s) - 1577836800) / 60 ))" >> "$GITHUB_ENV"
       - name: Build
@@ -80,10 +75,41 @@ jobs:
           ccache --show-stats
           ccache --cleanup
       - name: Submit to TestFlight
-        run: vpx eas-cli@latest submit --platform ios --profile internal --non-interactive --path "$RUNNER_TEMP/Arcane.ipa"
+        run: |
+          args=()
+          if [[ "$RELEASE" == true ]]; then args=(--what-to-test "$(cat "$RUNNER_TEMP/what-to-test.txt")"); fi
+          vpx eas-cli@latest submit --platform ios --profile internal --non-interactive --path "$RUNNER_TEMP/Arcane.ipa" "${args[@]}"
+        env:
+          RELEASE: ${{ inputs.release }}
+      - name: TestFlight External Testing
+        if: inputs.release
+        env:
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          ASC_API_KEY: ${{ secrets.ASC_API_KEY }}
+        run: |
+          if [[ -z "$ASC_API_KEY_ID" || -z "$ASC_API_ISSUER_ID" || -z "$ASC_API_KEY" ]]; then
+            echo "::error::Add the ASC_API_KEY_ID, ASC_API_ISSUER_ID and ASC_API_KEY Depot CI secrets."
+            exit 1
+          fi
+          base64=false
+          [[ "$ASC_API_KEY" == *"BEGIN PRIVATE KEY"* ]] || base64=true
+          jq -n --arg id "$ASC_API_KEY_ID" --arg issuer "$ASC_API_ISSUER_ID" --arg key "$ASC_API_KEY" --argjson b64 "$base64" \
+            '{key_id: $id, issuer_id: $issuer, key: $key, is_key_content_base64: $b64, in_house: false}' > "$RUNNER_TEMP/asc.json"
+          fastlane pilot distribute \
+            --api_key_path "$RUNNER_TEMP/asc.json" \
+            --app_identifier com.getarcaneapp.ios.mobile \
+            --app_version "$APP_VERSION" \
+            --build_number "$ARCANE_BUILD_NUMBER" \
+            --distribute_external true \
+            --groups "External Testing" \
+            --notify_external_testers true \
+            --submit_beta_review true \
+            --uses_non_exempt_encryption false \
+            --changelog "$(cat "$RUNNER_TEMP/what-to-test.txt")"
 
   android:
-    if: github.event_name == 'push' || inputs.platform != 'ios'
+    if: inputs.platform != 'ios'
     runs-on: depot-ubuntu-24.04-8
     timeout-minutes: 60
     env:
@@ -143,4 +169,6 @@ jobs:
             exit 1
           fi
       - name: Submit to Google Play
-        run: vpx eas-cli@latest submit --platform android --profile internal --non-interactive --path "$RUNNER_TEMP/Arcane.aab"
+        env:
+          PROFILE: ${{ inputs.release && 'closed' || 'internal' }}
+        run: vpx eas-cli@latest submit --platform android --profile "$PROFILE" --non-interactive --path "$RUNNER_TEMP/Arcane.aab"
