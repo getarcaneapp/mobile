@@ -18,6 +18,9 @@ env:
 jobs:
   ios:
     if: inputs.platform != 'android'
+    concurrency:
+      group: store-ios
+      cancel-in-progress: ${{ inputs.release }}
     runs-on: depot-macos-27
     timeout-minutes: 90
     env:
@@ -75,12 +78,7 @@ jobs:
           ccache --show-stats
           ccache --cleanup
       - name: Submit to TestFlight
-        run: |
-          args=()
-          if [[ "$RELEASE" == true ]]; then args=(--what-to-test "$(cat "$RUNNER_TEMP/what-to-test.txt")"); fi
-          vpx eas-cli@latest submit --platform ios --profile internal --non-interactive --path "$RUNNER_TEMP/Arcane.ipa" "${args[@]}"
-        env:
-          RELEASE: ${{ inputs.release }}
+        run: vpx eas-cli@latest submit --platform ios --profile internal --non-interactive --path "$RUNNER_TEMP/Arcane.ipa"
       - name: TestFlight External Testing
         if: inputs.release
         env:
@@ -110,6 +108,9 @@ jobs:
 
   android:
     if: inputs.platform != 'ios'
+    concurrency:
+      group: store-android
+      cancel-in-progress: ${{ inputs.release }}
     runs-on: depot-ubuntu-24.04-8
     timeout-minutes: 60
     env:
