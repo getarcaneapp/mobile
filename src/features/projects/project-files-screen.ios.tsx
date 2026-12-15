@@ -100,7 +100,6 @@ function TextFileEditor({
 	readOnlyMessage,
 	isLoading,
 	errorMessage,
-	onResolveVariables,
 	onRetry
 }: {
 	text: string;
@@ -110,7 +109,6 @@ function TextFileEditor({
 	readOnlyMessage?: string;
 	isLoading: boolean;
 	errorMessage?: string;
-	onResolveVariables?: () => void;
 	onRetry?: () => void;
 }) {
 	return (
@@ -172,25 +170,6 @@ function TextFileEditor({
 					>
 						<ArcaneLoadingViewSwiftUI label="Loading file..." />
 					</VStack>
-				) : null}
-				{onResolveVariables && !readOnly && text !== '' ? (
-					<Button
-						onPress={onResolveVariables}
-						modifiers={[
-							padding({ trailing: 16, bottom: 16 }),
-							accessibilityLabel('Resolve Variables')
-						]}
-					>
-						<Image
-							systemName="curlybraces"
-							modifiers={[
-								font({ textStyle: 'title3', weight: 'semibold' }),
-								foregroundStyle(systemColors.indigo),
-								frame({ width: 52, height: 52 }),
-								glassEffectCompat({ shape: 'circle' })
-							]}
-						/>
-					</Button>
 				) : null}
 			</ZStack>
 		</VStack>
@@ -337,6 +316,30 @@ function WorkspaceToolbar({
 						</Button>
 					</ToolbarItem>
 				) : null}
+				{destination.kind === 'compose' && !combined && (model.openHistory || model.canEdit) ? (
+					<ToolbarItem placement="topBarTrailing">
+						<Menu
+							label={<Image systemName="ellipsis" />}
+							modifiers={[accessibilityLabel('Editor actions'), ...toolbarSymbol]}
+						>
+							{model.openHistory ? (
+								<Button
+									label="Compose History"
+									systemImage="clock.arrow.circlepath"
+									onPress={model.openHistory}
+								/>
+							) : null}
+							{model.canEdit && model.composeContent ? (
+								<Button
+									label="Resolve Variables"
+									systemImage="curlybraces"
+									onPress={model.resolveVariables}
+								/>
+							) : null}
+							<Button label="Reload" systemImage="arrow.clockwise" onPress={model.reload} />
+						</Menu>
+					</ToolbarItem>
+				) : null}
 				{!combined &&
 				(model.previewEnabled || destination.kind === 'files' || destination.kind === 'folder') ? (
 					<ToolbarItem placement="topBarTrailing">
@@ -378,7 +381,7 @@ function EditorNotice({ model, readOnlyReason }: { model: Model; readOnlyReason?
 					modifiers={[
 						font({ textStyle: 'caption' }),
 						foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
-						padding({ all: 16 })
+						padding({ horizontal: 16, vertical: 6 })
 					]}
 				>
 					{message}
@@ -748,8 +751,25 @@ function WorkspaceContent({
 					text={model.composeContent}
 					setText={model.setComposeContent}
 					readOnly={!model.canEdit}
-					menuActions={rootMenuActions}
-					notice={<EditorNotice model={model} readOnlyReason={model.readOnlyReason} />}
+					menuActions={
+						model.openHistory
+							? [
+									{
+										id: 'history',
+										title: 'Compose History',
+										systemImage: 'clock.arrow.circlepath',
+										onPress: model.openHistory
+									},
+									...rootMenuActions
+								]
+							: rootMenuActions
+					}
+					notice={
+						<EditorNotice
+							model={model}
+							readOnlyReason={model.readOnlyReason ?? model.restoreNotice}
+						/>
+					}
 				/>
 			) : (
 				<TextFileEditor
@@ -760,7 +780,6 @@ function WorkspaceContent({
 					readOnlyMessage={model.readOnlyReason}
 					isLoading={false}
 					errorMessage={model.errorMessage}
-					onResolveVariables={model.resolveVariables}
 				/>
 			);
 			break;
@@ -811,6 +830,13 @@ function WorkspaceContent({
 					navigationBarTitleDisplayMode(inline ? 'inline' : 'large')
 				]}
 			>
+				{destination.kind === 'compose' && !model.previewEnabled && model.restoreNotice ? (
+					<Text
+						modifiers={[font({ textStyle: 'caption' }), padding({ vertical: 6, horizontal: 12 })]}
+					>
+						{model.restoreNotice}
+					</Text>
+				) : null}
 				{content}
 			</VStack>
 		</WorkspaceToolbar>

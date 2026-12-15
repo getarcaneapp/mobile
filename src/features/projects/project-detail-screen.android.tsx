@@ -19,7 +19,8 @@ import { m3 } from '@/ui/components/material-colors';
 import { nonEmptyResourceValue } from '@/ui/components/resource-detail.types';
 import { ResourceStatusBadge } from '@/ui/components/resource-status-badge';
 import { ImageReferenceLine, RowIcon } from '@/ui/components/row-icon';
-import { ScrollableTabBar } from '@/ui/components/scrollable-tab-bar';
+import { GroupedFlashList, groupPosition } from '@/ui/components/grouped-flash-list';
+import { MaterialSectionHeader } from '@/ui/material/list';
 import { m3Type, monoFamily } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 
@@ -29,7 +30,7 @@ import { containerIsRunning } from '@/features/containers/container-model';
 import { useContentPaneWidth } from '@/features/navigation/use-navigation-layout';
 
 import { ProjectFileBrowserRow } from './project-file-row';
-import { EmbeddedProjectLogs } from './project-logs';
+import { ProjectWorkspace } from './project-workspace';
 import {
 	projectComposeVersion,
 	projectHeaderDate,
@@ -40,7 +41,6 @@ import {
 } from './project-model';
 import {
 	useProjectDetail,
-	workspaceSections,
 	type ProjectDetailModel,
 	type RuntimeRow,
 	type ServiceAction
@@ -262,11 +262,24 @@ function ServiceRow({ model, row }: { model: ProjectDetailModel; row: RuntimeRow
 	);
 }
 
-function ServicesTab({ model }: { model: ProjectDetailModel }) {
+function ProjectOverview({ model }: { model: ProjectDetailModel }) {
 	const [refreshing, setRefreshing] = useState(false);
+	const services = model.workspaceSection === 'services';
 	return (
-		<ScrollView
-			style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}
+		<GroupedFlashList
+			key={model.workspaceSection}
+			data={
+				services
+					? model.runtimeRows.map((row, index) => ({
+							key: row.id,
+							type: 'service',
+							row,
+							grouped: groupPosition(index, model.runtimeRows.length)
+						}))
+					: []
+			}
+			extraData={model}
+			renderEntry={(entry) => <ServiceRow key={entry.row.id} row={entry.row} model={model} />}
 			contentContainerStyle={{ paddingBottom: 32 }}
 			refreshControl={
 				<RefreshControl
@@ -278,106 +291,122 @@ function ServicesTab({ model }: { model: ProjectDetailModel }) {
 					colors={[systemColors.blue]}
 				/>
 			}
-		>
-			<M3Section>
-				<ProjectHeader model={model} />
-			</M3Section>
+			header={
+				<>
+					<M3Section>
+						<ProjectHeader model={model} />
+					</M3Section>
 
-			{model.actionStatus !== undefined ? (
-				<M3Section>
-					<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16 }}>
-						{model.isActioning ? <ActivityIndicator size="small" /> : null}
-						<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
-							{model.actionStatus}
-						</Text>
-					</View>
-				</M3Section>
-			) : null}
+					{model.actionStatus !== undefined ? (
+						<M3Section>
+							<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16 }}>
+								{model.isActioning ? <ActivityIndicator size="small" /> : null}
+								<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
+									{model.actionStatus}
+								</Text>
+							</View>
+						</M3Section>
+					) : null}
 
-			{model.errorMessage !== undefined ? (
-				<M3Section>
-					<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16 }}>
-						<Icon name="exclamationmark.triangle" size={16} color={systemColors.red} />
-						<Text style={[m3Type.bodySmall, { color: systemColors.red, flex: 1 }]}>
-							{model.errorMessage}
-						</Text>
-					</View>
-				</M3Section>
-			) : null}
+					{model.errorMessage !== undefined ? (
+						<M3Section>
+							<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16 }}>
+								<Icon name="exclamationmark.triangle" size={16} color={systemColors.red} />
+								<Text style={[m3Type.bodySmall, { color: systemColors.red, flex: 1 }]}>
+									{model.errorMessage}
+								</Text>
+							</View>
+						</M3Section>
+					) : null}
 
-			<M3Section title="Files">
-				<RowPressable onPress={() => model.openFiles({ kind: 'compose' })}>
-					<ProjectFileBrowserRow
-						name={model.composeFileName}
-						systemImage="doc.text"
-						isDirectory={false}
-					/>
-				</RowPressable>
-				<RowPressable onPress={() => model.openFiles({ kind: 'env' })}>
-					<ProjectFileBrowserRow name=".env" systemImage="key.horizontal" isDirectory={false} />
-				</RowPressable>
-				{model.fileBrowserLoading && model.fileBrowserFiles === undefined ? (
-					<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16 }}>
-						<ActivityIndicator size="small" />
-						<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
-							Loading files...
-						</Text>
-					</View>
-				) : model.fileBrowserErrorMessage !== undefined ? (
-					<View style={{ paddingTop: 12 }}>
-						<View
-							style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 }}
-						>
-							<Icon name="exclamationmark.triangle" size={16} color={systemColors.red} />
-							<Text style={[m3Type.bodySmall, { color: systemColors.red, flex: 1 }]}>
-								{model.fileBrowserErrorMessage}
-							</Text>
-						</View>
-						<TextButtonRow title="Reload files" onPress={model.reloadFiles} />
-					</View>
-				) : (
-					<>
-						{model.pinnedFileBrowserEntries.map((entry) => (
-							<RowPressable
-								key={entry.id}
-								onPress={() => model.openFiles({ kind: 'managedFile', path: entry.relativePath })}
-							>
+					{!services ? (
+						<M3Section title="Files">
+							<RowPressable onPress={() => model.openFiles({ kind: 'compose' })}>
 								<ProjectFileBrowserRow
-									name={entry.name}
-									detail="Compose override"
+									name={model.composeFileName}
 									systemImage="doc.text"
 									isDirectory={false}
 								/>
 							</RowPressable>
-						))}
-						<RowPressable onPress={() => model.openFiles({ kind: 'files' })}>
-							<ProjectFileBrowserRow
-								name="Browse Files"
-								systemImage="folder.badge.plus"
-								isDirectory
-							/>
-						</RowPressable>
-					</>
-				)}
-			</M3Section>
-
-			<M3Section title={`Services (${model.runtimeServices.length})`}>
-				{model.servicesLoading && model.runtimeServices.length === 0 ? (
-					<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16 }}>
-						<ActivityIndicator size="small" />
-						<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
-							Loading services…
-						</Text>
-					</View>
-				) : model.runtimeServices.length === 0 ? (
-					<Text style={[m3Type.bodyMedium, { color: colors.secondaryLabel, padding: 16 }]}>
-						No services
-					</Text>
-				) : (
-					model.runtimeRows.map((row) => <ServiceRow key={row.id} model={model} row={row} />)
-				)}
-			</M3Section>
-		</ScrollView>
+							<RowPressable onPress={() => model.openFiles({ kind: 'env' })}>
+								<ProjectFileBrowserRow
+									name=".env"
+									systemImage="key.horizontal"
+									isDirectory={false}
+								/>
+							</RowPressable>
+							{model.fileBrowserLoading && model.fileBrowserFiles === undefined ? (
+								<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16 }}>
+									<ActivityIndicator size="small" />
+									<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
+										Loading files...
+									</Text>
+								</View>
+							) : model.fileBrowserErrorMessage !== undefined ? (
+								<View style={{ paddingTop: 12 }}>
+									<View
+										style={{
+											flexDirection: 'row',
+											alignItems: 'center',
+											gap: 8,
+											paddingHorizontal: 16
+										}}
+									>
+										<Icon name="exclamationmark.triangle" size={16} color={systemColors.red} />
+										<Text style={[m3Type.bodySmall, { color: systemColors.red, flex: 1 }]}>
+											{model.fileBrowserErrorMessage}
+										</Text>
+									</View>
+									<TextButtonRow title="Reload files" onPress={model.reloadFiles} />
+								</View>
+							) : (
+								<>
+									{model.pinnedFileBrowserEntries.map((entry) => (
+										<RowPressable
+											key={entry.id}
+											onPress={() =>
+												model.openFiles({ kind: 'managedFile', path: entry.relativePath })
+											}
+										>
+											<ProjectFileBrowserRow
+												name={entry.name}
+												detail="Compose override"
+												systemImage="doc.text"
+												isDirectory={false}
+											/>
+										</RowPressable>
+									))}
+									<RowPressable onPress={() => model.openFiles({ kind: 'files' })}>
+										<ProjectFileBrowserRow
+											name="Browse Files"
+											systemImage="folder.badge.plus"
+											isDirectory
+										/>
+									</RowPressable>
+								</>
+							)}
+						</M3Section>
+					) : model.runtimeRows.length > 0 ? (
+						<MaterialSectionHeader title={`Services (${model.runtimeRows.length})`} />
+					) : (
+						<M3Section title="Services">
+							{model.servicesLoading && model.runtimeServices.length === 0 ? (
+								<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16 }}>
+									<ActivityIndicator size="small" />
+									<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
+										Loading services…
+									</Text>
+								</View>
+							) : (
+								<Text style={[m3Type.bodyMedium, { color: colors.secondaryLabel, padding: 16 }]}>
+									No services
+								</Text>
+							)}
+						</M3Section>
+					)}
+				</>
+			}
+		/>
 	);
 }
 
@@ -401,15 +430,6 @@ export function ProjectDetailScreen() {
 		dismissOnConfirm: false
 	});
 
-	const logs = (
-		<EmbeddedProjectLogs
-			environmentID={model.environmentID}
-			projectID={model.projectID}
-			title={model.displayName}
-			onExpand={model.openLogsFullScreen}
-		/>
-	);
-
 	return (
 		<>
 			<Stack.Screen
@@ -426,29 +446,9 @@ export function ProjectDetailScreen() {
 				isDisabled={model.isActioning}
 				resourceName={model.displayName}
 			/>
-			{isRegular ? (
-				<View
-					style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.systemGroupedBackground }}
-				>
-					<View style={{ flex: 1 }}>
-						<ServicesTab model={model} />
-					</View>
-					<View style={{ width: 1, backgroundColor: colors.separator }} />
-					<View style={{ flex: 1 }}>{logs}</View>
-				</View>
-			) : (
-				<View style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}>
-					<ScrollableTabBar
-						selection={model.workspaceSection}
-						onSelectionChange={model.setWorkspaceSection}
-						options={workspaceSections}
-						accessibilityLabel="Project workspace sections"
-					/>
-					<View style={{ flex: 1 }}>
-						{model.workspaceSection === 'services' ? <ServicesTab model={model} /> : logs}
-					</View>
-				</View>
-			)}
+			<ProjectWorkspace model={model} wide={isRegular}>
+				<ProjectOverview model={model} />
+			</ProjectWorkspace>
 		</>
 	);
 }

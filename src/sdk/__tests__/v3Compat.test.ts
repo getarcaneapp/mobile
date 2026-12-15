@@ -6,6 +6,7 @@ import { EnvironmentID, RetryPolicy } from '../client/environment';
 import { RESTService } from '../http/RESTService';
 import { ContainersService } from '../services/ContainersService';
 import { DashboardService } from '../services/DashboardService';
+import { GitOpsService } from '../services/GitOpsService';
 import { SettingsService } from '../services/SettingsService';
 import { ItemEnvironment } from '../pagination/PaginatedResponse';
 import { normalizeV3Environment, v3ResponseNormalizer } from '../client/v3Responses';
@@ -195,10 +196,47 @@ function makeClient(handler: (request: RecordedRequest) => MockReply) {
 		transport,
 		containers: new ContainersService(rest),
 		dashboard: new DashboardService(rest),
+		gitops: new GitOpsService(rest),
 		settings: new SettingsService(rest),
 		requests
 	};
 }
+
+describe('Git backup routes', () => {
+	it('preserves the project, modes, agent and conflict resolution strategy on v3', async () => {
+		const { gitops, requests } = makeClient(({ url }) => {
+			if (url.endsWith('/api/app/version'))
+				return { status: 200, body: { currentVersion: '3.0.0', enabledFeatures: [] } };
+			if (url.includes('/syncs?'))
+				return {
+					status: 200,
+					body: { success: true, data: [], pagination: { totalItems: 0, itemsPerPage: 1 } }
+				};
+			return { status: 200, body: { success: true, data: { success: true } } };
+		});
+		const args = { envID: 'e1', id: 's1' };
+		await gitops.listSyncsPaginated({
+			envID: 'e1',
+			projectId: 'p1',
+			mode: 'backup,bidirectional',
+			limit: 1
+		});
+		await gitops.backupHistory({ ...args, limit: 20 });
+		await gitops.previewBackup(args);
+		await gitops.resolveBackupConflict({ ...args, body: { strategy: 'use_repository' } });
+		const list = new URL(requests[1]!.url);
+		expect(list.pathname).toBe('/api/agents/e1/gitops/syncs');
+		expect(list.searchParams.get('mode')).toBe('backup,bidirectional');
+		expect(list.searchParams.get('projectId')).toBe('p1');
+		const path = `${BASE}/api/agents/e1/gitops/syncs/s1/backup`;
+		expect(requests.slice(2).map((r) => `${r.method} ${r.url}`)).toEqual([
+			`GET ${path}/history?limit=20`,
+			`GET ${path}/preview`,
+			`POST ${path}/resolve`
+		]);
+		expect(requests[4]?.body).toEqual({ strategy: 'use_repository' });
+	});
+});
 
 describe('API generation detection', () => {
 	it('detects v3 and rewrites requests', async () => {

@@ -104,7 +104,7 @@ export interface CreateGitOpsSync {
 	name: string;
 	repositoryId: string;
 	branch: string;
-	composePath: string;
+	composePath?: string;
 	composeOverridePath?: string;
 	envContent?: string;
 	targetType?: string;

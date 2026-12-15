@@ -17,6 +17,13 @@ export const releaseNotes: ReleaseNote[] = [
 	{
 		version: '0.15.0',
 		new: [
+			{
+				text: 'Compare Compose revisions and restore a draft before saving or deploying.',
+				appliesTo: 'v3'
+			},
+			{ text: 'Project CPU, memory, network and disk I/O history.', appliesTo: 'v3' },
+			{ text: 'Git backups and recent commits under Project Backups.', appliesTo: 'both' },
+			{ text: 'Two-way Git sync setup and conflict resolution for projects.', appliesTo: 'v3' },
 			{ text: 'Manual image builds with BuildKit, Depot and per-agent defaults.', appliesTo: 'v3' },
 			{
 				text: 'Compare settings and automation schedules across online agents.',
@@ -29,6 +36,10 @@ export const releaseNotes: ReleaseNote[] = [
 			}
 		],
 		changed: [
+			{
+				text: 'Separate Configuration and Services tabs and a compact project editor.',
+				appliesTo: 'both'
+			},
 			{
 				text: 'Agent settings grouped by category with a separate screen for each automation.',
 				appliesTo: 'both'

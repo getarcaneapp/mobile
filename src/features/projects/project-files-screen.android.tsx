@@ -79,7 +79,6 @@ function TextFileEditor({
 	readOnlyMessage,
 	isLoading,
 	errorMessage,
-	onResolveVariables,
 	onRetry
 }: {
 	text: string;
@@ -89,7 +88,6 @@ function TextFileEditor({
 	readOnlyMessage?: string;
 	isLoading: boolean;
 	errorMessage?: string;
-	onResolveVariables?: () => void;
 	onRetry?: () => void;
 }) {
 	return (
@@ -151,27 +149,6 @@ function TextFileEditor({
 						<ArcaneLoadingView label="Loading file..." />
 					</View>
 				) : null}
-				{onResolveVariables && !readOnly && text !== '' ? (
-					<Pressable
-						onPress={onResolveVariables}
-						accessibilityRole="button"
-						accessibilityLabel="Resolve Variables"
-						style={{
-							position: 'absolute',
-							right: 16,
-							bottom: 16,
-							width: 56,
-							height: 56,
-							borderRadius: 16,
-							alignItems: 'center',
-							justifyContent: 'center',
-							backgroundColor: m3.primaryContainer,
-							elevation: 3
-						}}
-					>
-						<Icon name="curlybraces" size={24} color={systemColors.indigo} />
-					</Pressable>
-				) : null}
 			</View>
 		</View>
 	);
@@ -221,7 +198,12 @@ function EditorNotice({ model, readOnlyReason }: { model: Model; readOnlyReason?
 	return (
 		<>
 			{message !== undefined ? (
-				<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel, padding: 16 }]}>
+				<Text
+					style={[
+						m3Type.bodySmall,
+						{ color: colors.secondaryLabel, paddingHorizontal: 16, paddingVertical: 6 }
+					]}
+				>
 					{message}
 				</Text>
 			) : null}
@@ -265,6 +247,13 @@ function NativeEditor({
 	navigation: ComposeNavigation;
 }) {
 	const actions = projectFileActions(model, folderPath);
+	if (setText === model.setComposeContent && model.openHistory)
+		actions.unshift({
+			id: 'history',
+			title: 'Compose History',
+			systemImage: 'clock.arrow.circlepath',
+			onPress: model.openHistory
+		});
 	const latest = useRef(actions);
 	useLayoutEffect(() => {
 		latest.current = actions;
@@ -699,7 +688,6 @@ function WorkspaceContent({
 					readOnlyMessage={model.readOnlyReason}
 					isLoading={false}
 					errorMessage={model.errorMessage}
-					onResolveVariables={model.resolveVariables}
 				/>
 			);
 		case 'env':
@@ -776,6 +764,15 @@ export function ProjectFilesScreen() {
 			(current.kind === 'managedFile' && nativeManagedScreen(model, current.path) !== undefined));
 
 	const folderPath = destinationFolderPath(current);
+	const editorMenu: AndroidMenuItem[] = [
+		...(model.openHistory
+			? [{ id: 'history', title: 'Compose History', onPress: model.openHistory }]
+			: []),
+		...(model.canEdit && model.composeContent
+			? [{ id: 'resolve', title: 'Resolve Variables', onPress: model.resolveVariables }]
+			: []),
+		{ id: 'reload', title: 'Reload', onPress: model.reload }
+	];
 	const menu: AndroidMenuItem[] = [
 		...(model.advanced
 			? [
@@ -824,25 +821,35 @@ export function ProjectFilesScreen() {
 				items={[
 					...(combined
 						? chromeItems
-						: !model.previewEnabled && current.kind !== 'files' && current.kind !== 'folder'
-							? []
-							: [
-									model.previewEnabled
-										? ({
-												kind: 'menu',
-												id: 'add',
-												icon: 'ellipsis',
-												label: 'Project file actions',
-												items: previewMenu
-											} as const)
-										: ({
-												kind: 'menu',
-												id: 'add',
-												icon: model.advanced ? 'plus' : 'ellipsis',
-												label: model.advanced ? 'Add file or folder' : 'Project file actions',
-												items: menu
-											} as const)
-								]),
+						: current.kind === 'compose' && editorMenu.length > 1
+							? [
+									{
+										kind: 'menu',
+										id: 'editor',
+										icon: 'ellipsis',
+										label: 'Editor actions',
+										items: editorMenu
+									} as const
+								]
+							: !model.previewEnabled && current.kind !== 'files' && current.kind !== 'folder'
+								? []
+								: [
+										model.previewEnabled
+											? ({
+													kind: 'menu',
+													id: 'add',
+													icon: 'ellipsis',
+													label: 'Project file actions',
+													items: previewMenu
+												} as const)
+											: ({
+													kind: 'menu',
+													id: 'add',
+													icon: model.advanced ? 'plus' : 'ellipsis',
+													label: model.advanced ? 'Add file or folder' : 'Project file actions',
+													items: menu
+												} as const)
+									]),
 					...(model.isSaving
 						? [{ kind: 'spinner', id: 'save', label: 'Save' } as const]
 						: model.canEditEnv && model.hasChanges
@@ -864,6 +871,16 @@ export function ProjectFilesScreen() {
 				</View>
 			) : (
 				<View style={{ flex: 1 }} pointerEvents={model.isSaving ? 'none' : 'auto'}>
+					{current.kind === 'compose' && model.restoreNotice ? (
+						<Text
+							style={[
+								m3Type.bodySmall,
+								{ paddingVertical: 6, paddingHorizontal: 16, color: colors.secondaryLabel }
+							]}
+						>
+							{model.restoreNotice}
+						</Text>
+					) : null}
 					<WorkspaceContent
 						model={model}
 						destination={current}

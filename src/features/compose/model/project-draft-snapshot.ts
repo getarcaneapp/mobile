@@ -20,6 +20,9 @@ export function lineDifference(
 	let v: Int32Array = new Int32Array(2 * max + 3);
 	let found = false;
 	for (let d = 0; d <= max && !found; d++) {
+		if (trace.length * v.byteLength > 8 * 1024 * 1024) {
+			return { removed: before.map((_, i) => i), inserted: after.map((_, i) => i) };
+		}
 		trace.push(v.slice());
 		for (let k = -d; k <= d; k += 2) {
 			let x: number;

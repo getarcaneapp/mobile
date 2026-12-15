@@ -49,7 +49,13 @@ describe('volume selection', () => {
 			included: false
 		});
 		expect(bind.kind).toBe(ProjectVolumeKind.bind);
-		expect(projectVolumeSubtitle(bind, undefined)).toBe('');
+		expect(projectVolumeSubtitle(bind, undefined)).toBe('Host bind mount');
+		expect(
+			selectedProjectVolumeKeys([{ ...bind, backupStore: true }], { [bind.key]: true })
+		).toEqual([]);
+		expect(projectBackupVolumesSummary({ volumes: [{ ...bind, included: true }] })).toBe(
+			`Bind: ${bind.key}`
+		);
 		const options = [...volumes, bind];
 		expect(selectedProjectVolumeKeys(options, {})).toEqual(['data']);
 		expect(selectedProjectVolumeKeys(options, { [bind.key]: true })).toEqual(['data', bind.key]);

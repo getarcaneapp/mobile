@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useShallow } from 'zustand/react/shallow';
+import { projectGitBackupTitle } from './project-git-backup-model';
 
 import { hasPermission, usePermissionCheck } from '@/core/auth/permissions';
 import { friendlyErrorMessage } from '@/core/errors';
@@ -56,22 +56,7 @@ import { projectTransferTargets } from './project-transfer-model';
 import { useProjectTransferSupport } from './project-transfer-support';
 import { useProjectBundleActions } from './use-project-bundle-actions';
 
-export type WorkspaceSection = 'services' | 'logs';
-
-export const workspaceSections: {
-	value: WorkspaceSection;
-	title: string;
-	systemImage: string;
-	tint: string;
-}[] = [
-	{
-		value: 'services',
-		title: 'Services',
-		systemImage: 'shippingbox.fill',
-		tint: systemColors.blue
-	},
-	{ value: 'logs', title: 'Logs', systemImage: 'text.alignleft', tint: systemColors.teal }
-];
+export type WorkspaceSection = 'configuration' | 'services' | 'metrics' | 'backups' | 'logs';
 
 export type ServiceAction = 'start' | 'stop' | 'restart' | 'remove';
 
@@ -135,6 +120,7 @@ async function loadProjectServices(
 		isCurrent: () => boolean;
 		setRuntimeServices: (services: RuntimeService[]) => void;
 		setProjectContainers: (containers: ContainerSummary[]) => void;
+		setServiceError: (message: string | undefined) => void;
 	}
 ) {
 	try {
@@ -145,6 +131,11 @@ async function loadProjectServices(
 		const ids = new Set(
 			services.map((s) => s.containerId).filter((id): id is string => id !== undefined && id !== '')
 		);
+		if (!ids.size) {
+			setters.setProjectContainers([]);
+			setters.setServiceError(undefined);
+			return;
+		}
 		const all = await cached.getAllPages<ContainerSummary>(
 			client.rest.environmentPath(environmentID, 'containers'),
 			environmentID,
@@ -156,8 +147,13 @@ async function loadProjectServices(
 				return { items: response.data, pagination: response.pagination };
 			}
 		);
-		if (setters.isCurrent()) setters.setProjectContainers(filterProjectContainers(all, ids));
-	} catch {}
+		if (setters.isCurrent()) {
+			setters.setProjectContainers(filterProjectContainers(all, ids));
+			setters.setServiceError(undefined);
+		}
+	} catch (error) {
+		if (setters.isCurrent()) setters.setServiceError(friendlyErrorMessage(error));
+	}
 }
 
 export function useProjectDetail(
@@ -181,8 +177,9 @@ export function useProjectDetail(
 	const [runningActionID, setRunningActionID] = useState<string>();
 	const [projectContainers, setProjectContainers] = useState<ContainerSummary[]>([]);
 	const [runtimeServices, setRuntimeServices] = useState<RuntimeService[]>([]);
-	const [workspaceSection, setWorkspaceSection] = useState<WorkspaceSection>('services');
+	const [selectedSection, setWorkspaceSection] = useState<WorkspaceSection>('configuration');
 	const [servicesLoading, setServicesLoading] = useState(false);
+	const [serviceError, setServiceError] = useState<string>();
 	const [fileBrowserFiles, setFileBrowserFiles] = useState<ProjectFile[]>();
 	const [fileBrowserLoading, setFileBrowserLoading] = useState(false);
 	const [fileBrowserErrorMessage, setFileBrowserErrorMessage] = useState<string>();
@@ -270,7 +267,8 @@ export function useProjectDetail(
 				loadProjectServices(client, cached, environmentID, projectID, {
 					isCurrent,
 					setRuntimeServices,
-					setProjectContainers
+					setProjectContainers,
+					setServiceError
 				}),
 			() => {
 				if (isCurrent()) setServicesLoading(false);
@@ -279,10 +277,12 @@ export function useProjectDetail(
 	}, [environmentID, projectID]);
 
 	const reloadAll = useCallback(async () => {
-		await loadProject();
-		await loadServices();
-		await loadProjectFiles(true);
-	}, [loadProject, loadServices, loadProjectFiles]);
+		await Promise.all([
+			loadProject(),
+			selectedSection === 'services' ? loadServices() : undefined,
+			loadProjectFiles(true)
+		]);
+	}, [loadProject, loadServices, loadProjectFiles, selectedSection]);
 
 	const hasAppeared = useRef(false);
 	useFocusEffect(
@@ -290,12 +290,19 @@ export function useProjectDetail(
 			if (hasAppeared.current) return;
 			hasAppeared.current = true;
 			void loadProject();
-			void loadServices();
 			void loadProjectFiles();
-		}, [loadProject, loadServices, loadProjectFiles])
+		}, [loadProject, loadProjectFiles])
 	);
-
-	useOnChange(useResourceVersion('containers', environmentID), () => void loadServices());
+	const containerVersion = useResourceVersion('containers', environmentID);
+	useFocusEffect(
+		useCallback(() => {
+			if (selectedSection !== 'services') return;
+			void loadServices();
+			return () => {
+				servicesGeneration.current += 1;
+			};
+		}, [selectedSection, loadServices, containerVersion])
+	);
 	useOnChange(useResourceVersion('projects', environmentID), () => void reloadAll());
 
 	const fileBrowserEntries: ManagedProjectFileEntry[] = useMemo(
@@ -470,16 +477,66 @@ export function useProjectDetail(
 		}
 	};
 
-	const servicePermissions = useClientManager(
-		useShallow(() => ({
-			stop: hasPermission(Permission.Containers.stop, environmentID),
-			start: hasPermission(Permission.Containers.start, environmentID),
-			restart: hasPermission(Permission.Projects.restart, environmentID),
-			remove: hasPermission(Permission.Containers.delete, environmentID)
-		}))
+	const servicePermissions = {
+		stop: permissionCheck(Permission.Containers.stop, environmentID),
+		start: permissionCheck(Permission.Containers.start, environmentID),
+		restart: permissionCheck(Permission.Projects.restart, environmentID),
+		remove: permissionCheck(Permission.Containers.delete, environmentID)
+	};
+	const canUpdateProject = permissionCheck(Permission.Projects.update, environmentID);
+	const { items: bundleActions, supportsBackups } = useProjectBundleActions(
+		environmentID,
+		projectID,
+		displayName
 	);
-	const canUpdateProject = useClientManager(() => hasPermission('projects:update', environmentID));
-	const bundleActions = useProjectBundleActions(environmentID, projectID, displayName);
+	const canReadLogs = permissionCheck(Permission.Projects.logs, environmentID);
+	const canSync = isV3 && permissionCheck('gitops:bidirectional', environmentID);
+	const canBackUp =
+		permissionCheck('gitops:backup', environmentID) && !currentProject.gitOpsManagedBy;
+	const gitTitle =
+		refreshedProject &&
+		permissionCheck(Permission.GitOps.list, environmentID) &&
+		(canSync || canBackUp)
+			? projectGitBackupTitle(refreshedProject)
+			: undefined;
+	const workspaceSections: {
+		value: WorkspaceSection;
+		title: string;
+		systemImage: string;
+		tint: string;
+	}[] = [
+		{ value: 'configuration', title: 'Configuration', systemImage: 'doc.text', tint: accent },
+		{
+			value: 'services',
+			title: 'Services',
+			systemImage: 'shippingbox.fill',
+			tint: systemColors.blue
+		}
+	];
+	if (isV3 && permissionCheck(Permission.Projects.read, environmentID))
+		workspaceSections.push({
+			value: 'metrics',
+			title: 'Metrics',
+			systemImage: 'chart.xyaxis.line',
+			tint: systemColors.green
+		});
+	if (supportsBackups || gitTitle)
+		workspaceSections.push({
+			value: 'backups',
+			title: 'Backups',
+			systemImage: 'externaldrive.badge.timemachine',
+			tint: systemColors.orange
+		});
+	if (canReadLogs)
+		workspaceSections.push({
+			value: 'logs',
+			title: 'Logs',
+			systemImage: 'text.alignleft',
+			tint: systemColors.teal
+		});
+	const workspaceSection = workspaceSections.some((option) => option.value === selectedSection)
+		? selectedSection
+		: 'configuration';
 
 	const openDeployOptions = () =>
 		nav.openDeployOptions(environmentID, {
@@ -598,13 +655,6 @@ export function useProjectDetail(
 			action: () => startStreamingAction('build')
 		});
 	}
-	actionOverflow.push({
-		id: 'logs',
-		title: 'Logs',
-		systemImage: 'doc.text.fill',
-		tint: systemColors.gray,
-		action: () => setWorkspaceSection('logs')
-	});
 	if (supportsPost26 && canUpdateProject) {
 		actionOverflow.push({
 			id: 'tags',
@@ -662,13 +712,17 @@ export function useProjectDetail(
 		isRunning,
 		isActioning,
 		actionStatus,
-		errorMessage,
+		errorMessage: errorMessage ?? (workspaceSection === 'services' ? serviceError : undefined),
 		runningActionID,
 		runtimeServices,
 		runtimeRows,
 		servicesLoading,
+		workspaceSections,
 		workspaceSection,
 		setWorkspaceSection,
+		gitTitle,
+		supportsBackups,
+		canReadLogs,
 		composeFileName: projectComposeFileName(currentProject),
 		fileBrowserFiles,
 		fileBrowserLoading,

@@ -16,6 +16,13 @@ import {
 	type WorkspaceFolderListing
 } from '@/core/workspace-folders';
 import { makeComposePreviewSession } from '@/features/compose/model/compose-preview-session';
+import {
+	canStageRevision,
+	type HistoryProject,
+	restoreFields,
+	supportsHistory
+} from '@/features/compose/model/project-revisions';
+import type { ProjectRevisionDetail } from '@/sdk/models/project/ProjectRevision';
 import { ProjectDraftReview } from '@/features/compose/model/project-draft-snapshot';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import { ArcaneTimeoutError } from '@/sdk/errors/ArcaneError';
@@ -172,6 +179,10 @@ export function useProjectFilesWorkspace() {
 		initialProject ? projectDisplayName(initialProject) : ''
 	);
 	const [composeFileName, setComposeFileName] = useState('compose.yml');
+	const [historyProject, setHistoryProject] = useState<HistoryProject>();
+	const [restored, setRestored] = useState<ProjectRevisionDetail>();
+	const v3 = useClientManager((s) => s.apiGeneration === 'v3');
+	const canRead = usePermission(Permission.Projects.read, envID);
 	const [composeContent, setComposeContent] = useState('');
 	const [envContent, setEnvContent] = useState('');
 	const [originalComposeContent, setOriginalComposeContent] = useState('');
@@ -215,7 +226,9 @@ export function useProjectFilesWorkspace() {
 	const canEditEnv = projectLock !== 'archived' && sessionCurrent && canUpdateProject && advanced;
 
 	const hasCoreChanges =
-		composeContent !== originalComposeContent || envContent !== originalEnvContent;
+		restored !== undefined ||
+		composeContent !== originalComposeContent ||
+		envContent !== originalEnvContent;
 	const changedManagedFilePaths = useMemo(
 		() =>
 			Object.keys(managedFileContents)
@@ -334,6 +347,21 @@ export function useProjectFilesWorkspace() {
 		setIsLoading(true);
 		setErrorMessage(undefined);
 		const applyCompose = (compose: ProjectDetails) => {
+			setHistoryProject(
+				supportsHistory(compose)
+					? {
+							composeHistoryLimit: compose.composeHistoryLimit,
+							composeHash: compose.composeHash,
+							composeFileName: compose.composeFileName,
+							overrideFileName: compose.overrideFileName || undefined,
+							overrideContent: compose.overrideContent,
+							gitOpsManagedBy: compose.gitOpsManagedBy,
+							gitOpsSyncMode: compose.gitOpsSyncMode,
+							isArchived: compose.isArchived
+						}
+					: undefined
+			);
+			setRestored(undefined);
 			setProjectName(projectDisplayName(compose));
 			setComposeRelatedPaths(
 				new Set([
@@ -459,7 +487,19 @@ export function useProjectFilesWorkspace() {
 
 	const saveChanges = async (deploy = false, deployOptions?: DeployOptions) => {
 		const client = useClientManager.getState().client;
-		if (!canEditEnv || !hasChanges || !client) return;
+		if (
+			!canEditEnv ||
+			!hasChanges ||
+			!client ||
+			!sessionIsCurrent() ||
+			!hasPermission(Permission.Projects.update, envID)
+		)
+			return;
+		if (
+			restored &&
+			(!canEdit || !v3 || !historyProject || !hasPermission(Permission.Projects.read, envID))
+		)
+			return;
 		setIsSaving(true);
 		setErrorMessage(undefined);
 		const fileChanges = buildProjectFileSaveChanges();
@@ -476,6 +516,17 @@ export function useProjectFilesWorkspace() {
 			}
 			const latestCompose = await client.projects.compose({ envID, projectID });
 			if (!sessionIsCurrent()) return;
+			if (
+				restored &&
+				(!canStageRevision(latestCompose, restored) ||
+					latestCompose.composeHash !== historyProject?.composeHash ||
+					fileChanges.length > 0)
+			) {
+				setErrorMessage(
+					'Cannot restore after other project files changed. Copy your draft and reload.'
+				);
+				return;
+			}
 			const latestLock = projectLockFor(latestCompose);
 			setProjectLock(latestLock);
 			if (
@@ -501,10 +552,18 @@ export function useProjectFilesWorkspace() {
 					envID,
 					projectID,
 					request: {
-						composeContent: composeContent !== originalComposeContent ? composeContent : undefined,
+						expectedComposeHash:
+							v3 && composeContent !== originalComposeContent
+								? historyProject?.composeHash
+								: undefined,
+						...(restored && historyProject ? restoreFields(historyProject, restored) : {}),
+						composeContent:
+							restored || composeContent !== originalComposeContent ? composeContent : undefined,
 						envContent: envContent !== originalEnvContent ? envContent : undefined
 					}
 				});
+				setRestored(undefined);
+				setHistoryProject(undefined);
 				setOriginalComposeContent(composeContent);
 				setOriginalEnvContent(envContent);
 				progress.savedCoreFiles = true;
@@ -778,7 +837,49 @@ export function useProjectFilesWorkspace() {
 
 	const entryFor = (path: string) => entriesByPath.get(path);
 
+	const openHistory =
+		v3 && canRead && sessionCurrent && historyProject && !isLoading && !isSaving
+			? () =>
+					nav.openRevisions({
+						envID,
+						projectID,
+						sessionIdentity,
+						project: historyProject,
+						dirty: !!restored || composeContent !== originalComposeContent,
+						draft: {
+							composeFileName,
+							composeContent,
+							overrideFileName: restored
+								? restored.overrideFileName
+								: historyProject.overrideFileName,
+							overrideContent: restored
+								? restored.overrideContent
+								: historyProject.overrideFileName
+									? (historyProject.overrideContent ?? '')
+									: undefined
+						},
+						stage:
+							canEdit && !hasManagedChanges
+								? (detail) => {
+										if (
+											!sessionIsCurrent() ||
+											!hasPermission(Permission.Projects.update, envID) ||
+											!canStageRevision(historyProject, detail)
+										)
+											return;
+										setComposeContent(detail.composeContent);
+										setRestored(detail);
+										setErrorMessage(undefined);
+									}
+								: undefined
+					})
+			: undefined;
+	const restoreNotice = restored
+		? `Unsaved revision ${restored.id.slice(0, 8)}${restored.overrideFileName ? ` · Restore ${restored.overrideFileName}` : historyProject?.overrideFileName ? ` · Remove ${historyProject.overrideFileName}` : ''}`
+		: undefined;
 	return {
+		openHistory,
+		restoreNotice,
 		environmentID: envID,
 		projectID,
 		selected,
@@ -804,7 +905,7 @@ export function useProjectFilesWorkspace() {
 		setComposeContent,
 		envContent,
 		setEnvContent,
-		composeChanged: composeContent !== originalComposeContent,
+		composeChanged: !!restored || composeContent !== originalComposeContent,
 		envChanged: envContent !== originalEnvContent,
 		composeRelatedPaths,
 		displayedFiles,
@@ -845,6 +946,7 @@ export function useProjectFilesWorkspace() {
 				compose: composeContent,
 				environmentChanged: envContent !== originalEnvContent,
 				additionalChanges: [
+					...(restoreNotice ? [restoreNotice] : []),
 					...changedManagedFilePaths,
 					...stagedChanges.map((change) => change.relativePath)
 				],

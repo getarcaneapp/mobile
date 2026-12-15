@@ -38,7 +38,7 @@ import { UnavailableView } from '@/ui/components/unavailable-view';
 import { StatsLineChart } from '@/features/containers/stats-chart';
 
 import { metricsRangeOptions, type DiskRow, type MetricsChart } from './host-metrics-logic';
-import { useHostMetricsScreen } from './use-host-metrics';
+import { useHostMetricsScreen, type ProjectMetricsTarget } from './use-host-metrics';
 
 const chartHeight = 140;
 
@@ -174,12 +174,14 @@ function DisksCard({ disks }: { disks: DiskRow[] }) {
 	);
 }
 
-export function HostMetricsScreen() {
-	const model = useHostMetricsScreen();
+export function HostMetricsScreen({ project }: { project?: ProjectMetricsTarget }) {
+	const model = useHostMetricsScreen(project);
 	const showsCharts = model.history !== undefined && !model.isEmpty;
 	return (
 		<>
-			<Stack.Screen options={{ title: model.title, headerLargeTitleEnabled: false }} />
+			{!project ? (
+				<Stack.Screen options={{ title: model.title, headerLargeTitleEnabled: false }} />
+			) : null}
 			<Host style={{ flex: 1 }}>
 				<ScrollView
 					modifiers={[refreshable(model.reload), background(colors.systemGroupedBackground)]}
@@ -220,7 +222,7 @@ export function HostMetricsScreen() {
 								systemImage="chart.xyaxis.line"
 								description={
 									model.isDisabled
-										? "Turn on Metrics History in the agent's Automations settings."
+										? 'Turn on Metrics History in the agent’s Settings → Metrics.'
 										: undefined
 								}
 								fills={false}

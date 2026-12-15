@@ -35,9 +35,9 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform } from 'react-native';
 
-import { colors, systemColors } from '@/theme/colors';
+import { systemColors } from '@/theme/colors';
 import { useIsDark } from '@/ui/components/accessibility';
 import { CachedAsyncImageSwiftUI } from '@/ui/components/cached-async-image-swiftui';
 import { singleActionConfig, useDeleteConfirmation } from '@/ui/components/delete-confirmation';
@@ -45,7 +45,7 @@ import { DestructiveLabel } from '@/ui/components/labels';
 import { nonEmptyResourceValue } from '@/ui/components/resource-detail.types';
 import { ResourceStatusBadge } from '@/ui/components/resource-status-badge';
 import { ImageReferenceLine, RowIcon } from '@/ui/components/row-icon';
-import { ScrollableTabBar } from '@/ui/components/scrollable-tab-bar';
+import { stableItemKey } from '@/ui/components/stable-sectioned-list.types';
 import { ResourceActionsToolbar } from '@/ui/components/toolbar';
 import { DisclosureChevron } from '@/ui/settings-row';
 
@@ -53,7 +53,7 @@ import { containerIsRunning } from '@/features/containers/container-model';
 import { useContentPaneWidth } from '@/features/navigation/use-navigation-layout';
 
 import { ProjectFileBrowserRow } from './project-file-row';
-import { EmbeddedProjectLogs } from './project-logs';
+import { ProjectWorkspace } from './project-workspace';
 import {
 	projectComposeVersion,
 	projectHeaderDate,
@@ -64,7 +64,6 @@ import {
 } from './project-model';
 import {
 	useProjectDetail,
-	workspaceSections,
 	type ProjectDetailModel,
 	type RuntimeRow,
 	type ServiceAction
@@ -395,9 +394,12 @@ function ProjectFilesSection({ model }: { model: ProjectDetailModel }) {
 	);
 }
 
-function ServicesTab({ model }: { model: ProjectDetailModel }) {
+function ProjectOverview({ model }: { model: ProjectDetailModel }) {
 	return (
-		<List modifiers={[listStyle('insetGrouped'), refreshable(model.refresh)]}>
+		<List
+			key={model.workspaceSection}
+			modifiers={[listStyle('insetGrouped'), refreshable(model.refresh)]}
+		>
 			<Section>
 				<ProjectHeader model={model} />
 			</Section>
@@ -428,36 +430,42 @@ function ServicesTab({ model }: { model: ProjectDetailModel }) {
 				</Section>
 			) : null}
 
-			<ProjectFilesSection model={model} />
-
-			<Section header={<Text>{`Services (${model.runtimeServices.length})`}</Text>}>
-				{model.servicesLoading && model.runtimeServices.length === 0 ? (
-					<HStack spacing={10}>
-						<ProgressView modifiers={[scaleEffect(0.8)]} />
+			{model.workspaceSection === 'configuration' ? (
+				<ProjectFilesSection model={model} />
+			) : (
+				<Section header={<Text>{`Services (${model.runtimeServices.length})`}</Text>}>
+					{model.servicesLoading && model.runtimeServices.length === 0 ? (
+						<HStack spacing={10}>
+							<ProgressView modifiers={[scaleEffect(0.8)]} />
+							<Text
+								modifiers={[
+									font({ textStyle: 'caption' }),
+									foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+								]}
+							>
+								Loading services…
+							</Text>
+						</HStack>
+					) : model.runtimeServices.length === 0 ? (
 						<Text
 							modifiers={[
-								font({ textStyle: 'caption' }),
+								font({ textStyle: 'callout' }),
 								foregroundStyle({ type: 'hierarchical', style: 'secondary' })
 							]}
 						>
-							Loading services…
+							No services
 						</Text>
-					</HStack>
-				) : model.runtimeServices.length === 0 ? (
-					<Text
-						modifiers={[
-							font({ textStyle: 'callout' }),
-							foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-						]}
-					>
-						No services
-					</Text>
-				) : (
-					model.runtimeRows.map((row) => (
-						<ProjectRuntimeServiceRow key={row.id} model={model} row={row} />
-					))
-				)}
-			</Section>
+					) : (
+						<List.ForEach
+							data={model.runtimeRows}
+							keyExtractor={stableItemKey}
+							estimatedItemSize={76}
+						>
+							{({ item: row }) => <ProjectRuntimeServiceRow key={row.id} model={model} row={row} />}
+						</List.ForEach>
+					)}
+				</Section>
+			)}
 		</List>
 	);
 }
@@ -482,20 +490,6 @@ export function ProjectDetailScreen() {
 		dismissOnConfirm: false
 	});
 
-	const services = (
-		<Host style={{ flex: 1 }}>
-			<ServicesTab model={model} />
-		</Host>
-	);
-	const logs = (
-		<EmbeddedProjectLogs
-			environmentID={model.environmentID}
-			projectID={model.projectID}
-			title={model.displayName}
-			onExpand={model.openLogsFullScreen}
-		/>
-	);
-
 	return (
 		<>
 			<Stack.Screen
@@ -514,23 +508,11 @@ export function ProjectDetailScreen() {
 				isDisabled={model.isActioning}
 				resourceName={model.displayName}
 			/>
-			{isRegular ? (
-				<View style={{ flex: 1, flexDirection: 'row' }}>
-					<View style={{ flex: 1 }}>{services}</View>
-					<View style={{ width: 0.5, backgroundColor: colors.separator }} />
-					<View style={{ flex: 1 }}>{logs}</View>
-				</View>
-			) : (
-				<View style={{ flex: 1 }}>
-					<ScrollableTabBar
-						selection={model.workspaceSection}
-						onSelectionChange={model.setWorkspaceSection}
-						options={workspaceSections}
-						accessibilityLabel="Project workspace sections"
-					/>
-					<View style={{ flex: 1 }}>{model.workspaceSection === 'services' ? services : logs}</View>
-				</View>
-			)}
+			<ProjectWorkspace model={model} wide={isRegular}>
+				<Host style={{ flex: 1 }}>
+					<ProjectOverview model={model} />
+				</Host>
+			</ProjectWorkspace>
 		</>
 	);
 }

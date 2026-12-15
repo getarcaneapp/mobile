@@ -47,7 +47,7 @@ export function projectVolumeNote(
 }
 
 export function projectVolumeSelectable(volume: ProjectVolume): boolean {
-	return volume.included || volume.kind === 'bind';
+	return volume.kind === 'bind' ? !volume.missing && !volume.backupStore : volume.included;
 }
 
 function projectVolumeDefault(volume: ProjectVolume): boolean {
@@ -89,7 +89,9 @@ export function restorableProjectVolumes(
 }
 
 export function projectBackupVolumesSummary(backup: Pick<ProjectBackup, 'volumes'>): string {
-	const keys = backup.volumes.filter((volume) => volume.included).map((volume) => volume.key);
+	const keys = backup.volumes
+		.filter((volume) => volume.included)
+		.map((volume) => (volume.kind === 'bind' ? `Bind: ${volume.key}` : volume.key));
 	return keys.length > 0 ? keys.join(', ') : 'Files only';
 }
 

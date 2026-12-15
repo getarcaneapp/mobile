@@ -7,7 +7,7 @@ import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import {
 	HostTemperatures,
-	type HostMetricsHistory,
+	type HostDiskUsage,
 	type MetricsRange
 } from '@/sdk/models/metrics/Metrics';
 import { Permission } from '@/sdk/models/role/Permission';
@@ -17,6 +17,8 @@ import {
 	diskRows,
 	hasHistory,
 	hostMetricCharts,
+	projectMetricCharts,
+	type MetricsChart,
 	isUnsupportedMetricsError,
 	metricsRangeTitle,
 	temperatureRows
@@ -24,19 +26,35 @@ import {
 
 const refreshIntervalMs = 60_000;
 
+type History = {
+	enabled: boolean;
+	points: readonly unknown[];
+	charts: MetricsChart[];
+	disks?: HostDiskUsage[];
+};
 type LoadResult =
-	| { kind: 'loaded'; history: HostMetricsHistory }
+	| { kind: 'loaded'; history: History }
 	| { kind: 'unsupported' }
 	| { kind: 'failed'; message: string }
 	| { kind: 'cancelled' };
 
-async function fetchHostMetrics(
+async function fetchMetrics(
 	client: ArcaneClient,
 	environmentID: EnvironmentID,
-	range: MetricsRange
+	range: MetricsRange,
+	projectId?: string
 ): Promise<LoadResult> {
 	try {
-		return { kind: 'loaded', history: await client.metrics.host({ envID: environmentID, range }) };
+		const args = { envID: environmentID, range };
+		if (projectId !== undefined) {
+			const history = await client.metrics.project({ ...args, projectId });
+			return {
+				kind: 'loaded',
+				history: { ...history, charts: projectMetricCharts(history.points) }
+			};
+		}
+		const history = await client.metrics.host(args);
+		return { kind: 'loaded', history: { ...history, charts: hostMetricCharts(history.points) } };
 	} catch (error) {
 		if (isCancellation(error)) return { kind: 'cancelled' };
 		if (isUnsupportedMetricsError(error)) return { kind: 'unsupported' };
@@ -56,16 +74,19 @@ async function fetchTemperatures(
 	}
 }
 
-export function useMetricsAvailable(environmentID: EnvironmentID): boolean {
+export function useMetricsAvailable(environmentID: EnvironmentID, projectId?: string): boolean {
 	const isV3 = useClientManager((s) => s.apiGeneration === 'v3');
-	const canRead = usePermission(Permission.System.read, environmentID);
+	const canRead = usePermission(
+		projectId === undefined ? Permission.System.read : Permission.Projects.read,
+		environmentID
+	);
 	return isV3 && canRead;
 }
 
-export function useHostMetrics(environmentID: EnvironmentID, range: MetricsRange) {
+function useMetrics(environmentID: EnvironmentID, range: MetricsRange, projectId?: string) {
 	const client = useClientManager((s) => s.client);
-	const available = useMetricsAvailable(environmentID);
-	const [history, setHistory] = useState<HostMetricsHistory>();
+	const available = useMetricsAvailable(environmentID, projectId);
+	const [history, setHistory] = useState<History>();
 	const [loadedRange, setLoadedRange] = useState<MetricsRange>();
 	const [unsupported, setUnsupported] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string>();
@@ -77,7 +98,7 @@ export function useHostMetrics(environmentID: EnvironmentID, range: MetricsRange
 		generation.current += 1;
 		const run = generation.current;
 		setIsLoading(true);
-		const result = await fetchHostMetrics(client, environmentID, range);
+		const result = await fetchMetrics(client, environmentID, range, projectId);
 		if (run !== generation.current) return;
 		setIsLoading(false);
 		switch (result.kind) {
@@ -97,7 +118,7 @@ export function useHostMetrics(environmentID: EnvironmentID, range: MetricsRange
 			default:
 				break;
 		}
-	}, [client, available, unsupported, environmentID, range]);
+	}, [client, available, unsupported, environmentID, range, projectId]);
 
 	useFocusEffect(
 		useCallback(() => {
@@ -142,15 +163,15 @@ export function useHostTemperatures(environmentID: EnvironmentID, enabled: boole
 	return { temperatures, reload: load };
 }
 
-export function useHostMetricsScreen() {
+export type ProjectMetricsTarget = { environmentID: string; projectID: string };
+export function useHostMetricsScreen(project?: ProjectMetricsTarget) {
 	const { id: envID = '0', name } = useLocalSearchParams<{ id?: string; name?: string }>();
 	const [range, setRange] = useState<MetricsRange>('1h');
-	const metrics = useHostMetrics(envID, range);
-	const points = metrics.history?.points;
-	const charts = useMemo(() => hostMetricCharts(points ?? []), [points]);
+	const metrics = useMetrics(project?.environmentID ?? envID, range, project?.projectID);
+	const charts = metrics.history?.charts ?? [];
 	const disks = useMemo(() => diskRows(metrics.history?.disks), [metrics.history?.disks]);
 	return {
-		environmentID: envID,
+		environmentID: project?.environmentID ?? envID,
 		title: name ? `${name} Metrics` : 'Metrics',
 		range,
 		setRange,
@@ -166,10 +187,10 @@ export function useHostMetricsScreen() {
 export type HostMetricsScreenModel = ReturnType<typeof useHostMetricsScreen>;
 
 export function useHostMetricsSummary(environmentID: EnvironmentID) {
-	const metrics = useHostMetrics(environmentID, '1h');
+	const metrics = useMetrics(environmentID, '1h');
 	const { temperatures } = useHostTemperatures(environmentID, metrics.available);
 	const points = metrics.history?.points;
-	const charts = useMemo(() => hostMetricCharts(points ?? []), [points]);
+	const charts = metrics.history?.charts ?? [];
 	const usage = charts.filter((chart) => chart.id === 'cpu' || chart.id === 'memory');
 	const temperatureList = temperatureRows(temperatures);
 	const showsChart = metrics.available && metrics.hasHistory && (points?.length ?? 0) > 1;

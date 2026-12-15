@@ -6,6 +6,7 @@ import type { EnvironmentID } from '@/sdk/client/environment';
 import type { DeployOptions, ProjectDetails } from '@/sdk/models/project/Project';
 import type { ProjectTag } from '@/sdk/models/project/ProjectTag';
 
+import type { ProjectRevisionsPayload } from '@/features/compose/use-project-revisions';
 import { routePayloads } from '@/features/containers/container-routes';
 
 import {
@@ -156,6 +157,9 @@ export function useProjectNavigation() {
 						selection: encodeDestination(selection)
 					})
 				);
+			},
+			openRevisions: (payload: ProjectRevisionsPayload) => {
+				router.push(href('project-revisions', { token: routePayloads.put(payload) }));
 			},
 			openDraftReview: (payload: DraftReviewPayload) => {
 				router.push(href('project-draft-review', { token: routePayloads.put(payload) }));

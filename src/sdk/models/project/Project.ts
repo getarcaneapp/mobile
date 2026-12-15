@@ -21,6 +21,10 @@ export interface CreateProject {
 
 export interface UpdateProject {
 	name?: string;
+	expectedComposeHash?: string;
+	restoreRevisionId?: string;
+	overrideContent?: string;
+	removeOverride?: boolean;
 	composeContent?: string;
 	envContent?: string;
 	fileTreeRevision?: string;
@@ -155,6 +159,10 @@ export interface ProjectDetails {
 	tags?: ProjectTag[];
 	composeContent?: string;
 	composeFileName?: string;
+	composeHash?: string;
+	composeHistoryLimit?: number;
+	overrideFileName?: string;
+	overrideContent?: string;
 	envContent?: string;
 	includeFiles?: IncludeFile[];
 	directoryFiles?: IncludeFile[];
@@ -213,6 +221,10 @@ export const ProjectDetails = {
 			tags: D.optArray(o, 'tags', D.cast<ProjectTag>),
 			composeContent: D.optString(o, 'composeContent'),
 			composeFileName: D.optString(o, 'composeFileName'),
+			composeHash: D.optString(o, 'composeHash'),
+			composeHistoryLimit: D.optInt(o, 'composeHistoryLimit'),
+			overrideFileName: D.optString(o, 'overrideFileName'),
+			overrideContent: D.optString(o, 'overrideContent'),
 			envContent: D.optString(o, 'envContent'),
 			includeFiles: D.optArray(o, 'includeFiles', D.cast<IncludeFile>),
 			directoryFiles: D.optArray(o, 'directoryFiles', D.cast<IncludeFile>),

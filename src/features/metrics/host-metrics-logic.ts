@@ -3,6 +3,7 @@ import type {
 	HostDiskUsage,
 	HostMetricPoint,
 	HostTemperatures,
+	ResourceMetricPoint,
 	MetricsRange
 } from '@/sdk/models/metrics/Metrics';
 import type { SystemStats } from '@/sdk/models/system/SystemStats';
@@ -179,6 +180,88 @@ function temperatureChart(points: readonly HostMetricPoint[]): MetricsChart | un
 	};
 }
 
+function rateChart(
+	id: string,
+	title: string,
+	systemImage: string,
+	first: string,
+	second: string,
+	rx: number[],
+	tx: number[]
+): MetricsChart {
+	return {
+		id,
+		title,
+		systemImage,
+		unit: 'bytesPerSecond',
+		series: [
+			{ name: first, tint: 'green', values: rx },
+			{ name: second, tint: 'orange', values: tx }
+		],
+		latest: `↓ ${latestText(rx, rateText)}  ↑ ${latestText(tx, rateText)}`,
+		summary: summaryText(rx, rateText) ? `${first} ${summaryText(rx, rateText)}` : '',
+		filled: false
+	};
+}
+
+export function projectMetricCharts(points: readonly ResourceMetricPoint[]): MetricsChart[] {
+	const memory = points.map((point) => point.memoryUsedBytes);
+	const charts: MetricsChart[] = [
+		percentChart(
+			'cpu',
+			'CPU',
+			'cpu',
+			'blue',
+			points.map((point) => point.cpuPercent)
+		),
+		{
+			id: 'memory',
+			title: 'Memory',
+			systemImage: 'memorychip',
+			unit: 'bytes',
+			series: [{ name: 'Memory', tint: 'purple', values: memory }],
+			latest: latestText(memory, StatsText.memory),
+			summary: summaryText(memory, StatsText.memory),
+			filled: true
+		}
+	];
+	if (
+		points.some(
+			(point) =>
+				point.networkRxBytesPerSecond !== undefined || point.networkTxBytesPerSecond !== undefined
+		)
+	)
+		charts.push(
+			rateChart(
+				'network',
+				'Network',
+				'network',
+				'In',
+				'Out',
+				points.map((point) => point.networkRxBytesPerSecond ?? 0),
+				points.map((point) => point.networkTxBytesPerSecond ?? 0)
+			)
+		);
+	if (
+		points.some(
+			(point) =>
+				point.blockReadBytesPerSecond !== undefined || point.blockWriteBytesPerSecond !== undefined
+		)
+	)
+		charts.push(
+			rateChart(
+				'disk',
+				'Disk I/O',
+				'internaldrive',
+				'Read',
+				'Write',
+				points.map((point) => point.blockReadBytesPerSecond ?? 0),
+				points.map((point) => point.blockWriteBytesPerSecond ?? 0)
+			)
+		);
+	return charts;
+}
+
 export function hostMetricCharts(points: readonly HostMetricPoint[]): MetricsChart[] {
 	const cpu = points.map((p) => p.cpuPercent);
 	const memory = points.map((p) => p.memoryPercent);
@@ -193,35 +276,20 @@ export function hostMetricCharts(points: readonly HostMetricPoint[]): MetricsCha
 	];
 	const temperature = temperatureChart(points);
 	if (temperature) charts.push(temperature);
-	charts.push(
-		{
-			id: 'network',
-			title: 'Network',
-			systemImage: 'network',
-			unit: 'bytesPerSecond',
-			series: [
-				{ name: 'In', tint: 'green', values: rx },
-				{ name: 'Out', tint: 'orange', values: tx }
-			],
-			latest: `↓ ${latestText(rx, rateText)}  ↑ ${latestText(tx, rateText)}`,
-			summary: summaryText(rx, rateText) ? `In ${summaryText(rx, rateText)}` : '',
-			filled: false
-		},
-		{
-			id: 'load',
-			title: 'Load Average',
-			systemImage: 'gauge.with.dots.needle.33percent',
-			unit: 'number',
-			series: [
-				{ name: '1m', tint: 'green', values: load1 },
-				{ name: '5m', tint: 'blue', values: points.map((p) => p.loadAverage5) },
-				{ name: '15m', tint: 'orange', values: points.map((p) => p.loadAverage15) }
-			],
-			latest: latestText(load1, loadText),
-			summary: summaryText(load1, loadText),
-			filled: false
-		}
-	);
+	charts.push(rateChart('network', 'Network', 'network', 'In', 'Out', rx, tx), {
+		id: 'load',
+		title: 'Load Average',
+		systemImage: 'gauge.with.dots.needle.33percent',
+		unit: 'number',
+		series: [
+			{ name: '1m', tint: 'green', values: load1 },
+			{ name: '5m', tint: 'blue', values: points.map((p) => p.loadAverage5) },
+			{ name: '15m', tint: 'orange', values: points.map((p) => p.loadAverage15) }
+		],
+		latest: latestText(load1, loadText),
+		summary: summaryText(load1, loadText),
+		filled: false
+	});
 	return charts;
 }
 

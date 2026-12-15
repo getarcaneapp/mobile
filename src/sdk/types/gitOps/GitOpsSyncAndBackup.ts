@@ -115,12 +115,14 @@ export const GitBackupRevision = {
 	}
 } as const;
 
+export type GitBackupConflictStrategy = 'use_arcane' | 'use_repository';
+
 export interface ResolveGitBackupConflictRequest {
-	strategy: string;
+	strategy: GitBackupConflictStrategy;
 }
 
 export const ResolveGitBackupConflictRequest = {
-	make(args: { strategy?: string } = {}): ResolveGitBackupConflictRequest {
+	make(args: { strategy?: GitBackupConflictStrategy } = {}): ResolveGitBackupConflictRequest {
 		return { strategy: args.strategy ?? 'use_arcane' };
 	}
 } as const;

@@ -1,3 +1,4 @@
+import type { BackupPickerProps } from './project-workspace';
 import { Host } from '@/ui/host';
 import {
 	Button,
@@ -5,6 +6,7 @@ import {
 	Label,
 	List,
 	Menu,
+	Picker,
 	Section,
 	Spacer,
 	Text,
@@ -20,6 +22,8 @@ import {
 	frame,
 	listStyle,
 	padding,
+	pickerStyle,
+	tag,
 	refreshable,
 	shapes
 } from '@expo/ui/swift-ui/modifiers';
@@ -132,13 +136,31 @@ function SchedulesSection({ model }: { model: ProjectBackupsModel }) {
 	);
 }
 
-export function ProjectBackupsScreen() {
+export function ProjectBackupPicker({ title, selection, onSelect }: BackupPickerProps) {
+	return (
+		<Host matchContents={{ vertical: true }}>
+			<Picker
+				label="Backup type"
+				selection={selection}
+				onSelectionChange={onSelect}
+				modifiers={[pickerStyle('segmented'), padding({ horizontal: 16, vertical: 8 })]}
+			>
+				<Text modifiers={[tag('snapshots')]}>Snapshots</Text>
+				<Text modifiers={[tag('git')]}>{title}</Text>
+			</Picker>
+		</Host>
+	);
+}
+
+export function ProjectBackupsScreen({ embedded = false }: { embedded?: boolean }) {
 	const { id = '', envID = '0' } = useLocalSearchParams<{ id?: string; envID?: string }>();
 	const model = useProjectBackups(envID, id);
 
 	return (
 		<>
-			<Stack.Screen options={{ title: 'Backups', headerLargeTitleEnabled: false }} />
+			{!embedded ? (
+				<Stack.Screen options={{ title: 'Backups', headerLargeTitleEnabled: false }} />
+			) : null}
 			<Host style={{ flex: 1 }}>
 				<List modifiers={[listStyle('insetGrouped'), refreshable(model.refresh)]}>
 					{model.errorMessage !== undefined ? (

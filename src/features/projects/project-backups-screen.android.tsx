@@ -1,3 +1,5 @@
+import { MaterialSegmentedButtons } from '@/features/images/security/material-segmented';
+import type { BackupPickerProps } from './project-workspace';
 import { MenuView } from '@react-native-menu/menu';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -126,7 +128,21 @@ function Header({ model }: { model: ProjectBackupsModel }) {
 	);
 }
 
-export function ProjectBackupsScreen() {
+export function ProjectBackupPicker({ title, selection, onSelect }: BackupPickerProps) {
+	return (
+		<MaterialSegmentedButtons
+			style={{ marginHorizontal: 16, marginVertical: 8 }}
+			options={[
+				{ value: 'snapshots', title: 'Snapshots' },
+				{ value: 'git', title }
+			]}
+			selection={selection}
+			onSelect={onSelect}
+		/>
+	);
+}
+
+export function ProjectBackupsScreen({ embedded = false }: { embedded?: boolean }) {
 	const { id = '', envID = '0' } = useLocalSearchParams<{ id?: string; envID?: string }>();
 	const model = useProjectBackups(envID, id);
 	const [refreshing, setRefreshing] = useState(false);
@@ -134,7 +150,7 @@ export function ProjectBackupsScreen() {
 
 	return (
 		<>
-			<Stack.Screen options={{ title: 'Backups' }} />
+			{!embedded ? <Stack.Screen options={{ title: 'Backups' }} /> : null}
 			<GroupedFlashList
 				data={model.backups.map((backup, index) => ({
 					key: backup.id,

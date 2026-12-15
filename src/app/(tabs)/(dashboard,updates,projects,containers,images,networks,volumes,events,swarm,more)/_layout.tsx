@@ -119,6 +119,7 @@ export default function TabStackLayout({ segment }: { segment?: string }) {
 				/>
 				<Stack.Screen name="render-compose" options={largeSheetOptions} />
 				<Stack.Screen name="project-draft-review" options={largeSheetOptions} />
+				<Stack.Screen name="project-revisions" options={largeSheetOptions} />
 				<Stack.Screen name="project-file-dialog" options={sheetOptions} />
 				<Stack.Screen name="deployment-activity" options={largeSheetOptions} />
 				<Stack.Screen name="project/[id]/logs" options={fullScreenOptions} />

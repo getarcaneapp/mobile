@@ -16,7 +16,7 @@ import { StatsLineChart } from '@/features/containers/stats-chart';
 import { MaterialSegmentedButtons } from '@/features/images/security/material-segmented';
 
 import { metricsRangeOptions, type DiskRow, type MetricsChart } from './host-metrics-logic';
-import { useHostMetricsScreen } from './use-host-metrics';
+import { useHostMetricsScreen, type ProjectMetricsTarget } from './use-host-metrics';
 
 function ChartCard({ chart }: { chart: MetricsChart }) {
 	return (
@@ -97,13 +97,13 @@ function DisksCard({ disks }: { disks: DiskRow[] }) {
 	);
 }
 
-export function HostMetricsScreen() {
-	const model = useHostMetricsScreen();
+export function HostMetricsScreen({ project }: { project?: ProjectMetricsTarget }) {
+	const model = useHostMetricsScreen(project);
 	const [refreshing, setRefreshing] = useState(false);
 	const showsCharts = model.available && model.history !== undefined && !model.isEmpty;
 	return (
 		<>
-			<Stack.Screen options={{ title: model.title }} />
+			{!project ? <Stack.Screen options={{ title: model.title }} /> : null}
 			<ScrollView
 				style={{ backgroundColor: colors.systemGroupedBackground }}
 				contentContainerStyle={{ flexGrow: 1, padding: 16, gap: 16 }}
@@ -144,7 +144,7 @@ export function HostMetricsScreen() {
 						systemImage="chart.xyaxis.line"
 						description={
 							model.isDisabled
-								? "Turn on Metrics History in the agent's Automations settings."
+								? 'Turn on Metrics History in the agent’s Settings → Metrics.'
 								: undefined
 						}
 					/>

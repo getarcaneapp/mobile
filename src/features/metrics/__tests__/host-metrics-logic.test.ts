@@ -8,6 +8,7 @@ import {
 	formatTemperature,
 	hasHistory,
 	hostMetricCharts,
+	projectMetricCharts,
 	isUnsupportedMetricsError,
 	primaryTemperature,
 	seriesSummary,
@@ -52,6 +53,26 @@ describe('host metrics logic', () => {
 		expect(temperature?.series[0]?.values).toEqual([50, 50, 70]);
 		expect(temperature?.latest).toBe('70°C');
 		expect(temperature?.summary).toBe('Peak 70°C');
+	});
+
+	it('uses project CPU and memory samples and only shows reported I/O', () => {
+		const sample = {
+			timestamp: '2026-12-13T00:00:00Z',
+			cpuPercent: 150,
+			memoryUsedBytes: 1024,
+			memoryLimitBytes: 0,
+			containers: 2
+		};
+		const charts = projectMetricCharts([sample]);
+		expect(charts.map((c) => c.id)).toEqual(['cpu', 'memory']);
+		expect(charts[0]?.latest).toBe('150.0%');
+		expect(charts[1]?.unit).toBe('bytes');
+		const rates = projectMetricCharts([
+			sample,
+			{ ...sample, networkRxBytesPerSecond: 0, blockWriteBytesPerSecond: 20 }
+		]);
+		expect(rates[2]?.id).toBe('network');
+		expect(rates[3]?.series[1]?.values).toEqual([0, 20]);
 	});
 
 	it('fills missing network rates with zero', () => {

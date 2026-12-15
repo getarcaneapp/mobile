@@ -85,21 +85,12 @@ export function useProjectBundleActions(
 	environmentID: EnvironmentID,
 	projectID: string,
 	projectName: string
-): ActionButtonItem[] {
+) {
 	const accent = useAccentColor();
 	const nav = useProjectBackupNavigation();
 	const canExport = usePermission('projects:export', environmentID);
 	const support = useProjectBundleSupport(environmentID, projectID, canExport);
 	const items: ActionButtonItem[] = [];
-	if (support.backups) {
-		items.push({
-			id: 'project-backups',
-			title: 'Backups',
-			systemImage: 'externaldrive.badge.timemachine',
-			tint: accent,
-			action: () => nav.openBackups(environmentID, projectID, projectName)
-		});
-	}
 	if (support.export && canExport) {
 		items.push({
 			id: 'project-export',
@@ -109,7 +100,7 @@ export function useProjectBundleActions(
 			action: () => nav.openExport(environmentID, projectID, projectName)
 		});
 	}
-	return items;
+	return { items, supportsBackups: support.backups };
 }
 
 const importSupportCache = new Map<string, boolean>();

@@ -13,7 +13,11 @@ export function projectVolumeSubtitle(
 	volume: ProjectVolume,
 	note: ((volume: ProjectVolume) => string | undefined) | undefined
 ): string {
-	return [volume.name === volume.key ? undefined : volume.name, note?.(volume)]
+	return [
+		volume.kind === 'bind' ? 'Host bind mount' : undefined,
+		volume.name === volume.key ? undefined : volume.name,
+		note?.(volume)
+	]
 		.filter((part) => part !== undefined && part !== '')
 		.join('\n');
 }

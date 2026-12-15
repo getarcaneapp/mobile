@@ -123,6 +123,21 @@ export const environmentDockerSections: SettingsSectionDef[] = [
 		]
 	},
 	{
+		id: 'projects',
+		title: 'Projects',
+		fields: [
+			{
+				key: 'composeHistoryLimit',
+				label: 'Compose History Limit',
+				type: number,
+				minValue: 0,
+				maxValue: 100,
+				hiddenWhenUnsupported: true,
+				description: 'Revisions per project. Set to 0 to pause capture without deleting history.'
+			}
+		]
+	},
+	{
 		id: 'prune-options',
 		title: 'Prune Options',
 		fields: [

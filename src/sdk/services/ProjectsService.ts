@@ -31,6 +31,7 @@ import {
 	type ProjectTransferRequest,
 	type ProjectTransferResource
 } from '../models/project/ProjectTransfer';
+import { ProjectRevision, ProjectRevisionDetail } from '../models/project/ProjectRevision';
 import type { PaginatedResponse } from '../pagination/PaginatedResponse';
 import { NDJSONStream } from '../streaming/NDJSONStream';
 import { LogStream } from '../streaming/Streams';
@@ -106,6 +107,32 @@ export class ProjectsService {
 		return this.rest.get(this.rest.environmentPath(args.envID, `projects/${args.projectID}`), {
 			decode: ProjectDetails.decode
 		});
+	}
+
+	revisions(args: {
+		envID?: EnvironmentID;
+		projectID: string;
+		start?: number;
+		limit?: number;
+	}): Promise<PaginatedResponse<ProjectRevision>> {
+		return this.rest.paginated(
+			this.rest.environmentPath(args.envID, `projects/${args.projectID}/revisions`),
+			{ start: args.start ?? 0, limit: args.limit ?? 100, decode: ProjectRevision.decode }
+		);
+	}
+
+	revision(args: {
+		envID?: EnvironmentID;
+		projectID: string;
+		revisionID: string;
+	}): Promise<ProjectRevisionDetail> {
+		return this.rest.get(
+			this.rest.environmentPath(
+				args.envID,
+				`projects/${args.projectID}/revisions/${encodeURIComponent(args.revisionID)}`
+			),
+			{ decode: ProjectRevisionDetail.decode }
+		);
 	}
 
 	compose(args: { envID?: EnvironmentID; projectID: string }): Promise<ProjectDetails> {
