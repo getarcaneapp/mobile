@@ -145,7 +145,7 @@ describe('canAccessTab podman', () => {
 		podmanEnvironmentIDs: new Set(['1'])
 	});
 
-	it('needs Arcane v3, a detected engine and podman:read on the active environment', () => {
+	it('needs Arcane v3 and a detected engine on an agent the user can read', () => {
 		assert.equal(canAccessTab('podman', base), true);
 		assert.equal(canAccessTab('podman', { ...base, apiGeneration: 'legacy' }), false);
 		assert.equal(canAccessTab('podman', { ...base, podmanEnvironmentIDs: new Set() }), false);
@@ -157,6 +157,14 @@ describe('canAccessTab podman', () => {
 				podmanEnvironmentIDs: new Set(['2'])
 			}),
 			false
+		);
+		assert.equal(
+			canAccessTab('podman', {
+				...base,
+				activeEnvironmentID: '0',
+				podmanEnvironmentIDs: new Set(['1'])
+			}),
+			true
 		);
 		assert.equal(
 			canAccessTab('podman', { ...base, currentUser: user({ permissionsByEnv: {} } as never) }),

@@ -614,13 +614,11 @@ export function createActivityCenterStore(): ActivityCenterStore {
 							);
 							failedPageEnvironmentIDs.add(key);
 						}
-						if (
-							!(
-								reset ||
-								paginationByEnvironment.get(key)?.hasMore === true ||
-								failedPageEnvironmentIDs.has(key)
-							)
-						)
+						if (!(
+							reset ||
+							paginationByEnvironment.get(key)?.hasMore === true ||
+							failedPageEnvironmentIDs.has(key)
+						))
 							continue;
 						requests.push([source, paginationByEnvironment.get(key)?.nextStart ?? 0]);
 					}

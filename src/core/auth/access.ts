@@ -48,6 +48,17 @@ export interface AccessContext {
 	podmanEnvironmentIDs?: ReadonlySet<string>;
 }
 
+export function podmanEnvironmentID(
+	context: Pick<AccessContext, 'activeEnvironmentID' | 'podmanEnvironmentIDs'>,
+	canRead: (id: string) => boolean
+): string | undefined {
+	const ids = context.podmanEnvironmentIDs;
+	if (!ids) return undefined;
+	if (ids.has(context.activeEnvironmentID) && canRead(context.activeEnvironmentID))
+		return context.activeEnvironmentID;
+	return [...ids].sort().find(canRead);
+}
+
 export function canAccessTab(tab: AppTab, context: AccessContext): boolean {
 	const user = context.currentUser;
 	if (!user) return false;
@@ -67,8 +78,7 @@ export function canAccessTab(tab: AppTab, context: AccessContext): boolean {
 		case 'podman':
 			if (
 				context.apiGeneration !== 'v3' ||
-				!context.podmanEnvironmentIDs?.has(context.activeEnvironmentID) ||
-				!User.hasPermission(user, 'podman:read', context.activeEnvironmentID)
+				!podmanEnvironmentID(context, (id) => User.hasPermission(user, 'podman:read', id))
 			)
 				return false;
 			break;

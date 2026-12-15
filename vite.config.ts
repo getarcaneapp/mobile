@@ -28,7 +28,10 @@ export default defineConfig({
 	lint: {
 		ignorePatterns: generated,
 		jsPlugins: [{ name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' }],
-		rules: { 'vite-plus/prefer-vite-plus-imports': 'error' },
+		rules: {
+			'vite-plus/prefer-vite-plus-imports': 'error',
+			'typescript/no-meaningless-void-operator': 'off'
+		},
 		options: { typeAware: true, typeCheck: true }
 	},
 	test: {

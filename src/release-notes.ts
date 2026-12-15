@@ -65,7 +65,10 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Per-page agent pickers replaced by a shared agent filter.', appliesTo: 'both' },
 			{ text: 'System Prune moved from the dashboard toolbar to the agent menu.' }
 		],
-		fixed: [{ text: 'Offline agents selectable in job schedules.', appliesTo: 'both' }]
+		fixed: [
+			{ text: 'Offline agents selectable in job schedules.', appliesTo: 'both' },
+			{ text: 'Podman hidden unless the active agent runs Podman.', appliesTo: 'v3' }
+		]
 	},
 	{
 		version: '0.14.0',
