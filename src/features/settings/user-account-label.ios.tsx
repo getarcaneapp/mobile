@@ -14,7 +14,7 @@ import { useEffect } from 'react';
 
 import { useClientManager } from '@/stores/client-manager';
 import { useAccentColor } from '@/theme/accent';
-import { colorGradient } from '@/theme/colors';
+import { colorGradient, colors } from '@/theme/colors';
 
 export function UserAvatarCircle({ size }: { size: number }) {
 	const accent = useAccentColor();
@@ -64,7 +64,7 @@ export function UserAccountLabel({ avatarSize = 36 }: { avatarSize?: number }) {
 					modifiers={[
 						font({ textStyle: 'subheadline', weight: 'medium' }),
 						lineLimit(1),
-						foregroundStyle('primary')
+						foregroundStyle(colors.label)
 					]}
 				>
 					{displayName}
@@ -72,7 +72,7 @@ export function UserAccountLabel({ avatarSize = 36 }: { avatarSize?: number }) {
 				<Text
 					modifiers={[
 						font({ textStyle: 'caption' }),
-						foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
+						foregroundStyle(colors.secondaryLabel),
 						lineLimit(1)
 					]}
 				>

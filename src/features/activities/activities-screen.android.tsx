@@ -505,6 +505,11 @@ export function ActivitiesScreen({
 				}}
 			/>
 			<ActivityToolbar items={toolbarItems(model)} />
+			{model.deploymentLabel ? (
+				<RowPressable onPress={model.openDeployment}>
+					<Text style={[m3Type.titleMedium, { color: colors.label }]}>{model.deploymentLabel}</Text>
+				</RowPressable>
+			) : null}
 			{content === undefined ? (
 				<GroupedFlashList
 					data={activityEntries(state.runningItems, state.historyItems, model.isExpanded)}

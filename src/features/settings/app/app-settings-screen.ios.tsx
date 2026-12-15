@@ -24,6 +24,7 @@ import {
 	padding,
 	pickerStyle,
 	shapes,
+	tint,
 	tag
 } from '@expo/ui/swift-ui/modifiers';
 import { advancedFeaturesDescription, advancedFeaturesTitle } from '@/core/advanced-tabs';
@@ -31,7 +32,7 @@ import { Stack } from 'expo-router';
 
 import { AppLockGrace } from '@/core/app-lock/app-lock-policy';
 import { LiveStatsLimit } from '@/stores/dashboard-stream-logic';
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { DisclosureChevron, SettingsRow } from '@/ui/settings-row';
 
 import { SettingsExternalRow } from '../shared/settings-external-row';
@@ -108,7 +109,7 @@ function SecuritySection({ model }: { model: AppSettingsModel }) {
 					label={<SettingsRow title="Lock" systemImage="timer" color={systemColors.gray} />}
 					selection={model.appLockGrace}
 					onSelectionChange={model.setAppLockGrace}
-					modifiers={[pickerStyle('menu')]}
+					modifiers={[pickerStyle('menu'), tint(colors.secondaryLabel)]}
 				>
 					{AppLockGrace.choices.map((choice) => (
 						<Text key={choice} modifiers={[tag(choice)]}>
@@ -156,7 +157,7 @@ function DashboardSection({ model }: { model: AppSettingsModel }) {
 				}
 				selection={model.liveStatsLimit}
 				onSelectionChange={model.setLiveStatsLimit}
-				modifiers={[pickerStyle('menu')]}
+				modifiers={[pickerStyle('menu'), tint(colors.secondaryLabel)]}
 			>
 				{LiveStatsLimit.choices.map((choice) => (
 					<Text key={choice} modifiers={[tag(choice)]}>
@@ -181,7 +182,7 @@ function NotificationsSection({ model }: { model: AppSettingsModel }) {
 				}
 				selection={model.activityToastScope}
 				onSelectionChange={(value) => model.setActivityToastScope(ActivityToastScope.from(value))}
-				modifiers={[pickerStyle('menu')]}
+				modifiers={[pickerStyle('menu'), tint(colors.secondaryLabel)]}
 			>
 				{ActivityToastScope.allCases.map((scope) => (
 					<Text key={scope} modifiers={[tag(scope)]}>
@@ -243,10 +244,7 @@ function StorageSection({ model }: { model: AppSettingsModel }) {
 					/>
 					<Spacer />
 					<Text
-						modifiers={[
-							font({ textStyle: 'subheadline' }),
-							foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-						]}
+						modifiers={[font({ textStyle: 'subheadline' }), foregroundStyle(colors.secondaryLabel)]}
 					>
 						{model.cacheSizeText}
 					</Text>

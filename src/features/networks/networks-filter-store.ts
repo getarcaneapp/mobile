@@ -36,7 +36,3 @@ export const useNetworksFilterStore = create<Store>((set) => ({
 export function useNetworksFilter(key: string): NetworksFilterState {
 	return useNetworksFilterStore((s) => s.lists[key] ?? defaultNetworksFilter);
 }
-
-export function activeNetworkFilterCount(filter: NetworksFilterState) {
-	return filter.typeFilter !== 'All' ? 1 : 0;
-}

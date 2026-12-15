@@ -32,7 +32,7 @@ import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { Permission } from '@/sdk/models/role/Permission';
 import { useClientManager } from '@/stores/client-manager';
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { Image } from '@/ui/components/swiftui-image';
 import { useAppAccentToolbarSymbol } from '@/ui/components/swiftui-toolbar';
@@ -489,7 +489,7 @@ export function ComposeResourcePicker({
 										<Label
 											title={name}
 											systemImage={isVolume ? 'externaldrive' : 'network'}
-											modifiers={[foregroundStyle({ type: 'hierarchical', style: 'primary' })]}
+											modifiers={[foregroundStyle(colors.label)]}
 										/>
 										<Spacer />
 										{name === selection ? <Image systemName="checkmark" /> : null}

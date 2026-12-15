@@ -971,10 +971,12 @@ function AttentionWidget({
 										</Text>
 										<CountBadge count={item.count} />
 									</HStack>
-									<EnvironmentLabel
-										name={model.environmentName(item.environmentID)}
-										color={model.environmentColor(item.environmentID)}
-									/>
+									{item.environmentID ? (
+										<EnvironmentLabel
+											name={model.environmentName(item.environmentID)}
+											color={model.environmentColor(item.environmentID)}
+										/>
+									) : null}
 									{item.detail ? (
 										<Text
 											modifiers={[

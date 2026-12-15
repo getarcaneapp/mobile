@@ -380,10 +380,10 @@ function SwarmStackEditorScreenContent() {
 									) : null}
 									<Section title="Files">
 										<NavigationLink value="compose">
-											<Text>Compose file</Text>
+											<Text modifiers={[foregroundStyle(colors.label)]}>Compose file</Text>
 										</NavigationLink>
 										<NavigationLink value="env">
-											<Text>Environment variables</Text>
+											<Text modifiers={[foregroundStyle(colors.label)]}>Environment variables</Text>
 										</NavigationLink>
 										<Button
 											onPress={model.validate}
@@ -444,7 +444,7 @@ function SwarmStackEditorScreenContent() {
 													label="Resolve Image"
 													selection={model.resolveImage}
 													onSelectionChange={model.setResolveImage}
-													modifiers={[pickerStyle('menu')]}
+													modifiers={[pickerStyle('menu'), tint(colors.secondaryLabel)]}
 												>
 													{resolveImageOptions.map((option) => (
 														<Text key={option.value} modifiers={[tag(option.value)]}>

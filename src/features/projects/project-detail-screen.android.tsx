@@ -1,4 +1,6 @@
 import { MenuView } from '@react-native-menu/menu';
+import { ErrorBanner } from '@/ui/components/error-banner';
+import { EnvironmentLabel } from '@/ui/components/environment-label';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import {
@@ -84,6 +86,7 @@ function ProjectHeader({ model }: { model: ProjectDetailModel }) {
 					/>
 					<View style={{ flex: 1 }}>
 						<Text style={[m3Type.titleMedium, { color: colors.label }]}>{model.displayName}</Text>
+						<EnvironmentLabel name={model.environmentName} />
 						<Text style={[m3Type.bodyMedium, { color: colors.secondaryLabel }]}>
 							{`${pluralCount(project.serviceCount, 'service')} · ${project.runningCount} running`}
 						</Text>
@@ -172,8 +175,14 @@ function ServiceRow({ model, row }: { model: ProjectDetailModel; row: RuntimeRow
 		})
 	);
 
-	const actions: { id: ServiceAction | 'remove-confirm'; title: string; destructive?: boolean }[] =
-		[];
+	const actions: {
+		id: ServiceAction | 'remove-confirm' | 'logs' | 'terminal';
+		title: string;
+		destructive?: boolean;
+	}[] = [];
+	if (permissions.logs) actions.push({ id: 'logs', title: 'Logs' });
+	if (permissions.terminal && container && containerIsRunning(container))
+		actions.push({ id: 'terminal', title: 'Terminal' });
 	if (isRunning) {
 		if (permissions.stop) actions.push({ id: 'stop', title: 'Stop' });
 	} else if (permissions.start) actions.push({ id: 'start', title: 'Start' });
@@ -244,7 +253,9 @@ function ServiceRow({ model, row }: { model: ProjectDetailModel; row: RuntimeRow
 						attributes: { destructive: action.destructive }
 					}))}
 					onPressAction={({ nativeEvent }) => {
-						if (nativeEvent.event === 'remove-confirm') setShowRemoveConfirmation(true);
+						if (nativeEvent.event === 'logs') model.openServiceLogs(container);
+						else if (nativeEvent.event === 'terminal') model.openServiceTerminal(container);
+						else if (nativeEvent.event === 'remove-confirm') setShowRemoveConfirmation(true);
 						else onAction(nativeEvent.event as ServiceAction);
 					}}
 				>
@@ -310,12 +321,10 @@ function ProjectOverview({ model }: { model: ProjectDetailModel }) {
 
 					{model.errorMessage !== undefined ? (
 						<M3Section>
-							<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16 }}>
-								<Icon name="exclamationmark.triangle" size={16} color={systemColors.red} />
-								<Text style={[m3Type.bodySmall, { color: systemColors.red, flex: 1 }]}>
-									{model.errorMessage}
-								</Text>
-							</View>
+							<ErrorBanner
+								message={model.errorMessage}
+								retry={model.isLoading || model.servicesLoading ? undefined : model.refresh}
+							/>
 						</M3Section>
 					) : null}
 

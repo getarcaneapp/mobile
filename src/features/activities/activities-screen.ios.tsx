@@ -520,6 +520,15 @@ export function ActivitiesScreen({
 				</AppToolbar>
 			) : null}
 			<ActivitiesToolbar model={model} />
+			{model.deploymentLabel ? (
+				<Host matchContents={{ vertical: true }}>
+					<Button
+						label={model.deploymentLabel}
+						onPress={model.openDeployment}
+						modifiers={[buttonStyle('bordered'), padding({ vertical: 8, horizontal: 16 })]}
+					/>
+				</Host>
+			) : null}
 			<Host style={{ flex: 1 }}>{content}</Host>
 		</>
 	);

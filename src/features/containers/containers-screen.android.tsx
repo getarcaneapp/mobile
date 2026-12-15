@@ -8,6 +8,7 @@ import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { EnvironmentLoadFailuresSection } from '@/ui/components/environment-label';
 import { ResourceCountLabel } from '@/ui/components/labels';
 import { m3 } from '@/ui/components/material-colors';
+import { ActiveFilters } from '@/ui/components/active-filters';
 import { PaginatedListFooter } from '@/ui/components/paginated-list';
 import { VirtualizedSectionedList } from '@/ui/components/virtualized-sectioned-list';
 import { m3Type } from '@/ui/components/type-scale';
@@ -103,6 +104,7 @@ function ContainerListRow({ model, item }: { model: ContainersListModel; item: C
 	const row = (
 		<ContainerRow
 			container={item.value}
+			environmentID={item.environmentID}
 			isPinned={isPinned}
 			environmentName={item.environmentName}
 			environmentColor={environmentColor}
@@ -197,9 +199,14 @@ export function ContainersScreen(props: ContainersListProps) {
 		);
 	} else if (snapshot.errorMessage !== undefined && containers.length === 0) {
 		content = (
-			<EmptyState icon="exclamationmark.triangle" title="Error" message={snapshot.errorMessage} />
+			<EmptyState
+				icon="exclamationmark.triangle"
+				title="Error"
+				message={snapshot.errorMessage}
+				action={{ title: 'Retry', onPress: () => void model.loadContainers() }}
+			/>
 		);
-	} else if (containers.length === 0 && model.searchText.trim() === '') {
+	} else if (containers.length === 0 && !model.clearAction) {
 		content = (
 			<EmptyState
 				icon="cube.box"
@@ -217,6 +224,7 @@ export function ContainersScreen(props: ContainersListProps) {
 			<EmptyState
 				icon="magnifyingglass"
 				title="No Results"
+				action={model.clearAction}
 				message="Nothing matches the current search or filter."
 			/>
 		);
@@ -278,6 +286,7 @@ export function ContainersScreen(props: ContainersListProps) {
 				options={{
 					title: model.isSelecting ? `${model.selection.length} selected` : 'Containers',
 					headerSearchBarOptions: {
+						ref: model.searchBar,
 						placeholder: 'Search containers',
 						onChangeText: (event) => model.setSearchText(event.nativeEvent.text),
 						onClose: () => model.setSearchText('')
@@ -285,6 +294,7 @@ export function ContainersScreen(props: ContainersListProps) {
 				}}
 			/>
 			<ContainersToolbar model={model} />
+			<ActiveFilters filters={model.activeFilters} />
 			{list}
 		</>
 	);

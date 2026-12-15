@@ -3,6 +3,7 @@ import { Button, HStack, List, Section, Spacer, Text, Toggle } from '@expo/ui/sw
 import { foregroundStyle, listStyle } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
 
+import { colors } from '@/theme/colors';
 import { DisclosureChevron } from '@/ui/settings-row';
 
 import { PreviewFeaturesCopy, usePreviewFeatures } from './use-preview-features';
@@ -11,7 +12,7 @@ function LinkRow({ title, onPress }: { title: string; onPress: () => void }) {
 	return (
 		<Button onPress={onPress}>
 			<HStack>
-				<Text modifiers={[foregroundStyle('primary')]}>{title}</Text>
+				<Text modifiers={[foregroundStyle(colors.label)]}>{title}</Text>
 				<Spacer />
 				<DisclosureChevron />
 			</HStack>

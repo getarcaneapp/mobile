@@ -1,4 +1,10 @@
 import * as Haptics from 'expo-haptics';
+import {
+	containerActionKey,
+	trackContainerAction,
+	useContainerProgress,
+	type ContainerLifecycleAction
+} from './container-progress';
 
 import { friendlyErrorMessage } from '@/core/errors';
 import { cachedClient } from '@/core/networking/use-cached-client';
@@ -26,7 +32,12 @@ export function containersChanged(environmentID: EnvironmentID) {
 	useResourceMutationStore.getState().markChanged('containers', environmentID);
 }
 
-export type ContainerLifecycleAction = 'start' | 'stop' | 'restart' | 'pause' | 'unpause' | 'kill';
+export type { ContainerLifecycleAction };
+
+export function useLifecycleProgress(environmentID: EnvironmentID, id: string) {
+	const session = useClientManager((s) => s.cacheSessionIdentity);
+	return useContainerProgress(containerActionKey(session, environmentID, id));
+}
 
 export const lifecycleSuccessTitle: Record<ContainerLifecycleAction, string> = {
 	start: 'Container started',
@@ -49,29 +60,13 @@ export async function runLifecycle(
 	environmentID: EnvironmentID,
 	id: string
 ) {
-	const client = useClientManager.getState().client;
+	const { client, cacheSessionIdentity } = useClientManager.getState();
 	if (!client) throw new Error('Not connected to a server.');
-	const args = { envID: environmentID, id };
-	switch (action) {
-		case 'start':
-			await client.containers.start(args);
-			break;
-		case 'stop':
-			await client.containers.stop(args);
-			break;
-		case 'restart':
-			await client.containers.restart(args);
-			break;
-		case 'pause':
-			await client.containers.pause(args);
-			break;
-		case 'unpause':
-			await client.containers.unpause(args);
-			break;
-		case 'kill':
-			await client.containers.kill(args);
-			break;
-	}
+	return trackContainerAction(
+		containerActionKey(cacheSessionIdentity, environmentID, id),
+		action,
+		() => client.containers[action]({ envID: environmentID, id })
+	);
 }
 
 export async function performListAction(
@@ -81,7 +76,7 @@ export async function performListAction(
 ) {
 	if (!useClientManager.getState().client) return;
 	try {
-		await runLifecycle(action, environmentID, id);
+		if (!(await runLifecycle(action, environmentID, id))) return;
 		containersChanged(environmentID);
 		showToast(Toasts.success(lifecycleSuccessTitle[action]));
 	} catch {

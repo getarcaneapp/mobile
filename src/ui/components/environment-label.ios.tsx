@@ -15,6 +15,7 @@ import {
 	useEnvironmentsStore,
 	useFilterableEnvironments
 } from '@/stores/environments-store';
+import { colors } from '@/theme/colors';
 import { useAccentColor } from '@/theme/accent';
 
 import {
@@ -30,10 +31,7 @@ export function EnvironmentLabel({ name, color }: EnvironmentLabelProps) {
 	return (
 		<HStack
 			spacing={4}
-			modifiers={[
-				font({ textStyle: 'caption' }),
-				foregroundStyle(color ?? { type: 'hierarchical', style: 'secondary' })
-			]}
+			modifiers={[font({ textStyle: 'caption' }), foregroundStyle(color ?? colors.secondaryLabel)]}
 		>
 			<Image systemName="server.rack" modifiers={[accessibilityHidden(true)]} />
 			<Text>{name}</Text>
@@ -53,9 +51,7 @@ export function EnvironmentFilterSection() {
 			modifiers={selected ? [accessibilityAddTraits(['isSelected'])] : []}
 		>
 			<HStack modifiers={[contentShape(shapes.rectangle())]}>
-				<Text modifiers={[foregroundStyle({ type: 'hierarchical', style: 'primary' })]}>
-					{title}
-				</Text>
+				<Text modifiers={[foregroundStyle(colors.label)]}>{title}</Text>
 				<Spacer minLength={0} />
 				{selected ? <Image systemName="checkmark" modifiers={[foregroundStyle(accent)]} /> : null}
 			</HStack>

@@ -276,14 +276,27 @@ export function computeContainerSections<Item extends ContainerListItem>(
 	];
 }
 
-export function activeFilterCount(
-	filters: Omit<ContainerFilters, 'search' | 'sort'> & { labelFilter: string }
-): number {
-	let count = filters.stateFilter !== 'All' ? 1 : 0;
-	if (filters.updateFilter !== 'all') count += 1;
-	if (filters.showHidden) count += 1;
-	if (filters.labelFilter.trim() !== '') count += 1;
-	return count;
+type ContainerFilterValues = Omit<ContainerFilters, 'search' | 'sort' | 'groupBy'> & {
+	labelFilter: string;
+};
+
+export function activeContainerFilters(
+	filter: ContainerFilterValues,
+	update: (patch: Partial<ContainerFilterValues>) => void
+) {
+	const active = [];
+	if (filter.stateFilter !== 'All')
+		active.push({ title: filter.stateFilter, onPress: () => update({ stateFilter: 'All' }) });
+	if (filter.updateFilter !== 'all')
+		active.push({ title: 'Has Updates', onPress: () => update({ updateFilter: 'all' }) });
+	if (filter.showHidden)
+		active.push({ title: 'Show hidden', onPress: () => update({ showHidden: false }) });
+	if (filter.labelFilter.trim() !== '')
+		active.push({
+			title: `Label: ${filter.labelFilter.trim()}`,
+			onPress: () => update({ labelFilter: '' })
+		});
+	return active;
 }
 
 export type ContainerBulkAction = 'start' | 'stop' | 'restart';

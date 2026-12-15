@@ -14,6 +14,7 @@ import { showToast, Toasts } from '@/ui/toast';
 import {
 	capitalized,
 	containerDisplayName,
+	containerHealth,
 	containerIsRunning,
 	projectIsRunning
 } from './dashboard-logic';
@@ -32,9 +33,14 @@ export const PinnedItem = {
 	status: (item: DashboardPinnedItem) =>
 		item.kind === 'container'
 			? containerIsRunning(item.container)
-				? 'Running'
+				? (containerHealth(item.container.status)?.label ?? 'Running')
 				: 'Stopped'
 			: capitalized(item.project.status),
+	statusTint: (item: DashboardPinnedItem) => {
+		if (!PinnedItem.isRunning(item)) return undefined;
+		const health = item.kind === 'container' ? containerHealth(item.container.status) : undefined;
+		return systemColors[health?.color ?? 'green'];
+	},
 	icon: (item: DashboardPinnedItem) =>
 		item.kind === 'container' ? 'cube.box.fill' : 'folder.fill',
 	tint: (item: DashboardPinnedItem) =>

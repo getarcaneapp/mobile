@@ -20,11 +20,7 @@ import {
 	type EnvironmentFetch,
 	type EnvironmentItem
 } from '@/stores/environment-paged-list';
-import {
-	useEnvironmentFilter,
-	useEnvironmentsStore,
-	type ListEnvironment
-} from '@/stores/environments-store';
+import { useEnvironmentsStore, type ListEnvironment } from '@/stores/environments-store';
 import { projectsListFetch, projectsListKey } from '@/stores/resource-list-queries';
 import { usePinnedItemsStore } from '@/stores/pinned-items-store';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
@@ -40,11 +36,8 @@ import { useDebounced, useOnChange } from '@/features/containers/hooks';
 
 import { computeProjectSections, type ProjectSection } from './project-model';
 import { useProjectNavigation } from './project-routes';
-import {
-	projectsActiveFilterCount,
-	useProjectsFilter,
-	useProjectsFilterStore
-} from './projects-filter-store';
+import { useResourceFilters } from '@/ui/components/use-resource-filters';
+import { useProjectsFilter, useProjectsFilterStore } from './projects-filter-store';
 
 const pageSize = 50;
 
@@ -76,8 +69,21 @@ export function useProjectsList({ environmentID, allEnvironments = false }: Proj
 	const updateFilter = useProjectsFilterStore((s) => s.update);
 	useEffect(() => () => useProjectsFilterStore.getState().remove(listKey), [listKey]);
 
-	const [searchText, setSearchText] = useState('');
-	const debouncedSearch = useDebounced(searchText, 200);
+	const controls = useResourceFilters(allEnvironments, [
+		filter.statusFilter !== 'All' && {
+			title: filter.statusFilter,
+			onPress: () => updateFilter(listKey, { statusFilter: 'All' })
+		},
+		filter.updateFilter !== 'all' && {
+			title: 'Has Updates',
+			onPress: () => updateFilter(listKey, { updateFilter: 'all' })
+		},
+		filter.tagFilter.length > 0 && {
+			title: `Tags: ${filter.tagFilter.join(', ')}`,
+			onPress: () => updateFilter(listKey, { tagFilter: [] })
+		}
+	]);
+	const debouncedSearch = useDebounced(controls.searchText, 200);
 
 	const [list, snapshot] = useEnvironmentPagedList<ProjectDetails>(pageSize, () =>
 		projectsListKey(environmentID, allEnvironments, filter.tagFilter)
@@ -148,7 +154,7 @@ export function useProjectsList({ environmentID, allEnvironments = false }: Proj
 	useOnChange(mutationVersion, () => void loadProjects(true));
 	useOnChange(filter.tagFilter.join(','), () => void loadProjects());
 	useOnChange(client, () => void loadProjects());
-	useOnChange(useEnvironmentFilter(), () => void loadProjects());
+	useOnChange(controls.environmentFilter, () => void loadProjects());
 
 	const pinnedIDs = useMemo(() => {
 		void pinVersion;
@@ -249,10 +255,8 @@ export function useProjectsList({ environmentID, allEnvironments = false }: Proj
 		projects,
 		sections,
 		pinnedIDs,
-		searchText,
-		setSearchText,
+		...controls,
 		filter,
-		activeFilterCount: projectsActiveFilterCount(filter),
 		openFilter: () => nav.openFilter(listKey),
 		loadProjects,
 		loadMore,

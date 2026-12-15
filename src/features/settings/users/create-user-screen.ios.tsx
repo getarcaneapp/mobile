@@ -14,8 +14,10 @@ import {
 	disabled,
 	navigationBarTitleDisplayMode,
 	navigationTitle,
-	tag
+	tag,
+	tint
 } from '@expo/ui/swift-ui/modifiers';
+import { colors } from '@/theme/colors';
 import { View } from 'react-native';
 
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
@@ -46,6 +48,7 @@ function RolesSection({ model }: { model: CreateUserModel }) {
 					label="Role"
 					selection={model.selectedRoleId}
 					onSelectionChange={model.setSelectedRoleId}
+					modifiers={[tint(colors.secondaryLabel)]}
 				>
 					<Text modifiers={[tag('')]}>Choose…</Text>
 					{model.availableRoles.map((role) => (

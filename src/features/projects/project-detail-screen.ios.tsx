@@ -33,11 +33,13 @@ import {
 	shapes,
 	tint
 } from '@expo/ui/swift-ui/modifiers';
+import { EnvironmentLabel } from '@/ui/components/environment-label';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Platform } from 'react-native';
 
-import { systemColors } from '@/theme/colors';
+import { ErrorBanner } from '@/ui/components/error-banner';
+import { colors, systemColors } from '@/theme/colors';
 import { useIsDark } from '@/ui/components/accessibility';
 import { CachedAsyncImageSwiftUI } from '@/ui/components/cached-async-image-swiftui';
 import { singleActionConfig, useDeleteConfirmation } from '@/ui/components/delete-confirmation';
@@ -115,7 +117,7 @@ function ProjectMetadata({ model }: { model: ProjectDetailModel }) {
 							<Link key={url} destination={url} modifiers={[buttonStyle('borderless')]}>
 								<HStack spacing={4}>
 									<Image systemName="arrow.up.right.square" />
-									<Text>{title}</Text>
+									<Text modifiers={[foregroundStyle(colors.label)]}>{title}</Text>
 								</HStack>
 							</Link>
 						))}
@@ -152,6 +154,7 @@ function ProjectHeader({ model }: { model: ProjectDetailModel }) {
 					>
 						<VStack alignment="leading">
 							<Text modifiers={[font({ textStyle: 'headline' })]}>{model.displayName}</Text>
+							<EnvironmentLabel name={model.environmentName} />
 							<Text
 								modifiers={[
 									font({ textStyle: 'subheadline' }),
@@ -288,8 +291,25 @@ function ProjectRuntimeServiceRow({ model, row }: { model: ProjectDetailModel; r
 			{container ? (
 				<Menu
 					label={<Image systemName="ellipsis.circle" />}
-					modifiers={[accessibilityLabel(`Actions for ${service.name}`)]}
+					modifiers={[
+						frame({ minWidth: 44, minHeight: 44 }),
+						accessibilityLabel(`Actions for ${service.name}`)
+					]}
 				>
+					{permissions.logs ? (
+						<Button
+							label="Logs"
+							systemImage="text.alignleft"
+							onPress={() => model.openServiceLogs(container)}
+						/>
+					) : null}
+					{permissions.terminal && containerIsRunning(container) ? (
+						<Button
+							label="Terminal"
+							systemImage="terminal"
+							onPress={() => model.openServiceTerminal(container)}
+						/>
+					) : null}
 					{isRunning ? (
 						permissions.stop ? (
 							<Button label="Stop" systemImage="stop.fill" onPress={() => onAction('stop')} />
@@ -422,10 +442,9 @@ function ProjectOverview({ model }: { model: ProjectDetailModel }) {
 
 			{model.errorMessage !== undefined ? (
 				<Section>
-					<Label
-						title={model.errorMessage}
-						systemImage="exclamationmark.triangle"
-						modifiers={[foregroundStyle(systemColors.red), font({ textStyle: 'caption' })]}
+					<ErrorBanner
+						message={model.errorMessage}
+						retry={model.isLoading || model.servicesLoading ? undefined : model.refresh}
 					/>
 				</Section>
 			) : null}

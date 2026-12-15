@@ -9,6 +9,7 @@ import type { SystemStats } from '@/sdk/models/system/SystemStats';
 import type { VersionInfo } from '@/sdk/models/version/VersionInfo';
 import {
 	DockerCounts,
+	environmentIsOnline,
 	SystemStatsDisplay,
 	type AggregateCounts,
 	type ArcaneUpgrade,
@@ -212,7 +213,7 @@ export const severityTitle: Record<AttentionSeverity, string> = {
 export type AttentionAction =
 	| { kind: 'environment'; id: string; name: string }
 	| { kind: 'vulnerabilities'; id: string; name: string }
-	| { kind: 'stoppedContainers' }
+	| { kind: 'unhealthyContainers' }
 	| { kind: 'imageUpdates' }
 	| { kind: 'apiKeys' }
 	| { kind: 'failedActivities' };
@@ -230,7 +231,8 @@ export type NeedsAttentionItem = {
 
 export function needsAttentionItems(input: {
 	attention: AttentionSummary;
-	allEnvironments: readonly Pick<Environment, 'id' | 'name'>[];
+	unhealthyContainers?: number;
+	allEnvironments: readonly Pick<Environment, 'id' | 'name' | 'status' | 'enabled'>[];
 	allEnvironmentsPreview: boolean;
 	imageUpdatesTotal: number | undefined;
 	failedActivityCount: number;
@@ -238,7 +240,9 @@ export function needsAttentionItems(input: {
 	const { attention, allEnvironments } = input;
 	const items: NeedsAttentionItem[] = [];
 
-	const erroring = allEnvironments.filter((e) => attention.erroringEnvironmentIDs.has(e.id));
+	const erroring = allEnvironments.filter(
+		(e) => e.enabled && (!environmentIsOnline(e) || attention.erroringEnvironmentIDs.has(e.id))
+	);
 	const first = erroring[0];
 	if (first) {
 		items.push({
@@ -253,6 +257,18 @@ export function needsAttentionItems(input: {
 		});
 	}
 
+	if (input.unhealthyContainers && input.unhealthyContainers > 0) {
+		items.push({
+			id: 'unhealthy-containers',
+			detail: 'Review containers failing their health checks.',
+			severity: 'critical',
+			icon: 'heart.slash.fill',
+			title: 'Unhealthy containers',
+			count: input.unhealthyContainers,
+			action: { kind: 'unhealthyContainers' },
+			presentsSheet: false
+		});
+	}
 	const vulnerableID = attention.mostVulnerableEnvironmentID;
 	if (attention.vulnerabilities > 0 && vulnerableID !== undefined) {
 		const name = allEnvironments.find((e) => e.id === vulnerableID)?.name ?? vulnerableID;
@@ -266,18 +282,6 @@ export function needsAttentionItems(input: {
 			title: 'Actionable vulnerabilities',
 			count: attention.vulnerabilities,
 			action: { kind: 'vulnerabilities', id: vulnerableID, name },
-			presentsSheet: false
-		});
-	}
-	if (attention.stoppedContainers > 0) {
-		items.push({
-			id: 'stopped-containers',
-			detail: 'Review containers that are not running.',
-			severity: 'warning',
-			icon: 'stop.fill',
-			title: 'Stopped containers',
-			count: attention.stoppedContainers,
-			action: { kind: 'stoppedContainers' },
 			presentsSheet: false
 		});
 	}

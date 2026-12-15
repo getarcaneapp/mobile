@@ -144,12 +144,15 @@ export const automationCategories = [
 
 export function differingSettings(
 	values: Record<string, string>,
-	settings: readonly { key: string; value: string; sensitive?: boolean }[]
+	settings: readonly { key: string; value: string; sensitive?: boolean; scope?: string }[]
 ) {
 	return settings
 		.filter(
-			({ key, value, sensitive }) =>
-				!sensitive && values[key] !== undefined && values[key] !== value
+			({ key, value, sensitive, scope }) =>
+				(!scope || scope === 'environment') &&
+				!sensitive &&
+				values[key] !== undefined &&
+				values[key] !== value
 		)
 		.map(({ key }) => key);
 }
@@ -161,7 +164,7 @@ export function comparisonSummary(category: SettingsCategoryDef, mixed?: Set<str
 			.filter((field) => field.type.kind !== 'password' && mixed.has(field.key))
 			.map((field) => field.label)
 	);
-	return labels.length ? `Varies by agent: ${labels.join(', ')}` : '';
+	return labels.length ? `Mixed: ${labels.join(', ')}` : '';
 }
 
 export function automationRows(values: Record<string, string>, mixed?: Set<string>) {
@@ -181,7 +184,12 @@ export function automationRows(values: Record<string, string>, mixed?: Set<strin
 				title,
 				icon,
 				summary: [
-					raw ? `${enabled} · ${CronExpression.readable(raw) ?? raw}` : enabled,
+					[
+						mixed?.has(id) ? '' : enabled,
+						raw && !mixed?.has(schedule) ? (CronExpression.readable(raw) ?? raw) : ''
+					]
+						.filter(Boolean)
+						.join(' · '),
 					comparisonSummary(item, mixed)
 				]
 					.filter(Boolean)

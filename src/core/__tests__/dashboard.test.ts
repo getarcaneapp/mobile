@@ -329,7 +329,7 @@ describe('dashboard view logic', () => {
 	it('builds attention items in severity order', () => {
 		const items = needsAttentionItems({
 			attention: {
-				erroringEnvironmentIDs: new Set(['b']),
+				erroringEnvironmentIDs: new Set(['c']),
 				stoppedContainers: 2,
 				imageUpdates: 1,
 				expiringKeys: 0,
@@ -338,7 +338,12 @@ describe('dashboard view logic', () => {
 				hasCriticalVulnerabilities: false,
 				arcaneUpgrades: []
 			},
-			allEnvironments: [env('a', { name: 'Alpha' }), env('b', { name: 'Beta' })],
+			allEnvironments: [
+				env('a', { name: 'Alpha' }),
+				env('b', { name: 'Beta', status: 'offline' }),
+				env('c', { enabled: false })
+			],
+			unhealthyContainers: 2,
 			allEnvironmentsPreview: false,
 			imageUpdatesTotal: 6,
 			failedActivityCount: 1
@@ -347,13 +352,15 @@ describe('dashboard view logic', () => {
 			items.map((i) => i.id),
 			[
 				'offline-environments',
+				'unhealthy-containers',
 				'vulnerabilities',
-				'stopped-containers',
 				'image-updates',
 				'failed-activities'
 			]
 		);
 		assert.equal(items[0]?.title, 'Beta unreachable');
+		assert.deepEqual(items[0]?.action, { kind: 'environment', id: 'b', name: 'Beta' });
+		assert.equal(items[1]?.action.kind, 'unhealthyContainers');
 		assert.equal(items.find((i) => i.id === 'image-updates')?.count, 6);
 	});
 
@@ -699,6 +706,13 @@ describe('dashboard overview', () => {
 			reclaimableByEnvironment(usage).map((entry) => entry.environmentID),
 			['1', '0']
 		);
+	});
+
+	it('opens available image updates from the attention widget', () => {
+		const items = buildOverviewAttentionItems(sources({ imageUpdates: 3 }));
+		assert.equal(items[0]?.action.kind, 'imageUpdates');
+		assert.equal(items[0]?.count, 3);
+		assert.deepEqual(buildOverviewAttentionItems(sources({ imageUpdates: 0 })), []);
 	});
 
 	it('builds attention items like the web dashboard', () => {

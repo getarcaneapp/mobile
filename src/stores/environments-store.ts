@@ -472,6 +472,14 @@ export const useEnvironmentsStore = create<EnvironmentsState>((set, get) => {
 	};
 });
 
+export function useEnvironmentName(environmentID: EnvironmentID) {
+	const name = useEnvironmentsStore((s) => s.displayName(environmentID));
+	const activeName = useClientManager((s) =>
+		s.activeEnvironmentID === environmentID ? s.activeEnvironmentName : undefined
+	);
+	return name ?? activeName ?? `Agent ${environmentID}`;
+}
+
 export function useEnvironmentFilter(): readonly string[] {
 	const origin = useClientManager((s) => s.serverOrigin());
 	return useEnvironmentsStore(

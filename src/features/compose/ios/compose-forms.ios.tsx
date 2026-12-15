@@ -29,7 +29,7 @@ import {
 import { useState, type ReactNode } from 'react';
 
 import { nextInstanceKey } from '@/core/with-cleanup';
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { DestructiveLabel } from '@/ui/components/labels';
 import { Image } from '@/ui/components/swiftui-image';
 import { useAppAccentToolbarSymbol } from '@/ui/components/swiftui-toolbar';
@@ -511,19 +511,11 @@ export function ComposeCollectionForm({
 			<ContextMenu.Trigger>
 				<Button onPress={() => select(index, item)} modifiers={[disabled(readOnly)]}>
 					<HStack>
-						<Text
-							modifiers={[
-								foregroundStyle({ type: 'hierarchical', style: 'primary' }),
-								lineLimit(2)
-							]}
-						>
+						<Text modifiers={[foregroundStyle(colors.label), lineLimit(2)]}>
 							{kind === 'keyValue' ? entryName(item) : item}
 						</Text>
 						<Spacer />
-						<Image
-							systemName="chevron.right"
-							modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}
-						/>
+						<Image systemName="chevron.right" modifiers={[foregroundStyle(colors.tertiaryLabel)]} />
 					</HStack>
 				</Button>
 			</ContextMenu.Trigger>
@@ -685,7 +677,11 @@ function ComposeEntrySheet({
 	};
 	const resourceButton = (
 		<>
-			<Button label="Choose existing resource" onPress={() => setShowResources(true)} />
+			<Button
+				label="Choose existing resource"
+				modifiers={[foregroundStyle(colors.label)]}
+				onPress={() => setShowResources(true)}
+			/>
 			{externalResource !== undefined && externalResource === draft.source ? (
 				<Text
 					modifiers={[
@@ -793,6 +789,7 @@ function ComposeEntrySheet({
 						{kind === 'port' || kind === 'mount' ? (
 							<Button
 								label="All settings"
+								modifiers={[foregroundStyle(colors.label)]}
 								onPress={() => {
 									try {
 										const source = entryDraftRaw(supported, draft, kind, nativeSource);
@@ -1240,7 +1237,11 @@ export function ComposeNetworkAttachmentsForm({
 									</Text>
 									<BoundField placeholder="Network name" value={name} onChange={setName} />
 								</VStack>
-								<Button label="Choose existing network" onPress={() => setShowResources(true)} />
+								<Button
+									label="Choose existing network"
+									modifiers={[foregroundStyle(colors.label)]}
+									onPress={() => setShowResources(true)}
+								/>
 								<ErrorText error={error} />
 							</Form>
 							<Toolbar.Content>

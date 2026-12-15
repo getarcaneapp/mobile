@@ -250,10 +250,18 @@ export function CodeEditor({
 						key={key.label}
 						onPress={() => runQuickKey(key)}
 						accessibilityRole="button"
-						accessibilityLabel={key.label}
+						accessibilityLabel={
+							key.kind === 'outdent'
+								? 'Outdent'
+								: key.kind === 'listItem'
+									? 'Insert list item'
+									: key.label === '⇥'
+										? 'Indent'
+										: key.label
+						}
 						style={{
 							minWidth: 44,
-							minHeight: 34,
+							minHeight: 44,
 							alignItems: 'center',
 							justifyContent: 'center',
 							paddingHorizontal: 8,
@@ -281,7 +289,7 @@ export function CodeEditor({
 				accessibilityLabel="Dismiss Keyboard"
 				style={{
 					width: 44,
-					height: 34,
+					height: 44,
 					alignItems: 'center',
 					justifyContent: 'center',
 					marginRight: 8

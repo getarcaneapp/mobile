@@ -1,6 +1,12 @@
 import { Host } from '@/ui/host';
 import { Button, ContentUnavailableView, HStack, List, Section, Spacer } from '@expo/ui/swift-ui';
-import { listRowBackground, listStyle } from '@expo/ui/swift-ui/modifiers';
+import {
+	buttonStyle,
+	contentShape,
+	listRowBackground,
+	listStyle,
+	shapes
+} from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
@@ -29,8 +35,8 @@ export function CustomizeDestination() {
 					) : (
 						<Section title={tabTitle[parent]}>
 							{children.map((child) => (
-								<Button key={child} onPress={() => open(child)}>
-									<HStack>
+								<Button key={child} onPress={() => open(child)} modifiers={[buttonStyle('plain')]}>
+									<HStack modifiers={[contentShape(shapes.rectangle())]}>
 										<SettingsRow
 											title={tabTitle[child]}
 											systemImage={systemImage[child]}

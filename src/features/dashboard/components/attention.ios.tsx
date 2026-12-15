@@ -126,9 +126,11 @@ const maximumRows = 4;
 
 function AttentionSummaryPopover({
 	items,
+	onOpenCenter,
 	onSelect
 }: {
 	items: NeedsAttentionItem[];
+	onOpenCenter: () => void;
 	onSelect: (item: NeedsAttentionItem) => void;
 }) {
 	const accent = useAccentColor();
@@ -187,15 +189,11 @@ function AttentionSummaryPopover({
 						</VStack>
 					))}
 					{items.length > visible.length ? (
-						<Text
-							modifiers={[
-								font({ textStyle: 'caption' }),
-								foregroundStyle(hierarchicalSecondary),
-								padding({ horizontal: 16, vertical: 8 })
-							]}
-						>
-							{`${items.length - visible.length} more in the Attention Center`}
-						</Text>
+						<Button
+							label="View all issues"
+							onPress={onOpenCenter}
+							modifiers={[padding({ horizontal: 16, vertical: 10 })]}
+						/>
 					) : null}
 				</VStack>
 			)}
@@ -268,7 +266,7 @@ export function AttentionToolbarButton({
 					</ZStack>
 				</Popover.Trigger>
 				<Popover.Content>
-					<AttentionSummaryPopover items={items} onSelect={onSelect} />
+					<AttentionSummaryPopover items={items} onSelect={onSelect} onOpenCenter={onOpenCenter} />
 				</Popover.Content>
 			</Popover>
 		</Host>
@@ -276,6 +274,7 @@ export function AttentionToolbarButton({
 }
 
 export function AttentionCenterSheet({
+	setPresented,
 	isPresented,
 	items,
 	onSelect,
@@ -285,6 +284,7 @@ export function AttentionCenterSheet({
 	items: NeedsAttentionItem[];
 	onSelect: (item: NeedsAttentionItem) => void;
 	onDismiss: () => void;
+	setPresented: (value: boolean) => void;
 }) {
 	const accent = useAccentColor();
 	const critical = items.filter((i) => i.severity === 'critical');
@@ -297,7 +297,7 @@ export function AttentionCenterSheet({
 		</Button>
 	);
 	return (
-		<BottomSheet isPresented={isPresented} onIsPresentedChange={(value) => !value && onDismiss()}>
+		<BottomSheet isPresented={isPresented} onIsPresentedChange={setPresented} onDismiss={onDismiss}>
 			<NavigationStack
 				modifiers={[presentationDetents(['medium', 'large']), presentationDragIndicator('visible')]}
 			>
@@ -326,7 +326,11 @@ export function AttentionCenterSheet({
 					)}
 					<Toolbar.Content>
 						<ToolbarItem placement="confirmationAction">
-							<Button label="Done" onPress={onDismiss} modifiers={[foregroundStyle(accent)]} />
+							<Button
+								label="Done"
+								onPress={() => setPresented(false)}
+								modifiers={[foregroundStyle(accent)]}
+							/>
 						</ToolbarItem>
 					</Toolbar.Content>
 				</Toolbar>

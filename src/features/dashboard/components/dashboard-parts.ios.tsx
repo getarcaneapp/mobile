@@ -153,7 +153,7 @@ export function DashboardRowChevron() {
 	);
 }
 
-export function StreamFailedBanner({ onRetry }: { onRetry: () => void }) {
+export function StreamFailedBanner({ message, onRetry }: { message: string; onRetry: () => void }) {
 	return (
 		<HStack
 			spacing={8}
@@ -181,7 +181,7 @@ export function StreamFailedBanner({ onRetry }: { onRetry: () => void }) {
 					foregroundStyle({ type: 'hierarchical', style: 'secondary' })
 				]}
 			>
-				Live counts paused
+				{message}
 			</Text>
 			<Spacer />
 			<Button

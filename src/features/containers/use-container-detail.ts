@@ -14,10 +14,11 @@ import { ImageUpdateInfo } from '@/sdk/models/image/ImageUpdateInfo';
 import { Permission } from '@/sdk/models/role/Permission';
 import { useClientManager } from '@/stores/client-manager';
 import { useContainerDeploymentStore } from '@/stores/container-deployment-store';
-import { useEnvironmentsStore } from '@/stores/environments-store';
+import { useEnvironmentName } from '@/stores/environments-store';
 import { useResourceVersion } from '@/stores/resource-mutation-store';
 import { useAccentColor } from '@/theme/accent';
 import { systemColors } from '@/theme/colors';
+import * as Clipboard from 'expo-clipboard';
 import type { ResourceMetadataItem } from '@/ui/components/resource-detail.types';
 import type { ActionButtonItem } from '@/ui/components/toolbar';
 import { showToast, Toasts } from '@/ui/toast';
@@ -77,7 +78,7 @@ type DetailLoad =
 			replacement?: ContainerSummary;
 	  }
 	| { kind: 'missing' }
-	| { kind: 'failed' };
+	| { kind: 'failed'; message: string };
 
 async function findReplacement(
 	client: ArcaneClient,
@@ -104,7 +105,8 @@ async function loadContainerDetails(
 		const loaded = await boundedContainerInspectWithAutoUpdate(client, environmentID, containerID);
 		return { kind: 'loaded', ...loaded };
 	} catch (error) {
-		if (!(error instanceof ArcaneError) || error.kind !== 'notFound') return { kind: 'failed' };
+		if (!(error instanceof ArcaneError) || error.kind !== 'notFound')
+			return { kind: 'failed', message: friendlyErrorMessage(error) };
 	}
 	try {
 		const replacement = await findReplacement(client, environmentID, name);
@@ -115,8 +117,8 @@ async function loadContainerDetails(
 			replacement.id
 		);
 		return { kind: 'loaded', ...loaded, replacement };
-	} catch {
-		return { kind: 'failed' };
+	} catch (error) {
+		return { kind: 'failed', message: friendlyErrorMessage(error) };
 	}
 }
 
@@ -149,6 +151,8 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 	);
 	const [detailsLoadedAt, setDetailsLoadedAt] = useState(() => Date.now());
 	const [isLoading, setIsLoading] = useState(false);
+	const [loadError, setLoadError] = useState<string>();
+	const loadRequest = useRef(0);
 	const [isActioning, setIsActioning] = useState(false);
 	const [runningActionID, setRunningActionID] = useState<string>();
 	const [selectedTab, setSelectedTab] = useState<DetailTab>('overview');
@@ -183,16 +187,25 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 	const showError = (error: unknown) => showToast(Toasts.error(friendlyErrorMessage(error)));
 
 	const loadDetails = useCallback(async () => {
+		const request = ++loadRequest.current;
 		const client = useClientManager.getState().client;
-		if (!client) return;
+		if (!client) {
+			setIsLoading(false);
+			setLoadError('Not connected to a server.');
+			return;
+		}
+		setLoadError(undefined);
 		const requestedID = containerRef.current.id;
 		const generation = useClientManager.getState().clientGeneration;
 		setIsLoading(true);
 		const result = await withCleanup(
 			() => loadContainerDetails(client, environmentID, requestedID, nameRef.current),
-			() => setIsLoading(false)
+			() => {
+				if (request === loadRequest.current) setIsLoading(false);
+			}
 		);
 		if (
+			request !== loadRequest.current ||
 			requestedID !== containerRef.current.id ||
 			generation !== useClientManager.getState().clientGeneration
 		)
@@ -203,7 +216,10 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 			if (mounted.current && nav.router.canGoBack()) nav.router.back();
 			return;
 		}
-		if (result.kind !== 'loaded') return;
+		if (result.kind === 'failed') {
+			setLoadError(result.message);
+			return;
+		}
 		if (result.replacement) {
 			containerCache.setSummary(environmentID, result.replacement);
 			containerRef.current = result.replacement;
@@ -255,9 +271,7 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 				? systemColors.orange
 				: undefined;
 
-	const activeEnvironmentName = useClientManager((s) => s.activeEnvironmentName);
-	const environmentName =
-		useEnvironmentsStore((s) => s.displayName(environmentID)) ?? activeEnvironmentName;
+	const environmentName = useEnvironmentName(environmentID);
 
 	const performAction = async (action: ContainerLifecycleAction, actionID?: string) => {
 		if (!useClientManager.getState().client) return;
@@ -266,7 +280,7 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 		await withCleanup(
 			async () => {
 				try {
-					await runLifecycle(action, environmentID, container.id);
+					if (!(await runLifecycle(action, environmentID, container.id))) return;
 					containersChanged(environmentID);
 					await loadDetails();
 					showToast(Toasts.success(lifecycleSuccessTitle[action]));
@@ -525,13 +539,7 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 						.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
 						.map(([, endpoint]) => nonEmpty(endpoint.ipAddress))
 						.find((value) => value !== undefined) ?? 'Unavailable';
-				const health = nonEmpty(details.state.health?.status) ?? 'Not configured';
 				return [
-					{
-						label: 'Image',
-						value: nonEmpty(details.image) ?? container.image,
-						systemImage: 'square.3.layers.3d.top.filled'
-					},
 					{
 						label: 'Uptime / Status',
 						value: details.state.running
@@ -544,12 +552,7 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 						systemImage: 'clock'
 					},
 					{ label: 'Address', value: primaryAddress, systemImage: 'network', monospaced: true },
-					{
-						label: 'Health',
-						value: capitalized(health),
-						systemImage: 'heart.text.square',
-						tint: health.toLowerCase() === 'healthy' ? systemColors.green : undefined
-					},
+
 					...(updateBlockedReason !== undefined
 						? [
 								{
@@ -566,8 +569,18 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 
 	return {
 		environmentID,
+		environmentName,
 		container,
 		details,
+		loadError,
+		copyAddress: async (address: string) => {
+			try {
+				await Clipboard.setStringAsync(address);
+				showToast(Toasts.copied('Address copied'));
+			} catch (error) {
+				showError(error);
+			}
+		},
 		isLoading,
 		isActioning,
 		runningActionID,

@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
 import { colors, systemColors, withOpacity } from '@/theme/colors';
 import { Icon } from '@/ui/Icon';
@@ -110,8 +110,8 @@ export function AttentionToolbarButton({
 					: `Attention Center, ${items.length} items`
 			}
 			accessibilityHint="Tap for a summary. Hold to open the Attention Center."
-			hitSlop={8}
-			style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}
+			android_ripple={{ color: colors.separator as string, borderless: true, radius: 20 }}
+			style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
 		>
 			<Icon name={symbol} size={22} color={systemColors[tint]} />
 			{items.length > 0 ? (
@@ -139,6 +139,7 @@ export function AttentionToolbarButton({
 }
 
 export function AttentionSummarySheet({
+	onOpenCenter,
 	items,
 	isPresented,
 	setPresented,
@@ -148,6 +149,7 @@ export function AttentionSummarySheet({
 	isPresented: boolean;
 	setPresented: (value: boolean) => void;
 	onSelect: (item: NeedsAttentionItem) => void;
+	onOpenCenter: () => void;
 }) {
 	const visible = items.slice(0, maximumRows);
 	return (
@@ -189,14 +191,14 @@ export function AttentionSummarySheet({
 							<ItemButton key={item.id} item={item} onSelect={onSelect} />
 						))}
 						{items.length > visible.length ? (
-							<Text
-								style={[
-									m3Type.bodySmall,
-									{ color: colors.secondaryLabel, paddingHorizontal: 24, paddingVertical: 8 }
-								]}
+							<Pressable
+								onPress={onOpenCenter}
+								accessibilityRole="button"
+								android_ripple={{ color: colors.separator as string }}
+								style={{ paddingHorizontal: 24, paddingVertical: 14 }}
 							>
-								{`${items.length - visible.length} more in the Attention Center`}
-							</Text>
+								<Text style={[m3Type.labelLarge, { color: m3.primary }]}>View all issues</Text>
+							</Pressable>
 						) : null}
 					</>
 				)}
@@ -216,11 +218,15 @@ export function AttentionCenterSheet({
 	onSelect: (item: NeedsAttentionItem) => void;
 	onDismiss: () => void;
 }) {
+	const { height } = useWindowDimensions();
 	const critical = items.filter((i) => i.severity === 'critical');
 	const warnings = items.filter((i) => i.severity === 'warning');
 	return (
 		<MaterialSheet isPresented={isPresented} onDismiss={onDismiss}>
-			<View style={{ paddingBottom: 32 }}>
+			<ScrollView
+				style={{ maxHeight: height * 0.75 }}
+				contentContainerStyle={{ paddingBottom: 32 }}
+			>
 				<Text
 					style={[
 						m3Type.titleLarge,
@@ -249,7 +255,7 @@ export function AttentionCenterSheet({
 						))}
 					</>
 				)}
-			</View>
+			</ScrollView>
 		</MaterialSheet>
 	);
 }

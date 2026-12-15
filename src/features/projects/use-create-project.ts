@@ -417,7 +417,7 @@ export function useCreateProject() {
 		selectedTemplateID,
 		selectedTemplate,
 		selectTemplate: (id: string) => {
-			if (previewEnabled && !snapshotsEqual(draftSnapshot, baseline)) {
+			if (!snapshotsEqual(draftSnapshot, baseline)) {
 				setPendingTemplateID(id);
 				setShowReplaceTemplate(true);
 			} else {
@@ -436,8 +436,8 @@ export function useCreateProject() {
 			sessionIdentity === currentSession &&
 			acceptsEnvironmentContext &&
 			canCreatePermission,
-		dismissDisabled: previewEnabled && hasDraftChanges,
-		cancel: () => (previewEnabled && hasDraftChanges ? setShowDiscard(true) : dismiss()),
+		dismissDisabled: hasDraftChanges,
+		cancel: () => (hasDraftChanges ? setShowDiscard(true) : dismiss()),
 		create: () => (previewEnabled ? review() : void createProject()),
 		openVariables: () =>
 			nav.openRenderCompose(envID, {

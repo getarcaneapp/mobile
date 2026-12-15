@@ -21,7 +21,7 @@ import {
 import { Stack, useLocalSearchParams } from 'expo-router';
 
 import type { BackupFileEntry } from '@/sdk/models/backup/BackupFileEntry';
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { PaginatedListFooter } from '@/ui/components/paginated-list';
 import { AppToolbar } from '@/ui/components/toolbar';
@@ -53,7 +53,9 @@ function BackupFileRow({
 			) : null}
 			{entry.isDirectory ? (
 				<Button onPress={() => model.openDirectory(entry)}>
-					<Label title={entry.name} systemImage="folder" />
+					<Label systemImage="folder">
+						<Text modifiers={[foregroundStyle(colors.label)]}>{entry.name}</Text>
+					</Label>
 				</Button>
 			) : (
 				<Label title={entry.name} systemImage="doc" />
@@ -120,7 +122,11 @@ export function BackupFilesScreen() {
 								{model.folderTitle}
 							</Text>
 						</LabeledContent>
-						{model.path !== '' ? <Button label="Parent folder" onPress={model.goToParent} /> : null}
+						{model.path !== '' ? (
+							<Button onPress={model.goToParent}>
+								<Text modifiers={[foregroundStyle(colors.label)]}>Parent folder</Text>
+							</Button>
+						) : null}
 						{model.showsToggle ? (
 							<Toggle
 								label="Restore all matching files"

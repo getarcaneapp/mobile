@@ -25,7 +25,7 @@ import {
 import { useColorScheme } from 'react-native';
 
 import { AccentColorOptions } from '@/theme/accent';
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 
 import { accentMenuDotsDark, accentMenuDotsLight } from './accent-menu-dots';
 import {
@@ -68,7 +68,7 @@ export function AccentColorMenu({
 						systemName="chevron.up.chevron.down"
 						modifiers={[
 							font({ textStyle: 'caption2', weight: 'semibold' }),
-							foregroundStyle({ type: 'hierarchical', style: 'tertiary' })
+							foregroundStyle(colors.tertiaryLabel)
 						]}
 					/>
 				</HStack>

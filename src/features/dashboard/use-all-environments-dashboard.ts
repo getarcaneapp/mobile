@@ -211,6 +211,7 @@ export function useOverviewAttention(model: AllEnvironmentsDashboardModel) {
 	const items = buildOverviewAttentionItems({
 		environments,
 		unhealthy,
+		imageUpdates: model.counts.updates,
 		events: events.value,
 		findings,
 		disk,

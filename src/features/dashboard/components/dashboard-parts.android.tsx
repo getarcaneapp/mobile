@@ -84,7 +84,7 @@ export function DashboardRowChevron() {
 	return <Icon name="chevron.right" size={18} color={colors.tertiaryLabel} />;
 }
 
-export function StreamFailedBanner({ onRetry }: { onRetry: () => void }) {
+export function StreamFailedBanner({ message, onRetry }: { message: string; onRetry: () => void }) {
 	return (
 		<View
 			style={{
@@ -98,10 +98,9 @@ export function StreamFailedBanner({ onRetry }: { onRetry: () => void }) {
 			}}
 		>
 			<Icon name="wifi.exclamationmark" size={18} color={systemColors.orange} />
-			<Text style={[m3Type.bodyMedium, { flex: 1, color: colors.secondaryLabel }]}>
-				Live counts paused
-			</Text>
+			<Text style={[m3Type.bodyMedium, { flex: 1, color: colors.secondaryLabel }]}>{message}</Text>
 			<Pressable
+				accessibilityRole="button"
 				onPress={onRetry}
 				android_ripple={{ color: colors.separator as string }}
 				style={{ paddingHorizontal: 12, paddingVertical: 10 }}

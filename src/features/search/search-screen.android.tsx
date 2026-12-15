@@ -48,13 +48,14 @@ export function SearchScreen() {
 					title: 'Search',
 					headerSearchBarOptions: {
 						placeholder: model.placeholder,
+						autoFocus: true,
 						autoCapitalize: 'none',
 						onChangeText: (event) => model.setQuery(event.nativeEvent.text),
 						onClose: () => model.setQuery('')
 					}
 				}}
 			/>
-			{!model.isSearching ? (
+			{!model.isSearching && empty ? (
 				<View style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}>
 					<UnavailableView title="Search" systemImage="magnifyingglass" />
 				</View>

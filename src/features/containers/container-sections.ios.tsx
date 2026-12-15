@@ -1,6 +1,8 @@
 import { Button, HStack, Label, LabeledContent, Section, Spacer, Text } from '@expo/ui/swift-ui';
 import {
+	accessibilityLabel,
 	buttonStyle,
+	labelStyle,
 	contentShape,
 	font,
 	foregroundStyle,
@@ -59,12 +61,15 @@ export function LinkRow({
 	);
 }
 
-export function ContainerPortsSection({ ports }: { ports: ContainerPort[] }) {
+export function ContainerPortsSection({
+	ports,
+	copyAddress
+}: {
+	ports: ContainerPort[];
+	copyAddress: (address: string) => void;
+}) {
 	return (
-		<Section
-			header={<Text>Ports</Text>}
-			footer={<Text>Active port mappings reported by the container.</Text>}
-		>
+		<Section title="Ports">
 			{sortedPorts(ports).map((port, index) => {
 				const address = publishedPortAddress(port);
 				return (
@@ -77,11 +82,26 @@ export function ContainerPortsSection({ ports }: { ports: ContainerPort[] }) {
 						}
 					>
 						{address !== undefined ? (
-							<Text
-								modifiers={[font({ textStyle: 'body', design: 'monospaced' }), textSelection(true)]}
-							>
-								{address}
-							</Text>
+							<HStack>
+								<Text
+									modifiers={[
+										font({ textStyle: 'callout', design: 'monospaced' }),
+										textSelection(true)
+									]}
+								>
+									{address}
+								</Text>
+								<Button
+									label="Copy address"
+									systemImage="doc.on.doc"
+									onPress={() => copyAddress(address)}
+									modifiers={[
+										buttonStyle('borderless'),
+										labelStyle('iconOnly'),
+										accessibilityLabel(`Copy ${address}`)
+									]}
+								/>
+							</HStack>
 						) : (
 							<Text modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}>
 								Internal

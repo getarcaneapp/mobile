@@ -11,6 +11,7 @@ import {
 	shapes
 } from '@expo/ui/swift-ui/modifiers';
 
+import { colors } from '@/theme/colors';
 import { useAccentColor } from '@/theme/accent';
 
 export type ProjectFileBrowserRowProps = {
@@ -45,21 +46,22 @@ export function ProjectFileBrowserRow({
 			<Image
 				systemName={systemImage as never}
 				modifiers={[
-					foregroundStyle(isDirectory ? accent : { type: 'hierarchical', style: 'secondary' }),
+					foregroundStyle(isDirectory ? accent : colors.secondaryLabel),
 					frame({ width: 22 })
 				]}
 			/>
 
 			<VStack alignment="leading" spacing={2}>
 				<HStack spacing={5}>
-					<Text modifiers={[font({ textStyle: 'body' }), lineLimit(1)]}>{name}</Text>
+					<Text
+						modifiers={[font({ textStyle: 'body' }), foregroundStyle(colors.label), lineLimit(1)]}
+					>
+						{name}
+					</Text>
 					{isProtected ? (
 						<Image
 							systemName="lock.fill"
-							modifiers={[
-								font({ textStyle: 'caption2' }),
-								foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-							]}
+							modifiers={[font({ textStyle: 'caption2' }), foregroundStyle(colors.secondaryLabel)]}
 						/>
 					) : null}
 					{hasChanges ? (
@@ -73,7 +75,7 @@ export function ProjectFileBrowserRow({
 					<Text
 						modifiers={[
 							font({ textStyle: 'caption2' }),
-							foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
+							foregroundStyle(colors.secondaryLabel),
 							lineLimit(1)
 						]}
 					>
@@ -89,10 +91,7 @@ export function ProjectFileBrowserRow({
 			) : showsDisclosure ? (
 				<Image
 					systemName="chevron.right"
-					modifiers={[
-						font({ textStyle: 'caption' }),
-						foregroundStyle({ type: 'hierarchical', style: 'tertiary' })
-					]}
+					modifiers={[font({ textStyle: 'caption' }), foregroundStyle(colors.tertiaryLabel)]}
 				/>
 			) : null}
 		</HStack>

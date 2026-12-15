@@ -258,7 +258,7 @@ function EnvironmentMenu({
 					systemName="ellipsis.circle"
 					modifiers={[
 						font({ textStyle: 'body', weight: 'medium' }),
-						foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
+						foregroundStyle(colors.secondaryLabel),
 						frame({ width: 26, height: 26 }),
 						contentShape(shapes.rectangle())
 					]}

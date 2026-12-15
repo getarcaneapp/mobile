@@ -3,6 +3,9 @@ import { describe, it } from 'vite-plus/test';
 
 import {
 	installationRequestBody,
+	InvalidPushInstallation,
+	isInvalidInstallation,
+	pairPushInstallation,
 	isUnsupportedPlatformError,
 	pushPlatformFor,
 	tokenUpdateBody
@@ -42,6 +45,53 @@ describe('tokenUpdateBody', () => {
 			apnsEnvironment: 'production'
 		});
 		assert.deepEqual(tokenUpdateBody('fcm', 'tok:AbC_1-2', ''), { deviceToken: 'tok:AbC_1-2' });
+	});
+});
+
+describe('push pairing', () => {
+	it('distinguishes a rejected installation from a rejected pairing signature', () => {
+		assert.ok(isInvalidInstallation(401, 'unauthorized', 'invalid installation credential'));
+		assert.ok(!isInvalidInstallation(401, 'bad_pairing_token', 'invalid installation credential'));
+		assert.ok(!isInvalidInstallation(403, 'pq_signature_required', 'channel must use ml-dsa-87'));
+	});
+
+	it('replaces a stale installation once and forwards a fresh ML-DSA-87-sized token unchanged', async () => {
+		const signature = '-_v7'.repeat(1542) + '-w';
+		let issued = 0;
+		const result = await pairPushInstallation(
+			async (replace) => (replace ? 'new' : 'old'),
+			async () => `arcane-pair-v1.payload${++issued}.${signature}`,
+			async (installation, body) => {
+				if (installation === 'old') throw new InvalidPushInstallation();
+				return JSON.stringify(body);
+			},
+			true
+		);
+		assert.equal(result.creds, 'new');
+		assert.equal(
+			result.paired,
+			JSON.stringify({ pairingToken: `arcane-pair-v1.payload2.${signature}` })
+		);
+	});
+
+	it('bounds recovery when token rotation fails and the replacement is also rejected', async () => {
+		const attempts: boolean[] = [];
+		await assert.rejects(
+			pairPushInstallation(
+				async (replace) => {
+					attempts.push(replace);
+					if (!replace) throw new InvalidPushInstallation();
+					return 'new';
+				},
+				async () => 'token',
+				async () => {
+					throw new InvalidPushInstallation();
+				},
+				true
+			),
+			InvalidPushInstallation
+		);
+		assert.deepEqual(attempts, [false, true]);
 	});
 });
 

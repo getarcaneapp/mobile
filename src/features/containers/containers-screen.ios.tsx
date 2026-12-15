@@ -1,14 +1,7 @@
 import { Host } from '@/ui/host';
+import { ActiveFilters, NoResourceResults } from '@/ui/components/active-filters';
 import { UnavailableView } from '@/ui/components/unavailable-view';
-import {
-	Button,
-	ContentUnavailableView,
-	ContextMenu,
-	HStack,
-	List,
-	SwipeActions,
-	VStack
-} from '@expo/ui/swift-ui';
+import { Button, ContextMenu, HStack, List, SwipeActions, VStack } from '@expo/ui/swift-ui';
 import {
 	buttonStyle,
 	contentShape,
@@ -152,6 +145,7 @@ function ContainerLink({ model, item }: { model: ContainersListModel; item: Cont
 	const row = (
 		<ContainerRow
 			container={item.value}
+			environmentID={item.environmentID}
 			isPinned={isPinned}
 			environmentName={item.environmentName}
 			environmentColor={environmentColor}
@@ -196,7 +190,7 @@ function ContainerLink({ model, item }: { model: ContainersListModel; item: Cont
 					modifiers={[tint(systemColors.blue)]}
 				/>
 			</SwipeActions.Actions>
-			<SwipeActions.Actions edge="trailing">
+			<SwipeActions.Actions edge="trailing" allowsFullSwipe={false}>
 				{containerIsRunning(item.value) ? (
 					<>
 						<Button
@@ -240,13 +234,14 @@ export function ContainersScreen(props: ContainersListProps) {
 		);
 	} else if (snapshot.errorMessage !== undefined && containers.length === 0) {
 		content = (
-			<ContentUnavailableView
+			<UnavailableView
+				actions={[{ title: 'Retry', onPress: () => void model.loadContainers() }]}
 				title="Error"
 				systemImage="exclamationmark.triangle"
 				description={snapshot.errorMessage}
 			/>
 		);
-	} else if (containers.length === 0 && model.searchText.trim() === '') {
+	} else if (containers.length === 0 && !model.clearAction) {
 		content = (
 			<UnavailableView
 				title="No Containers"
@@ -260,13 +255,7 @@ export function ContainersScreen(props: ContainersListProps) {
 			/>
 		);
 	} else if (visibleCount === 0 && !snapshot.hasMore) {
-		content = (
-			<ContentUnavailableView
-				title="No Results"
-				systemImage="magnifyingglass"
-				description="Nothing matches the current search or filter."
-			/>
-		);
+		content = <NoResourceResults model={model} />;
 	} else {
 		content = (
 			<List
@@ -284,6 +273,7 @@ export function ContainersScreen(props: ContainersListProps) {
 					refreshable(model.refresh)
 				]}
 			>
+				{model.activeFilterCount > 0 ? <ActiveFilters filters={model.activeFilters} /> : null}
 				<EnvironmentLoadFailuresSection
 					failures={snapshot.failedEnvironments.map((failure) => ({
 						...failure,
@@ -321,6 +311,7 @@ export function ContainersScreen(props: ContainersListProps) {
 				options={{
 					title: 'Containers',
 					headerSearchBarOptions: {
+						ref: model.searchBar,
 						placeholder: 'Search containers',
 						hideWhenScrolling: false,
 						onChangeText: (event) => model.setSearchText(event.nativeEvent.text),

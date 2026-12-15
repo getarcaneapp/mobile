@@ -183,7 +183,7 @@ export function groupResults(
 	available: ReadonlySet<AppTab>,
 	environmentName: (id: string) => string | undefined
 ): SearchSection[] {
-	return resourceKindOrder.flatMap((type) => {
+	return searchableResourceTypes(available).flatMap((type) => {
 		const kind = resourceKinds[type]!;
 		const seen = new Set<string>();
 		const items = results.flatMap((result): SearchItem[] => {
@@ -202,7 +202,7 @@ export function groupResults(
 					title: resourceName(result),
 					subtitle: [environment, result.detail].filter(Boolean).join(' · ') || undefined,
 					symbol: resourceSymbol(type),
-					tab: kind.tabs.find((tab) => available.has(tab)) ?? kind.tabs[0]!,
+					tab: kind.tabs.find((tab) => available.has(tab))!,
 					target: { kind: 'route', route }
 				}
 			];

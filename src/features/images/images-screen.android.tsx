@@ -14,6 +14,7 @@ import {
 } from '@/ui/components/environment-label';
 import { ResourceCountLabel } from '@/ui/components/labels';
 import { m3 } from '@/ui/components/material-colors';
+import { ActiveFilters } from '@/ui/components/active-filters';
 import { PaginatedListFooter } from '@/ui/components/paginated-list';
 import { VirtualizedSectionedList } from '@/ui/components/virtualized-sectioned-list';
 import { Icon } from '@/ui/Icon';
@@ -137,7 +138,7 @@ export function ImagesScreen(props: ImagesListProps) {
 				action={{ title: 'Retry', onPress: () => void model.loadImages() }}
 			/>
 		);
-	} else if (images.length === 0 && model.searchText.trim() === '') {
+	} else if (images.length === 0 && !model.clearAction) {
 		content = (
 			<View style={{ flex: 1 }}>
 				<CenteredMessage
@@ -177,6 +178,7 @@ export function ImagesScreen(props: ImagesListProps) {
 			<CenteredMessage
 				icon="magnifyingglass"
 				title="No Results"
+				action={model.clearAction}
 				message="Nothing matches the current search or filter."
 			/>
 		);
@@ -238,6 +240,7 @@ export function ImagesScreen(props: ImagesListProps) {
 				options={{
 					title: model.isSelecting ? `${model.selection.length} selected` : 'Images',
 					headerSearchBarOptions: {
+						ref: model.searchBar,
 						placeholder: 'Search images',
 						onChangeText: (event) => model.setSearchText(event.nativeEvent.text),
 						onClose: () => model.setSearchText('')
@@ -245,6 +248,7 @@ export function ImagesScreen(props: ImagesListProps) {
 				}}
 			/>
 			<ImagesToolbar model={model} />
+			<ActiveFilters filters={model.activeFilters} />
 			{list}
 		</>
 	);

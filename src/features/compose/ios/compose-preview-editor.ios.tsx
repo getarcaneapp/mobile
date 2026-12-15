@@ -35,7 +35,7 @@ import {
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { CodeEditor, type CodeEditorLanguage } from '@/ui/components/code-editor';
 import { DestructiveLabel } from '@/ui/components/labels';
 import { RowIcon } from '@/ui/components/row-icon';
@@ -537,7 +537,11 @@ export function EnvPreviewEditorView({
 						{document.unsupportedLines > 0 ? (
 							<Section>
 								<Text>{'Unsupported entries: ' + String(document.unsupportedLines)}</Text>
-								<Button label="Open text editor" onPress={() => setMode('text')} />
+								<Button
+									label="Open text editor"
+									modifiers={[foregroundStyle(colors.label)]}
+									onPress={() => setMode('text')}
+								/>
 							</Section>
 						) : null}
 						<ErrorText error={error} />

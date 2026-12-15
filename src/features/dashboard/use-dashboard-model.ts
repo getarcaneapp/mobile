@@ -1,7 +1,7 @@
 import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTabStackGroup } from '@/features/navigation/tab-stack-group';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { useStore } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -17,6 +17,8 @@ import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
 import type { ProjectDetails } from '@/sdk/models/project/Project';
 import { useActivityHistoryMutationStore } from '@/stores/activity-history-mutation-store';
 import { useClientManager } from '@/stores/client-manager';
+import { environmentIsOnline } from '@/stores/dashboard-stream-logic';
+import { useDashboardOverviewStore } from '@/stores/dashboard-overview-store';
 import { useDashboardStreamStore } from '@/stores/dashboard-stream-store';
 import { useEnvironmentsStore } from '@/stores/environments-store';
 import { useImageUpdateCountStore } from '@/stores/image-update-count-store';
@@ -279,8 +281,23 @@ export function useDashboardModel() {
 	const showsEmptyState =
 		!showsSkeleton && view.environments.length === 0 && view.hasLoadedEnvironments;
 
+	const unhealthyContainers = useDashboardStreamStore((s) =>
+		enabledEnvironments.reduce((total, e) => {
+			if (
+				(!allEnvironmentsPreview && e.id !== activeEnvironmentID) ||
+				!environmentIsOnline(e) ||
+				s.attention.erroringEnvironmentIDs.has(e.id)
+			)
+				return total;
+			return (
+				total +
+				(s.statesByEnvironmentID[e.id]?.snapshot?.containers.counts.unhealthyContainers ?? 0)
+			);
+		}, 0)
+	);
 	const attentionItems = needsAttentionItems({
 		attention,
+		unhealthyContainers,
 		allEnvironments: view.allEnvironments,
 		allEnvironmentsPreview,
 		imageUpdatesTotal,
@@ -299,7 +316,25 @@ export function useDashboardModel() {
 
 	const maxStreams = useMaxStatsStreams();
 	const liveStatsMessage = liveStatsLimitMessage(enabledEnvironments.length, maxStreams);
-	const showsStreamFailedBanner = streamFailed && !streamUnsupported;
+	const catalogFailed = useEnvironmentsStore((s) => !s.hasLoaded && !!s.errorMessage);
+	const overviewFailed = useDashboardOverviewStore(
+		(s) =>
+			refreshedDashboardPreview &&
+			[
+				s.events.status,
+				s.jobs.status,
+				s.activities.status,
+				s.risk.status,
+				s.diskUsage.status
+			].includes('failed')
+	);
+	const dashboardWarning = catalogFailed
+		? 'Could not load agents.'
+		: streamFailed && !streamUnsupported
+			? 'Live updates paused. Counts may be out of date.'
+			: overviewFailed && enabledEnvironments.some(environmentIsOnline)
+				? 'Some dashboard data could not be loaded.'
+				: undefined;
 
 	const pinned = useNavTabsStore((s) => s.pinnedTabs);
 	const canAccess = useClientManager((s) => s.canAccess);
@@ -358,8 +393,8 @@ export function useDashboardModel() {
 				return openEnvironment({ id: action.id, name: action.name });
 			case 'vulnerabilities':
 				return openVulnerabilities(action.id);
-			case 'stoppedContainers':
-				return selectTab('containers', { state: 'Stopped', request: String(Date.now()) });
+			case 'unhealthyContainers':
+				return selectTab('containers', { state: 'Unhealthy', request: String(Date.now()) });
 			case 'imageUpdates':
 				return openImageUpdates();
 			case 'apiKeys':
@@ -379,7 +414,17 @@ export function useDashboardModel() {
 			case 'environment':
 				return openEnvironment(environmentNamed(action.environmentID));
 			case 'containers':
-				return selectTab('containers', { request: String(Date.now()) });
+				if (!allEnvironmentsPreview && activeEnvironmentID !== action.environmentID) {
+					useClientManager
+						.getState()
+						.setActiveEnvironment(
+							action.environmentID,
+							environmentNamed(action.environmentID).name
+						);
+				}
+				return runAttentionAction({ kind: 'unhealthyContainers' });
+			case 'imageUpdates':
+				return openImageUpdates();
 			case 'containerLogs':
 				return push('container/[id]', { id: action.containerID, envID: action.environmentID });
 			case 'vulnerabilities':
@@ -401,8 +446,9 @@ export function useDashboardModel() {
 		setShowAttentionSummary(false);
 		const action = () => runAttentionAction(item.action);
 		if (showAttentionCenter) {
-			pendingAttentionAction.current = action;
 			setShowAttentionCenter(false);
+			if (Platform.OS === 'android') action();
+			else pendingAttentionAction.current = action;
 		} else if (item.presentsSheet) {
 			setTimeout(action, 250);
 		} else {
@@ -467,7 +513,7 @@ export function useDashboardModel() {
 		attentionItems,
 		countIssues,
 		liveStatsMessage,
-		showsStreamFailedBanner,
+		dashboardWarning,
 		showsSkeleton,
 		showsEmptyState,
 		hasPinnedDashboardResources,
@@ -491,7 +537,6 @@ export function useDashboardModel() {
 		setShowCountAvailability,
 
 		refresh: () => store.getState().refreshDashboard(),
-		retryStream: () => useDashboardStreamStore.getState().retry(),
 		showNextEnvironmentBatch: () => store.getState().showNextEnvironmentBatch(),
 		refreshEnvironmentDockerInfo: (id: string) => store.getState().refreshEnvironmentDockerInfo(id),
 

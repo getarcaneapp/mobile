@@ -12,6 +12,7 @@ import {
 } from '@/ui/components/environment-label';
 import { environmentActionIsMenu, environmentTitle } from '@/ui/components/environment-label.types';
 import { ResourceCountLabel } from '@/ui/components/labels';
+import { ActiveFilters } from '@/ui/components/active-filters';
 import { PaginatedListFooter } from '@/ui/components/paginated-list';
 import { VirtualizedSectionedList } from '@/ui/components/virtualized-sectioned-list';
 import { MaterialListGroup } from '@/ui/material/list';
@@ -210,7 +211,7 @@ export function ProjectsScreen(props: ProjectsListProps) {
 				action={{ title: 'Retry', onPress: () => void model.loadProjects() }}
 			/>
 		);
-	} else if (projects.length === 0 && model.searchText.trim() === '') {
+	} else if (projects.length === 0 && !model.clearAction) {
 		content = props.allEnvironments ? (
 			<View style={{ flex: 1, justifyContent: 'center' }}>
 				<CenteredMessage
@@ -249,6 +250,7 @@ export function ProjectsScreen(props: ProjectsListProps) {
 			<CenteredMessage
 				icon="magnifyingglass"
 				title="No Results"
+				action={model.clearAction}
 				message="Nothing matches the current search or filter."
 			/>
 		);
@@ -310,6 +312,7 @@ export function ProjectsScreen(props: ProjectsListProps) {
 				options={{
 					title: 'Projects',
 					headerSearchBarOptions: {
+						ref: model.searchBar,
 						placeholder: 'Search projects',
 						onChangeText: (event) => model.setSearchText(event.nativeEvent.text),
 						onClose: () => model.setSearchText('')
@@ -317,6 +320,7 @@ export function ProjectsScreen(props: ProjectsListProps) {
 				}}
 			/>
 			<ProjectsToolbar model={model} />
+			<ActiveFilters filters={model.activeFilters} />
 			{list}
 		</>
 	);

@@ -19,7 +19,8 @@ export function sortedPorts(ports: readonly ContainerPort[]): ContainerPort[] {
 
 export function publishedPortAddress(port: ContainerPort): string | undefined {
 	if ((port.publicPort ?? 0) <= 0) return undefined;
-	return `${port.ip ? port.ip : '0.0.0.0'}:${port.publicPort}`;
+	const host = port.ip || '0.0.0.0';
+	return `${host.includes(':') && !host.startsWith('[') ? `[${host}]` : host}:${port.publicPort}`;
 }
 
 export function isDockerTimestampSet(value: string | undefined): value is string {

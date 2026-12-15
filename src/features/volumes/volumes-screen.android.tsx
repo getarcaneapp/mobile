@@ -11,6 +11,7 @@ import {
 } from '@/ui/components/environment-label';
 import { ResourceCountLabel } from '@/ui/components/labels';
 import { m3 } from '@/ui/components/material-colors';
+import { ActiveFilters } from '@/ui/components/active-filters';
 import { PaginatedListFooter } from '@/ui/components/paginated-list';
 import { VirtualizedSectionedList } from '@/ui/components/virtualized-sectioned-list';
 import { Icon } from '@/ui/Icon';
@@ -144,7 +145,7 @@ export function VolumesScreen(props: VolumesListProps) {
 				action={{ title: 'Retry', onPress: () => void model.loadVolumes() }}
 			/>
 		);
-	} else if (volumes.length === 0 && model.searchText.trim() === '') {
+	} else if (volumes.length === 0 && !model.clearAction) {
 		content = props.allEnvironments ? (
 			<View style={{ flex: 1 }}>
 				<CenteredMessage
@@ -172,6 +173,7 @@ export function VolumesScreen(props: VolumesListProps) {
 			<CenteredMessage
 				icon="magnifyingglass"
 				title="No Results"
+				action={model.clearAction}
 				message="Nothing matches the current search or filter."
 			/>
 		);
@@ -233,6 +235,7 @@ export function VolumesScreen(props: VolumesListProps) {
 				options={{
 					title: model.isSelecting ? `${model.selection.length} selected` : 'Volumes',
 					headerSearchBarOptions: {
+						ref: model.searchBar,
 						placeholder: 'Search volumes',
 						onChangeText: (event) => model.setSearchText(event.nativeEvent.text),
 						onClose: () => model.setSearchText('')
@@ -240,6 +243,7 @@ export function VolumesScreen(props: VolumesListProps) {
 				}}
 			/>
 			<VolumesToolbar model={model} />
+			<ActiveFilters filters={model.activeFilters} />
 			{list}
 		</>
 	);

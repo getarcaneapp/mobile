@@ -1,12 +1,94 @@
 import { MenuView } from '@react-native-menu/menu';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
 
 import { colors, systemColors } from '@/theme/colors';
 import { m3 } from '@/ui/components/material-colors';
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 
-import type { LogViewerModel } from './use-log-viewer';
+import { logSeverities, type LogSeverityFilter } from '@/stores/log-viewer-store';
+import type { LogSearchBarProps, LogViewerModel } from './use-log-viewer';
+
+export function LogSearchBar({
+	model,
+	position,
+	onPrevious,
+	onNext,
+	onCopy,
+	onClose
+}: LogSearchBarProps) {
+	const { query, severity, matches } = model.snapshot;
+	return (
+		<View
+			style={{
+				flexDirection: 'row',
+				alignItems: 'center',
+				gap: 8,
+				paddingHorizontal: 12,
+				minHeight: 48,
+				backgroundColor: m3.surfaceContainerHigh
+			}}
+		>
+			{onCopy ? (
+				<>
+					<IconButton icon="xmark" label="Close line" onPress={onClose} />
+					<IconButton icon="doc.on.doc" label="Copy with metadata" onPress={onCopy} />
+					<View style={{ flex: 1 }} />
+				</>
+			) : (
+				<>
+					<MenuView
+						actions={Object.entries(logSeverities).map(([id, title]) => ({
+							id,
+							title,
+							state: severity === id ? 'on' : 'off'
+						}))}
+						onPressAction={({ nativeEvent }) =>
+							model.store.setFilter(query, nativeEvent.event as LogSeverityFilter)
+						}
+					>
+						<IconButton
+							icon="line.3.horizontal.decrease.circle"
+							label={`Severity: ${logSeverities[severity]}`}
+						/>
+					</MenuView>
+					<TextInput
+						style={[m3Type.bodyMedium, { flex: 1, color: colors.label }]}
+						placeholderTextColor={colors.secondaryLabel}
+						placeholder={
+							severity === 'all'
+								? 'Search logs'
+								: `Search ${logSeverities[severity].toLowerCase()} logs`
+						}
+						accessibilityLabel="Search logs"
+						autoCapitalize="none"
+						autoCorrect={false}
+						value={query}
+						onChangeText={(value) => model.store.setFilter(value, severity)}
+					/>
+					{position ? (
+						<IconButton
+							icon="xmark"
+							label="Clear filters"
+							onPress={() => model.store.setFilter('', 'all')}
+						/>
+					) : null}
+				</>
+			)}
+			{position ? (
+				<>
+					<Text style={[m3Type.labelMedium, { color: colors.label }]}>{position}</Text>
+					{matches.length ? (
+						<>
+							<IconButton icon="chevron.up" label="Previous match" onPress={onPrevious} />
+							<IconButton icon="chevron.down" label="Next match" onPress={onNext} />
+						</>
+					) : null}
+				</>
+			) : null}
+		</View>
+	);
+}
 
 function ConnectionIndicator({ kind }: { kind: string }) {
 	switch (kind) {
@@ -125,7 +207,10 @@ export function LogStatusBar({
 			</Text>
 			<Text
 				numberOfLines={1}
-				style={[m3Type.bodySmall, { color: colors.secondaryLabel, fontVariant: ['tabular-nums'] }]}
+				style={[
+					m3Type.bodySmall,
+					{ flexShrink: 1, color: colors.secondaryLabel, fontVariant: ['tabular-nums'] }
+				]}
 			>
 				{model.countLabel}
 			</Text>

@@ -1,3 +1,5 @@
+import { ErrorBanner } from '@/ui/components/error-banner';
+import { EnvironmentLabel } from '@/ui/components/environment-label';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
@@ -79,10 +81,11 @@ function StatusHeader({ model }: { model: ContainerDetailModel }) {
 				/>
 			</View>
 			<View style={{ flex: 1, gap: 4 }}>
-				<Text style={[m3Type.titleLarge, { color: colors.label, fontWeight: '700' }]}>
+				<Text selectable style={[m3Type.titleLarge, { color: colors.label, fontWeight: '700' }]}>
 					{model.displayedName}
 				</Text>
-				<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
+				<EnvironmentLabel name={model.environmentName} />
+				<Text selectable style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
 					{model.details?.image ? model.details.image : model.container.image}
 				</Text>
 				<View style={{ flexDirection: 'row', paddingTop: 2 }}>
@@ -115,6 +118,11 @@ function OverviewTab({ model }: { model: ContainerDetailModel }) {
 			<M3Section>
 				<StatusHeader model={model} />
 			</M3Section>
+			{model.loadError ? (
+				<M3Section>
+					<ErrorBanner message={model.loadError} retry={model.loadDetails} />
+				</M3Section>
+			) : null}
 			{details ? (
 				<>
 					<M3Section title="Overview">
@@ -128,6 +136,62 @@ function OverviewTab({ model }: { model: ContainerDetailModel }) {
 							/>
 						))}
 					</M3Section>
+					{details.state.health ? (
+						<M3Section title="Health">
+							{(() => {
+								const p = healthPresentation(details.state.health.status);
+								return (
+									<ValueRow
+										title="Status"
+										value={p.displayStatus}
+										valueColor={p.color === 'secondary' ? undefined : systemColors[p.color]}
+									/>
+								);
+							})()}
+							<ValueRow title="Failing streak" value={String(details.state.health.failingStreak)} />
+							{details.state.health.log?.length ? (
+								<LinkItem
+									title={`History (${details.state.health.log.length})`}
+									icon="clock.arrow.circlepath"
+									onPress={() => open('health')}
+								/>
+							) : null}
+						</M3Section>
+					) : null}
+					{details.ports.length > 0 ? (
+						<M3Section title="Ports">
+							{sortedPorts(details.ports).map((port, index) => {
+								const address = publishedPortAddress(port);
+								return (
+									<View key={index} style={{ flexDirection: 'row', alignItems: 'center' }}>
+										<View style={{ flex: 1 }}>
+											<ValueRow
+												title={`${port.privatePort}/${port.type}`}
+												value={address ?? 'Internal'}
+												monospaced={!!address}
+											/>
+										</View>
+										{address ? (
+											<Pressable
+												accessibilityRole="button"
+												accessibilityLabel={`Copy ${address}`}
+												android_ripple={{ color: colors.separator as string }}
+												onPress={() => void model.copyAddress(address)}
+												style={{
+													width: 48,
+													height: 48,
+													alignItems: 'center',
+													justifyContent: 'center'
+												}}
+											>
+												<Icon name="doc.on.doc" size={20} color={colors.secondaryLabel} />
+											</Pressable>
+										) : null}
+									</View>
+								);
+							})}
+						</M3Section>
+					) : null}
 					{configRows(details).length > 0 ? (
 						<M3Section title="Execution">
 							{configRows(details).map((row) =>
@@ -175,35 +239,6 @@ function OverviewTab({ model }: { model: ContainerDetailModel }) {
 									title={`Mounts (${details.mounts.length})`}
 									icon="externaldrive"
 									onPress={() => open('mounts')}
-								/>
-							) : null}
-						</M3Section>
-					) : null}
-					{details.ports.length > 0 ? (
-						<M3Section title="Ports" footer="Active port mappings reported by the container.">
-							{sortedPorts(details.ports).map((port, index) => (
-								<ValueRow
-									key={index}
-									title={`${port.privatePort}/${port.type}`}
-									value={publishedPortAddress(port) ?? 'Internal'}
-									monospaced={publishedPortAddress(port) !== undefined}
-								/>
-							))}
-						</M3Section>
-					) : null}
-					{details.state.health ? (
-						<M3Section title="Health">
-							{(() => {
-								const p = healthPresentation(details.state.health.status);
-								const tint = p.color === 'secondary' ? undefined : systemColors[p.color];
-								return <ValueRow title="Status" value={p.displayStatus} valueColor={tint} />;
-							})()}
-							<ValueRow title="Failing streak" value={String(details.state.health.failingStreak)} />
-							{details.state.health.log && details.state.health.log.length > 0 ? (
-								<LinkItem
-									title={`History (${details.state.health.log.length})`}
-									icon="clock.arrow.circlepath"
-									onPress={() => open('health')}
 								/>
 							) : null}
 						</M3Section>

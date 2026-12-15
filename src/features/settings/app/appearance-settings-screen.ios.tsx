@@ -11,13 +11,13 @@ import {
 	Toggle,
 	ZStack
 } from '@expo/ui/swift-ui';
-import { foregroundStyle, frame, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
+import { foregroundStyle, frame, pickerStyle, tag, tint } from '@expo/ui/swift-ui/modifiers';
 import { Image } from 'expo-image';
 import { Stack } from 'expo-router';
 import { useColorScheme } from 'react-native';
 
 import { ColorSchemeOptions, colorSchemeModeFrom } from '@/theme/color-scheme';
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { Radius } from '@/theme/tokens';
 import { AccentColorMenu } from '@/ui/components/accent-color-menu';
 import { selectedAccentOption } from '@/ui/components/accent-color-menu.types';
@@ -57,7 +57,7 @@ export function AppearanceSettingsScreen() {
 							}
 							selection={model.colorSchemeMode}
 							onSelectionChange={(value) => model.setColorSchemeMode(colorSchemeModeFrom(value))}
-							modifiers={[pickerStyle('menu')]}
+							modifiers={[pickerStyle('menu'), tint(colors.secondaryLabel)]}
 						>
 							{ColorSchemeOptions.map((option) => (
 								<Text key={option.value} modifiers={[tag(option.value)]}>
@@ -122,7 +122,7 @@ export function AppearanceSettingsScreen() {
 											/>
 										</RNHostView>
 									</ZStack>
-									<Text modifiers={[foregroundStyle('primary')]}>App Icon</Text>
+									<Text modifiers={[foregroundStyle(colors.label)]}>App Icon</Text>
 									<Spacer />
 									<DisclosureChevron />
 								</HStack>

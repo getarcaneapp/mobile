@@ -101,6 +101,15 @@ export function useLogViewer(
 
 export type LogViewerModel = ReturnType<typeof useLogViewer>;
 
+export type LogSearchBarProps = {
+	model: LogViewerModel;
+	position?: string;
+	onPrevious: () => void;
+	onNext: () => void;
+	onCopy?: () => void;
+	onClose: () => void;
+};
+
 export function logStatusLabel(kind: string, isFollowing: boolean) {
 	switch (kind) {
 		case 'idle':

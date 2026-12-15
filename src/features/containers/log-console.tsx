@@ -18,11 +18,14 @@ import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { Icon } from '@/ui/Icon';
 import {
+	adjacentLogLine,
+	LogViewerFormatting,
 	logLineAccessibilityText,
 	type LogViewerLine,
 	type LogViewerSeverity
 } from '@/stores/log-viewer-store';
 
+import { LogSearchBar } from './log-status-bar';
 import { LongPressMenu } from './long-press-menu';
 import type { LogViewerModel } from './use-log-viewer';
 
@@ -49,12 +52,14 @@ const LogLineRow = memo(function LogLineRow({
 	showTimestamps,
 	wrapLines,
 	wide,
+	onInspect,
 	onCopyLine
 }: {
 	entry: LogViewerLine;
 	showTimestamps: boolean;
 	wrapLines: boolean;
 	wide: boolean;
+	onInspect: (entry: LogViewerLine) => void;
 	onCopyLine: (text: string) => void;
 }) {
 	const { line, presentation } = entry;
@@ -76,6 +81,7 @@ const LogLineRow = memo(function LogLineRow({
 	);
 	return (
 		<LongPressMenu
+			onPress={() => onInspect(entry)}
 			items={[{ id: 'copy', title: 'Copy Line', onPress: () => onCopyLine(line.text) }]}
 			accessibilityLabel={logLineAccessibilityText(line, presentation, showTimestamps)}
 			style={[styles.row, entry.id % 2 === 0 ? styles.striped : null]}
@@ -203,6 +209,18 @@ export const LogConsole = forwardRef<LogConsoleHandle, { model: LogViewerModel }
 		const userIsScrolling = useRef(false);
 		const [width, setWidth] = useState(0);
 		const { snapshot, store, showTimestamps, wrapLines, copyLine } = model;
+		const { matches, query, severity } = snapshot;
+		const filtering = !!query.trim() || severity !== 'all';
+		const { inspected } = snapshot;
+		const index = inspected ? matches.indexOf(inspected) : -1;
+		const inspect = (entry: LogViewerLine) => {
+			userIsScrolling.current = false;
+			store.inspect(entry);
+		};
+		const navigate = (direction: -1 | 1) => {
+			const entry = adjacentLogLine(matches, inspected, direction);
+			if (entry) inspect(entry);
+		};
 		const wide = width >= wideMinimumWidth;
 		const renderItem = ({ item }: ListRenderItemInfo<LogViewerLine>) => (
 			<LogLineRow
@@ -210,6 +228,7 @@ export const LogConsole = forwardRef<LogConsoleHandle, { model: LogViewerModel }
 				showTimestamps={showTimestamps}
 				wrapLines={wrapLines}
 				wide={wide}
+				onInspect={inspect}
 				onCopyLine={copyLine}
 			/>
 		);
@@ -236,10 +255,16 @@ export const LogConsole = forwardRef<LogConsoleHandle, { model: LogViewerModel }
 		const body =
 			snapshot.lines.length === 0 ? (
 				<EmptyState model={model} />
+			) : matches.length === 0 ? (
+				<View style={styles.empty}>
+					<Text style={{ color: colors.secondaryLabel }}>No matching lines</Text>
+				</View>
 			) : (
 				<FlatList
 					ref={list}
-					data={snapshot.lines}
+					data={matches}
+					keyboardShouldPersistTaps="handled"
+					keyboardDismissMode="on-drag"
 					keyExtractor={(entry) => String(entry.id)}
 					renderItem={renderItem}
 					extraData={`${showTimestamps}|${wrapLines}|${wide}`}
@@ -275,13 +300,66 @@ export const LogConsole = forwardRef<LogConsoleHandle, { model: LogViewerModel }
 				style={{ flex: 1, backgroundColor: colors.systemBackground }}
 				onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
 			>
-				{model.wrapLines || snapshot.lines.length === 0 ? (
-					body
-				) : (
-					<ScrollView horizontal contentContainerStyle={{ minWidth: width }} style={{ flex: 1 }}>
-						<View style={{ minWidth: width, flex: 1 }}>{body}</View>
-					</ScrollView>
-				)}
+				<LogSearchBar
+					model={model}
+					position={
+						inspected
+							? index < 0
+								? 'Expired'
+								: `${index + 1} / ${matches.length}`
+							: filtering
+								? `${matches.length}`
+								: undefined
+					}
+					onPrevious={() => navigate(-1)}
+					onNext={() => navigate(1)}
+					onCopy={
+						inspected
+							? () => copyLine(LogViewerFormatting.exportText(inspected.line, true))
+							: undefined
+					}
+					onClose={() => store.inspect()}
+				/>
+				<View style={{ flex: 1 }}>
+					<View
+						style={{ flex: 1 }}
+						accessibilityElementsHidden={!!inspected}
+						importantForAccessibility={inspected ? 'no-hide-descendants' : 'auto'}
+					>
+						{model.wrapLines || matches.length === 0 ? (
+							body
+						) : (
+							<ScrollView
+								horizontal
+								contentContainerStyle={{ minWidth: width }}
+								style={{ flex: 1 }}
+							>
+								<View style={{ minWidth: width, flex: 1 }}>{body}</View>
+							</ScrollView>
+						)}
+					</View>
+					{inspected ? (
+						<ScrollView
+							key={inspected.id}
+							style={[StyleSheet.absoluteFill, { backgroundColor: colors.systemBackground }]}
+							contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: safeArea.bottom + 16 }}
+						>
+							{[inspected.line.timestamp, inspected.line.service, inspected.presentation.levelLabel]
+								.filter(Boolean)
+								.map((value, i) => (
+									<Text key={i} selectable style={styles.meta}>
+										{value}
+									</Text>
+								))}
+							<Text
+								selectable
+								style={[styles.message, { color: messageColor()[inspected.presentation.severity] }]}
+							>
+								{inspected.line.text}
+							</Text>
+						</ScrollView>
+					) : null}
+				</View>
 			</View>
 		);
 	}

@@ -21,6 +21,7 @@ export type OverviewAttentionSort = 'impact' | 'newest';
 export type OverviewAttentionAction =
 	| { kind: 'environment'; environmentID: string }
 	| { kind: 'containers'; environmentID: string }
+	| { kind: 'imageUpdates' }
 	| { kind: 'containerLogs'; environmentID: string; containerID: string }
 	| { kind: 'vulnerabilities'; environmentID: string }
 	| { kind: 'jobs'; environmentID: string }
@@ -31,7 +32,7 @@ export type OverviewAttentionAction =
 export type OverviewAttentionItem = {
 	key: string;
 	severity: OverviewAttentionSeverity;
-	environmentID: string;
+	environmentID?: string;
 	title: string;
 	detail: string;
 	timestamp: number | undefined;
@@ -49,6 +50,7 @@ export type DiskStats = { percent: number; used: number; total: number };
 export type OverviewAttentionSources = {
 	environments: readonly Pick<Environment, 'id' | 'name' | 'status' | 'lastSeen'>[];
 	unhealthy: Readonly<Record<string, number>>;
+	imageUpdates?: number;
 	events: readonly EnvironmentEvent[];
 	findings: readonly EnvironmentFinding[];
 	disk: Readonly<Record<string, DiskStats>>;
@@ -374,6 +376,20 @@ export function buildOverviewAttentionItems(
 	const online = sources.environments.filter(environmentIsOnline);
 
 	return [
+		...(sources.imageUpdates && sources.imageUpdates > 0
+			? [
+					{
+						key: 'image-updates',
+						severity: 'warning',
+						title: 'Image updates available',
+						count: sources.imageUpdates,
+						detail: 'Review available image updates.',
+						timestamp: undefined,
+						actionLabel: 'Review',
+						action: { kind: 'imageUpdates' }
+					} satisfies OverviewAttentionItem
+				]
+			: []),
 		...offline.map((environment): OverviewAttentionItem => {
 			const lastSeen = arcaneTimestampMs(environment.lastSeen);
 			return {

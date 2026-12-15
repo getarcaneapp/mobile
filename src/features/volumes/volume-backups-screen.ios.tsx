@@ -23,13 +23,14 @@ import {
 	padding,
 	refreshable,
 	shapes,
-	tag
+	tag,
+	tint
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { formatFileBytes } from '@/core/networking/remote-data-limits';
 import type { BackupEntry } from '@/sdk/models/volume/Backup';
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { DestructiveLabel } from '@/ui/components/labels';
 import { PaginatedListFooter } from '@/ui/components/paginated-list';
@@ -183,6 +184,7 @@ export function VolumeBackupsScreen() {
 								>
 									<Picker
 										label="Destination"
+										modifiers={[tint(colors.secondaryLabel)]}
 										selection={model.discoverID}
 										onSelectionChange={(value: string) => model.setDiscoverID(value)}
 									>

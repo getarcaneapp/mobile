@@ -23,6 +23,7 @@ import {
 	lineLimit,
 	multilineTextAlignment,
 	tag,
+	tint,
 	textContentType,
 	textInputAutocapitalization,
 	type ModifierConfig
@@ -36,7 +37,7 @@ import {
 	EmailTLSMode,
 	type NotificationTestType
 } from '@/sdk/models/notification/Notification';
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 
 import { SettingsSaveBar, SettingsSaveBarSpacer } from '../shared/settings-save-bar';
@@ -177,7 +178,12 @@ function OptionPicker({
 	options: [string, string][];
 }) {
 	return (
-		<Picker label={title} selection={selection} onSelectionChange={onChange}>
+		<Picker
+			label={title}
+			selection={selection}
+			onSelectionChange={onChange}
+			modifiers={[tint(colors.secondaryLabel)]}
+		>
 			{options.map(([label, value]) => (
 				<Text key={value} modifiers={[tag(value)]}>
 					{label}
@@ -741,6 +747,7 @@ export function NotificationProviderFormScreen() {
 							<Picker
 								label="Test Type"
 								selection={model.selectedTestType}
+								modifiers={[tint(colors.secondaryLabel)]}
 								onSelectionChange={(value: NotificationTestType) =>
 									model.setSelectedTestType(value)
 								}

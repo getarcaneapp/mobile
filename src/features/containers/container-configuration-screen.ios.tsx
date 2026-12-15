@@ -24,11 +24,12 @@ import {
 	navigationTitle,
 	privacySensitive,
 	tag,
+	tint,
 	textInputAutocapitalization
 } from '@expo/ui/swift-ui/modifiers';
 import { View } from 'react-native';
 
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { ToastHost } from '@/ui/toast';
 
@@ -177,6 +178,7 @@ function ConfigurationSections({ model }: { model: ContainerConfigurationModel }
 						<Picker
 							label="Type"
 							selection={mount.type}
+							modifiers={[tint(colors.secondaryLabel)]}
 							onSelectionChange={(value: string) => model.updateMount(mount.id, { type: value })}
 						>
 							<Text modifiers={[tag('volume')]}>Volume</Text>
@@ -262,6 +264,7 @@ function ConfigurationSections({ model }: { model: ContainerConfigurationModel }
 				<Picker
 					label="Policy"
 					selection={draft.restartPolicy}
+					modifiers={[tint(colors.secondaryLabel)]}
 					onSelectionChange={(value: string) => update({ restartPolicy: value })}
 				>
 					<Text modifiers={[tag('no')]}>Never</Text>
@@ -287,6 +290,7 @@ function ConfigurationSections({ model }: { model: ContainerConfigurationModel }
 				<Picker
 					label="Health check"
 					selection={draft.healthMode}
+					modifiers={[tint(colors.secondaryLabel)]}
 					onSelectionChange={(value: ContainerConfigurationDraft['healthMode']) =>
 						update({ healthMode: value })
 					}

@@ -31,7 +31,7 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 
 import { useAccentColor } from '@/theme/accent';
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { FormTextField } from '@/ui/components/form-fields';
 
 import { capitalized } from '@/features/containers/container-model';
@@ -82,11 +82,7 @@ export function ProjectTagsScreen() {
 													systemName="tag.fill"
 													modifiers={[foregroundStyle(projectTagDisplayColor(tag.color))]}
 												/>
-												<Text
-													modifiers={[foregroundStyle({ type: 'hierarchical', style: 'primary' })]}
-												>
-													{tag.name}
-												</Text>
+												<Text modifiers={[foregroundStyle(colors.label)]}>{tag.name}</Text>
 												<Spacer minLength={0} />
 												{model.pendingName === tag.name ? (
 													<ProgressView modifiers={[controlSize('small')]} />
@@ -94,7 +90,7 @@ export function ProjectTagsScreen() {
 													<Image
 														systemName="lock.fill"
 														modifiers={[
-															foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
+															foregroundStyle(colors.secondaryLabel),
 															accessibilityLabel('Managed by compose file')
 														]}
 													/>

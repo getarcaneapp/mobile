@@ -89,6 +89,7 @@ export const Keys = {
 	allEnvironmentsPreview: 'arcane.allEnvironmentsPreview',
 	environmentFilterByServer: 'arcane.environmentFilterByServer',
 	containersGroupBy: 'arcane.containersGroupBy',
+	terminalFontSize: 'arcane.terminalFontSize',
 	refreshedDashboardPreview: 'arcane.refreshedDashboardPreview',
 	serverAPIGeneration: 'arcane.serverAPIGeneration',
 	accentColorHex: 'accentColorHex',

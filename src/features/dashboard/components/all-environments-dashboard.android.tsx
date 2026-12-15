@@ -598,7 +598,7 @@ function RowText({
 	badge
 }: {
 	title: string;
-	environmentID: string;
+	environmentID?: string;
 	model: AllEnvironmentsDashboardModel;
 	detail?: string;
 	badge?: number;
@@ -611,10 +611,12 @@ function RowText({
 				</Text>
 				<CountBadge count={badge} />
 			</View>
-			<EnvironmentLabel
-				name={model.environmentName(environmentID)}
-				color={model.environmentColor(environmentID)}
-			/>
+			{environmentID ? (
+				<EnvironmentLabel
+					name={model.environmentName(environmentID)}
+					color={model.environmentColor(environmentID)}
+				/>
+			) : null}
 			{detail ? (
 				<Text numberOfLines={1} style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
 					{detail}

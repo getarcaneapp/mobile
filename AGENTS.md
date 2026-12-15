@@ -9,7 +9,7 @@ Guidance for AI agents and new contributors working on Arcane Mobile: the Expo /
    - Keep each bullet under ~80 characters and the whole entry short (aim for 20 bullets or fewer). Before adding a bullet, merge it into an existing one when it touches the same area (e.g. "Container stats showing zeros and terminal size mismatches.").
    - `fixed:` bullets name the broken behavior ("Signing out not revoking the session."), not the fix. Group small polish into "Assorted visual and tap target issues."
    - Skip internal changes users can't see: dependency bumps, refactors, request batching, and fixes for features new in the same release.
-   - Say "on Arcane v3" once per bullet at most, and leave it out where the whole feature is v3-only and already covered.
+   - **Every new, changed, removed and fixed bullet must set `appliesTo`** in `src/release-notes.ts`: `'v2'` for Arcane v2 only, `'v3'` for v3 only, or `'both'` for v2 + v3. Verify backend support against the feature and capability gates. For fixes, badge the affected versions. Split changes with different support into separate bullets. Do not repeat the version in the text or use `badge` for it (`badge` is for Premium or Preview).
 3. **Never `git commit` or `git push`.** The user handles git.
 4. **No code comments** of any kind (line, block, doc or JSX). Tool directives (`// oxlint-disable-next-line`, `// @ts-expect-error`) are the only exception.
 5. **`ios/` and `android/` are generated** by `expo prebuild`. Never edit them; configure native behavior in `app.config.ts` and config plugins (`plugins/`, `modules/*/plugin/`).
@@ -103,7 +103,7 @@ src/
 
 - CI runs on Depot CI from `.depot/workflows/` (there is no `.github/workflows/`). `store-build.yml` is the shared build: `eas build --local` with the `beta` profile, iOS on `depot-macos-27` (newest installed Xcode 27, so the iOS 27 SDK) and Android on a Depot Linux runner; nothing builds on EAS servers. `beta.yml` calls it on pushes to `main` that touch app sources (the workflow's `paths` list: `src`, `assets`, `modules`, `targets`, `plugins`, `patches`, app and dependency config) and submits with the `internal` profile (TestFlight internal testers, Play internal testing). Play production releases are done by hand.
 - Releases start from a `v<MARKETING_VERSION>` tag push, which runs `.depot/workflows/release.yml`. It first checks the tag matches `MARKETING_VERSION` in `app.config.ts` and that no GitHub release exists for it yet (one release per `MARKETING_VERSION`), then runs two jobs:
-  - `stores`: `store-build.yml` in release mode. The iOS build is uploaded with the release notes as What to Test, then fastlane adds it to the TestFlight **External Testing** group and submits it for Beta App Review; the Android build is submitted with the `closed` profile (Play **Closed testing - Alpha**, track `alpha`). Uploads use the App Store Connect and Play keys stored in EAS; the External Testing step uses the App Store Connect API key (App Manager role) in the `ASC_API_KEY_ID`, `ASC_API_ISSUER_ID` and `ASC_API_KEY` Depot CI secrets.
+  - `stores`: `store-build.yml` in release mode. Fastlane `pilot upload` uploads the iOS IPA, waits for Apple to process that build, sets What to Test, adds it to the TestFlight **External Testing** group and submits it for Beta App Review; the Android build is submitted with the `closed` profile (Play **Closed testing - Alpha**, track `alpha`). Internal iOS betas and Android uploads use keys stored in EAS; the External Testing step uses the App Store Connect API key (App Manager role) in the `ASC_API_KEY_ID`, `ASC_API_ISSUER_ID` and `ASC_API_KEY` Depot CI secrets.
   - `github`: after `stores` finishes, publishes a GitHub release on the tag with the signed APK (`github` profile) that the release-mode Android job builds alongside the app bundle and hands over as the `android-apk` artifact, for sideloading and Obtainium. The body is that version's entry in `src/release-notes.ts` via `scripts/release-notes.mts`.
 - Build numbers are automatic: `app.config.ts` sets iOS `buildNumber` and Android `versionCode` to minutes since 2020-01-01 UTC (CI pins one value per job via `ARCANE_BUILD_NUMBER`). Never set them by hand.
 - Signing credentials and store API keys live in EAS. CI needs `EXPO_TOKEN` and `GOOGLE_SERVICES_JSON` (the contents of the Firebase `google-services.json`; local EAS builds cannot read EAS secret variables).
@@ -116,7 +116,7 @@ src/
 ## Workflow checklist for any change
 
 1. Make the change following the conventions above, on both platforms.
-2. Add a bullet to `src/release-notes.ts` for anything user-facing.
+2. Add release notes for user-facing changes and verify every current bullet’s `appliesTo` badge.
 3. `pnpm fmt`, then `pnpm check` and `pnpm test`.
 4. Deliver the Sqim real-device Release build and give the install URL.
 5. Do not commit; the user handles git.

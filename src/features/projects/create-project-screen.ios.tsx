@@ -28,6 +28,7 @@ import {
 	navigationBarTitleDisplayMode,
 	navigationTitle,
 	scaleEffect,
+	tint,
 	tag
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
@@ -40,7 +41,7 @@ import { ComposeDestinationView } from '@/features/compose/ios/compose-destinati
 import { BoundField, plainTextInput, Sheet } from '@/features/compose/ios/compose-ui.ios';
 import { DeleteConfirmationHost } from '@/ui/components/delete-confirmation';
 
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { CodeEditor, type CodeEditorLanguage } from '@/ui/components/code-editor';
 import { FormTextField } from '@/ui/components/form-fields';
@@ -96,7 +97,7 @@ function ComposePreviewSection({
 					title: ''
 				})}
 			>
-				<Text>Edit Compose</Text>
+				<Text modifiers={[foregroundStyle(colors.label)]}>Edit Compose</Text>
 			</NavigationLink>
 			<NavigationLink
 				value={encodeComposeDestination({
@@ -106,7 +107,7 @@ function ComposePreviewSection({
 					title: ''
 				})}
 			>
-				<Text>Edit Environment Variables</Text>
+				<Text modifiers={[foregroundStyle(colors.label)]}>Edit Environment Variables</Text>
 			</NavigationLink>
 			<Button label="Import YAML File" onPress={model.importYAMLFile} />
 			<Button label="Convert Docker Run Command" onPress={() => model.setShowDockerRun(true)} />
@@ -236,6 +237,7 @@ function CreateProjectScreenContent() {
 										<>
 											<Picker
 												label="Use Template"
+												modifiers={[tint(colors.secondaryLabel)]}
 												selection={model.selectedTemplateID}
 												onSelectionChange={(value: string) => model.selectTemplate(value)}
 											>

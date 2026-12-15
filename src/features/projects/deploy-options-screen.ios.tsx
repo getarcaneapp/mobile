@@ -11,7 +11,13 @@ import {
 	Toolbar,
 	ToolbarItem
 } from '@expo/ui/swift-ui';
-import { navigationBarTitleDisplayMode, navigationTitle, tag } from '@expo/ui/swift-ui/modifiers';
+import { colors } from '@/theme/colors';
+import {
+	navigationBarTitleDisplayMode,
+	navigationTitle,
+	tag,
+	tint
+} from '@expo/ui/swift-ui/modifiers';
 import { View } from 'react-native';
 
 import {
@@ -56,6 +62,7 @@ export function DeployOptionsScreen() {
 							<Section title="Image Pull Policy">
 								<Picker
 									label="Pull Images"
+									modifiers={[tint(colors.secondaryLabel)]}
 									selection={model.pullPolicy}
 									onSelectionChange={(value: string) => model.setPullPolicy(value)}
 								>

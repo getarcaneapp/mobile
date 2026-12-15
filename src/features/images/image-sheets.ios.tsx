@@ -30,7 +30,7 @@ import {
 import { Stack, useLocalSearchParams } from 'expo-router';
 
 import { BoundTextField } from '@/features/containers/swiftui-text-field';
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { FormPicker, FormTextField } from '@/ui/components/form-fields';
 import { DestructiveLabel } from '@/ui/components/labels';
@@ -97,14 +97,20 @@ export function PullImageScreen() {
 							{model.searchResults.map((result) => (
 								<Button key={result.name} onPress={() => model.setImageName(result.name)}>
 									<VStack alignment="leading">
-										<Text>{result.name}</Text>
-										<Text modifiers={[font({ textStyle: 'caption' }), lineLimit(2)]}>
+										<Text modifiers={[foregroundStyle(colors.label)]}>{result.name}</Text>
+										<Text
+											modifiers={[
+												font({ textStyle: 'caption' }),
+												foregroundStyle(colors.secondaryLabel),
+												lineLimit(2)
+											]}
+										>
 											{result.description}
 										</Text>
 										<Text
 											modifiers={[
 												font({ textStyle: 'caption' }),
-												foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+												foregroundStyle(colors.secondaryLabel)
 											]}
 										>
 											{`${result.starCount} stars${result.official ? ' · Official' : ''}`}

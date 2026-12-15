@@ -22,6 +22,7 @@ import {
 	pickerStyle,
 	tag
 } from '@expo/ui/swift-ui/modifiers';
+import { colors } from '@/theme/colors';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
@@ -116,11 +117,7 @@ export function ProjectsFilterScreen() {
 												systemName="tag.fill"
 												modifiers={[foregroundStyle(projectTagDisplayColor(option.color))]}
 											/>
-											<Text
-												modifiers={[foregroundStyle({ type: 'hierarchical', style: 'primary' })]}
-											>
-												{option.name}
-											</Text>
+											<Text modifiers={[foregroundStyle(colors.label)]}>{option.name}</Text>
 											<Spacer minLength={0} />
 											{filter.tagFilter.includes(option.name) ? (
 												<Image systemName="checkmark" modifiers={[foregroundStyle(accent)]} />

@@ -15,6 +15,65 @@ export type ReleaseNote = {
 
 export const releaseNotes: ReleaseNote[] = [
 	{
+		version: '0.15.1',
+		new: [
+			{
+				text: 'Search, filter by severity and inspect individual project and container logs.',
+				appliesTo: 'both'
+			},
+			{ text: 'Pages, settings and recently opened results in global search.', appliesTo: 'both' },
+			{ text: 'Resource search from More.', appliesTo: 'v3' },
+			{
+				text: 'Unhealthy container and offline agent shortcuts in Needs Attention.',
+				appliesTo: 'both'
+			},
+			{ text: 'Reopen running project deployments from Activity Center.', appliesTo: 'both' },
+			{ text: 'Adjustable terminal text size.', appliesTo: 'both' },
+			{
+				text: 'Apply settings to all agents or one, with mixed values shown per field.',
+				appliesTo: 'v3'
+			},
+			{ text: 'Logs and terminal shortcuts in project service menus.', appliesTo: 'both' }
+		],
+		changed: [
+			{
+				text: 'Remove active filters and clear searches directly from resource lists.',
+				appliesTo: 'both'
+			},
+			{ text: 'Agent names on project and container details.', appliesTo: 'both' },
+			{
+				text: 'Health and ports near the top of container details, with address copying.',
+				appliesTo: 'both'
+			},
+			{ text: 'Container rows show actions in progress.', appliesTo: 'both' },
+			{ text: 'Stopped containers excluded from Needs Attention.', appliesTo: 'both' },
+			{
+				text: 'Larger terminal and editor controls and clearer terminal session status.',
+				appliesTo: 'both'
+			}
+		],
+		fixed: [
+			{ text: 'Full swipes starting or stopping containers on iOS.', appliesTo: 'both' },
+			{
+				text: 'Navigation labels and picker values using the accent color on iOS.',
+				appliesTo: 'both'
+			},
+			{
+				text: 'Missing brackets around IPv6 addresses in container port mappings.',
+				appliesTo: 'both'
+			},
+			{ text: 'Unsaved project drafts discarded without confirmation.', appliesTo: 'both' },
+			{
+				text: 'Push setup failing after the relay rejects a saved device registration.',
+				appliesTo: 'both'
+			},
+			{
+				text: 'Missing retry actions on container, project and dashboard loading errors.',
+				appliesTo: 'both'
+			}
+		]
+	},
+	{
 		version: '0.15.0',
 		new: [
 			{

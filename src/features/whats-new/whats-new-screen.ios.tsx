@@ -49,7 +49,7 @@ import {
 	type ReleaseNoteBullet
 } from '@/release-notes';
 import { useAccentColor } from '@/theme/accent';
-import { systemColors, withOpacity } from '@/theme/colors';
+import { colors, systemColors, withOpacity } from '@/theme/colors';
 import { Radius } from '@/theme/tokens';
 import { Image } from '@/ui/components/swiftui-image';
 
@@ -349,7 +349,7 @@ function WhatsNewArchiveView({ onDone }: { onDone: () => void }) {
 				>
 					{previousReleaseNotes.map((note) => (
 						<NavigationLink key={note.version} value={note.version}>
-							<Text>{`Version ${note.version}`}</Text>
+							<Text modifiers={[foregroundStyle(colors.label)]}>{`Version ${note.version}`}</Text>
 						</NavigationLink>
 					))}
 				</List>

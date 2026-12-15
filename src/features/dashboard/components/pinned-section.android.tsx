@@ -2,7 +2,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import type { ContainerSummary } from '@/sdk/models/container/ContainerSummary';
 import type { ProjectDetails } from '@/sdk/models/project/Project';
-import { colors, systemColors, withOpacity } from '@/theme/colors';
+import { colors, withOpacity } from '@/theme/colors';
 import { Icon } from '@/ui/Icon';
 import { m3 } from '@/ui/components/material-colors';
 import { RowIcon } from '@/ui/components/row-icon';
@@ -45,7 +45,7 @@ export function DashboardPinnedSection({
 				) : (
 					items.map((item, index) => {
 						const id = PinnedItem.id(item);
-						const running = PinnedItem.isRunning(item);
+						const statusTint = PinnedItem.statusTint(item);
 						return (
 							<View key={id}>
 								<View
@@ -81,9 +81,7 @@ export function DashboardPinnedSection({
 													borderRadius: 4.5,
 													borderWidth: 1.5,
 													borderColor: colors.secondarySystemGroupedBackground,
-													backgroundColor: running
-														? systemColors.green
-														: withOpacity('#8E8E93', 0.5)
+													backgroundColor: statusTint ?? withOpacity('#8E8E93', 0.5)
 												}}
 											/>
 										</View>
@@ -104,7 +102,7 @@ export function DashboardPinnedSection({
 										onPress={() => void runAction(item)}
 										disabled={runningID !== undefined}
 										accessibilityRole="button"
-										accessibilityLabel={PinnedItem.actionTitle(item)}
+										accessibilityLabel={`${PinnedItem.actionTitle(item)}: ${PinnedItem.title(item)}`}
 										android_ripple={{
 											color: colors.separator as string,
 											borderless: true,

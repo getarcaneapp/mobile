@@ -1,9 +1,9 @@
 import { Host } from '@/ui/host';
 import { Form, Picker, Section, Text } from '@expo/ui/swift-ui';
-import { disabled, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
+import { disabled, pickerStyle, tag, tint } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
 
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { SettingsRow } from '@/ui/settings-row';
 
 import { iconCatalogs, useAccountPreferences, type IconCatalog } from './use-account-preferences';
@@ -26,7 +26,11 @@ export function AccountPreferencesScreen() {
 							}
 							selection={model.iconCatalog}
 							onSelectionChange={(value: IconCatalog) => model.setIconCatalog(value)}
-							modifiers={[pickerStyle('menu'), disabled(model.isSaving)]}
+							modifiers={[
+								pickerStyle('menu'),
+								tint(colors.secondaryLabel),
+								disabled(model.isSaving)
+							]}
 						>
 							{iconCatalogs.map((catalog) => (
 								<Text key={catalog.value} modifiers={[tag(catalog.value)]}>

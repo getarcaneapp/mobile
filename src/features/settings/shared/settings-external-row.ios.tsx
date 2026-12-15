@@ -2,6 +2,7 @@ import { HStack, Spacer } from '@expo/ui/swift-ui';
 import { Image } from '@/ui/components/swiftui-image';
 import { font, foregroundStyle } from '@expo/ui/swift-ui/modifiers';
 
+import { colors } from '@/theme/colors';
 import { SettingsRow } from '@/ui/settings-row';
 
 export function SettingsExternalRow({
@@ -15,13 +16,13 @@ export function SettingsExternalRow({
 }) {
 	return (
 		<HStack>
-			<SettingsRow title={title} systemImage={systemImage} color={color} titleColor="primary" />
+			<SettingsRow title={title} systemImage={systemImage} color={color} />
 			<Spacer />
 			<Image
 				systemName="arrow.up.right"
 				modifiers={[
 					font({ textStyle: 'footnote', weight: 'semibold' }),
-					foregroundStyle({ type: 'hierarchical', style: 'tertiary' })
+					foregroundStyle(colors.tertiaryLabel)
 				]}
 			/>
 		</HStack>

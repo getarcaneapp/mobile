@@ -64,6 +64,7 @@ export function SearchScreen() {
 					title: 'Search',
 					headerSearchBarOptions: {
 						placeholder: model.placeholder,
+						autoFocus: true,
 						hideWhenScrolling: false,
 						autoCapitalize: 'none',
 						onChangeText: (event) => model.setQuery(event.nativeEvent.text),
@@ -103,7 +104,7 @@ export function SearchScreen() {
 							</Section>
 						) : null}
 					</List>
-					{!model.isSearching ? (
+					{!model.isSearching && !hasResults ? (
 						<ContentUnavailableView title="Search" systemImage="magnifyingglass" />
 					) : !hasResults && !model.isLoading && model.errorMessage === undefined ? (
 						<ContentUnavailableView

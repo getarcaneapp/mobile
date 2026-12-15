@@ -3,6 +3,7 @@ import { CronExpression } from '@/features/jobs/cron-expression';
 import {
 	Button,
 	ContentUnavailableView,
+	DisclosureGroup,
 	Form,
 	HStack,
 	Label,
@@ -18,11 +19,14 @@ import { Image } from '@/ui/components/swiftui-image';
 import {
 	buttonStyle,
 	contentShape,
+	controlSize,
 	disabled as disabledModifier,
+	fixedSize,
 	font,
 	foregroundStyle,
 	refreshable,
-	shapes
+	shapes,
+	tint
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -35,6 +39,9 @@ import { DisclosureChevron } from '@/ui/settings-row';
 import { ArcaneLoadingView } from './arcane-loading-view';
 import { FormNumberField, FormPicker, FormSecureField, FormTextField } from './form-fields';
 import {
+	draftHasChanges,
+	scopeOfflineCaption,
+	scopePickerOptions,
 	useDraft,
 	isFieldVisible,
 	registeredSettingsDraft,
@@ -65,27 +72,180 @@ import {
 } from './settings-form.types';
 import { useSettingsCategory } from './use-settings-category';
 
+type MixedSettingGroup = { value: string; label: string; agents: string[] };
+
+export function AgentScopeRow({ draft }: { draft: EnvironmentSettingsDraft }) {
+	const options = useDraft(draft, (s) => s.scopeOptions);
+	const scope = useDraft(draft, (s) => s.scope);
+	const hasChanges = useDraft(draft, draftHasChanges);
+	const isLoading = useDraft(draft, (s) => s.isLoading);
+	const isSaving = useDraft(draft, (s) => s.isSaving);
+	if (!options.length) return null;
+	const isDisabled = hasChanges || isLoading || isSaving;
+	const offline = scopeOfflineCaption(options);
+	return (
+		<Section
+			footer={offline ? <Text>{offline}</Text> : undefined}
+			modifiers={isDisabled ? [disabledModifier(true)] : []}
+		>
+			<FormPicker
+				title="Applying settings for"
+				selection={scope}
+				onSelectionChange={(value) => draft.getState().setScope(value)}
+				options={scopePickerOptions(options)}
+			/>
+		</Section>
+	);
+}
+
 type SettingFieldRowProps = {
 	field: SettingFieldDef;
 	draft: EnvironmentSettingsDraft;
 	onOpenContainerSelect: (field: SettingFieldDef) => void;
+	disabled?: boolean;
 };
 
-export function SettingFieldRow(props: SettingFieldRowProps) {
-	const lockCaption = useDraft(props.draft, (s) => fieldLockCaption(s, props.field.key));
-	if (lockCaption === undefined) return <SettingFieldControl {...props} />;
+function MixedSettingFieldRow({
+	field,
+	groups,
+	lockCaption,
+	canEdit,
+	onSelectValue
+}: {
+	field: SettingFieldDef;
+	groups: MixedSettingGroup[];
+	lockCaption: string | undefined;
+	canEdit: boolean;
+	onSelectValue: (value: string) => void;
+}) {
+	const accent = useAccentColor();
+	const [isExpanded, setIsExpanded] = useState(false);
+
 	return (
-		<VStack alignment="leading" spacing={6} modifiers={[disabledModifier(true)]}>
-			<SettingFieldControl {...props} />
-			<Label
-				title={lockCaption}
-				systemImage="lock.fill"
-				modifiers={[
-					font({ textStyle: 'caption' }),
-					foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-				]}
+		<DisclosureGroup
+			isExpanded={isExpanded}
+			onIsExpandedChange={setIsExpanded}
+			modifiers={[tint(colors.secondaryLabel)]}
+		>
+			<DisclosureGroup.Label>
+				<VStack alignment="leading" spacing={4}>
+					<HStack spacing={12}>
+						<VStack alignment="leading" spacing={2}>
+							<Text modifiers={[foregroundStyle(colors.label)]}>{field.label}</Text>
+							{field.description ? (
+								<Text
+									modifiers={[
+										font({ textStyle: 'caption' }),
+										foregroundStyle(colors.secondaryLabel)
+									]}
+								>
+									{field.description}
+								</Text>
+							) : null}
+						</VStack>
+						<Spacer minLength={8} />
+						<Text modifiers={[foregroundStyle(colors.secondaryLabel)]}>Mixed</Text>
+					</HStack>
+					{lockCaption !== undefined ? (
+						<Label
+							title={lockCaption}
+							systemImage="lock.fill"
+							modifiers={[font({ textStyle: 'caption' }), foregroundStyle(colors.secondaryLabel)]}
+						/>
+					) : null}
+				</VStack>
+			</DisclosureGroup.Label>
+			{groups.map((group) => (
+				<HStack key={group.value} spacing={12}>
+					<VStack alignment="leading" spacing={2}>
+						<Text
+							modifiers={[
+								font({ textStyle: 'subheadline', weight: 'medium' }),
+								foregroundStyle(colors.label)
+							]}
+						>
+							{group.label}
+						</Text>
+						<Text
+							modifiers={[font({ textStyle: 'caption' }), foregroundStyle(colors.secondaryLabel)]}
+						>
+							{group.agents.join(', ')}
+						</Text>
+					</VStack>
+					<Spacer minLength={8} />
+					{canEdit ? (
+						<Button
+							label="Use for all"
+							onPress={() => onSelectValue(group.value)}
+							modifiers={[buttonStyle('bordered'), controlSize('small'), tint(accent), fixedSize()]}
+						/>
+					) : null}
+				</HStack>
+			))}
+		</DisclosureGroup>
+	);
+}
+
+export function SettingFieldRow({
+	field,
+	draft,
+	onOpenContainerSelect,
+	disabled = false
+}: SettingFieldRowProps) {
+	const lockCaption = useDraft(draft, (s) => fieldLockCaption(s, field.key));
+	const mixedGroups = useDraft(draft, (s) => s.mixed[field.key]);
+	const hasValue = useDraft(draft, (s) => s.values[field.key] !== undefined);
+
+	if (mixedGroups !== undefined && mixedGroups.length > 0 && !hasValue) {
+		return (
+			<MixedSettingFieldRow
+				field={field}
+				groups={mixedGroups}
+				lockCaption={lockCaption}
+				canEdit={!disabled && lockCaption === undefined}
+				onSelectValue={(value) => draft.getState().setValue(field.key, value)}
 			/>
-		</VStack>
+		);
+	}
+
+	if (lockCaption !== undefined) {
+		return (
+			<VStack alignment="leading" spacing={6} modifiers={[disabledModifier(true)]}>
+				<SettingFieldControl
+					field={field}
+					draft={draft}
+					onOpenContainerSelect={onOpenContainerSelect}
+				/>
+				<Label
+					title={lockCaption}
+					systemImage="lock.fill"
+					modifiers={[
+						font({ textStyle: 'caption' }),
+						foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+					]}
+				/>
+			</VStack>
+		);
+	}
+
+	if (disabled) {
+		return (
+			<VStack alignment="leading" spacing={0} modifiers={[disabledModifier(true)]}>
+				<SettingFieldControl
+					field={field}
+					draft={draft}
+					onOpenContainerSelect={onOpenContainerSelect}
+				/>
+			</VStack>
+		);
+	}
+
+	return (
+		<SettingFieldControl
+			field={field}
+			draft={draft}
+			onOpenContainerSelect={onOpenContainerSelect}
+		/>
 	);
 }
 
@@ -208,15 +368,17 @@ function SettingsSection({
 	onOpenContainerSelect: (field: SettingFieldDef) => void;
 }) {
 	const values = useDraft(draft, (s) => s.values);
-	const visible = section.fields.filter((field) => isFieldVisible(field, values));
+	const mixed = useDraft(draft, (s) => s.mixed);
+	const visible = section.fields.filter((field) => isFieldVisible(field, values, mixed));
 	if (visible.length === 0) return null;
 	return (
-		<Section title={section.title} modifiers={disabled ? [disabledModifier(true)] : []}>
+		<Section title={section.title}>
 			{visible.map((field) => (
 				<SettingFieldRow
 					key={field.key}
 					field={field}
 					draft={draft}
+					disabled={disabled}
 					onOpenContainerSelect={onOpenContainerSelect}
 				/>
 			))}
@@ -295,9 +457,10 @@ export function SettingsCategoryView({
 			<View style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}>
 				<Host style={{ flex: 1 }}>
 					<Form modifiers={[refreshable(model.load)]}>
+						<AgentScopeRow draft={draft} />
 						<SettingsSectionsView
 							sections={category.sections}
-							disabled={readOnly || !model.hasLoaded || model.isSaving}
+							disabled={readOnly || !model.hasLoaded || model.isLoading || model.isSaving}
 							draft={draft}
 							draftToken={model.draftToken}
 						/>
@@ -387,11 +550,7 @@ export function ContainerMultiSelectView({
 								>
 									<HStack spacing={12} modifiers={[contentShape(shapes.rectangle())]}>
 										<VStack alignment="leading" spacing={2}>
-											<Text
-												modifiers={[foregroundStyle({ type: 'hierarchical', style: 'primary' })]}
-											>
-												{row.name}
-											</Text>
+											<Text modifiers={[foregroundStyle(colors.label)]}>{row.name}</Text>
 											{!row.isRunning ? (
 												<Text
 													modifiers={[

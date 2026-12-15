@@ -11,6 +11,9 @@ import { ArcaneLoadingView } from './arcane-loading-view';
 import { FormNumberField, FormPicker, FormSecureField, FormTextField } from './form-fields';
 import { m3 } from './material-colors';
 import {
+	draftHasChanges,
+	scopeOfflineCaption,
+	scopePickerOptions,
 	useDraft,
 	isFieldVisible,
 	registeredSettingsDraft,
@@ -47,33 +50,220 @@ function Divider() {
 	return <View style={{ height: 1, marginLeft: 16, backgroundColor: colors.separator }} />;
 }
 
+type MixedSettingGroup = { value: string; label: string; agents: string[] };
+
+export function AgentScopeRow({ draft }: { draft: EnvironmentSettingsDraft }) {
+	const options = useDraft(draft, (s) => s.scopeOptions);
+	const scope = useDraft(draft, (s) => s.scope);
+	const hasChanges = useDraft(draft, draftHasChanges);
+	const isLoading = useDraft(draft, (s) => s.isLoading);
+	const isSaving = useDraft(draft, (s) => s.isSaving);
+	if (!options.length) return null;
+	const isDisabled = hasChanges || isLoading || isSaving;
+	return (
+		<View style={{ paddingTop: 16 }}>
+			<MaterialListGroup>
+				<View
+					pointerEvents={isDisabled ? 'none' : 'auto'}
+					accessibilityState={{ disabled: isDisabled }}
+					style={{ opacity: isDisabled ? 0.38 : 1 }}
+				>
+					<FormPicker
+						title="Applying settings for"
+						selection={scope}
+						onSelectionChange={(value) => draft.getState().setScope(value)}
+						options={scopePickerOptions(options)}
+						helper={scopeOfflineCaption(options)}
+					/>
+				</View>
+			</MaterialListGroup>
+		</View>
+	);
+}
+
 type SettingFieldRowProps = {
 	field: SettingFieldDef;
 	draft: EnvironmentSettingsDraft;
 	onOpenContainerSelect: (field: SettingFieldDef) => void;
+	disabled?: boolean;
 };
 
-export function SettingFieldRow(props: SettingFieldRowProps) {
-	const lockCaption = useDraft(props.draft, (s) => fieldLockCaption(s, props.field.key));
-	if (lockCaption === undefined) return <SettingFieldControl {...props} />;
+function MixedSettingFieldRow({
+	field,
+	groups,
+	lockCaption,
+	canEdit,
+	onSelectValue
+}: {
+	field: SettingFieldDef;
+	groups: MixedSettingGroup[];
+	lockCaption: string | undefined;
+	canEdit: boolean;
+	onSelectValue: (value: string) => void;
+}) {
+	const [expanded, setExpanded] = useState(false);
+
 	return (
-		<View accessibilityState={{ disabled: true }}>
-			<View pointerEvents="none" style={{ opacity: 0.38 }}>
-				<SettingFieldControl {...props} />
-			</View>
-			<View
+		<View>
+			<Pressable
+				onPress={() => setExpanded((current) => !current)}
+				accessibilityRole="button"
+				accessibilityState={{ expanded }}
+				android_ripple={{ color: colors.separator as string }}
 				style={{
 					flexDirection: 'row',
 					alignItems: 'center',
-					gap: 6,
+					gap: 12,
+					minHeight: 56,
 					paddingHorizontal: 16,
-					paddingBottom: 12
+					paddingVertical: 10
 				}}
 			>
-				<Icon name="lock.fill" size={14} color={colors.secondaryLabel} />
-				<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>{lockCaption}</Text>
-			</View>
+				<View style={{ flex: 1, gap: 2 }}>
+					<Text style={[m3Type.bodyLarge, { color: colors.label }]}>{field.label}</Text>
+					{field.description ? (
+						<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
+							{field.description}
+						</Text>
+					) : null}
+				</View>
+				<Text style={[m3Type.bodyMedium, { color: colors.secondaryLabel }]}>Mixed</Text>
+				<Icon
+					name={expanded ? 'chevron.up' : 'chevron.down'}
+					size={20}
+					color={m3.onSurfaceVariant}
+				/>
+			</Pressable>
+			{lockCaption !== undefined ? (
+				<View
+					style={{
+						flexDirection: 'row',
+						alignItems: 'center',
+						gap: 6,
+						paddingHorizontal: 16,
+						paddingBottom: 12
+					}}
+				>
+					<Icon name="lock.fill" size={14} color={colors.secondaryLabel} />
+					<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>{lockCaption}</Text>
+				</View>
+			) : null}
+			{expanded
+				? groups.map((group) => (
+						<View key={group.value}>
+							<View style={{ height: 1, marginLeft: 24, backgroundColor: colors.separator }} />
+							<View
+								style={{
+									flexDirection: 'row',
+									alignItems: 'center',
+									gap: 12,
+									paddingLeft: 24,
+									paddingRight: 16,
+									paddingVertical: 10
+								}}
+							>
+								<View style={{ flex: 1, gap: 2 }}>
+									<Text style={[m3Type.titleSmall, { color: colors.label }]}>{group.label}</Text>
+									<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
+										{group.agents.join(', ')}
+									</Text>
+								</View>
+								{canEdit ? (
+									<Pressable
+										onPress={() => onSelectValue(group.value)}
+										accessibilityRole="button"
+										accessibilityLabel={`Use ${group.label} for all agents`}
+										android_ripple={{ color: colors.separator as string }}
+										style={{
+											minHeight: 36,
+											paddingHorizontal: 14,
+											borderRadius: 18,
+											borderCurve: 'continuous',
+											alignItems: 'center',
+											justifyContent: 'center',
+											overflow: 'hidden',
+											backgroundColor: m3.secondaryContainer
+										}}
+									>
+										<Text style={[m3Type.labelLarge, { color: m3.onSecondaryContainer }]}>
+											Use for all
+										</Text>
+									</Pressable>
+								) : null}
+							</View>
+						</View>
+					))
+				: null}
 		</View>
+	);
+}
+
+export function SettingFieldRow({
+	field,
+	draft,
+	onOpenContainerSelect,
+	disabled = false
+}: SettingFieldRowProps) {
+	const lockCaption = useDraft(draft, (s) => fieldLockCaption(s, field.key));
+	const mixedGroups = useDraft(draft, (s) => s.mixed[field.key]);
+	const hasValue = useDraft(draft, (s) => s.values[field.key] !== undefined);
+
+	if (mixedGroups !== undefined && mixedGroups.length > 0 && !hasValue) {
+		return (
+			<MixedSettingFieldRow
+				field={field}
+				groups={mixedGroups}
+				lockCaption={lockCaption}
+				canEdit={!disabled && lockCaption === undefined}
+				onSelectValue={(value) => draft.getState().setValue(field.key, value)}
+			/>
+		);
+	}
+
+	if (lockCaption !== undefined) {
+		return (
+			<View accessibilityState={{ disabled: true }}>
+				<View pointerEvents="none" style={{ opacity: 0.38 }}>
+					<SettingFieldControl
+						field={field}
+						draft={draft}
+						onOpenContainerSelect={onOpenContainerSelect}
+					/>
+				</View>
+				<View
+					style={{
+						flexDirection: 'row',
+						alignItems: 'center',
+						gap: 6,
+						paddingHorizontal: 16,
+						paddingBottom: 12
+					}}
+				>
+					<Icon name="lock.fill" size={14} color={colors.secondaryLabel} />
+					<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>{lockCaption}</Text>
+				</View>
+			</View>
+		);
+	}
+
+	if (disabled) {
+		return (
+			<View pointerEvents="none" style={{ opacity: 0.5 }} accessibilityState={{ disabled: true }}>
+				<SettingFieldControl
+					field={field}
+					draft={draft}
+					onOpenContainerSelect={onOpenContainerSelect}
+				/>
+			</View>
+		);
+	}
+
+	return (
+		<SettingFieldControl
+			field={field}
+			draft={draft}
+			onOpenContainerSelect={onOpenContainerSelect}
+		/>
 	);
 }
 
@@ -221,25 +411,25 @@ function SettingsSection({
 	onOpenContainerSelect: (field: SettingFieldDef) => void;
 }) {
 	const values = useDraft(draft, (s) => s.values);
-	const visible = section.fields.filter((field) => isFieldVisible(field, values));
+	const mixed = useDraft(draft, (s) => s.mixed);
+	const visible = section.fields.filter((field) => isFieldVisible(field, values, mixed));
 	if (visible.length === 0) return null;
 	return (
 		<View>
 			<MaterialSectionHeader title={section.title} />
-			<View pointerEvents={disabled ? 'none' : 'auto'} style={{ opacity: disabled ? 0.5 : 1 }}>
-				<MaterialListGroup>
-					{visible.map((field, index) => (
-						<Fragment key={field.key}>
-							{index > 0 ? <Divider /> : null}
-							<SettingFieldRow
-								field={field}
-								draft={draft}
-								onOpenContainerSelect={onOpenContainerSelect}
-							/>
-						</Fragment>
-					))}
-				</MaterialListGroup>
-			</View>
+			<MaterialListGroup>
+				{visible.map((field, index) => (
+					<Fragment key={field.key}>
+						{index > 0 ? <Divider /> : null}
+						<SettingFieldRow
+							field={field}
+							draft={draft}
+							disabled={disabled}
+							onOpenContainerSelect={onOpenContainerSelect}
+						/>
+					</Fragment>
+				))}
+			</MaterialListGroup>
 		</View>
 	);
 }
@@ -324,9 +514,10 @@ export function SettingsCategoryView({
 						/>
 					}
 				>
+					<AgentScopeRow draft={draft} />
 					<SettingsSectionsView
 						sections={category.sections}
-						disabled={readOnly || !model.hasLoaded || model.isSaving}
+						disabled={readOnly || !model.hasLoaded || model.isLoading || model.isSaving}
 						draft={draft}
 						draftToken={model.draftToken}
 					/>

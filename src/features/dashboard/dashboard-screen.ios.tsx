@@ -48,7 +48,7 @@ import { GlassCardBackground } from '@/ui/components/swiftui-surfaces';
 import { environmentCardFields } from './agent-card-fields';
 import { AgentFieldsMenu } from './components/agent-fields-menu';
 import { AllEnvironmentsDashboard } from './components/all-environments-dashboard';
-import { AttentionCenterSheet } from './components/attention';
+import { AttentionCenterSheet, AttentionToolbarButton } from './components/attention';
 import {
 	CountAvailabilityNote,
 	DashboardGreeting,
@@ -240,7 +240,6 @@ function EnvironmentsSection({ model }: { model: DashboardModel }) {
 				<Spacer />
 				<AgentFieldsMenu model={fields} />
 			</HStack>
-			{model.showsStreamFailedBanner ? <StreamFailedBanner onRetry={model.retryStream} /> : null}
 			{model.liveStatsMessage ? (
 				<Text
 					modifiers={[
@@ -306,6 +305,7 @@ export function DashboardScreen() {
 	const pinned = model.hasPinnedDashboardResources ? (
 		<CardEntrance id="dashboard.pinned" index={4}>
 			<DashboardPinnedSection
+				key={model.activeEnvironmentID}
 				refreshToken={view.cardRefreshToken}
 				onOpenContainer={(container) => model.openContainer(container, model.activeEnvironmentID)}
 				onOpenProject={model.openProject}
@@ -337,6 +337,17 @@ export function DashboardScreen() {
 				/>
 			) : null}
 			<AppToolbar placement="right">
+				{model.attentionItems.length > 0 ? (
+					<Stack.Toolbar.View>
+						<AttentionToolbarButton
+							items={model.attentionItems}
+							isPresented={model.showAttentionSummary}
+							setPresented={model.setShowAttentionSummary}
+							onSelect={model.performAttention}
+							onOpenCenter={model.openAttentionCenter}
+						/>
+					</Stack.Toolbar.View>
+				) : null}
 				{model.canSearch ? (
 					<Stack.Toolbar.Button
 						icon="magnifyingglass"
@@ -363,6 +374,9 @@ export function DashboardScreen() {
 									: undefined
 							}
 						/>
+						{model.dashboardWarning ? (
+							<StreamFailedBanner message={model.dashboardWarning} onRetry={model.refresh} />
+						) : null}
 						{model.showsArcaneUpgradeBanner ? (
 							<ArcaneUpgradeBanner
 								count={model.arcaneUpgradeCount}
@@ -381,9 +395,6 @@ export function DashboardScreen() {
 							/>
 						) : model.refreshedDashboardPreview ? (
 							<>
-								{model.showsStreamFailedBanner ? (
-									<StreamFailedBanner onRetry={model.retryStream} />
-								) : null}
 								<AllEnvironmentsDashboard
 									environments={model.enabledEnvironments}
 									dockerInfo={model.dockerInfoByEnvironmentID}
@@ -430,6 +441,7 @@ export function DashboardScreen() {
 					</LazyVStack>
 				</ScrollView>
 				<AttentionCenterSheet
+					setPresented={model.setShowAttentionCenter}
 					isPresented={model.showAttentionCenter}
 					items={model.attentionItems}
 					onSelect={model.performAttention}

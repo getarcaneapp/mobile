@@ -7,6 +7,7 @@ import {
 	menuActionDismissBehavior
 } from '@expo/ui/swift-ui/modifiers';
 
+import { colors } from '@/theme/colors';
 import type { AgentFieldsMenuProps } from './agent-fields-menu.types';
 
 export function AgentFieldsMenu({ model }: AgentFieldsMenuProps) {
@@ -17,7 +18,7 @@ export function AgentFieldsMenu({ model }: AgentFieldsMenuProps) {
 					systemName="slider.horizontal.3"
 					modifiers={[
 						font({ textStyle: 'body', weight: 'semibold' }),
-						foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+						foregroundStyle(colors.secondaryLabel)
 					]}
 				/>
 			}

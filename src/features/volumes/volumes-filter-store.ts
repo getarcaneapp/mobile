@@ -36,7 +36,3 @@ export const useVolumesFilterStore = create<Store>((set) => ({
 export function useVolumesFilter(key: string): VolumesFilterState {
 	return useVolumesFilterStore((s) => s.lists[key] ?? defaultVolumesFilter);
 }
-
-export function volumesActiveFilterCount(filter: VolumesFilterState) {
-	return filter.scopeFilter !== 'All' ? 1 : 0;
-}

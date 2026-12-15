@@ -23,11 +23,7 @@ import {
 	type EnvironmentFetch,
 	type EnvironmentItem
 } from '@/stores/environment-paged-list';
-import {
-	useEnvironmentFilter,
-	useEnvironmentsStore,
-	type ListEnvironment
-} from '@/stores/environments-store';
+import { useEnvironmentsStore, type ListEnvironment } from '@/stores/environments-store';
 import { imagesListFetch, imagesListKey } from '@/stores/resource-list-queries';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
 import { systemColors } from '@/theme/colors';
@@ -54,6 +50,7 @@ import {
 	untaggedReference
 } from './image-model';
 import { useImageNavigation } from './image-routes';
+import { useResourceFilters } from '@/ui/components/use-resource-filters';
 import { useImagesFilter, useImagesFilterStore } from './images-filter-store';
 
 const pageSize = 50;
@@ -86,8 +83,13 @@ export function useImagesList({ environmentID, allEnvironments = false }: Images
 	const filter = useImagesFilter(listKey);
 	useEffect(() => () => useImagesFilterStore.getState().remove(listKey), [listKey]);
 
-	const [searchText, setSearchText] = useState('');
-	const debouncedSearch = useDebounced(searchText, 200);
+	const controls = useResourceFilters(allEnvironments, [
+		filter.tagsFilter !== 'All' && {
+			title: filter.tagsFilter,
+			onPress: () => useImagesFilterStore.getState().update(listKey, { tagsFilter: 'All' })
+		}
+	]);
+	const debouncedSearch = useDebounced(controls.searchText, 200);
 
 	const [list, snapshot] = useEnvironmentPagedList<ImageSummary>(pageSize, () =>
 		imagesListKey(environmentID, allEnvironments)
@@ -209,7 +211,7 @@ export function useImagesList({ environmentID, allEnvironments = false }: Images
 	);
 	useOnChange(mutationVersion, () => void loadImages(true));
 	useOnChange(client, () => void loadImages());
-	useOnChange(useEnvironmentFilter(), () => void loadImages());
+	useOnChange(controls.environmentFilter, () => void loadImages());
 
 	const refresh = useCallback(() => loadImages(), [loadImages]);
 
@@ -265,8 +267,6 @@ export function useImagesList({ environmentID, allEnvironments = false }: Images
 			return next.length === current.length ? current : next;
 		});
 	}, [images]);
-
-	const activeFilterCount = filter.tagsFilter !== 'All' ? 1 : 0;
 
 	const enterSelectionMode = useCallback(() => {
 		lightHaptic();
@@ -432,9 +432,7 @@ export function useImagesList({ environmentID, allEnvironments = false }: Images
 		sections,
 		listEnvironments,
 		isAdmin,
-		searchText,
-		setSearchText,
-		activeFilterCount,
+		...controls,
 		loadImages,
 		loadMore,
 		refresh,

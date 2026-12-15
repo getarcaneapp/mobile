@@ -24,7 +24,7 @@ import {
 import { Stack } from 'expo-router';
 import { View } from 'react-native';
 
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { DeleteConfirmationHost } from '@/ui/components/delete-confirmation';
 import { FormTextField } from '@/ui/components/form-fields';
@@ -120,10 +120,10 @@ export function TemplateEditorScreen() {
 										}
 									>
 										<NavigationLink value="compose">
-											<Text>Compose file</Text>
+											<Text modifiers={[foregroundStyle(colors.label)]}>Compose file</Text>
 										</NavigationLink>
 										<NavigationLink value="env">
-											<Text>Environment variables</Text>
+											<Text modifiers={[foregroundStyle(colors.label)]}>Environment variables</Text>
 										</NavigationLink>
 									</Section>
 								</>

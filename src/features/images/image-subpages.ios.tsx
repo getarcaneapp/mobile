@@ -43,7 +43,7 @@ import type { ParsedEnvironmentVariable } from '@/core/environment-secret-detect
 import { routePayloads } from '@/features/containers/container-routes';
 import { useEnvironmentVariables } from '@/features/containers/use-container-subpages';
 import type { ImageAttestation } from '@/sdk/models/image/ImageAttestation';
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 
 import { byteString, imageLabels } from './image-model';
 import { imageCache } from './image-routes';
@@ -301,7 +301,7 @@ function VariableRow({
 							systemName={isRevealed ? 'eye.slash' : 'eye'}
 							modifiers={[
 								font({ textStyle: 'subheadline', weight: 'semibold' }),
-								foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
+								foregroundStyle(colors.secondaryLabel),
 								frame({ width: 44, height: 44 })
 							]}
 						/>

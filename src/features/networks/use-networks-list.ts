@@ -10,11 +10,7 @@ import type { NetworkSummary } from '@/sdk/models/network/Network';
 import { useAllEnvironmentsOperationStore } from '@/stores/all-environments-operation-store';
 import { useClientManager } from '@/stores/client-manager';
 import { useEnvironmentPagedList, type EnvironmentFetch } from '@/stores/environment-paged-list';
-import {
-	useEnvironmentFilter,
-	useEnvironmentsStore,
-	type ListEnvironment
-} from '@/stores/environments-store';
+import { useEnvironmentsStore, type ListEnvironment } from '@/stores/environments-store';
 import { networksListFetch, networksListKey } from '@/stores/resource-list-queries';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
 import {
@@ -27,11 +23,8 @@ import { useDebounced, useOnChange } from '@/features/containers/hooks';
 
 import { deleteNetworkRequest, networksChanged } from './network-actions';
 import { partitionNetworks, type NetworkItem } from './network-model';
-import {
-	activeNetworkFilterCount,
-	useNetworksFilter,
-	useNetworksFilterStore
-} from './networks-filter-store';
+import { useResourceFilters } from '@/ui/components/use-resource-filters';
+import { useNetworksFilter, useNetworksFilterStore } from './networks-filter-store';
 import { screenCache, useTabRouter } from './tab-routes';
 
 const pageSize = 50;
@@ -58,8 +51,13 @@ export function useNetworksList({ environmentID, allEnvironments = false }: Netw
 	const filter = useNetworksFilter(listKey);
 	useEffect(() => () => useNetworksFilterStore.getState().remove(listKey), [listKey]);
 
-	const [searchText, setSearchText] = useState('');
-	const debouncedSearch = useDebounced(searchText, 200);
+	const controls = useResourceFilters(allEnvironments, [
+		filter.typeFilter !== 'All' && {
+			title: filter.typeFilter,
+			onPress: () => useNetworksFilterStore.getState().update(listKey, { typeFilter: 'All' })
+		}
+	]);
+	const debouncedSearch = useDebounced(controls.searchText, 200);
 	const [list, snapshot] = useEnvironmentPagedList<NetworkSummary>(pageSize, () =>
 		networksListKey(environmentID, allEnvironments)
 	);
@@ -112,7 +110,7 @@ export function useNetworksList({ environmentID, allEnvironments = false }: Netw
 	);
 	useOnChange(mutationVersion, () => void loadNetworks(true));
 	useOnChange(client, () => void loadNetworks());
-	useOnChange(useEnvironmentFilter(), () => void loadNetworks());
+	useOnChange(controls.environmentFilter, () => void loadNetworks());
 
 	const { system, user } = useMemo(
 		() =>
@@ -190,9 +188,7 @@ export function useNetworksList({ environmentID, allEnvironments = false }: Netw
 		systemNetworks: system,
 		userNetworks: user,
 		listEnvironments,
-		searchText,
-		setSearchText,
-		activeFilterCount: activeNetworkFilterCount(filter),
+		...controls,
 		loadNetworks,
 		loadMore,
 		refresh: () => loadNetworks(),

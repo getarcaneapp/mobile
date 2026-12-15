@@ -18,7 +18,7 @@ import {
 	navigationBarTitleDisplayMode,
 	textSelection
 } from '@expo/ui/swift-ui/modifiers';
-import { systemColors, withOpacity } from '@/theme/colors';
+import { colors, systemColors, withOpacity } from '@/theme/colors';
 import { Host } from '@/ui/host';
 import { sheetGlassModifiers } from '@/ui/components/swiftui-surfaces';
 import { useAppAccentToolbarSymbol } from '@/ui/components/swiftui-toolbar';
@@ -54,7 +54,10 @@ export function ProjectRevisionsScreen() {
 								{({ item }) => {
 									if (item.type === 'revision')
 										return (
-											<Button onPress={() => model.select(item.revision)}>
+											<Button
+												onPress={() => model.select(item.revision)}
+												modifiers={[foregroundStyle(colors.label)]}
+											>
 												<VStack alignment="leading" spacing={4}>
 													<Text>{item.title}</Text>
 													<Text

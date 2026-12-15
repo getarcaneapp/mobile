@@ -9,6 +9,9 @@ import { friendlyErrorMessage, isCancellation } from '@/core/errors';
 import {
 	androidPushChannelID,
 	installationRequestBody,
+	InvalidPushInstallation,
+	isInvalidInstallation,
+	pairPushInstallation,
 	isUnsupportedPlatformError,
 	pushPlatformFor,
 	tokenUpdateBody
@@ -77,7 +80,13 @@ const PushKeychain = {
 			const raw = await SecureStore.getItemAsync(keychainKey, keychainOptions);
 			if (!raw) return undefined;
 			const parsed = JSON.parse(raw) as Partial<PushCredentials>;
-			if (typeof parsed.relayURL !== 'string' || typeof parsed.installationId !== 'string')
+			if (
+				typeof parsed.relayURL !== 'string' ||
+				typeof parsed.installationId !== 'string' ||
+				!parsed.installationId ||
+				typeof parsed.installationSecret !== 'string' ||
+				!parsed.installationSecret
+			)
 				return undefined;
 			return { ...(parsed as PushCredentials), bindings: parsed.bindings ?? {} };
 		} catch {
@@ -171,10 +180,18 @@ async function relayData(
 		const text = await response.text();
 		if (response.status < 200 || response.status >= 300) {
 			let message = text;
+			let code: unknown;
 			try {
-				const decoded = JSON.parse(text) as { error?: { message?: unknown } };
+				const decoded = JSON.parse(text) as { error?: { code?: unknown; message?: unknown } };
+				code = decoded.error?.code;
 				if (typeof decoded.error?.message === 'string') message = decoded.error.message;
 			} catch {}
+			if (authorized && isInvalidInstallation(response.status, code, message))
+				throw new InvalidPushInstallation();
+			if (response.status === 403 && code === 'pq_signature_required')
+				throw new PushError(
+					'This relay requires ML-DSA-87. Ask your Arcane admin to update the push channel.'
+				);
 			if (isUnsupportedPlatformError(response.status, message))
 				throw PushError.relayPlatformUnsupported();
 			throw PushError.relay(response.status, message);
@@ -275,11 +292,13 @@ export const usePushNotificationCoordinator = create<PushNotificationState>((set
 	const ensureInstallation = async (
 		relayURL: string,
 		deviceToken: string,
-		checkSession: () => void
+		checkSession: () => void,
+		replace: boolean
 	): Promise<PushCredentials> => {
 		const environment = await detectAPNSEnvironment();
+		checkSession();
 		const creds = get().credentials;
-		if (creds && creds.relayURL === relayURL) {
+		if (!replace && creds && creds.relayURL === relayURL) {
 			if (creds.deviceToken !== deviceToken || creds.apnsEnvironment !== environment) {
 				const updated = { ...creds, deviceToken, apnsEnvironment: environment };
 				await updateRelayToken(updated);
@@ -423,6 +442,10 @@ export const usePushNotificationCoordinator = create<PushNotificationState>((set
 					get().credentials?.installationId !== updated.installationId
 				)
 					return;
+				if (error instanceof InvalidPushInstallation) {
+					if (get().isBusy) return;
+					setCredentials(undefined);
+				}
 				set({ errorMessage: error instanceof Error ? error.message : String(error) });
 			}
 		},
@@ -461,20 +484,22 @@ export const usePushNotificationCoordinator = create<PushNotificationState>((set
 
 				const token = await awaitDeviceToken();
 				checkSession();
-				const creds = await ensureInstallation(status.relayUrl, token, checkSession);
-				checkSession();
-
 				const label =
 					Device.deviceName ?? Device.modelName ?? (pushPlatform === 'fcm' ? 'Android' : 'iPhone');
-				const pairing = await client.mobilePush.pairingToken();
-				checkSession();
-				let paired = await relayRequest<PairResponse>(
-					creds,
-					'POST',
-					'/v1/pair',
-					{ pairingToken: pairing.token },
-					true
-				);
+				const pair = (allowRecovery: boolean) =>
+					pairPushInstallation(
+						(replace) => ensureInstallation(status.relayUrl, token, checkSession, replace),
+						async () => {
+							checkSession();
+							const pairing = await client.mobilePush.pairingToken();
+							checkSession();
+							return pairing.token;
+						},
+						(installation, body) =>
+							relayRequest<PairResponse>(installation, 'POST', '/v1/pair', body, true),
+						allowRecovery && get().credentials?.relayURL === status.relayUrl
+					);
+				let { creds, paired } = await pair(true);
 				checkSession();
 				let device: MobilePushDevice;
 				try {
@@ -489,15 +514,7 @@ export const usePushNotificationCoordinator = create<PushNotificationState>((set
 						recipientId: paired.recipientId
 					}).catch(() => undefined);
 					checkSession();
-					const retryPairing = await client.mobilePush.pairingToken();
-					checkSession();
-					paired = await relayRequest<PairResponse>(
-						creds,
-						'POST',
-						'/v1/pair',
-						{ pairingToken: retryPairing.token },
-						true
-					);
+					({ creds, paired } = await pair(false));
 					checkSession();
 					device = await client.mobilePush.registerDevice({
 						body: { recipientId: paired.recipientId, label }

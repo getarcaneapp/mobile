@@ -16,13 +16,15 @@ import {
 import { Image } from '@/ui/components/swiftui-image';
 import {
 	buttonStyle,
+	contentShape,
 	disabled,
 	font,
 	foregroundStyle,
 	frame,
 	lineLimit,
 	navigationBarTitleDisplayMode,
-	navigationTitle
+	navigationTitle,
+	shapes
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack, useLocalSearchParams } from 'expo-router';
 
@@ -163,9 +165,9 @@ export function ConnectNetworkContainerScreen() {
 										<Button
 											key={container.id}
 											onPress={() => model.setSelectedID(container.id)}
-											modifiers={[buttonStyle('automatic')]}
+											modifiers={[buttonStyle('plain')]}
 										>
-											<HStack spacing={12}>
+											<HStack spacing={12} modifiers={[contentShape(shapes.rectangle())]}>
 												<StatusIcon
 													status={container.status}
 													isLive={containerIsRunning(container)}

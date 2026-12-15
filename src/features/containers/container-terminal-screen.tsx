@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { AppToolbar } from '@/ui/app-toolbar';
-import { memo, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ComponentRef } from 'react';
+import { Keys, useStoredString } from '@/core/storage';
 import {
 	Dimensions,
 	FlatList,
@@ -11,7 +12,7 @@ import {
 	Text,
 	TextInput,
 	View,
-	type ListRenderItemInfo,
+	useWindowDimensions,
 	type NativeScrollEvent,
 	type NativeSyntheticEvent
 } from 'react-native';
@@ -33,9 +34,7 @@ import { terminalShells, useContainerTerminal } from './use-container-terminal';
 
 const mono = Platform.select({ ios: 'Menlo', default: 'monospace' });
 
-const terminalFontSize = 12;
-const terminalCharWidth = terminalFontSize * 0.6;
-const terminalLineHeight = terminalFontSize * 1.2;
+const textSizes = [12, 14, 16, 18];
 const terminalPadding = 12;
 
 const shortcuts: { label: string; sequence: string }[] = [
@@ -46,18 +45,6 @@ const shortcuts: { label: string; sequence: string }[] = [
 	{ label: '↑', sequence: '\u001b[A' },
 	{ label: '↓', sequence: '\u001b[B' }
 ];
-
-const TerminalLine = memo(function TerminalLine({ text }: { text: string }) {
-	return (
-		<Text selectable style={styles.line}>
-			{text === '' ? ' ' : text}
-		</Text>
-	);
-});
-
-const renderTerminalLine = ({ item }: ListRenderItemInfo<TerminalOutputLine>) => (
-	<TerminalLine text={item.text} />
-);
 
 const terminalLineKey = (line: TerminalOutputLine) => String(line.id);
 
@@ -78,6 +65,16 @@ export function ContainerTerminalScreen() {
 	const [attach] = useState(() => parseAttachRouteParams(params));
 	const terminal = useContainerTerminal(envID, id, attach);
 	const closeLabel = attach ? 'Detach' : 'Close';
+	const [storedSize, setSize] = useStoredString(Keys.terminalFontSize, '12');
+	const fontSize = textSizes.find((size) => String(size) === storedSize) ?? 12;
+	const { fontScale } = useWindowDimensions();
+	const sizeItems = textSizes.map((size) => ({
+		id: `size-${size}`,
+		title: `Text Size: ${size} pt`,
+		selected: fontSize === size,
+		onPress: () => setSize(String(size))
+	}));
+	const [viewport, setViewport] = useState({ width: 0, height: 0 });
 	const shellItems = attach
 		? []
 		: terminalShells.map((shell) => ({
@@ -98,6 +95,18 @@ export function ContainerTerminalScreen() {
 			setBottomGap(Math.max(0, Dimensions.get('screen').height - (y + height)))
 		);
 	const homeIndicatorPadding = Math.max(0, insets.bottom - bottomGap);
+
+	const keyboardOverlap = terminal.canSend
+		? Math.max(0, keyboardHeight - bottomGap - homeIndicatorPadding)
+		: homeIndicatorPadding;
+	const resize = useEffectEvent(terminal.resize);
+	useEffect(() => {
+		const scaledSize = fontSize * fontScale;
+		resize(
+			Math.floor((viewport.width - terminalPadding * 2) / (scaledSize * 0.6)),
+			Math.floor((viewport.height - keyboardOverlap - terminalPadding * 2) / (scaledSize * 1.2))
+		);
+	}, [viewport, keyboardOverlap, fontSize, fontScale]);
 
 	const close = () => {
 		void terminal.teardown().then(() => router.back());
@@ -137,6 +146,7 @@ export function ContainerTerminalScreen() {
 								label: 'Terminal options',
 								items: [
 									...shellItems,
+									...sizeItems,
 									{
 										id: 'copy',
 										title: 'Copy All',
@@ -174,6 +184,17 @@ export function ContainerTerminalScreen() {
 									))}
 								</Stack.Toolbar.Menu>
 							)}
+							<Stack.Toolbar.Menu title="Text Size">
+								{sizeItems.map((item) => (
+									<Stack.Toolbar.MenuAction
+										key={item.id}
+										isOn={item.selected}
+										onPress={item.onPress}
+									>
+										{item.title}
+									</Stack.Toolbar.MenuAction>
+								))}
+							</Stack.Toolbar.Menu>
 							<Stack.Toolbar.MenuAction
 								icon="doc.on.doc"
 								disabled={terminal.outputLines.length === 0}
@@ -211,7 +232,11 @@ export function ContainerTerminalScreen() {
 					ref={list}
 					data={terminal.outputLines}
 					keyExtractor={terminalLineKey}
-					renderItem={renderTerminalLine}
+					renderItem={({ item }) => (
+						<Text selectable style={[styles.line, { fontSize }]}>
+							{item.text || ' '}
+						</Text>
+					)}
 					initialNumToRender={40}
 					maxToRenderPerBatch={60}
 					windowSize={11}
@@ -224,19 +249,12 @@ export function ContainerTerminalScreen() {
 					}
 					contentContainerStyle={{
 						padding: 12,
-						paddingBottom:
-							12 +
-							(terminal.canSend
-								? Math.max(0, keyboardHeight - bottomGap - homeIndicatorPadding)
-								: homeIndicatorPadding)
+						paddingBottom: terminalPadding + keyboardOverlap
 					}}
 					style={{ flex: 1 }}
 					onLayout={(event) => {
 						const { width, height } = event.nativeEvent.layout;
-						terminal.resize(
-							Math.floor((width - terminalPadding * 2) / terminalCharWidth),
-							Math.floor((height - terminalPadding * 2) / terminalLineHeight)
-						);
+						setViewport({ width, height });
 					}}
 					onScrollBeginDrag={() => {
 						userIsScrolling.current = true;
@@ -265,6 +283,13 @@ export function ContainerTerminalScreen() {
 									{shortcuts.map((shortcut) => (
 										<Pressable
 											key={shortcut.label}
+											accessibilityLabel={
+												shortcut.label === '↑'
+													? 'Up arrow'
+													: shortcut.label === '↓'
+														? 'Down arrow'
+														: shortcut.label
+											}
 											disabled={!terminal.isConnected}
 											onPress={() => {
 												lightHaptic();
@@ -315,6 +340,7 @@ export function ContainerTerminalScreen() {
 									disabled={!terminal.isConnected || input === ''}
 									accessibilityRole="button"
 									accessibilityLabel="Send"
+									style={styles.send}
 								>
 									<Icon
 										name="arrow.up.circle.fill"
@@ -341,7 +367,12 @@ const styles = StyleSheet.create({
 		borderTopWidth: StyleSheet.hairlineWidth,
 		borderTopColor: colors.separator
 	},
+	send: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
 	shortcut: {
+		minWidth: 48,
+		minHeight: 48,
+		alignItems: 'center',
+		justifyContent: 'center',
 		paddingVertical: 6,
 		paddingHorizontal: 12,
 		borderRadius: 999,
@@ -351,8 +382,7 @@ const styles = StyleSheet.create({
 		flexDirection: 'row',
 		alignItems: 'center',
 		gap: 10,
-		paddingHorizontal: 12,
-		paddingVertical: 10,
+		paddingLeft: 12,
 		borderRadius: Radius.nested,
 		borderCurve: 'continuous',
 		backgroundColor: colors.tertiarySystemGroupedBackground

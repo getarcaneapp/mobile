@@ -32,11 +32,12 @@ import {
 	padding,
 	pickerStyle,
 	tag,
+	tint,
 	textInputAutocapitalization
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
 
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { FormTextField } from '@/ui/components/form-fields';
 
 import { BoundTextField } from '@/features/containers/swiftui-text-field';
@@ -148,7 +149,7 @@ function SwarmServiceEditorScreenContent() {
 											label="Mode"
 											selection={draft.mode}
 											onSelectionChange={(mode: SwarmServiceMode) => model.update({ mode })}
-											modifiers={[disabled(model.isEditing)]}
+											modifiers={[tint(colors.secondaryLabel), disabled(model.isEditing)]}
 										>
 											<Text modifiers={[tag('replicated')]}>Replicated</Text>
 											<Text modifiers={[tag('global')]}>Global</Text>
@@ -191,7 +192,7 @@ function SwarmServiceEditorScreenContent() {
 												label="Protocol"
 												selection={port.proto}
 												onSelectionChange={(proto: string) => model.updatePort(port.id, { proto })}
-												modifiers={[labelsHidden(), fixedSize()]}
+												modifiers={[labelsHidden(), fixedSize(), tint(colors.secondaryLabel)]}
 											>
 												<Text modifiers={[tag('tcp')]}>TCP</Text>
 												<Text modifiers={[tag('udp')]}>UDP</Text>

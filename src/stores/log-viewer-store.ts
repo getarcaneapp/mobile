@@ -56,11 +56,13 @@ export const LogViewerFormatting = {
 
 	parsedLevel(line: Pick<LogLine, 'level' | 'text'>): string | undefined {
 		const level = line.level?.trim().toLowerCase();
-		if (level !== 'stdout' && level !== 'stderr') return line.level;
+		if (level && level !== 'stdout' && level !== 'stderr') return line.level;
 		const head = line.text.slice(0, 160);
 		const match =
 			/\[(emerg|alert|crit|critical|fatal|error|err|warn|warning|debug)\]/i.exec(head) ??
-			/\blevel=["']?(fatal|error|err|warn|warning|debug)\b/i.exec(head);
+			/(?:^\s*|\blevel["']?\s*[:=]\s*["']?)(emerg|alert|crit|critical|fatal|error|err|warn|warning|debug)\b/i.exec(
+				head
+			);
 		return match?.[1] ?? line.level;
 	},
 
@@ -133,8 +135,45 @@ export interface LogViewerLine {
 	presentation: LogLinePresentation;
 }
 
+export const logSeverities = {
+	all: 'All levels',
+	error: 'Error',
+	warning: 'Warning',
+	debug: 'Debug',
+	standard: 'Standard'
+} as const;
+
+export type LogSeverityFilter = keyof typeof logSeverities;
+
+function filterLogs(lines: LogViewerLine[], query: string, severity: LogSeverityFilter) {
+	const needle = query.trim().toLowerCase();
+	if (!needle && severity === 'all') return lines;
+	return lines.filter(
+		({ line, presentation }) =>
+			(severity === 'all' || presentation.severity === severity) &&
+			(!needle ||
+				line.text.toLowerCase().includes(needle) ||
+				line.service?.toLowerCase().includes(needle) ||
+				presentation.levelLabel?.toLowerCase().includes(needle))
+	);
+}
+
+export function adjacentLogLine(
+	lines: LogViewerLine[],
+	current: LogViewerLine | undefined,
+	direction: -1 | 1
+) {
+	const index = current ? lines.indexOf(current) : -1;
+	if (index < 0) return direction === 1 ? lines[0] : lines.at(-1);
+	return lines[(index + direction + lines.length) % lines.length];
+}
+
 export interface LogViewerSnapshot {
 	lines: LogViewerLine[];
+	matches: LogViewerLine[];
+	inspected?: LogViewerLine;
+	query: string;
+	severity: LogSeverityFilter;
 	connectionState: LogViewerConnectionState;
 	isFollowing: boolean;
 	newLinesWhilePaused: number;
@@ -154,6 +193,9 @@ export class LogViewerStore {
 
 	private state: LogViewerSnapshot = {
 		lines: [],
+		matches: [],
+		query: '',
+		severity: 'all',
 		connectionState: { kind: 'idle' },
 		isFollowing: true,
 		newLinesWhilePaused: 0
@@ -223,12 +265,26 @@ export class LogViewerStore {
 
 	resumeFollowing() {
 		if (this.state.isFollowing && this.state.newLinesWhilePaused === 0) return;
-		this.update({ isFollowing: true, newLinesWhilePaused: 0 });
+		this.update({ isFollowing: true, inspected: undefined, newLinesWhilePaused: 0 });
+	}
+
+	inspect = (entry?: LogViewerLine) => {
+		this.update({ inspected: entry, isFollowing: false });
+	};
+
+	setFilter(query: string, severity: LogSeverityFilter) {
+		if (query === this.state.query && severity === this.state.severity) return;
+		this.update({
+			query,
+			severity,
+			inspected: undefined,
+			matches: filterLogs(this.state.lines, query, severity)
+		});
 	}
 
 	clear() {
 		this.pendingLines = [];
-		this.update({ lines: [], newLinesWhilePaused: 0 });
+		this.update({ lines: [], matches: [], inspected: undefined, newLinesWhilePaused: 0 });
 	}
 
 	exportText(showTimestamps: boolean): string {
@@ -255,8 +311,17 @@ export class LogViewerStore {
 		if (lines.length > LogViewerStore.maximumRetainedLines) {
 			lines = lines.slice(lines.length - LogViewerStore.maximumRetainedLines);
 		}
+		const { query, severity } = this.state;
+		const firstRetainedID = this.nextLineID - lines.length;
+		const matches =
+			!query.trim() && severity === 'all'
+				? lines
+				: [...this.state.matches, ...filterLogs(entries, query, severity)].filter(
+						(entry) => entry.id >= firstRetainedID
+					);
 		this.update({
 			lines,
+			matches,
 			newLinesWhilePaused: this.state.isFollowing
 				? this.state.newLinesWhilePaused
 				: saturatingAdd(

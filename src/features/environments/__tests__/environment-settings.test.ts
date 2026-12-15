@@ -16,13 +16,15 @@ describe('environment automations', () => {
 		const values = { autoUpdate: 'true', autoUpdateInterval: '0 * * * *', githubToken: 'masked' };
 		const diff = differingSettings(values, [
 			{ key: 'autoUpdate', value: 'true' },
+			{ key: 'autoUpdate', value: 'false', scope: 'manager' },
 			{ key: 'autoUpdateInterval', value: '0 3 * * *' },
 			{ key: 'pruneAfterUpdating', value: 'false' },
 			{ key: 'githubToken', value: '', sensitive: true }
 		]);
 		expect(diff).toEqual(['autoUpdateInterval']);
-		expect(automationRows(values, new Set(diff))[0]?.summary).toContain(
-			'Varies by agent: Schedule'
+		expect(automationRows(values, new Set(diff))[0]?.summary).toBe('On\nMixed: Schedule');
+		expect(automationRows(values, new Set([...diff, 'autoUpdate']))[0]?.summary).toBe(
+			'Mixed: Enabled, Schedule'
 		);
 	});
 });

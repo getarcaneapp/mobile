@@ -1,14 +1,7 @@
 import { Host } from '@/ui/host';
+import { ActiveFilters, NoResourceResults } from '@/ui/components/active-filters';
 import { UnavailableView } from '@/ui/components/unavailable-view';
-import {
-	Button,
-	ContentUnavailableView,
-	ContextMenu,
-	HStack,
-	List,
-	SwipeActions,
-	VStack
-} from '@expo/ui/swift-ui';
+import { Button, ContextMenu, HStack, List, SwipeActions, VStack } from '@expo/ui/swift-ui';
 import {
 	buttonStyle,
 	environment,
@@ -156,7 +149,7 @@ export function ImagesScreen(props: ImagesListProps) {
 				actions={[{ title: 'Retry', onPress: () => void model.loadImages() }]}
 			/>
 		);
-	} else if (images.length === 0 && model.searchText.trim() === '') {
+	} else if (images.length === 0 && !model.clearAction) {
 		content = (
 			<UnavailableView
 				title="No Images"
@@ -180,13 +173,7 @@ export function ImagesScreen(props: ImagesListProps) {
 			</UnavailableView>
 		);
 	} else if (visibleCount === 0 && !snapshot.hasMore) {
-		content = (
-			<ContentUnavailableView
-				title="No Results"
-				systemImage="magnifyingglass"
-				description="Nothing matches the current search or filter."
-			/>
-		);
+		content = <NoResourceResults model={model} />;
 	} else {
 		content = (
 			<List
@@ -204,6 +191,7 @@ export function ImagesScreen(props: ImagesListProps) {
 					refreshable(model.refresh)
 				]}
 			>
+				{model.activeFilterCount > 0 ? <ActiveFilters filters={model.activeFilters} /> : null}
 				<EnvironmentLoadFailuresSection
 					failures={snapshot.failedEnvironments.map((failure) => ({
 						...failure,
@@ -241,6 +229,7 @@ export function ImagesScreen(props: ImagesListProps) {
 				options={{
 					title: 'Images',
 					headerSearchBarOptions: {
+						ref: model.searchBar,
 						placeholder: 'Search images',
 						hideWhenScrolling: false,
 						onChangeText: (event) => model.setSearchText(event.nativeEvent.text),

@@ -12,10 +12,16 @@ import {
 	Toggle
 } from '@expo/ui/swift-ui';
 import { Image } from '@/ui/components/swiftui-image';
-import { accessibilityLabel, buttonStyle, listStyle } from '@expo/ui/swift-ui/modifiers';
+import {
+	accessibilityLabel,
+	buttonStyle,
+	foregroundStyle,
+	listStyle
+} from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
 import { AppToolbar } from '@/ui/app-toolbar';
 
+import { colors } from '@/theme/colors';
 import { useAccentColor } from '@/theme/accent';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { PaginatedListFooter } from '@/ui/components/paginated-list';
@@ -71,7 +77,9 @@ export function BackupFilesScreen() {
 									<Text>{model.folderTitle}</Text>
 								</LabeledContent>
 								{model.path !== '' ? (
-									<Button label="Parent folder" onPress={model.openParent} />
+									<Button onPress={model.openParent}>
+										<Text modifiers={[foregroundStyle(colors.label)]}>Parent folder</Text>
+									</Button>
 								) : null}
 								{model.canRestore && !model.legacyBrowser ? (
 									<Toggle
@@ -102,7 +110,9 @@ export function BackupFilesScreen() {
 											) : null}
 											{entry.isDirectory ? (
 												<Button onPress={() => model.openFolder(entry.path)}>
-													<Label title={entry.name} systemImage="folder" />
+													<Label systemImage="folder">
+														<Text modifiers={[foregroundStyle(colors.label)]}>{entry.name}</Text>
+													</Label>
 												</Button>
 											) : (
 												<Label title={entry.name} systemImage="doc" />

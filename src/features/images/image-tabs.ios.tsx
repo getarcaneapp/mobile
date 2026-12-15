@@ -3,6 +3,7 @@ import { UnavailableView } from '@/ui/components/unavailable-view';
 import { Button, HStack, List, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import { Image } from '@/ui/components/swiftui-image';
 import {
+	buttonStyle,
 	contentShape,
 	font,
 	foregroundStyle,
@@ -208,7 +209,11 @@ export function ImageAttestationsView({
 		content = (
 			<List modifiers={[listStyle('insetGrouped'), refreshable(model.load)]}>
 				{attestations.map((attestation) => (
-					<Button key={attestation.digest} onPress={() => onOpen(attestation)}>
+					<Button
+						key={attestation.digest}
+						onPress={() => onOpen(attestation)}
+						modifiers={[buttonStyle('plain')]}
+					>
 						<AttestationRow attestation={attestation} />
 					</Button>
 				))}

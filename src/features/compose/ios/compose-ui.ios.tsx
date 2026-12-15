@@ -41,7 +41,7 @@ import {
 } from 'react';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { DestructiveLabel } from '@/ui/components/labels';
 import { Image } from '@/ui/components/swiftui-image';
 import { symbolRenderingMode } from '../../../../modules/arcane-swiftui-extras';
@@ -175,7 +175,10 @@ export function ComposeLink({
 	modifiers?: ModifierConfig[];
 }) {
 	return (
-		<NavigationLink value={encodeComposeDestination(destination)} modifiers={modifiers}>
+		<NavigationLink
+			value={encodeComposeDestination(destination)}
+			modifiers={[foregroundStyle(colors.label), ...(modifiers ?? [])]}
+		>
 			{children}
 		</NavigationLink>
 	);
@@ -314,7 +317,12 @@ export const chevron = () => (
 export { HStack };
 
 export function MenuPicker<T extends string>(props: ComponentProps<typeof Picker<T>>) {
-	return <Picker {...props} modifiers={[pickerStyle('menu'), ...(props.modifiers ?? [])]} />;
+	return (
+		<Picker
+			{...props}
+			modifiers={[pickerStyle('menu'), tint(colors.secondaryLabel), ...(props.modifiers ?? [])]}
+		/>
+	);
 }
 
 export function RowsForEach({

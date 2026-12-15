@@ -100,8 +100,10 @@ export function useContainerTerminal(
 			const isCurrent = () => run === generation.current;
 			const ended = await pumpTerminalOutput(terminal, processor, publish, isCurrent, rawInput);
 			if (!isCurrent()) return;
-			if (ended.kind === 'failed') setConnectError(`Disconnected: ${ended.message}`);
 			if (ended.kind === 'stale') return;
+			setConnectError(
+				ended.kind === 'failed' ? `Disconnected: ${ended.message}` : 'Terminal session ended.'
+			);
 			processor.finish();
 			publish();
 			setIsConnected(false);

@@ -13,6 +13,7 @@ import {
 	accessibilityLabel,
 	buttonStyle,
 	font,
+	foregroundStyle,
 	frame,
 	multilineTextAlignment,
 	textSelection
@@ -21,7 +22,7 @@ import {
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
-import { MonospacedValue } from '@/ui/components/resource-detail';
+import { colors } from '@/theme/colors';
 import { ResourceStatusBadge } from '@/ui/components/resource-status-badge';
 import { showToast, Toasts } from '@/ui/toast';
 
@@ -116,7 +117,15 @@ export function CopyValueRow({ title, value }: CopyValueRowProps) {
 				modifiers={[buttonStyle('borderless'), accessibilityLabel(`Copy ${title}`)]}
 			>
 				<HStack spacing={6}>
-					<MonospacedValue value={shortID(value)} />
+					<Text
+						modifiers={[
+							font({ textStyle: 'callout', design: 'monospaced' }),
+							foregroundStyle(colors.secondaryLabel),
+							textSelection(true)
+						]}
+					>
+						{shortID(value)}
+					</Text>
 					<Image systemName="doc.on.doc" modifiers={[font({ textStyle: 'caption' })]} />
 				</HStack>
 			</Button>

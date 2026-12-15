@@ -1,5 +1,6 @@
 import { Picker, Section, Text } from '@expo/ui/swift-ui';
-import { tag } from '@expo/ui/swift-ui/modifiers';
+import { tag, tint } from '@expo/ui/swift-ui/modifiers';
+import { colors } from '@/theme/colors';
 
 import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
 import { ResourceScopeType } from '@/sdk/models/role/ResourceScope';
@@ -25,7 +26,12 @@ export function RolePicker({
 	onSelectionChange: (id: string) => void;
 }) {
 	return (
-		<Picker label="Role" selection={selection} onSelectionChange={onSelectionChange}>
+		<Picker
+			label="Role"
+			selection={selection}
+			onSelectionChange={onSelectionChange}
+			modifiers={[tint(colors.secondaryLabel)]}
+		>
 			<Text modifiers={[tag('')]}>Choose…</Text>
 			{roles.map((role) => (
 				<Text key={role.id} modifiers={[tag(role.id)]}>
@@ -58,7 +64,12 @@ export function ScopeSection({
 			header={<Text>Scope</Text>}
 			footer={<Text>{scope === 'global' ? globalFooter : environmentFooter}</Text>}
 		>
-			<Picker label="Scope" selection={scope} onSelectionChange={onScopeChange}>
+			<Picker
+				label="Scope"
+				selection={scope}
+				onSelectionChange={onScopeChange}
+				modifiers={[tint(colors.secondaryLabel)]}
+			>
 				{assignmentScopeOptions.map((option) => (
 					<Text key={option.value} modifiers={[tag(option.value)]}>
 						{option.label}
@@ -66,7 +77,12 @@ export function ScopeSection({
 				))}
 			</Picker>
 			{scope === 'environment' ? (
-				<Picker label="Agent" selection={environmentId} onSelectionChange={onEnvironmentChange}>
+				<Picker
+					label="Agent"
+					selection={environmentId}
+					onSelectionChange={onEnvironmentChange}
+					modifiers={[tint(colors.secondaryLabel)]}
+				>
 					<Text modifiers={[tag('')]}>Choose…</Text>
 					{environments.map((environment) => (
 						<Text key={environment.id} modifiers={[tag(environment.id)]}>
@@ -82,7 +98,12 @@ export function ScopeSection({
 function ResourceIdentifierField({ model }: { model: AddRoleAssignmentModel }) {
 	if (model.usesProjectPicker) {
 		return (
-			<Picker label="Project" selection={model.resourceId} onSelectionChange={model.setResourceId}>
+			<Picker
+				label="Project"
+				selection={model.resourceId}
+				onSelectionChange={model.setResourceId}
+				modifiers={[tint(colors.secondaryLabel)]}
+			>
 				<Text modifiers={[tag('')]}>Choose…</Text>
 				{model.projects.map((project) => (
 					<Text key={project.id} modifiers={[tag(project.id)]}>
@@ -111,6 +132,7 @@ export function ResourceScopeSection({ model }: { model: AddRoleAssignmentModel 
 		<Section title="Resource">
 			<Picker
 				label="Applies To"
+				modifiers={[tint(colors.secondaryLabel)]}
 				selection={model.resourceType}
 				onSelectionChange={model.setResourceType}
 			>

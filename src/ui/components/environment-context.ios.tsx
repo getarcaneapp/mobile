@@ -32,6 +32,7 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import { useState } from 'react';
 
+import { colors } from '@/theme/colors';
 import { useAccentColor } from '@/theme/accent';
 
 import {
@@ -90,15 +91,13 @@ export function EnvironmentContextPicker({
 												]}
 											/>
 											<VStack alignment="leading" spacing={3}>
-												<Text
-													modifiers={[foregroundStyle({ type: 'hierarchical', style: 'primary' })]}
-												>
+												<Text modifiers={[foregroundStyle(colors.label)]}>
 													{environment.displayName}
 												</Text>
 												<Text
 													modifiers={[
 														font({ textStyle: 'caption' }),
-														foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
+														foregroundStyle(colors.secondaryLabel),
 														lineLimit(1),
 														truncationMode('middle')
 													]}

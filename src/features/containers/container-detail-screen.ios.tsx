@@ -23,6 +23,8 @@ import {
 	symbolEffect,
 	textSelection
 } from '@expo/ui/swift-ui/modifiers';
+import { ErrorBanner } from '@/ui/components/error-banner';
+import { EnvironmentLabel } from '@/ui/components/environment-label';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { View } from 'react-native';
@@ -94,12 +96,14 @@ function StatusHeader({ model }: { model: ContainerDetailModel }) {
 				/>
 			</ZStack>
 			<VStack alignment="leading" spacing={4}>
-				<Text modifiers={[font({ textStyle: 'title3', weight: 'bold' })]}>
+				<Text modifiers={[font({ textStyle: 'title3', weight: 'bold' }), textSelection(true)]}>
 					{model.displayedName}
 				</Text>
+				<EnvironmentLabel name={model.environmentName} />
 				<Text
 					modifiers={[
 						font({ textStyle: 'caption' }),
+						textSelection(true),
 						foregroundStyle({ type: 'hierarchical', style: 'secondary' })
 					]}
 				>
@@ -122,6 +126,11 @@ function OverviewTab({ model }: { model: ContainerDetailModel }) {
 			<Section>
 				<StatusHeader model={model} />
 			</Section>
+			{model.loadError ? (
+				<Section>
+					<ErrorBanner message={model.loadError} retry={model.loadDetails} />
+				</Section>
+			) : null}
 			{details ? (
 				<>
 					<Section title="Overview">
@@ -139,6 +148,15 @@ function OverviewTab({ model }: { model: ContainerDetailModel }) {
 							</ValueRow>
 						))}
 					</Section>
+					{details.state.health ? (
+						<ContainerHealthSection
+							health={details.state.health}
+							onOpenHistory={() => open('health')}
+						/>
+					) : null}
+					{details.ports.length > 0 ? (
+						<ContainerPortsSection ports={details.ports} copyAddress={model.copyAddress} />
+					) : null}
 					{configRows(details).length > 0 ? (
 						<DetailSection title="Execution" systemImage="terminal">
 							{configRows(details).map((row) =>
@@ -212,13 +230,6 @@ function OverviewTab({ model }: { model: ContainerDetailModel }) {
 								/>
 							) : null}
 						</DetailSection>
-					) : null}
-					{details.ports.length > 0 ? <ContainerPortsSection ports={details.ports} /> : null}
-					{details.state.health ? (
-						<ContainerHealthSection
-							health={details.state.health}
-							onOpenHistory={() => open('health')}
-						/>
 					) : null}
 					{networkRows(details).length > 0 ? (
 						<DetailSection title="Networks" systemImage="network">

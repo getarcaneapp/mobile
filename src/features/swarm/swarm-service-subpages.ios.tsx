@@ -18,7 +18,7 @@ import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import type { ParsedEnvironmentVariable } from '@/core/environment-secret-detector';
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 
 import { useEnvironmentVariables } from '@/features/containers/use-container-subpages';
 
@@ -103,7 +103,7 @@ function VariableRow({
 							systemName={isRevealed ? 'eye.slash' : 'eye'}
 							modifiers={[
 								font({ textStyle: 'subheadline', weight: 'semibold' }),
-								foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
+								foregroundStyle(colors.secondaryLabel),
 								frame({ width: 44, height: 44 })
 							]}
 						/>

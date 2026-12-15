@@ -43,7 +43,7 @@ function useDestinationAccess() {
 	return { available, visibleTabs, open };
 }
 
-export function useMoreDestinations(search: string) {
+export function useMoreDestinations(search = '') {
 	const { available, visibleTabs, open } = useDestinationAccess();
 	const isSearching = search.trim() !== '';
 	const listed = useMemo(
@@ -78,7 +78,7 @@ export function useMoreDestinations(search: string) {
 		[available]
 	);
 
-	return { isSearching, tileGroups, searchResults, hasServerSettings, visibleTabs, open };
+	return { available, tileGroups, searchResults, hasServerSettings, visibleTabs, open };
 }
 
 export function useServerSettingsDestinations() {

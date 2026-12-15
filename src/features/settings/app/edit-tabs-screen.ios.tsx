@@ -15,7 +15,7 @@ import type { SFSymbol } from 'sf-symbols-typescript';
 
 import { iconColor, systemImage, tabTitle } from '@/core/app-tab';
 import { useAccentColor } from '@/theme/accent';
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { SettingsRow } from '@/ui/settings-row';
 
 import { EditTabsCopy, useEditTabs } from './use-edit-tabs';
@@ -59,7 +59,7 @@ export function EditTabsScreen() {
 											<Text
 												modifiers={[
 													font({ textStyle: 'caption' }),
-													foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+													foregroundStyle(colors.secondaryLabel)
 												]}
 											>
 												{`Tab ${index + 1}`}
@@ -68,7 +68,7 @@ export function EditTabsScreen() {
 												systemName="chevron.up.chevron.down"
 												modifiers={[
 													font({ textStyle: 'caption', weight: 'semibold' }),
-													foregroundStyle({ type: 'hierarchical', style: 'tertiary' })
+													foregroundStyle(colors.tertiaryLabel)
 												]}
 											/>
 										</HStack>

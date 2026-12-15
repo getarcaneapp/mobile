@@ -6,6 +6,12 @@ import { ServerCapabilities } from '@/sdk/client/ServerCapabilities';
 import type { ResourceSearchResult } from '@/sdk/models/search/ResourceSearch';
 import type { User } from '@/sdk/models/user/User';
 
+import {
+	localSections,
+	recentItems,
+	rememberResult,
+	type SearchHistory
+} from '../search-destinations';
 import { groupResults, searchableResourceTypes } from '../search-resources';
 
 const available = (tabs: AppTab[]) => new Set<AppTab>(tabs);
@@ -22,6 +28,38 @@ describe('search destination', () => {
 		};
 		expect(canAccessTab('search', { ...context, apiGeneration: 'v3' })).toBe(true);
 		expect(canAccessTab('search', { ...context, apiGeneration: 'legacy' })).toBe(false);
+	});
+});
+
+describe('local search', () => {
+	it('matches settings by keyword and hides inaccessible server settings', () => {
+		expect(localSections(' THEME ', [], available([]), false)[0]?.items[0]?.target).toEqual({
+			kind: 'route',
+			route: { path: 'settings/app/appearance', params: {} }
+		});
+		expect(localSections('server settings', [], available([]), false)).toEqual([]);
+		expect(localSections('server settings', [], available([]), true)[0]?.items[0]?.title).toBe(
+			'Server Settings'
+		);
+	});
+
+	it('keeps the last eight distinct opens in the current scope only', () => {
+		const item = localSections('profile', [], available([]), false)[0]!.items[0]!;
+		let history: SearchHistory = { scope: '', items: [] };
+		for (let i = 0; i < 10; i++) history = rememberResult(history, 'a', { ...item, id: String(i) });
+		history = rememberResult(history, 'a', { ...item, id: '5' });
+		expect(recentItems(history, 'a').map((result) => result.id)).toEqual([
+			'5',
+			'9',
+			'8',
+			'7',
+			'6',
+			'4',
+			'3',
+			'2'
+		]);
+		expect(recentItems(history, 'b')).toEqual([]);
+		expect(rememberResult(history, 'b', item).items).toEqual([item]);
 	});
 });
 
@@ -96,6 +134,12 @@ describe('grouping results', () => {
 			kind: 'route',
 			route: { path: 'systemBackups', params: {} }
 		});
+	});
+
+	it('drops results for destinations not granted to the user', () => {
+		expect(
+			groupResults([{ type: 'user', id: '1', name: 'Admin' }], available(['containers']), names)
+		).toEqual([]);
 	});
 
 	it('skips unknown types', () => {

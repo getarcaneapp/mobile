@@ -1,6 +1,18 @@
 import { useEffect, useState } from 'react';
 import { createStore, useStore, type StoreApi } from 'zustand';
 
+import {
+	agentSettingGroups,
+	type AgentSettings,
+	type MixedValues
+} from '@/features/environments/agent-setting-groups';
+import {
+	loadAgentSettings,
+	saveAgentSettings,
+	settingsScopeOptions,
+	type SettingsScopeOption
+} from '@/features/environments/agent-settings-scope';
+import { useClientManager } from '@/stores/client-manager';
 import { friendlyErrorMessage } from '@/core/errors';
 import { PaginationLoader } from '@/core/networking/pagination-loader';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
@@ -14,6 +26,12 @@ import type { SettingFieldDef } from './settings-form.types';
 export type EnvironmentSettingsDraftState = {
 	environmentID: EnvironmentID;
 	environmentName: string;
+	scopeOptions: SettingsScopeOption[];
+	scope: string;
+	isMulti: boolean;
+	mixed: MixedValues;
+	singleOnly: Set<string>;
+	setScope: (scope: string) => void;
 	values: Record<string, string>;
 	original: Record<string, string>;
 	locks: Record<string, SettingLockReason>;
@@ -25,7 +43,7 @@ export type EnvironmentSettingsDraftState = {
 	networkNames: string[];
 
 	setValue: (key: string, value: string) => void;
-	load: (client: ArcaneClient, fields: SettingFieldDef[]) => Promise<void>;
+	load: (client: ArcaneClient, fields: SettingFieldDef[], allowScope?: boolean) => Promise<void>;
 	revert: () => void;
 	save: (client: ArcaneClient, fields: SettingFieldDef[]) => Promise<boolean>;
 };
@@ -47,9 +65,25 @@ export const draftHasChanges = (
 ) => Object.keys(changedValues(state)).length > 0;
 
 export function fieldLockCaption(state: EnvironmentSettingsDraftState, key: string) {
+	if (state.singleOnly.has(key)) return 'Edit on a single agent.';
+	if (state.isMulti && state.locks[key]) return 'Locked on one or more agents.';
 	if (key === 'autoUpdate' && state.values.pollingEnabled === 'false' && !state.locks[key])
 		return 'Turn on Image Update Watcher first.';
 	return settingLockCaption(state.locks[key]);
+}
+
+export function scopePickerOptions(options: SettingsScopeOption[]) {
+	return [
+		{ label: 'All Agents', value: '' },
+		...options
+			.filter((option) => !option.offline)
+			.map((option) => ({ label: option.name, value: option.id }))
+	];
+}
+
+export function scopeOfflineCaption(options: SettingsScopeOption[]) {
+	const count = options.filter((option) => option.offline).length;
+	return count ? `${count} offline ${count === 1 ? 'agent' : 'agents'} not included` : undefined;
 }
 
 export function settingLockCaption(reason: SettingLockReason | undefined): string | undefined {
@@ -63,8 +97,13 @@ export function settingLockCaption(reason: SettingLockReason | undefined): strin
 	}
 }
 
-export function isFieldVisible(field: SettingFieldDef, values: Record<string, string>): boolean {
-	if (field.hiddenWhenUnsupported && values[field.key] === undefined) return false;
+export function isFieldVisible(
+	field: SettingFieldDef,
+	values: Record<string, string>,
+	mixed?: MixedValues
+): boolean {
+	if (field.hiddenWhenUnsupported && values[field.key] === undefined && !mixed?.[field.key])
+		return false;
 	const condition = field.visibleWhen;
 	if (!condition) return true;
 	return values[condition.key] === condition.value;
@@ -100,13 +139,18 @@ export function createEnvironmentSettingsDraft(
 	environmentName: string
 ): EnvironmentSettingsDraft {
 	let loadGeneration = 0;
+	let entries: AgentSettings[] = [];
+	let loadedClient: ArcaneClient | undefined;
+	let loadedFields: SettingFieldDef[] = [];
+	let loadedScoped = false;
+	let target = environmentID;
 
 	return createStore<EnvironmentSettingsDraftState>((set, get) => {
 		const loadContainers = async (client: ArcaneClient, generation: number) => {
 			try {
 				const list = await PaginationLoader.collect(async (start, limit) => {
 					const response = await client.containers.list({
-						envID: environmentID,
+						envID: target,
 						query: { start, limit }
 					});
 					return { items: response.data, pagination: response.pagination };
@@ -126,7 +170,7 @@ export function createEnvironmentSettingsDraft(
 				const networks = await PaginationLoader.collect(
 					async (start, limit) => {
 						const response = await client.networks.list({
-							envID: environmentID,
+							envID: target,
 							query: { start, limit }
 						});
 						return { items: response.data, pagination: response.pagination };
@@ -152,6 +196,27 @@ export function createEnvironmentSettingsDraft(
 		return {
 			environmentID,
 			environmentName,
+			scopeOptions: [],
+			scope: '',
+			isMulti: false,
+			mixed: {},
+			singleOnly: new Set(),
+			setScope: (scope) => {
+				const state = get();
+				if (
+					!loadedClient ||
+					!loadedScoped ||
+					state.isSaving ||
+					state.isLoading ||
+					draftHasChanges(state) ||
+					scope === state.scope ||
+					(scope !== '' &&
+						!state.scopeOptions.some((option) => option.id === scope && !option.offline))
+				)
+					return;
+				set({ scope, hasLoaded: false });
+				void state.load(loadedClient, loadedFields, true);
+			},
 			values: {},
 			original: {},
 			locks: {},
@@ -162,14 +227,50 @@ export function createEnvironmentSettingsDraft(
 			runningContainers: [],
 			networkNames: [],
 
-			setValue: (key, value) => set((state) => ({ values: { ...state.values, [key]: value } })),
+			setValue: (key, value) => {
+				if (get().isSaving || get().isLoading || fieldLockCaption(get(), key)) return;
+				if (entries.length && !loadedFields.some((field) => field.key === key)) return;
+				set((state) => ({ values: { ...state.values, [key]: value } }));
+			},
 
-			load: async (client, fields) => {
+			load: async (client, fields, allowScope = false) => {
+				if (get().isSaving || (loadedClient === client && draftHasChanges(get()))) return;
 				const generation = ++loadGeneration;
-				set({ isLoading: true, errorMessage: undefined });
+				const scopeOptions = allowScope ? settingsScopeOptions() : [];
+				if (client !== loadedClient || allowScope !== loadedScoped) {
+					entries = [];
+					set({
+						values: {},
+						original: {},
+						locks: {},
+						mixed: {},
+						isMulti: false,
+						scope: '',
+						singleOnly: new Set(),
+						hasLoaded: false
+					});
+				}
+				loadedClient = client;
+				loadedFields = fields;
+				loadedScoped = allowScope;
+				let scope = get().scope;
+				if (scope && !scopeOptions.some((option) => option.id === scope && !option.offline))
+					scope = '';
+				const multi = scopeOptions.length > 0 && scope === '';
+				target = scopeOptions.length > 0 && scope ? scope : environmentID;
+				set({ isLoading: true, errorMessage: undefined, scopeOptions, scope });
 				try {
+					if (multi) {
+						const agents = await loadAgentSettings(client, scopeOptions);
+						if (generation !== loadGeneration || client !== useClientManager.getState().client)
+							return;
+						const grouped = agentSettingGroups(agents, fields);
+						entries = agents;
+						set({ ...grouped, original: grouped.values, hasLoaded: true, isMulti: true });
+						return;
+					}
 					const settings: PublicSetting[] = await client.settings.getSettings({
-						envID: environmentID
+						envID: target
 					});
 					if (generation !== loadGeneration) return;
 					const loaded: Record<string, string> = {};
@@ -178,7 +279,16 @@ export function createEnvironmentSettingsDraft(
 						loaded[setting.key] = setting.value;
 						if (setting.locked) locks[setting.key] = setting.lockReason ?? 'env';
 					}
-					set({ values: loaded, original: { ...loaded }, locks, hasLoaded: true });
+					entries = [];
+					set({
+						values: loaded,
+						original: { ...loaded },
+						locks,
+						hasLoaded: true,
+						mixed: {},
+						isMulti: false,
+						singleOnly: new Set()
+					});
 				} catch (error) {
 					if (generation !== loadGeneration) return;
 					set({ errorMessage: friendlyErrorMessage(error) });
@@ -192,23 +302,39 @@ export function createEnvironmentSettingsDraft(
 					await loadNetworks(client, generation);
 			},
 
-			revert: () => set((state) => ({ values: { ...state.original }, errorMessage: undefined })),
+			revert: () => {
+				if (get().isSaving) return;
+				if (entries.length) {
+					const grouped = agentSettingGroups(entries, loadedFields);
+					set({ ...grouped, original: grouped.values, errorMessage: undefined });
+				} else set((state) => ({ values: { ...state.original }, errorMessage: undefined }));
+			},
 
 			save: async (client, fields) => {
-				const validationError = validate(fields, get().values);
+				if (client !== loadedClient || !get().hasLoaded || get().isLoading || get().isSaving)
+					return false;
+				const changes = changedValues(get());
+				const validationError = validate(
+					entries.length ? fields.filter((field) => Object.hasOwn(changes, field.key)) : fields,
+					get().values
+				);
 				if (validationError) {
 					set({ errorMessage: validationError });
 					return false;
 				}
-				const changes = changedValues(get());
 				for (const key of Object.keys(get().locks)) delete changes[key];
 				if (Object.keys(changes).length === 0) return true;
 				set({ isSaving: true, errorMessage: undefined });
 				try {
-					await client.rest.put<PublicSetting[]>(
-						client.rest.environmentPath(environmentID, 'settings'),
-						{ body: changes }
-					);
+					if (entries.length) {
+						await saveAgentSettings(client, entries, changes);
+						const grouped = agentSettingGroups(entries, fields);
+						set({ ...grouped, original: grouped.values });
+						return true;
+					}
+					await client.rest.put<PublicSetting[]>(client.rest.environmentPath(target, 'settings'), {
+						body: changes
+					});
 					set((state) => ({ original: { ...state.original, ...changes } }));
 					return true;
 				} catch (error) {

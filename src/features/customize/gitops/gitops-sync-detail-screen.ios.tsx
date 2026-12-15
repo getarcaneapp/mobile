@@ -36,7 +36,7 @@ import { formatDate } from '@/core/date-formatting';
 import { pluralCount } from '@/core/plural';
 import { formatFileBytes } from '@/core/networking/remote-data-limits';
 import { relativeNamed } from '@/features/dashboard/use-all-environments-dashboard';
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { capitalized } from '@/ui/components/resource-status';
 import { MonospacedValue } from '@/ui/components/resource-detail';
 import { ResourceStatusBadge } from '@/ui/components/resource-status-badge';
@@ -118,7 +118,14 @@ function CommitRow({ model }: { model: GitOpsSyncDetailModel }) {
 	if (commit === undefined || short === undefined) return null;
 	const commitURL = model.commitURL;
 	const value = (
-		<Text modifiers={[font({ textStyle: 'body', design: 'monospaced' })]}>{short}</Text>
+		<Text
+			modifiers={[
+				font({ textStyle: 'body', design: 'monospaced' }),
+				foregroundStyle(colors.secondaryLabel)
+			]}
+		>
+			{short}
+		</Text>
 	);
 	return (
 		<ContextMenu>
@@ -259,7 +266,9 @@ function SourceSection({ model }: { model: GitOpsSyncDetailModel }) {
 			<ProjectRow model={model} />
 			{model.repositoryWebURL !== undefined ? (
 				<Link destination={model.repositoryWebURL}>
-					<Label title="Open Repository" systemImage="arrow.up.right.square" />
+					<Label systemImage="arrow.up.right.square">
+						<Text modifiers={[foregroundStyle(colors.label)]}>Open Repository</Text>
+					</Label>
 				</Link>
 			) : null}
 		</DetailSection>

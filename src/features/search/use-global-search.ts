@@ -1,18 +1,24 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
+import { create } from 'zustand';
 
-import { systemImage, tabTitle, type AppTab } from '@/core/app-tab';
+import type { AppTab } from '@/core/app-tab';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
 import { useDebounced } from '@/features/containers/hooks';
 import { useTabRouter } from '@/features/networks/tab-routes';
 import { useMoreDestinations } from '@/features/settings/use-more-destinations';
-import { useVisibleTabs } from '@/features/navigation/use-visible-tabs';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import { isArcaneError } from '@/sdk/errors/ArcaneError';
 import type { ResourceSearchResponse } from '@/sdk/models/search/ResourceSearch';
 import { useClientManager } from '@/stores/client-manager';
 import { environmentDisplayName, useEnvironmentsStore } from '@/stores/environments-store';
 
+import {
+	localSections,
+	recentItems,
+	rememberResult,
+	type SearchHistory
+} from './search-destinations';
 import {
 	groupResults,
 	searchableResourceTypes,
@@ -23,7 +29,14 @@ import {
 export const searchDebounceMs = 300;
 export const resultsPerType = 8;
 
+const useSearchHistory = create<SearchHistory>(() => ({ scope: '', items: [] }));
+
+function searchScope(state: ReturnType<typeof useClientManager.getState>) {
+	return `${state.cacheSessionIdentity}:${state.accessGeneration}:${state.activeEnvironmentID}`;
+}
+
 type ResourceState = {
+	scope: string;
 	query: string;
 	response?: ResourceSearchResponse;
 	errorMessage?: string;
@@ -46,6 +59,7 @@ async function searchResources(
 		const environments = await useEnvironmentsStore
 			.getState()
 			.listEnvironments(activeEnvironmentID, true, { refresh: false });
+		if (signal.aborted) return { kind: 'cancelled' };
 		const response = await client.search.resources({
 			query,
 			environmentIDs: environments.map((environment) => environment.id),
@@ -65,24 +79,38 @@ async function searchResources(
 export function useGlobalSearch() {
 	const router = useRouter();
 	const nav = useTabRouter();
-	const [query, setQuery] = useState('');
+	const scope = useClientManager(searchScope);
+	const session = useClientManager((s) => s.cacheSessionIdentity);
+	const [input, setInput] = useState({ session, text: '' });
+	const query = input.session === session ? input.text : '';
+	const setQuery = (text: string) => setInput({ session, text });
 	const trimmed = query.trim();
 	const debounced = useDebounced(trimmed, searchDebounceMs);
-	const { searchResults, visibleTabs } = useMoreDestinations(trimmed);
-	const { available } = useVisibleTabs();
+	const { searchResults, visibleTabs, available, hasServerSettings } = useMoreDestinations(trimmed);
+	const recent = useSearchHistory((s) => recentItems(s, scope));
 	const client = useClientManager((s) => s.client);
 	const activeEnvironmentID = useClientManager((s) => s.activeEnvironmentID);
 	const environments = useEnvironmentsStore((s) => s.environments);
 	const [unsupportedClient, setUnsupportedClient] = useState<ArcaneClient>();
-	const [state, setState] = useState<ResourceState>({ query: '' });
+	const [state, setState] = useState<ResourceState>();
 
 	const unsupported = client !== undefined && unsupportedClient === client;
-	const types = useMemo(() => searchableResourceTypes(available), [available]);
+	const types = useMemo(
+		() => (available.has('search') ? searchableResourceTypes(available) : []),
+		[available]
+	);
 	const typesKey = types.join(',');
-	const searchesResources = !unsupported && types.length > 0;
+	const searchesResources = !!client && !unsupported && types.length > 0;
 
 	useEffect(() => {
-		if (!client || debounced === '' || typesKey === '' || unsupportedClient === client) return;
+		if (
+			!client ||
+			debounced === '' ||
+			trimmed !== debounced ||
+			typesKey === '' ||
+			unsupportedClient === client
+		)
+			return;
 		const controller = new AbortController();
 		void searchResources(
 			client,
@@ -92,34 +120,20 @@ export function useGlobalSearch() {
 			controller.signal
 		).then((outcome) => {
 			if (controller.signal.aborted) return;
-			if (outcome.kind === 'loaded') setState({ query: debounced, response: outcome.response });
+			if (outcome.kind === 'loaded')
+				setState({ scope, query: debounced, response: outcome.response });
 			else if (outcome.kind === 'failed')
-				setState({ query: debounced, errorMessage: outcome.errorMessage });
+				setState({ scope, query: debounced, errorMessage: outcome.errorMessage });
 			else if (outcome.kind === 'unsupported') setUnsupportedClient(client);
 		});
 		return () => controller.abort();
-	}, [client, debounced, typesKey, activeEnvironmentID, unsupportedClient]);
+	}, [client, debounced, trimmed, typesKey, activeEnvironmentID, unsupportedClient, scope]);
 
 	const current =
-		searchesResources && trimmed !== '' && state.query === trimmed ? state : undefined;
-	const isLoading = searchesResources && trimmed !== '' && state.query !== trimmed;
-
-	const pageSection = useMemo((): SearchSection | undefined => {
-		const tabs = searchResults.flatMap((group) => group.tabs).filter((tab) => tab !== 'search');
-		if (tabs.length === 0) return undefined;
-		return {
-			id: 'pages',
-			title: 'Pages',
-			items: tabs.map((tab): SearchItem => ({
-				id: `page:${tab}`,
-				title: tabTitle[tab],
-				subtitle: visibleTabs.has(tab) ? 'Tab' : undefined,
-				symbol: systemImage[tab],
-				tab,
-				target: { kind: 'page', tab }
-			}))
-		};
-	}, [searchResults, visibleTabs]);
+		searchesResources && trimmed !== '' && state?.scope === scope && state.query === trimmed
+			? state
+			: undefined;
+	const isLoading = searchesResources && trimmed !== '' && !current;
 
 	const response = current?.response;
 	const resourceSections = useMemo(() => {
@@ -128,10 +142,15 @@ export function useGlobalSearch() {
 		return groupResults(response.results, available, (id) => names.get(id));
 	}, [response, environments, available]);
 
-	const sections = useMemo(
-		() => (pageSection ? [pageSection, ...resourceSections] : resourceSections),
-		[pageSection, resourceSections]
-	);
+	const sections = useMemo((): SearchSection[] => {
+		if (!trimmed) {
+			return recent.length ? [{ id: 'recent', title: 'Recently Opened', items: recent }] : [];
+		}
+		return [
+			...localSections(trimmed, searchResults, visibleTabs, hasServerSettings),
+			...resourceSections
+		];
+	}, [trimmed, recent, searchResults, visibleTabs, hasServerSettings, resourceSections]);
 
 	const failedEnvironmentNames = useMemo(() => {
 		const names = new Map(environments.map((e) => [e.id, environmentDisplayName(e)]));
@@ -151,6 +170,8 @@ export function useGlobalSearch() {
 	};
 
 	const open = (item: SearchItem) => {
+		if (scope !== searchScope(useClientManager.getState())) return;
+		useSearchHistory.setState((previous) => rememberResult(previous, scope, item));
 		dismiss();
 		if (item.target.kind === 'page') openPage(item.target.tab);
 		else nav.push(item.target.route.path, item.target.route.params);
@@ -164,7 +185,9 @@ export function useGlobalSearch() {
 		sections,
 		errorMessage: current?.errorMessage,
 		failedEnvironmentNames,
-		placeholder: searchesResources ? 'Search pages and resources' : 'Search pages',
+		placeholder: searchesResources
+			? 'Search pages, settings and resources'
+			: 'Search pages and settings',
 		open,
 		dismiss
 	};

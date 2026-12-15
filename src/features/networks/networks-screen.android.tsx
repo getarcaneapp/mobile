@@ -16,6 +16,7 @@ import {
 	type GroupedListEntry
 } from '@/ui/components/grouped-flash-list';
 import { ResourceCountLabel } from '@/ui/components/labels';
+import { ActiveFilters } from '@/ui/components/active-filters';
 import { PaginatedListFooter } from '@/ui/components/paginated-list';
 import { RowIcon } from '@/ui/components/row-icon';
 import { m3Type } from '@/ui/components/type-scale';
@@ -262,7 +263,7 @@ export function NetworksScreen(props: NetworksListProps) {
 				action={{ title: 'Retry', onPress: () => void model.loadNetworks() }}
 			/>
 		);
-	} else if (networks.length === 0 && model.searchText.trim() === '') {
+	} else if (networks.length === 0 && !model.clearAction) {
 		const first = model.listEnvironments[0];
 		content = (
 			<CenteredMessage
@@ -288,6 +289,7 @@ export function NetworksScreen(props: NetworksListProps) {
 			<CenteredMessage
 				icon="magnifyingglass"
 				title="No Results"
+				action={model.clearAction}
 				message="Nothing matches the current search or filter."
 			/>
 		);
@@ -359,6 +361,7 @@ export function NetworksScreen(props: NetworksListProps) {
 				options={{
 					title: 'Networks',
 					headerSearchBarOptions: {
+						ref: model.searchBar,
 						placeholder: 'Search networks',
 						onChangeText: (event) => model.setSearchText(event.nativeEvent.text),
 						onClose: () => model.setSearchText('')
@@ -366,6 +369,7 @@ export function NetworksScreen(props: NetworksListProps) {
 				}}
 			/>
 			<NetworksToolbar model={model} />
+			<ActiveFilters filters={model.activeFilters} />
 			{list}
 		</>
 	);

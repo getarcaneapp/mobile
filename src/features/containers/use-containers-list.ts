@@ -38,11 +38,7 @@ import {
 	type EnvironmentFetch,
 	type EnvironmentItem
 } from '@/stores/environment-paged-list';
-import {
-	useEnvironmentFilter,
-	useEnvironmentsStore,
-	type ListEnvironment
-} from '@/stores/environments-store';
+import { useEnvironmentsStore, type ListEnvironment } from '@/stores/environments-store';
 import {
 	containersListFetch,
 	containersListKey,
@@ -70,7 +66,6 @@ import {
 	removeContainer
 } from './container-actions';
 import {
-	activeFilterCount,
 	bulkActionApplies,
 	bulkActionInfo,
 	bulkInlineActions,
@@ -79,6 +74,7 @@ import {
 	containerDisplayName,
 	containerHasAvailableUpdate,
 	containerIsRunning,
+	activeContainerFilters,
 	ContainerGroupings,
 	placeholderSummary,
 	pluralContainers,
@@ -89,6 +85,7 @@ import {
 	type ContainerStateFilter
 } from './container-model';
 import { useContainerNavigation } from './container-routes';
+import { useResourceFilters } from '@/ui/components/use-resource-filters';
 import { useContainersFilter, useContainersFilterStore } from './containers-filter-store';
 import { SwarmTaskHostnameStore, type HostnameTarget } from './swarm-task-hostnames';
 import { useAppIsActive, useDebounced, useIsScreenFocused, useOnChange } from './hooks';
@@ -206,8 +203,11 @@ export function useContainersList({
 		if (requestedStateFilter) updateFilter(listKey, { stateFilter: requestedStateFilter });
 	}, [listKey, requestedStateFilter, stateFilterRequest, updateFilter]);
 
-	const [searchText, setSearchText] = useState('');
-	const debouncedSearch = useDebounced(searchText, 200);
+	const controls = useResourceFilters(
+		allEnvironments,
+		activeContainerFilters(filter, (patch) => updateFilter(listKey, patch))
+	);
+	const debouncedSearch = useDebounced(controls.searchText, 200);
 	const debouncedLabel = useDebounced(filter.labelFilter, 500);
 
 	const [list, snapshot] = useEnvironmentPagedList<ContainerSummary>(pageSize, () =>
@@ -307,7 +307,7 @@ export function useContainersList({
 	useOnChange(debouncedLabel, () => void loadContainers());
 	useOnChange(resourceSortFor(filter.sort), () => void loadContainers(true));
 	useOnChange(client, () => void loadContainers());
-	useOnChange(useEnvironmentFilter(), () => void loadContainers());
+	useOnChange(controls.environmentFilter, () => void loadContainers());
 
 	const isFocused = useIsScreenFocused();
 	const isActive = useAppIsActive();
@@ -774,10 +774,8 @@ export function useContainersList({
 		samples,
 		hostnames,
 		hostnamesEnabled,
-		searchText,
-		setSearchText,
+		...controls,
 		filter,
-		activeFilterCount: activeFilterCount(filter),
 		groupings,
 		groupBy,
 		setGroupBy,

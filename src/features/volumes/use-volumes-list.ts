@@ -19,11 +19,7 @@ import {
 	useEnvironmentPagedList,
 	type EnvironmentFetch
 } from '@/stores/environment-paged-list';
-import {
-	useEnvironmentFilter,
-	useEnvironmentsStore,
-	type ListEnvironment
-} from '@/stores/environments-store';
+import { useEnvironmentsStore, type ListEnvironment } from '@/stores/environments-store';
 import { volumesListFetch, volumesListKey } from '@/stores/resource-list-queries';
 import { usePinnedItemsStore } from '@/stores/pinned-items-store';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
@@ -46,11 +42,8 @@ import {
 } from './volume-model';
 import { useVolumeNavigation } from './volume-routes';
 import { showErrorAlert } from './volume-support';
-import {
-	useVolumesFilter,
-	useVolumesFilterStore,
-	volumesActiveFilterCount
-} from './volumes-filter-store';
+import { useResourceFilters } from '@/ui/components/use-resource-filters';
+import { useVolumesFilter, useVolumesFilterStore } from './volumes-filter-store';
 
 const pageSize = 50;
 
@@ -92,8 +85,13 @@ export function useVolumesList({ environmentID, allEnvironments = false }: Volum
 	const filter = useVolumesFilter(listKey);
 	useEffect(() => () => useVolumesFilterStore.getState().remove(listKey), [listKey]);
 
-	const [searchText, setSearchText] = useState('');
-	const debouncedSearch = useDebounced(searchText, 200);
+	const controls = useResourceFilters(allEnvironments, [
+		filter.scopeFilter !== 'All' && {
+			title: filter.scopeFilter,
+			onPress: () => useVolumesFilterStore.getState().update(listKey, { scopeFilter: 'All' })
+		}
+	]);
+	const debouncedSearch = useDebounced(controls.searchText, 200);
 
 	const [list, snapshot] = useEnvironmentPagedList<Volume>(pageSize, () =>
 		volumesListKey(environmentID, allEnvironments)
@@ -181,7 +179,7 @@ export function useVolumesList({ environmentID, allEnvironments = false }: Volum
 	);
 	useOnChange(mutationVersion, () => void loadVolumes(true));
 	useOnChange(client, () => void loadVolumes());
-	useOnChange(useEnvironmentFilter(), () => void loadVolumes());
+	useOnChange(controls.environmentFilter, () => void loadVolumes());
 
 	const pinnedIDs = useMemo(() => {
 		void pinVersion;
@@ -376,9 +374,7 @@ export function useVolumesList({ environmentID, allEnvironments = false }: Volum
 		sections,
 		pinnedIDs,
 		size,
-		searchText,
-		setSearchText,
-		activeFilterCount: volumesActiveFilterCount(filter),
+		...controls,
 		openFilter: () => nav.openFilter(listKey),
 		loadVolumes,
 		loadMore,

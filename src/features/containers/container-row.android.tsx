@@ -35,6 +35,7 @@ import {
 	themedIconUrl
 } from './container-model';
 import { MetricRing } from './metric-ring';
+import { useLifecycleProgress } from './container-actions';
 import type { ContainerRowMetrics } from './use-containers-list';
 
 export const ContainerResourceText = {
@@ -128,6 +129,7 @@ export function ContainerResourceMetrics({
 
 export function ContainerRow({
 	container,
+	environmentID,
 	isPinned = false,
 	environmentName,
 	environmentColor,
@@ -135,6 +137,7 @@ export function ContainerRow({
 	hostname
 }: {
 	container: ContainerSummary;
+	environmentID: string;
 	isPinned?: boolean;
 	environmentName?: string;
 	environmentColor?: string;
@@ -144,7 +147,8 @@ export function ContainerRow({
 	const isDark = useIsDark();
 	const running = containerIsRunning(container);
 	const health = containerHealth(container.status);
-	const statusText = containerStatusText(container.status);
+	const progress = useLifecycleProgress(environmentID, container.id);
+	const statusText = progress ?? containerStatusText(container.status);
 	const updateState = imageUpdateState(container.updateInfo);
 	const sample = metrics.kind === 'sample' ? metrics.sample : undefined;
 	const dockerName = containerDisplayName(container);
@@ -155,7 +159,7 @@ export function ContainerRow({
 		...(isPinned ? ['pinned'] : []),
 		running ? 'running' : 'stopped',
 		container.image,
-		container.status,
+		progress ?? container.status,
 		...(sample ? [ContainerResourceText.accessibility(sample)] : []),
 		imageUpdateAccessibility(updateState),
 		...(environmentName ? [environmentName] : [])

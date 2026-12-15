@@ -22,12 +22,14 @@ import {
 	padding,
 	pickerStyle,
 	tag,
+	tint,
 	textContentType as textContentTypeModifier,
 	textInputAutocapitalization,
 	textSelection,
 	type ModifierConfig
 } from '@expo/ui/swift-ui/modifiers';
 
+import { colors } from '@/theme/colors';
 import {
 	adjustNumber,
 	numberFieldValue,
@@ -232,7 +234,7 @@ export function FormPicker<Value extends string | number>({
 			label={title}
 			selection={selection}
 			onSelectionChange={onSelectionChange}
-			modifiers={[pickerStyle('menu')]}
+			modifiers={[pickerStyle('menu'), tint(colors.secondaryLabel)]}
 		>
 			{options.map((option) => (
 				<Text key={String(option.value)} modifiers={[tag(option.value)]}>

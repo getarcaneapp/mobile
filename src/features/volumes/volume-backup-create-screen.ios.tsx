@@ -9,10 +9,11 @@ import {
 	Toolbar,
 	ToolbarItem
 } from '@expo/ui/swift-ui';
-import { disabled, navigationTitle, tag } from '@expo/ui/swift-ui/modifiers';
+import { disabled, navigationTitle, tag, tint } from '@expo/ui/swift-ui/modifiers';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { View } from 'react-native';
 
+import { colors } from '@/theme/colors';
 import { ToastHost } from '@/ui/toast';
 
 import { BackupDestinationPicker } from './backup-destination-picker';
@@ -34,6 +35,7 @@ export function VolumeBackupCreateScreen() {
 						<Form modifiers={[...sheetGlassModifiers(), navigationTitle('Create Backup')]}>
 							<Picker
 								label="Storage"
+								modifiers={[tint(colors.secondaryLabel)]}
 								selection={state.destination}
 								onSelectionChange={(value: string) => state.setDestination(value)}
 							>

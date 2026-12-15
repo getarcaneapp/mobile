@@ -216,8 +216,8 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 	const loadSettings = useCallback(async () => {
 		const client = useClientManager.getState().client;
 		if (!client) return;
-		await draft.getState().load(client, securityFields);
-	}, [draft]);
+		await draft.getState().load(client, securityFields, selectedTab === 'Security');
+	}, [draft, selectedTab]);
 
 	useEffect(() => {
 		const first = sections[0];
@@ -282,16 +282,7 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 	);
 
 	const compare = useAgentComparison(environmentID, values);
-	const buildSummary = [
-		'buildProvider',
-		'buildTimeout',
-		'buildsDirectory',
-		'buildDefaultPlatforms',
-		'buildDefaultPull',
-		'buildDefaultNoCache'
-	].some((key) => compare.comparison?.has(key))
-		? 'Varies by agent'
-		: '';
+	const buildSummary = compare.comparison?.has('buildProvider') ? 'Mixed: Build Provider' : '';
 	const settingsRows = agentCategories.filter(
 		(item) => item.id !== 'metrics' || values.metricsEnabled !== undefined
 	);

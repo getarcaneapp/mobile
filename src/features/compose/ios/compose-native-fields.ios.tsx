@@ -35,6 +35,7 @@ import {
 	tag,
 	textFieldStyle
 } from '@expo/ui/swift-ui/modifiers';
+import { colors } from '@/theme/colors';
 import { useState } from 'react';
 
 import { useAppAccentToolbarSymbol } from '@/ui/components/swiftui-toolbar';
@@ -250,14 +251,8 @@ export function ComposeNativeFieldsForm({ destination }: { destination: NativeFi
 						}}
 						modifiers={[disabled(readOnly || simpleEditing !== undefined)]}
 					>
-						<LabeledContent
-							label={label}
-							modifiers={[
-								lineLimit(3),
-								foregroundStyle({ type: 'hierarchical', style: 'primary' })
-							]}
-						>
-							<Text modifiers={[secondaryStyle]}>
+						<LabeledContent label={label} modifiers={[lineLimit(3), foregroundStyle(colors.label)]}>
+							<Text modifiers={[foregroundStyle(colors.secondaryLabel)]}>
 								{field.kind === 'null' ? 'Empty' : field.value}
 							</Text>
 						</LabeledContent>
@@ -516,14 +511,14 @@ function AddFieldsContent({
 			onPress={() => model.select(field, project)}
 		>
 			<VStack alignment="leading" spacing={4} modifiers={[padding({ vertical: 3 })]}>
-				<Text modifiers={[foregroundStyle({ type: 'hierarchical', style: 'primary' })]}>
+				<Text modifiers={[foregroundStyle(colors.label)]}>
 					{ComposeDisplayText.title(field.name)}
 				</Text>
 				{field.description !== '' ? (
 					<Text
 						modifiers={[
 							font({ textStyle: 'caption' }),
-							foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
+							foregroundStyle(colors.secondaryLabel),
 							lineLimit(2)
 						]}
 					>

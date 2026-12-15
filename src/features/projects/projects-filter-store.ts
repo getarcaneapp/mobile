@@ -45,10 +45,3 @@ export const useProjectsFilterStore = create<Store>((set) => ({
 export function useProjectsFilter(key: string): ProjectsFilterState {
 	return useProjectsFilterStore((s) => s.lists[key] ?? defaultProjectsFilter);
 }
-
-export function projectsActiveFilterCount(filter: ProjectsFilterState): number {
-	let count = filter.statusFilter !== 'All' ? 1 : 0;
-	if (filter.updateFilter !== 'all') count += 1;
-	if (filter.tagFilter.length > 0) count += 1;
-	return count;
-}

@@ -23,7 +23,7 @@ import { Image } from 'expo-image';
 import { Stack } from 'expo-router';
 
 import { useAccentColor } from '@/theme/accent';
-import { withOpacity } from '@/theme/colors';
+import { colors, withOpacity } from '@/theme/colors';
 import { Radius } from '@/theme/tokens';
 import { useIsDark } from '@/ui/components/accessibility';
 import { Image as SwiftImage } from '@/ui/components/swiftui-image';
@@ -94,7 +94,7 @@ export function AppIconPickerScreen() {
 								<HStack spacing={14} modifiers={[contentShape(shapes.rectangle())]}>
 									<IconPreview source={option.preview} />
 									<VStack alignment="leading" spacing={2}>
-										<Text modifiers={[foregroundStyle('primary')]}>{option.displayName}</Text>
+										<Text modifiers={[foregroundStyle(colors.label)]}>{option.displayName}</Text>
 										{option.alternateName === undefined ? (
 											<Text
 												modifiers={[

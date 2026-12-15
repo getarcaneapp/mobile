@@ -32,7 +32,7 @@ import type { SFSymbol } from 'sf-symbols-typescript';
 
 import type { ContainerSummary } from '@/sdk/models/container/ContainerSummary';
 import type { ProjectDetails } from '@/sdk/models/project/Project';
-import { systemColors, withOpacity } from '@/theme/colors';
+import { withOpacity } from '@/theme/colors';
 import { groupedHex, useIsDark } from '@/ui/components/accessibility';
 import { RowIcon } from '@/ui/components/row-icon';
 import { cardRowLinkStyle } from '@/ui/components/swiftui-motion';
@@ -90,7 +90,7 @@ export function DashboardPinnedSection({
 							const id = PinnedItem.id(item);
 							const title = PinnedItem.title(item);
 							const status = PinnedItem.status(item);
-							const running = PinnedItem.isRunning(item);
+							const statusTint = PinnedItem.statusTint(item);
 							return (
 								<VStack key={id} spacing={0}>
 									<HStack spacing={8} modifiers={[padding({ horizontal: 16, vertical: 10 })]}>
@@ -113,9 +113,7 @@ export function DashboardPinnedSection({
 													/>
 													<Circle
 														modifiers={[
-															foregroundStyle(
-																running ? systemColors.green : withOpacity('#8E8E93', 0.5)
-															),
+															foregroundStyle(statusTint ?? withOpacity('#8E8E93', 0.5)),
 															frame({ width: 9, height: 9 }),
 															strokeBorder({
 																color:
@@ -158,7 +156,7 @@ export function DashboardPinnedSection({
 												buttonStyle('borderless'),
 												glassEffectCompat({ interactive: true, shape: 'circle' }),
 												disabled(runningID !== undefined),
-												accessibilityLabel(PinnedItem.actionTitle(item))
+												accessibilityLabel(`${PinnedItem.actionTitle(item)}: ${title}`)
 											]}
 										>
 											<ZStack

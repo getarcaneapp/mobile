@@ -15,10 +15,11 @@ import {
 	foregroundStyle,
 	navigationBarTitleDisplayMode,
 	navigationTitle,
+	tint,
 	tag
 } from '@expo/ui/swift-ui/modifiers';
 
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { FormTextField } from '@/ui/components/form-fields';
 
 import { useProjectFileDialog } from './use-project-file-dialog';
@@ -55,6 +56,7 @@ export function ProjectFileDialogScreen() {
 							<Section title="Destination">
 								<Picker
 									label="Folder"
+									modifiers={[tint(colors.secondaryLabel)]}
 									selection={model.destinationPath}
 									onSelectionChange={(value: string) => model.setDestinationPath(value)}
 								>

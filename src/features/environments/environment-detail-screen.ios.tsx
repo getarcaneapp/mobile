@@ -48,7 +48,8 @@ import { ScrollableTabBar } from '@/ui/components/scrollable-tab-bar';
 import {
 	SaveBarClearanceSection,
 	SettingsErrorSection,
-	SettingsSectionsView
+	SettingsSectionsView,
+	AgentScopeRow
 } from '@/ui/components/settings-form';
 import { SettingsSaveBar } from '@/features/settings/shared/settings-save-bar';
 import {
@@ -214,11 +215,12 @@ function SettingsContent({
 	if (model.draftHasLoaded) {
 		return (
 			<>
+				<AgentScopeRow draft={model.draft} />
 				<SettingsSectionsView
 					sections={sections}
 					draft={model.draft}
 					draftToken={model.draftToken}
-					disabled={!model.canEditSettings}
+					disabled={!model.canEditSettings || model.draftIsLoading || model.isSaving}
 				/>
 				<SettingsErrorSection draft={model.draft} />
 			</>

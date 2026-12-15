@@ -13,6 +13,8 @@ import {
 } from '@expo/ui/swift-ui';
 import { Image } from '@/ui/components/swiftui-image';
 import {
+	autocorrectionDisabled,
+	textInputAutocapitalization,
 	accessibilityHint,
 	accessibilityLabel,
 	background,
@@ -35,7 +37,112 @@ import { colors, systemColors } from '@/theme/colors';
 import { useAccentColor } from '@/theme/accent';
 import { DestructiveLabel } from '@/ui/components/labels';
 
-import type { LogViewerModel } from './use-log-viewer';
+import { logSeverities, type LogSeverityFilter } from '@/stores/log-viewer-store';
+import { BoundTextField } from './swiftui-text-field';
+import type { LogSearchBarProps, LogViewerModel } from './use-log-viewer';
+
+export function LogSearchBar({
+	model,
+	position,
+	onPrevious,
+	onNext,
+	onCopy,
+	onClose
+}: LogSearchBarProps) {
+	const { query, severity, matches } = model.snapshot;
+	const navigation = [labelStyle('iconOnly'), disabled(matches.length === 0)];
+	return (
+		<Host matchContents={{ vertical: true }} style={{ width: '100%' }}>
+			<HStack
+				spacing={12}
+				modifiers={[
+					padding({ horizontal: 12 }),
+					frame({ minHeight: 44 }),
+					background(colors.secondarySystemBackground as string)
+				]}
+			>
+				{onCopy ? (
+					<>
+						<Button
+							label="Close line"
+							systemImage="xmark"
+							onPress={onClose}
+							modifiers={[labelStyle('iconOnly')]}
+						/>
+						<Button
+							label="Copy with metadata"
+							systemImage="doc.on.doc"
+							onPress={onCopy}
+							modifiers={[labelStyle('iconOnly')]}
+						/>
+						<Spacer />
+					</>
+				) : (
+					<>
+						<Menu
+							label={
+								<Image
+									systemName={
+										severity === 'all'
+											? 'line.3.horizontal.decrease.circle'
+											: 'line.3.horizontal.decrease.circle.fill'
+									}
+								/>
+							}
+							modifiers={[accessibilityLabel(`Severity: ${logSeverities[severity]}`)]}
+						>
+							{(Object.keys(logSeverities) as LogSeverityFilter[]).map((level) => (
+								<Button
+									key={level}
+									label={logSeverities[level]}
+									systemImage={severity === level ? 'checkmark' : undefined}
+									onPress={() => model.store.setFilter(query, level)}
+								/>
+							))}
+						</Menu>
+						<BoundTextField
+							placeholder={
+								severity === 'all'
+									? 'Search logs'
+									: `Search ${logSeverities[severity].toLowerCase()} logs`
+							}
+							value={query}
+							onChangeText={(value) => model.store.setFilter(value, severity)}
+							modifiers={[textInputAutocapitalization('never'), autocorrectionDisabled()]}
+						/>
+						{position ? (
+							<Button
+								label="Clear filters"
+								systemImage="xmark.circle.fill"
+								onPress={() => model.store.setFilter('', 'all')}
+								modifiers={[labelStyle('iconOnly')]}
+							/>
+						) : null}
+					</>
+				)}
+				{position ? (
+					<>
+						<Text modifiers={[font({ textStyle: 'caption' }), monospacedDigit(), lineLimit(1)]}>
+							{position}
+						</Text>
+						<Button
+							label="Previous match"
+							systemImage="chevron.up"
+							onPress={onPrevious}
+							modifiers={navigation}
+						/>
+						<Button
+							label="Next match"
+							systemImage="chevron.down"
+							onPress={onNext}
+							modifiers={navigation}
+						/>
+					</>
+				) : null}
+			</HStack>
+		</Host>
+	);
+}
 
 function ConnectionIndicator({ kind }: { kind: string }) {
 	switch (kind) {

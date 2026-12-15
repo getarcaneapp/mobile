@@ -12,9 +12,15 @@ import {
 	Toolbar,
 	ToolbarItem
 } from '@expo/ui/swift-ui';
-import { navigationBarTitleDisplayMode, navigationTitle, tag } from '@expo/ui/swift-ui/modifiers';
+import {
+	navigationBarTitleDisplayMode,
+	navigationTitle,
+	tag,
+	tint
+} from '@expo/ui/swift-ui/modifiers';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
+import { colors } from '@/theme/colors';
 import { EnvironmentFilterSection } from '@/ui/components/environment-label';
 
 import { securityFilterActions, useSecurityFilter } from './security-filter-store';
@@ -61,6 +67,7 @@ export function SecurityFilterScreen() {
 							<Section title="Image">
 								<Picker
 									label="Image"
+									modifiers={[tint(colors.secondaryLabel)]}
 									selection={filter.selectedImage ?? allImagesTag}
 									onSelectionChange={(value: string) =>
 										actions.update({ selectedImage: value === allImagesTag ? undefined : value })

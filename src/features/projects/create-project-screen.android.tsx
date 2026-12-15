@@ -1,6 +1,6 @@
-import { Stack } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Stack, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { BackHandler, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
@@ -124,6 +124,16 @@ function DockerRunDialog({ model }: { model: CreateProjectModel }) {
 
 function CreateProjectScreenContent() {
 	const model = useCreateProject();
+	useFocusEffect(
+		useCallback(() => {
+			if (!model.dismissDisabled) return;
+			const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+				model.cancel();
+				return true;
+			});
+			return () => subscription.remove();
+		}, [model])
+	);
 	return (
 		<>
 			<Stack.Screen options={{ title: 'Create Project', gestureEnabled: !model.dismissDisabled }} />

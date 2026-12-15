@@ -21,7 +21,7 @@ import {
 	newPortDraft
 } from '@/features/containers/container-configuration-draft';
 import {
-	activeFilterCount,
+	activeContainerFilters,
 	bulkInlineActions,
 	bulkPrimaryAction,
 	computeContainerSections,
@@ -255,25 +255,39 @@ describe('container model', () => {
 		);
 	});
 
-	test('active filter count and bulk actions', () => {
-		assert.equal(
-			activeFilterCount({
+	test('each active filter clears only its own field', () => {
+		const patches: unknown[] = [];
+		const update = (patch: unknown) => patches.push(patch);
+		const active = activeContainerFilters(
+			{
 				stateFilter: 'Running',
 				updateFilter: 'hasUpdates',
 				showHidden: true,
 				labelFilter: ' a=b '
-			}),
-			4
+			},
+			update
 		);
-		assert.equal(
-			activeFilterCount({
-				stateFilter: 'All',
-				updateFilter: 'all',
-				showHidden: false,
-				labelFilter: '  '
-			}),
-			0
+		assert.deepEqual(
+			active.map((item) => item.title),
+			['Running', 'Has Updates', 'Show hidden', 'Label: a=b']
 		);
+		for (const item of active) item.onPress();
+		assert.deepEqual(patches, [
+			{ stateFilter: 'All' },
+			{ updateFilter: 'all' },
+			{ showHidden: false },
+			{ labelFilter: '' }
+		]);
+		assert.deepEqual(
+			activeContainerFilters(
+				{ stateFilter: 'All', updateFilter: 'all', showHidden: false, labelFilter: '  ' },
+				update
+			),
+			[]
+		);
+	});
+
+	test('bulk actions', () => {
 		const running = item('r', 'running');
 		const stopped = item('s', 'exited');
 		assert.equal(bulkPrimaryAction([stopped]), 'start');
@@ -663,6 +677,13 @@ describe('cached formatters', () => {
 });
 
 describe('container detail values', () => {
+	test('brackets IPv6 addresses exactly once when copying port mappings', () => {
+		for (const ip of ['2001:db8::1', '[2001:db8::1]'])
+			assert.equal(
+				publishedPortAddress({ ip, privatePort: 80, type: 'tcp', publicPort: 8080 }),
+				'[2001:db8::1]:8080'
+			);
+	});
 	test('treats a zero public port as internal', () => {
 		assert.equal(publishedPortAddress({ privatePort: 80, type: 'tcp', publicPort: 0 }), undefined);
 		assert.equal(publishedPortAddress({ privatePort: 80, type: 'tcp' }), undefined);

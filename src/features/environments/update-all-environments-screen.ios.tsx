@@ -42,7 +42,7 @@ import { View } from 'react-native';
 
 import type { EnvironmentUpdateResult } from '@/sdk/models/system/Upgrade';
 import { useAccentColor } from '@/theme/accent';
-import { systemColors, withOpacity } from '@/theme/colors';
+import { colors, systemColors, withOpacity } from '@/theme/colors';
 import { UnavailableView } from '@/ui/components/unavailable-view';
 import { ToastHost } from '@/ui/toast';
 
@@ -321,7 +321,9 @@ function EnvironmentRow({ result }: { result: EnvironmentUpdateResult }) {
 				/>
 				<VStack alignment="leading" spacing={2}>
 					<HStack spacing={6}>
-						<Text modifiers={[font({ textStyle: 'body' }), lineLimit(1)]}>
+						<Text
+							modifiers={[font({ textStyle: 'body' }), foregroundStyle(colors.label), lineLimit(1)]}
+						>
 							{result.environmentName || result.environmentId}
 						</Text>
 						{upgradeResultIsManager(result) ? <ManagerBadge /> : null}
@@ -330,7 +332,7 @@ function EnvironmentRow({ result }: { result: EnvironmentUpdateResult }) {
 						<Text
 							modifiers={[
 								font({ textStyle: 'caption' }),
-								foregroundStyle(secondary),
+								foregroundStyle(colors.secondaryLabel),
 								monospacedDigit(),
 								lineLimit(1)
 							]}

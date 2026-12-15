@@ -21,7 +21,7 @@ import type { ProjectFile } from '@/sdk/models/project/ProjectFiles';
 import type { ProjectTag } from '@/sdk/models/project/ProjectTag';
 import { Permission } from '@/sdk/models/role/Permission';
 import { useClientManager } from '@/stores/client-manager';
-import { useEnvironmentsStore } from '@/stores/environments-store';
+import { useEnvironmentName, useEnvironmentsStore } from '@/stores/environments-store';
 import {
 	useProjectDeploymentStore,
 	type ProjectDeploymentKind
@@ -334,9 +334,7 @@ export function useProjectDetail(
 		[runtimeServices, projectContainers]
 	);
 
-	const environmentName = () =>
-		useEnvironmentsStore.getState().displayName(environmentID) ??
-		useClientManager.getState().activeEnvironmentName;
+	const environmentName = useEnvironmentName(environmentID);
 
 	const invalidate = () => {
 		const client = useClientManager.getState().client;
@@ -366,7 +364,7 @@ export function useProjectDetail(
 			envID: environmentID,
 			targetID: projectID,
 			targetName: displayName,
-			environmentName: environmentName(),
+			environmentName,
 			deployOptions,
 			presentSheet: nav.openDeployment
 		});
@@ -478,6 +476,8 @@ export function useProjectDetail(
 	};
 
 	const servicePermissions = {
+		logs: permissionCheck(Permission.Containers.logs, environmentID),
+		terminal: permissionCheck(Permission.Containers.exec, environmentID),
 		stop: permissionCheck(Permission.Containers.stop, environmentID),
 		start: permissionCheck(Permission.Containers.start, environmentID),
 		restart: permissionCheck(Permission.Projects.restart, environmentID),
@@ -705,6 +705,7 @@ export function useProjectDetail(
 
 	return {
 		environmentID,
+		environmentName,
 		projectID,
 		currentProject,
 		displayName,
@@ -739,6 +740,10 @@ export function useProjectDetail(
 		servicePermissions,
 		openFiles,
 		openContainer,
+		openServiceLogs: (container: ContainerSummary) =>
+			containerNav.openLogs(environmentID, container.id, containerDisplayName(container)),
+		openServiceTerminal: (container: ContainerSummary) =>
+			containerNav.openTerminal(environmentID, container.id, containerDisplayName(container)),
 		openLogsFullScreen: (token: string) =>
 			nav.openLogs(environmentID, projectID, displayName, token)
 	};

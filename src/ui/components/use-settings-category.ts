@@ -9,10 +9,13 @@ import { categoryFields, type SettingsCategoryDef } from './settings-form.types'
 
 export function useSettingsCategory(
 	category: SettingsCategoryDef,
-	environmentID: string = EnvironmentID.localDocker,
+	environmentID?: string,
 	environmentName = ''
 ) {
-	const { draft, token } = useEnvironmentSettingsDraft(environmentID, environmentName);
+	const { draft, token } = useEnvironmentSettingsDraft(
+		environmentID ?? EnvironmentID.localDocker,
+		environmentName
+	);
 	const clientGeneration = useClientManager((s) => s.clientGeneration);
 	const hasChanges = useDraft(draft, draftHasChanges);
 	const isSaving = useDraft(draft, (s) => s.isSaving);
@@ -22,7 +25,7 @@ export function useSettingsCategory(
 	const load = useCallback(async () => {
 		const client = useClientManager.getState().client;
 		if (!client) return;
-		await draft.getState().load(client, categoryFields(category));
+		await draft.getState().load(client, categoryFields(category), true);
 	}, [draft, category]);
 
 	useEffect(() => {

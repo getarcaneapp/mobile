@@ -24,7 +24,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 
 import type { ProjectFile } from '@/sdk/models/project/ProjectFiles';
 import type { VolumeWorkspaceOperation } from '@/sdk/models/volume/VolumeWorkspace';
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { AppToolbar } from '@/ui/components/toolbar';
 import { useToolbarIcons } from '@/ui/toolbar-icon';
@@ -45,7 +45,9 @@ function fileKey(file: ProjectFile) {
 function WorkspaceRow({ model, file }: { model: VolumeWorkspaceModel; file: ProjectFile }) {
 	const label = (
 		<Button onPress={() => model.open(file)}>
-			<Label title={file.name} systemImage={file.isDirectory ? 'folder' : 'doc.text'} />
+			<Label systemImage={file.isDirectory ? 'folder' : 'doc.text'}>
+				<Text modifiers={[foregroundStyle(colors.label)]}>{file.name}</Text>
+			</Label>
 		</Button>
 	);
 	const renameOrMove = model.canRenameOrMove(file);
@@ -114,7 +116,12 @@ export function VolumeWorkspaceScreen() {
 						</Text>
 					) : null}
 					{model.directory !== '' ? (
-						<Button label="Parent folder" systemImage="arrow.up" onPress={model.goToParent} />
+						<Button
+							label="Parent folder"
+							systemImage="arrow.up"
+							onPress={model.goToParent}
+							modifiers={[foregroundStyle(colors.label)]}
+						/>
 					) : null}
 					<List.ForEach data={model.entries} keyExtractor={fileKey} estimatedItemSize={44}>
 						{({ item }) => <WorkspaceRow model={model} file={item} />}

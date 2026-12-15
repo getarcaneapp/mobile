@@ -27,7 +27,7 @@ import { View } from 'react-native';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import type { NotificationProvider } from '@/sdk/models/notification/Notification';
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { DisclosureChevron } from '@/ui/settings-row';
 
@@ -54,26 +54,19 @@ function ProviderRow({ provider, model }: { provider: NotificationProvider; mode
 					]}
 				/>
 				<VStack alignment="leading" spacing={2}>
-					<Text modifiers={[foregroundStyle('primary')]}>{providerDisplayName[provider]}</Text>
+					<Text modifiers={[foregroundStyle(colors.label)]}>{providerDisplayName[provider]}</Text>
 					{existing ? (
 						<Text
 							modifiers={[
 								font({ textStyle: 'caption' }),
-								foregroundStyle(
-									existing.enabled
-										? systemColors.green
-										: { type: 'hierarchical', style: 'secondary' }
-								)
+								foregroundStyle(existing.enabled ? systemColors.green : colors.secondaryLabel)
 							]}
 						>
 							{existing.enabled ? 'Enabled' : 'Disabled'}
 						</Text>
 					) : (
 						<Text
-							modifiers={[
-								font({ textStyle: 'caption' }),
-								foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-							]}
+							modifiers={[font({ textStyle: 'caption' }), foregroundStyle(colors.secondaryLabel)]}
 						>
 							Not Configured
 						</Text>

@@ -24,12 +24,13 @@ import {
 	navigationTitle,
 	scaleEffect,
 	shapes,
-	tag
+	tag,
+	tint
 } from '@expo/ui/swift-ui/modifiers';
 import { View } from 'react-native';
 
 import { useAccentColor } from '@/theme/accent';
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { FormTextField } from '@/ui/components/form-fields';
 import { stableItemKey } from '@/ui/components/stable-sectioned-list.types';
 import { Image } from '@/ui/components/swiftui-image';
@@ -53,6 +54,7 @@ function SelectPicker({
 		<Picker
 			label={label}
 			selection={model.targetId}
+			modifiers={[tint(colors.secondaryLabel)]}
 			onSelectionChange={(value: string) => model.setTargetId(value)}
 		>
 			<Text modifiers={[tag('')]}>Select…</Text>
@@ -168,6 +170,7 @@ export function CreateWebhookScreen() {
 									<Picker
 										label="Target Type"
 										selection={model.targetType}
+										modifiers={[tint(colors.secondaryLabel)]}
 										onSelectionChange={(value: WebhookTargetType) => model.setTargetType(value)}
 									>
 										{model.targetTypes.map((type) => (
@@ -179,6 +182,7 @@ export function CreateWebhookScreen() {
 									<Picker
 										label="Action"
 										selection={model.actionType}
+										modifiers={[tint(colors.secondaryLabel)]}
 										onSelectionChange={(value: WebhookActionType) => model.setActionType(value)}
 									>
 										{model.actions.map((action) => (
