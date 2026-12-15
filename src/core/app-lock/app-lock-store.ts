@@ -4,12 +4,13 @@ import { create } from 'zustand';
 
 import { Keys, storage } from '@/core/storage';
 
+import { ArcaneLockWindow } from '../../../modules/arcane-lock-window';
 import { AppLockGrace, shouldLockOnResume, type BiometryKind } from './app-lock-policy';
 
 type AppLockState = {
 	isLocked: boolean;
 	isCovered: boolean;
-	isAuthenticating: boolean;
+	canRetry: boolean;
 	biometry: BiometryKind;
 	unlock: () => Promise<void>;
 };
@@ -20,19 +21,22 @@ const graceSeconds = () => AppLockGrace.from(storage.number(Keys.appLockGraceSec
 export const useAppLock = create<AppLockState>((set, get) => ({
 	isLocked: isEnabled(),
 	isCovered: false,
-	isAuthenticating: false,
+	canRetry: false,
 	biometry: 'none',
 	unlock: async () => {
-		if (get().isAuthenticating) return;
-		set({ isAuthenticating: true });
+		if (!get().isLocked || prompting) return;
+		set({ canRetry: false });
 		const success = await authenticate('Unlock Arcane');
-		set(success ? { isAuthenticating: false, isLocked: false } : { isAuthenticating: false });
+		if (success !== undefined) set(success ? { isLocked: false } : { canRetry: true });
 	}
 }));
 
 let prompting = false;
+let backgroundGeneration = 0;
 
-async function authenticate(promptMessage: string): Promise<boolean> {
+async function authenticate(promptMessage: string): Promise<boolean | undefined> {
+	if (prompting) return false;
+	const generation = backgroundGeneration;
 	prompting = true;
 	const result = await LocalAuthentication.authenticateAsync({
 		promptMessage,
@@ -40,7 +44,12 @@ async function authenticate(promptMessage: string): Promise<boolean> {
 		disableDeviceFallback: false
 	}).catch(() => undefined);
 	prompting = false;
-	return result?.success ?? false;
+	if (generation !== backgroundGeneration) {
+		const { isLocked, isCovered, unlock } = useAppLock.getState();
+		if (isLocked && !isCovered) void unlock();
+		return undefined;
+	}
+	return result?.success === true;
 }
 
 async function detectBiometry(): Promise<BiometryKind> {
@@ -76,7 +85,11 @@ export const AppLock = {
 		if (enabled === isEnabled()) return true;
 		if (enabled && (await availability()) !== 'available') return false;
 		const confirmed = await authenticate(enabled ? 'Turn on App Lock' : 'Turn off App Lock');
-		if (!confirmed) return false;
+		if (!confirmed) {
+			if (confirmed === false && useAppLock.getState().isLocked && !prompting)
+				useAppLock.setState({ canRetry: true });
+			return false;
+		}
 		storage.set(Keys.appLockEnabled, enabled);
 		useAppLock.setState({ isLocked: false });
 		return true;
@@ -90,13 +103,15 @@ export const AppLock = {
 			const enabled = isEnabled();
 			if (state === 'background') {
 				backgroundedAt ??= Date.now();
-				useAppLock.setState({ isCovered: enabled });
+				if (Platform.OS === 'ios') backgroundGeneration += 1;
+				useAppLock.setState({ isCovered: enabled, canRetry: false });
 				return;
 			}
 			if (state === 'inactive') {
 				if (enabled && !prompting) useAppLock.setState({ isCovered: true });
 				return;
 			}
+			if (state !== 'active') return;
 			const resumed = backgroundedAt !== undefined;
 			const lock = shouldLockOnResume(enabled, backgroundedAt, Date.now(), graceSeconds());
 			backgroundedAt = undefined;
@@ -106,13 +121,12 @@ export const AppLock = {
 			}));
 			const prompts = resumed || !promptedAtLaunch;
 			promptedAtLaunch = true;
-			if (prompts && useAppLock.getState().isLocked) void useAppLock.getState().unlock();
+			const { isLocked, unlock } = useAppLock.getState();
+			if (Platform.OS === 'ios') ArcaneLockWindow.resume(isLocked);
+			if (prompts && isLocked) void unlock();
 		};
 		const subscription = AppState.addEventListener('change', onChange);
-		if (AppState.currentState === 'active') {
-			promptedAtLaunch = true;
-			if (useAppLock.getState().isLocked) void useAppLock.getState().unlock();
-		}
+		if (AppState.currentState === 'active') onChange('active');
 		return () => subscription.remove();
 	}
 };

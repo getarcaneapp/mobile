@@ -3,7 +3,7 @@ import { NativeModule, requireOptionalNativeModule } from 'expo';
 export type LockWindowOptions = {
 	enabled: boolean;
 	locked: boolean;
-	busy: boolean;
+	canRetry: boolean;
 	buttonTitle: string;
 	symbol: string;
 	tintHex?: string;
@@ -13,6 +13,7 @@ export type LockWindowOptions = {
 type ArcaneLockWindowEvents = { onUnlockPress: () => void };
 
 declare class ArcaneLockWindowNativeModule extends NativeModule<ArcaneLockWindowEvents> {
+	resume(locked: boolean): Promise<void>;
 	update(options: LockWindowOptions): Promise<void>;
 }
 
@@ -20,6 +21,10 @@ const native = requireOptionalNativeModule<ArcaneLockWindowNativeModule>('Arcane
 
 export const ArcaneLockWindow = {
 	isLinked: native !== null,
+
+	resume(locked: boolean) {
+		void native?.resume?.(locked).catch(() => {});
+	},
 
 	update(options: LockWindowOptions) {
 		void native?.update(options).catch(() => {});

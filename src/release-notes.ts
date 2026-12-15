@@ -59,13 +59,14 @@ export const releaseNotes: ReleaseNote[] = [
 				appliesTo: 'both'
 			},
 			{
-				text: 'Rounded Arcane logo, and server compatibility badges in What’s New.',
+				text: 'Rounded Arcane logo on App Lock and server compatibility badges in What’s New.',
 				appliesTo: 'both'
 			},
 			{ text: 'Per-page agent pickers replaced by a shared agent filter.', appliesTo: 'both' },
 			{ text: 'System Prune moved from the dashboard toolbar to the agent menu.' }
 		],
 		fixed: [
+			{ text: 'App Lock flickering and showing a spinner during authentication.' },
 			{ text: 'Offline agents selectable in job schedules.', appliesTo: 'both' },
 			{ text: 'Podman hidden unless the active agent runs Podman.', appliesTo: 'v3' }
 		]

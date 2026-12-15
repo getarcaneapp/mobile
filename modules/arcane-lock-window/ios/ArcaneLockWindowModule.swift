@@ -5,7 +5,7 @@ import UIKit
 struct LockWindowOptions: Record {
     @Field var enabled: Bool = false
     @Field var locked: Bool = false
-    @Field var busy: Bool = false
+    @Field var canRetry: Bool = false
     @Field var buttonTitle: String = "Unlock"
     @Field var symbol: String = "lock.open.fill"
     @Field var tintHex: String?
@@ -15,7 +15,6 @@ struct LockWindowOptions: Record {
 @MainActor
 final class LockWindowState: ObservableObject {
     @Published var showsButton = false
-    @Published var busy = false
     @Published var buttonTitle = "Unlock"
     @Published var symbol = "lock.open.fill"
     @Published var tint: Color?
@@ -23,28 +22,35 @@ final class LockWindowState: ObservableObject {
 }
 
 struct LockWindowView: View {
+    private static let logo = Path("""
+        4 83 m 32 19 l 37 6 50 6 q 56 6 l 69 6 74 18 q 80 32 l 84 40 75 40 q 65 40 l 59 40 57 35 q 53 28 l 28 90 l 25 97 17 97 q 12 97 l -2 97 4 83 q h
+        49 61 m 49 55 54 53 q 62 50 l 67 48 67 54 q 67 64 l 49 69 l h
+        72 51 m 72 46 77 46 q 85 46 l 90 46 90 51 q 90 58 l 72 63 l h
+        42 76 m 101 60 l 111 57 107 67 q 102 77 l 98 84 88 84 q 72 83 62 92 49 88 c 42 86 39 81 q 37 77 42 76 q h
+        44 93 m 62 100 77 84 96 90 c 101 92 97 96 q 92 101 85 96 75 98 c 61 101 49 104 43 96 c 40 92 44 93 q h
+        """)
+
     @ObservedObject var state: LockWindowState
 
     var body: some View {
         VStack(spacing: 16) {
-            Image(systemName: "lock.fill")
-                .font(.system(size: 44))
-                .foregroundStyle(.secondary)
+            if let logo = Self.logo {
+                logo.applying(CGAffineTransform(scaleX: 0.75, y: 0.75))
+                    .fill(state.tint ?? .accentColor)
+                    .frame(width: 84, height: 78)
+                    .accessibilityHidden(true)
+            }
             Text("Arcane Is Locked")
                 .font(.title2.weight(.semibold))
             if state.showsButton {
-                if state.busy {
-                    ProgressView().padding(.top, 8)
-                } else {
-                    Button {
-                        state.onUnlock()
-                    } label: {
-                        Label(state.buttonTitle, systemImage: state.symbol)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .controlSize(.large)
-                    .padding(.top, 8)
+                Button {
+                    state.onUnlock()
+                } label: {
+                    Label(state.buttonTitle, systemImage: state.symbol)
                 }
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
+                .padding(.top, 8)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -59,6 +65,7 @@ public class ArcaneLockWindowModule: Module {
     private var enabled = false
     private var locked = false
     private var isActive = true
+    private var awaitingResume = false
     private var interfaceStyle: UIUserInterfaceStyle = .unspecified
     private var observers: [NSObjectProtocol] = []
 
@@ -79,12 +86,20 @@ public class ArcaneLockWindowModule: Module {
             }
         }
 
+        AsyncFunction("resume") { (locked: Bool) in
+            MainActor.assumeIsolated {
+                self.awaitingResume = false
+                self.locked = locked
+                self.render()
+            }
+        }.runOnQueue(.main)
+
         AsyncFunction("update") { (options: LockWindowOptions) in
             MainActor.assumeIsolated {
                 let state = self.lockState()
                 self.enabled = options.enabled
                 self.locked = options.enabled && options.locked
-                state.busy = options.busy
+                state.showsButton = self.locked && options.canRetry
                 state.buttonTitle = options.buttonTitle
                 state.symbol = options.symbol
                 state.tint = options.tintHex.flatMap(Self.color(hex:))
@@ -121,6 +136,15 @@ public class ArcaneLockWindowModule: Module {
                 }
             })
         observers.append(
+            center.addObserver(forName: UIScene.didEnterBackgroundNotification, object: nil, queue: .main) {
+                [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.awaitingResume = true
+                    self?.state?.showsButton = false
+                    self?.render()
+                }
+            })
+        observers.append(
             center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) {
                 [weak self] _ in
                 MainActor.assumeIsolated {
@@ -132,14 +156,12 @@ public class ArcaneLockWindowModule: Module {
 
     @MainActor
     private func render() {
-        let covers = enabled && (locked || !isActive)
+        let covers = enabled && (locked || !isActive || awaitingResume)
         guard covers else {
             hide()
             return
         }
-        let state = lockState()
-        state.showsButton = locked
-        show(state)
+        show(lockState())
     }
 
     @MainActor
