@@ -194,7 +194,7 @@ overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@8.4.2000
 
 patchedDependencies:
-  '@bacons/apple-targets@5.0.0': b9f41f517f8b3b8440cde6b349dbaf27661c6752ba33c0f1aadc28c749907cda
+  '@bacons/apple-targets@5.0.0': 0211d0bdf092fd5c9fb28a927779fe618cd3e0e913ab8a2aa0d2ebc76f8da7c7
   react-native-screens: c683aba362775a4b76a41690011080327228cf448954f9ac2502b8936051b9d2
 
 importers:
@@ -203,7 +203,7 @@ importers:
     dependencies:
       '@bacons/apple-targets':
         specifier: ^5.0.0
-        version: 5.0.0(patch_hash=b9f41f517f8b3b8440cde6b349dbaf27661c6752ba33c0f1aadc28c749907cda)(expo@58.1.3)(supports-color@8.1.1)
+        version: 5.0.0(patch_hash=0211d0bdf092fd5c9fb28a927779fe618cd3e0e913ab8a2aa0d2ebc76f8da7c7)(expo@58.1.3)(supports-color@8.1.1)
       '@expo/ui':
         specifier: ~58.1.2
         version: 58.1.2(@babel/core@7.29.13(supports-color@8.1.1))(expo@58.1.3)(react-dom@19.3.0(react@19.3.0))(react-native-worklets@0.13.0(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.88.2(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react-native@0.88.2(@babel/core@7.29.13(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.13(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -4684,7 +4684,7 @@ snapshots:
       '@babel/helper-string-parser': 7.29.17
       '@babel/helper-validator-identifier': 7.29.17
 
-  '@bacons/apple-targets@5.0.0(patch_hash=b9f41f517f8b3b8440cde6b349dbaf27661c6752ba33c0f1aadc28c749907cda)(expo@58.1.3)(supports-color@8.1.1)':
+  '@bacons/apple-targets@5.0.0(patch_hash=0211d0bdf092fd5c9fb28a927779fe618cd3e0e913ab8a2aa0d2ebc76f8da7c7)(expo@58.1.3)(supports-color@8.1.1)':
     dependencies:
       '@bacons/xcode': 1.0.0-alpha.32(supports-color@8.1.1)
       '@expo/prebuild-config': 55.0.22(expo@58.1.3)(supports-color@8.1.1)

@@ -66,7 +66,6 @@ jobs:
       - name: Release notes
         if: inputs.release
         run: |
-          echo "APP_VERSION=$(node scripts/release-notes.mts version)" >> "$GITHUB_ENV"
           node scripts/release-notes.mts | sed -e 's/^## //' -e 's/`//g' | head -c 4000 > "$RUNNER_TEMP/what-to-test.txt"
       - name: Build number
         run: echo "ARCANE_BUILD_NUMBER=$(( ($(date +%s) - 1577836800) / 60 ))" >> "$GITHUB_ENV"
@@ -77,7 +76,8 @@ jobs:
         run: |
           ccache --show-stats
           ccache --cleanup
-      - name: Submit to TestFlight
+      - name: Submit to TestFlight Internal Testing
+        if: ${{ !inputs.release }}
         run: vpx eas-cli@latest submit --platform ios --profile internal --non-interactive --path "$RUNNER_TEMP/Arcane.ipa"
       - name: TestFlight External Testing
         if: inputs.release
@@ -94,12 +94,12 @@ jobs:
           [[ "$ASC_API_KEY" == *"BEGIN PRIVATE KEY"* ]] || base64=true
           jq -n --arg id "$ASC_API_KEY_ID" --arg issuer "$ASC_API_ISSUER_ID" --arg key "$ASC_API_KEY" --argjson b64 "$base64" \
             '{key_id: $id, issuer_id: $issuer, key: $key, is_key_content_base64: $b64, in_house: false}' > "$RUNNER_TEMP/asc.json"
-          fastlane pilot distribute \
+          fastlane pilot upload \
+            --ipa "$RUNNER_TEMP/Arcane.ipa" \
             --app_platform ios \
             --api_key_path "$RUNNER_TEMP/asc.json" \
             --app_identifier com.getarcaneapp.ios.mobile \
-            --app_version "$APP_VERSION" \
-            --build_number "$ARCANE_BUILD_NUMBER" \
+            --wait_processing_timeout_duration 2700 \
             --distribute_external true \
             --groups "External Testing" \
             --notify_external_testers true \

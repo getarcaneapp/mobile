@@ -7,11 +7,20 @@ index 3a2a4c124ca58cae8813640dffe0667a98b69e39..8117ff9ded2d21ccda9ed337b04a9a5f
      };
  }
 -function createAppIntentConfigurationList({ name, displayName, cwd, bundleId, }) {
-+function createAppIntentConfigurationList({ name, displayName, cwd, bundleId, deploymentTarget, }) {
++function createAppIntentConfigurationList({ name, displayName, cwd, bundleId, deploymentTarget, currentProjectVersion, }) {
      const commonBuildSettings = {
          ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: "YES",
          CLANG_ANALYZER_NONNULL: "YES",
-@@ -132,7 +132,7 @@ function createAppIntentConfigurationList({ name, displayName, cwd, bundleId, })
+@@ -124,15 +124,15 @@ function createAppIntentConfigurationList({ name, displayName, cwd, bundleId, })
+         CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER: "YES",
+         CLANG_WARN_UNGUARDED_AVAILABILITY: "YES_AGGRESSIVE",
+         CODE_SIGN_STYLE: "Automatic",
+-        CURRENT_PROJECT_VERSION: "1",
++        CURRENT_PROJECT_VERSION: currentProjectVersion,
+         DEBUG_INFORMATION_FORMAT: "dwarf",
+         ENABLE_USER_SCRIPT_SANDBOXING: "YES",
+         GCC_C_LANGUAGE_STANDARD: "gnu17",
+         GENERATE_INFOPLIST_FILE: "YES",
          INFOPLIST_FILE: cwd + "/Info.plist",
          INFOPLIST_KEY_CFBundleDisplayName: displayName !== null && displayName !== void 0 ? displayName : name,
          INFOPLIST_KEY_NSHumanReadableCopyright: "",
