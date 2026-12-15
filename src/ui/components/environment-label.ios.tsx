@@ -1,26 +1,29 @@
-import { Button, HStack, Label, Menu, Picker, Section, Text, VStack } from '@expo/ui/swift-ui';
+import { Button, HStack, Label, Menu, Section, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import { Image } from '@/ui/components/swiftui-image';
 import {
+	accessibilityAddTraits,
 	accessibilityHidden,
+	contentShape,
 	font,
 	foregroundStyle,
-	labelsHidden,
-	pickerStyle,
-	tag
+	shapes
 } from '@expo/ui/swift-ui/modifiers';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import {
+	useEnvironmentFilter,
+	useEnvironmentsStore,
+	useFilterableEnvironments
+} from '@/stores/environments-store';
+import { useAccentColor } from '@/theme/accent';
+
+import {
 	environmentActionIsMenu,
 	environmentTitle,
-	showsEnvironmentFilter,
 	type EnvironmentActionButtonProps,
-	type EnvironmentFilterSectionProps,
 	type EnvironmentLabelProps,
 	type EnvironmentLoadFailuresSectionProps
 } from './environment-label.types';
-
-const allEnvironmentsTag = '__all_environments__';
 
 export function EnvironmentLabel({ name, color }: EnvironmentLabelProps) {
 	if (!name) return null;
@@ -38,29 +41,39 @@ export function EnvironmentLabel({ name, color }: EnvironmentLabelProps) {
 	);
 }
 
-export function EnvironmentFilterSection({
-	environments,
-	selection,
-	onSelectionChange
-}: EnvironmentFilterSectionProps) {
-	if (!showsEnvironmentFilter(environments)) return null;
+export function EnvironmentFilterSection() {
+	const accent = useAccentColor();
+	const environments = useFilterableEnvironments();
+	const filter = useEnvironmentFilter();
+	if (environments.length === 0) return null;
+	const row = (title: string, selected: boolean, onPress: () => void, key?: string) => (
+		<Button
+			key={key}
+			onPress={onPress}
+			modifiers={selected ? [accessibilityAddTraits(['isSelected'])] : []}
+		>
+			<HStack modifiers={[contentShape(shapes.rectangle())]}>
+				<Text modifiers={[foregroundStyle({ type: 'hierarchical', style: 'primary' })]}>
+					{title}
+				</Text>
+				<Spacer minLength={0} />
+				{selected ? <Image systemName="checkmark" modifiers={[foregroundStyle(accent)]} /> : null}
+			</HStack>
+		</Button>
+	);
 	return (
-		<Section title="Agent">
-			<Picker
-				label="Agent"
-				selection={selection ?? allEnvironmentsTag}
-				onSelectionChange={(value: string) =>
-					onSelectionChange(value === allEnvironmentsTag ? undefined : value)
-				}
-				modifiers={[pickerStyle('inline'), labelsHidden()]}
-			>
-				<Text modifiers={[tag(allEnvironmentsTag)]}>All Agents</Text>
-				{environments.map((environment) => (
-					<Text key={environment.id} modifiers={[tag(environment.id)]}>
-						{environmentTitle(environment)}
-					</Text>
-				))}
-			</Picker>
+		<Section title="Agents">
+			{row('All Agents', !environments.some((e) => filter.includes(e.id)), () =>
+				useEnvironmentsStore.getState().setEnvironmentFilter([])
+			)}
+			{environments.map((environment) =>
+				row(
+					environmentTitle(environment),
+					filter.includes(environment.id),
+					() => useEnvironmentsStore.getState().toggleEnvironmentFilter(environment.id),
+					environment.id
+				)
+			)}
 		</Section>
 	);
 }

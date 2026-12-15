@@ -78,6 +78,7 @@ export interface QuadletDetail {
 	app?: string;
 	type: QuadletType;
 	template: boolean;
+	journalAvailable: boolean;
 	unitStatus?: PodmanUnitStatus;
 	containers: PodmanContainer[];
 	environmentId?: string;
@@ -95,6 +96,7 @@ export const QuadletDetail = {
 			app: D.optString(o, 'app') || undefined,
 			type: D.optString(o, 'type') || QuadletType.fromFileName(name) || 'container',
 			template: D.optBoolean(o, 'template') ?? false,
+			journalAvailable: D.optBoolean(o, 'journalAvailable') ?? false,
 			unitStatus: D.optNested(o, 'unitStatus', PodmanUnitStatus.decode),
 			containers: D.optArray(o, 'containers', PodmanContainer.decode) ?? [],
 			environmentId: D.optString(o, 'environmentId') || undefined
@@ -128,6 +130,25 @@ export interface QuadletUpdateRequest {
 	content: string;
 	extraFiles?: QuadletFile[];
 }
+
+export type QuadletPreviewIntent = 'create' | 'update';
+
+export interface QuadletPreview {
+	generated: string;
+	diagnostics: string;
+	valid: boolean;
+}
+
+export const QuadletPreview = {
+	decode(this: void, raw: unknown): QuadletPreview {
+		const o = object(raw, 'QuadletPreview');
+		return {
+			generated: D.optString(o, 'generated') ?? '',
+			diagnostics: D.optString(o, 'diagnostics') ?? '',
+			valid: D.optBoolean(o, 'valid') ?? false
+		};
+	}
+} as const;
 
 export interface QuadletInstallReport {
 	installedQuadlets: Record<string, string>;

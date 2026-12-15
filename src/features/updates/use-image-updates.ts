@@ -20,7 +20,8 @@ import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
 import type { ImageUsedBy } from '@/sdk/models/image/ImageSummary';
 import { useClientManager } from '@/stores/client-manager';
 import { useContainerDeploymentStore } from '@/stores/container-deployment-store';
-import { environmentDisplayName } from '@/stores/environments-store';
+import { shownEnvironments } from '@/stores/environment-filter';
+import { environmentDisplayName, useEnvironmentFilter } from '@/stores/environments-store';
 import { useImageUpdateCountStore } from '@/stores/image-update-count-store';
 import { useResourceVersionIn } from '@/stores/resource-mutation-store';
 import type { AllEnvironmentsMaintenanceAction } from '@/ui/components/all-environments-maintenance';
@@ -148,7 +149,7 @@ export function useImageUpdates({
 	const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
 	const [environmentLoadError, setEnvironmentLoadError] = useState<string>();
 	const [search, setSearch] = useState('');
-	const [environmentFilter, setEnvironmentFilter] = useState<string>();
+	const environmentFilter = useEnvironmentFilter();
 	const [sortOrder, setSortOrder] = useState<ListSortOrder>('ascending');
 	const [showsFilters, setShowsFilters] = useState(false);
 	const [checkingKeys, setCheckingKeys] = useState<ReadonlySet<string>>(new Set());
@@ -296,10 +297,7 @@ export function useImageUpdates({
 	);
 
 	const filteredBuckets = useMemo(
-		() =>
-			buckets.filter(
-				(bucket) => environmentFilter === undefined || bucket.id === environmentFilter
-			),
+		() => shownEnvironments(buckets, environmentFilter),
 		[buckets, environmentFilter]
 	);
 
@@ -509,8 +507,7 @@ export function useImageUpdates({
 		environmentLoadError,
 		search,
 		setSearch,
-		environmentFilter,
-		setEnvironmentFilter,
+		isEnvironmentFiltered: filteredBuckets.length < buckets.length,
 		sortOrder,
 		setSortOrder,
 		showsFilters,

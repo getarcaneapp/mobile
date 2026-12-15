@@ -146,13 +146,20 @@ function ConnectionPath({
 	isEdge: boolean;
 	isAccessibilitySize: boolean;
 }) {
+	const legs = p.listener ? 3 : 2;
 	return (
 		<View accessible accessibilityLabel={p.accessibilityLabel} style={{ gap: 8 }}>
 			<View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
 				<ConnectionSymbol symbol="server.rack" />
-				<EnvironmentPacketTrack live={p.live} isEdge={isEdge} leg={0} />
+				<EnvironmentPacketTrack live={p.live} isEdge={isEdge} leg={0} legs={legs} />
+				{p.listener ? (
+					<>
+						<ConnectionSymbol symbol="network" />
+						<EnvironmentPacketTrack live={p.live} isEdge={isEdge} leg={1} legs={legs} />
+					</>
+				) : null}
 				<ConnectionSymbol symbol={p.securityIcon} />
-				<EnvironmentPacketTrack live={p.live} isEdge={isEdge} leg={1} />
+				<EnvironmentPacketTrack live={p.live} isEdge={isEdge} leg={legs - 1} legs={legs} />
 				<ConnectionSymbol symbol="externaldrive.connected.to.line.below" />
 			</View>
 			<View

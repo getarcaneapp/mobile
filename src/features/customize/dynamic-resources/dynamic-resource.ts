@@ -175,6 +175,14 @@ export interface BackendFormField {
 	required: boolean;
 	placeholder: string;
 	clearable?: boolean;
+	visibleWhen?: { id: string; value: string };
+}
+
+export function backendFieldVisible(
+	field: BackendFormField,
+	values: Readonly<Record<string, string>>
+): boolean {
+	return !field.visibleWhen || (values[field.visibleWhen.id] ?? '') === field.visibleWhen.value;
 }
 
 export function backendFormField(
@@ -203,6 +211,7 @@ export interface DynamicEditConfig {
 	title: string;
 	fields: BackendFormField[];
 	method: BackendMethod;
+	prepareBody?: (body: Record<string, unknown>, initial: JSONObject) => Record<string, unknown>;
 }
 
 export function dynamicEditConfig(

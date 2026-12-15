@@ -26,9 +26,11 @@ import {
 	QuadletDetail,
 	QuadletFile,
 	QuadletInstallReport,
+	QuadletPreview,
 	QuadletRemoveReport,
 	type QuadletAction,
 	type QuadletInstallRequest,
+	type QuadletPreviewIntent,
 	type QuadletUpdateRequest
 } from '../models/podman/Quadlet';
 import type { PaginatedResponse } from '../pagination/PaginatedResponse';
@@ -129,6 +131,24 @@ export class PodmanService {
 	quadletFile(args: { name: string; envID?: EnvironmentID }): Promise<QuadletFile> {
 		return this.rest.get(this.path(args.envID, `quadlets/${args.name}/file`), {
 			decode: QuadletFile.decode
+		});
+	}
+
+	previewQuadlet(args: {
+		request: QuadletInstallRequest;
+		intent: QuadletPreviewIntent;
+		envID?: EnvironmentID;
+	}): Promise<QuadletPreview> {
+		return this.rest.post(this.path(args.envID, 'quadlets/tools/preview'), {
+			body: args.request,
+			query: [{ name: 'intent', value: args.intent }],
+			decode: QuadletPreview.decode
+		});
+	}
+
+	quadletJournal(args: { name: string; envID?: EnvironmentID }): Promise<string> {
+		return this.rest.get(this.path(args.envID, `quadlets/${args.name}/journal`), {
+			decode: (raw) => (typeof raw === 'string' ? raw : '')
 		});
 	}
 

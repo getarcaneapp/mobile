@@ -11,6 +11,12 @@ export interface TerminalSize {
 
 const clampDimension = (value: number) => Math.min(65_535, Math.max(1, Math.floor(value)));
 
+export type ContainerTerminalMode = 'exec' | 'attach';
+
+export function containerTerminalPath(id: string, mode: ContainerTerminalMode): string {
+	return `ws/containers/${encodeURIComponent(id)}/${mode === 'attach' ? 'attach' : 'terminal'}`;
+}
+
 export function terminalQuery(shell: string, size?: TerminalSize): QueryItem[] {
 	const query: QueryItem[] = [{ name: 'shell', value: shell }];
 	if (size) {

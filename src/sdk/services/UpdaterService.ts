@@ -1,5 +1,6 @@
 import type { EnvironmentID } from '../client/environment';
 import type { RESTService } from '../http/RESTService';
+import { PatchDeployment, type PatchDeploymentDecision } from '../models/updater/PatchDeployment';
 import {
 	UpdaterOverview,
 	UpdaterResult,
@@ -37,6 +38,23 @@ export class UpdaterService {
 			query: [{ name: 'days', value: String(args.days ?? 30) }],
 			decode: UpdaterOverview.decode
 		});
+	}
+
+	patchDeployments(args: { envID?: EnvironmentID } = {}): Promise<PatchDeployment[]> {
+		return this.rest.get(this.rest.environmentPath(args.envID, 'updater/patches'), {
+			decode: PatchDeployment.decodeList
+		});
+	}
+
+	decidePatchDeployment(args: {
+		id: string;
+		decision: PatchDeploymentDecision;
+		envID?: EnvironmentID;
+	}): Promise<void> {
+		return this.rest.postVoid(
+			this.rest.environmentPath(args.envID, `updater/patches/${encodeURIComponent(args.id)}`),
+			{ query: [{ name: 'action', value: args.decision }] }
+		);
 	}
 
 	updateContainer(args: { containerId: string; envID?: EnvironmentID }): Promise<UpdaterResult> {

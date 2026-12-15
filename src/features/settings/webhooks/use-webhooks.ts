@@ -1,6 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
+import { usePermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
 import type { CachedClient } from '@/core/networking/cached-client';
@@ -14,8 +15,14 @@ import { useClientManager } from '@/stores/client-manager';
 import { useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import { showToast, Toasts } from '@/ui/toast';
 
+import { useNotificationEventSupport } from '../notifications/notification-event-support';
 import { settingsPayloads, useSettingsNavigation } from '../shared/settings-routes';
-import type { CreateWebhookPayload, WebhookTokenPayload } from './webhook-models';
+import {
+	canEditWebhookTargets,
+	supportsWebhookTargets,
+	type CreateWebhookPayload,
+	type WebhookTokenPayload
+} from './webhook-models';
 
 export function webhookIcon(targetType: string): string {
 	switch (targetType) {
@@ -87,6 +94,11 @@ export function useWebhooks() {
 	const [webhooks, setWebhooks] = useState<Webhook[]>([]);
 	const [isLoading, setIsLoading] = useState(false);
 	const [pendingDelete, setPendingDelete] = useState<Webhook>();
+	const canCreate = usePermission('webhooks:create');
+	const canUpdate = usePermission('webhooks:update');
+	const canDelete = usePermission('webhooks:delete');
+	const serverSupport = useNotificationEventSupport();
+	const supportsTargets = serverSupport.deployments || supportsWebhookTargets(webhooks);
 	const webhooksRef = useRef(webhooks);
 	useLayoutEffect(() => {
 		webhooksRef.current = webhooks;
@@ -201,9 +213,23 @@ export function useWebhooks() {
 
 	const showCreateSheet = () => {
 		const payload: CreateWebhookPayload = {
+			supportsTargets,
 			onCreated: (created) => {
 				pendingToken.current = { name: created.name, token: created.token };
 				presentPendingToken();
+				void loadWebhooks();
+			}
+		};
+		navigation.push('settings/webhooks/create', { token: settingsPayloads.put(payload) });
+	};
+
+	const showEditSheet = (webhook: Webhook) => {
+		const payload: CreateWebhookPayload = {
+			supportsTargets,
+			existing: { webhook, envID: rowsEnvironmentID() },
+			onCreated: () => undefined,
+			onSaved: () => {
+				invalidateWebhookCaches(rowsEnvironmentID());
 				void loadWebhooks();
 			}
 		};
@@ -214,7 +240,13 @@ export function useWebhooks() {
 		webhooks,
 		isLoading,
 		loadWebhooks,
+		canCreate,
+		canUpdate,
+		canDelete,
+		canEditTargets: (webhook: Webhook) =>
+			canUpdate && canEditWebhookTargets(webhook, supportsTargets),
 		showCreateSheet,
+		showEditSheet,
 		toggleWebhook: (webhook: Webhook) => void toggleWebhook(webhook),
 		requestDelete: setPendingDelete
 	};

@@ -45,7 +45,10 @@ export interface DynamicResourceListConfig {
 	createPath?: (environmentID: EnvironmentID, client: ArcaneClient) => string;
 	edit?: DynamicEditConfig;
 	managementDestination?: AppTab;
+	link?: { title: string; systemImage: string; onPress: () => void };
+	prepareBody?: (body: Record<string, unknown>) => Record<string, unknown>;
 	openDetail?: (item: DynamicResourceItem, onChange: () => void) => void;
+	statusText?: (item: DynamicResource) => string | undefined;
 }
 
 export interface PendingAction {
@@ -191,7 +194,13 @@ export function useDynamicResourceList(config: DynamicResourceListConfig) {
 			onSubmit: async (body) => {
 				const current = useClientManager.getState().client;
 				if (!current) return;
-				await sendRequest(current, createPath(createEnvironment, current), 'POST', body);
+				const prepare = configRef.current.prepareBody;
+				await sendRequest(
+					current,
+					createPath(createEnvironment, current),
+					'POST',
+					prepare ? prepare(body) : body
+				);
 				await loadRef.current();
 			}
 		});
@@ -206,7 +215,12 @@ export function useDynamicResourceList(config: DynamicResourceListConfig) {
 			onSubmit: async (body) => {
 				const current = useClientManager.getState().client;
 				if (!current) return;
-				await sendRequest(current, itemPath(item, current), edit.method, body);
+				await sendRequest(
+					current,
+					itemPath(item, current),
+					edit.method,
+					edit.prepareBody ? edit.prepareBody(body, item.value.values) : body
+				);
 				showToast(Toasts.success('Saved'));
 				await loadRef.current();
 			}
@@ -243,6 +257,7 @@ export function useDynamicResourceList(config: DynamicResourceListConfig) {
 	return {
 		title,
 		systemImage: config.systemImage,
+		statusText: config.statusText ?? DynamicResource.statusText,
 		emptyTitle: config.emptyTitle ?? `No ${title}`,
 		createTitle: config.createTitle ?? 'Create',
 		snapshot,
@@ -260,6 +275,7 @@ export function useDynamicResourceList(config: DynamicResourceListConfig) {
 		globalActions,
 		canEdit: edit !== undefined,
 		canCreate,
+		link: config.link,
 		managementTitle: managementDestination
 			? `Manage ${tabTitle[managementDestination]}`
 			: undefined,

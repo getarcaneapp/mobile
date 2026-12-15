@@ -42,6 +42,9 @@ export interface ContainerState {
 }
 
 export interface ContainerConfig {
+	tty?: boolean;
+	openStdin?: boolean;
+	stdinOnce?: boolean;
 	env?: string[];
 	cmd?: string[];
 	entrypoint?: string[];

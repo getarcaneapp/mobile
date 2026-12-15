@@ -51,11 +51,7 @@ export function NetworksFilterScreen() {
 						onSelect={(sortOrder) => update({ sortOrder })}
 					/>
 				</M3Section>
-				<EnvironmentFilterSection
-					environments={filter.environments}
-					selection={filter.environmentFilter}
-					onSelectionChange={(id) => update({ environmentFilter: id })}
-				/>
+				<EnvironmentFilterSection />
 				<M3Section title="Type">
 					<RadioGroup
 						options={NetworkTypeFilters.map((value) => ({ value, title: value }))}

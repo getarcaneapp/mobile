@@ -6,13 +6,11 @@ import type { ListEnvironment } from '@/stores/environments-store';
 import type { ListSortOrder, ProjectStatusFilter, ProjectTagOption } from './project-model';
 
 export type ProjectsFilterState = {
-	environmentFilter?: string;
 	statusFilter: ProjectStatusFilter;
 	updateFilter: ResourceUpdateFilter;
 	tagFilter: string[];
 	tagOptions: ProjectTagOption[];
 	sortOrder: ListSortOrder;
-	environments: ListEnvironment[];
 	listEnvironments: ListEnvironment[];
 };
 
@@ -22,7 +20,6 @@ export const defaultProjectsFilter: ProjectsFilterState = {
 	tagFilter: [],
 	tagOptions: [],
 	sortOrder: 'ascending',
-	environments: [],
 	listEnvironments: []
 };
 
@@ -51,7 +48,6 @@ export function useProjectsFilter(key: string): ProjectsFilterState {
 
 export function projectsActiveFilterCount(filter: ProjectsFilterState): number {
 	let count = filter.statusFilter !== 'All' ? 1 : 0;
-	if (filter.environmentFilter !== undefined) count += 1;
 	if (filter.updateFilter !== 'all') count += 1;
 	if (filter.tagFilter.length > 0) count += 1;
 	return count;

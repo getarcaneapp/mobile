@@ -10,7 +10,11 @@ import type { NetworkSummary } from '@/sdk/models/network/Network';
 import { useAllEnvironmentsOperationStore } from '@/stores/all-environments-operation-store';
 import { useClientManager } from '@/stores/client-manager';
 import { useEnvironmentPagedList, type EnvironmentFetch } from '@/stores/environment-paged-list';
-import { useEnvironmentsStore, type ListEnvironment } from '@/stores/environments-store';
+import {
+	useEnvironmentFilter,
+	useEnvironmentsStore,
+	type ListEnvironment
+} from '@/stores/environments-store';
 import { networksListFetch, networksListKey } from '@/stores/resource-list-queries';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
 import {
@@ -52,7 +56,6 @@ export function useNetworksList({ environmentID, allEnvironments = false }: Netw
 	const client = useClientManager((s) => s.client);
 	const [listKey] = useState(() => nextInstanceKey('networks'));
 	const filter = useNetworksFilter(listKey);
-	const updateFilter = useNetworksFilterStore((s) => s.update);
 	useEffect(() => () => useNetworksFilterStore.getState().remove(listKey), [listKey]);
 
 	const [searchText, setSearchText] = useState('');
@@ -63,10 +66,6 @@ export function useNetworksList({ environmentID, allEnvironments = false }: Netw
 	const networks = snapshot.items;
 	const [pendingDestructive, setPendingDestructive] = useState<NetworkDestructive>();
 	const isOperationRunning = useAllEnvironmentsOperationStore((s) => s.isRunning);
-
-	useEffect(() => {
-		updateFilter(listKey, { environments: snapshot.environments });
-	}, [listKey, snapshot.environments, updateFilter]);
 
 	const listEnvironments: ListEnvironment[] = allEnvironments
 		? snapshot.environments
@@ -113,16 +112,16 @@ export function useNetworksList({ environmentID, allEnvironments = false }: Netw
 	);
 	useOnChange(mutationVersion, () => void loadNetworks(true));
 	useOnChange(client, () => void loadNetworks());
+	useOnChange(useEnvironmentFilter(), () => void loadNetworks());
 
 	const { system, user } = useMemo(
 		() =>
 			partitionNetworks(networks, {
 				search: debouncedSearch,
-				environmentFilter: filter.environmentFilter,
 				typeFilter: filter.typeFilter,
 				sortOrder: filter.sortOrder
 			}),
-		[networks, debouncedSearch, filter.environmentFilter, filter.typeFilter, filter.sortOrder]
+		[networks, debouncedSearch, filter.typeFilter, filter.sortOrder]
 	);
 
 	const deleteNetwork = async (network: NetworkItem) => {

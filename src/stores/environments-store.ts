@@ -1,9 +1,11 @@
 import { create } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
 
 import { cachedClient } from '@/core/networking/use-cached-client';
 import { progressiveFanOut } from '@/core/networking/pagination-loader';
 import { boundedDirectResponse, RemoteDataLimits } from '@/core/networking/remote-data-limits';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
+import { Keys, storage } from '@/core/storage';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
@@ -11,6 +13,13 @@ import { DockerInfo } from '@/sdk/models/system/DockerInfo';
 import type { ActionItems } from '@/sdk/models/dashboard';
 import { useClientManager } from '@/stores/client-manager';
 import { useEnvironmentColorStore } from '@/stores/environment-color-store';
+import {
+	noEnvironmentFilter,
+	normalizedEnvironmentFilter,
+	parsedEnvironmentFilters,
+	shownEnvironments,
+	toggledEnvironmentFilter
+} from '@/stores/environment-filter';
 
 export function environmentDisplayName(environment: Pick<Environment, 'id' | 'name'>): string {
 	return environment.name ? environment.name : `Agent ${environment.id}`;
@@ -70,6 +79,7 @@ type EnvironmentsState = {
 	isLoading: boolean;
 	hasLoaded: boolean;
 	errorMessage: string | undefined;
+	environmentFilters: Readonly<Record<string, readonly string[]>>;
 
 	configure: (client: ArcaneClient | undefined) => void;
 	setVisible: (visible: boolean, consumer: string) => void;
@@ -83,6 +93,10 @@ type EnvironmentsState = {
 	actionItems: (environmentID: string) => ActionItems | undefined;
 	prioritizeStats: (activeEnvironmentID: string) => void;
 	enabledEnvironments: () => Environment[];
+	environmentFilter: () => readonly string[];
+	setEnvironmentFilter: (ids: readonly string[]) => void;
+	toggleEnvironmentFilter: (id: string) => void;
+	shownEnvironments: () => Environment[];
 	displayName: (environmentID: EnvironmentID) => string | undefined;
 	listEnvironments: (
 		environmentID: EnvironmentID,
@@ -245,6 +259,7 @@ export const useEnvironmentsStore = create<EnvironmentsState>((set, get) => {
 		isLoading: false,
 		hasLoaded: false,
 		errorMessage: undefined,
+		environmentFilters: parsedEnvironmentFilters(storage.json(Keys.environmentFilterByServer)),
 
 		configure: (client) => {
 			const identity = client?.transport;
@@ -409,6 +424,34 @@ export const useEnvironmentsStore = create<EnvironmentsState>((set, get) => {
 			return [...sortedEnabled];
 		},
 
+		environmentFilter: () => {
+			const origin = useClientManager.getState().serverOrigin();
+			return (
+				(origin === undefined ? undefined : get().environmentFilters[origin]) ?? noEnvironmentFilter
+			);
+		},
+
+		setEnvironmentFilter: (ids) => {
+			const origin = useClientManager.getState().serverOrigin();
+			if (origin === undefined) return;
+			const next = normalizedEnvironmentFilter(
+				get()
+					.enabledEnvironments()
+					.map((e) => e.id),
+				ids
+			);
+			const { [origin]: _previous, ...others } = get().environmentFilters;
+			const filters = next.length === 0 ? others : { ...others, [origin]: next };
+			storage.setJSON(Keys.environmentFilterByServer, filters);
+			set({ environmentFilters: filters });
+		},
+
+		toggleEnvironmentFilter: (id) =>
+			get().setEnvironmentFilter(toggledEnvironmentFilter(get().environmentFilter(), id)),
+
+		shownEnvironments: () =>
+			shownEnvironments(get().enabledEnvironments(), get().environmentFilter()),
+
 		displayName: (environmentID) => {
 			const environment = get().environments.find((e) => e.id === environmentID);
 			return environment ? environmentDisplayName(environment) : undefined;
@@ -418,7 +461,7 @@ export const useEnvironmentsStore = create<EnvironmentsState>((set, get) => {
 			if (!allEnvironments) return [{ id: environmentID }];
 			await get().load({ refresh: refresh && get().hasLoaded, loadsEnvironmentDetails: false });
 			return get()
-				.enabledEnvironments()
+				.shownEnvironments()
 				.map((e) => ({ id: e.id, name: environmentDisplayName(e) }));
 		},
 
@@ -428,3 +471,17 @@ export const useEnvironmentsStore = create<EnvironmentsState>((set, get) => {
 		}
 	};
 });
+
+export function useEnvironmentFilter(): readonly string[] {
+	const origin = useClientManager((s) => s.serverOrigin());
+	return useEnvironmentsStore(
+		(s) => (origin === undefined ? undefined : s.environmentFilters[origin]) ?? noEnvironmentFilter
+	);
+}
+
+export function useFilterableEnvironments(): ListEnvironment[] {
+	const allEnvironments = useClientManager((s) => s.allEnvironmentsPreview);
+	const enabled = useEnvironmentsStore(useShallow((s) => s.enabledEnvironments()));
+	if (!allEnvironments || enabled.length < 2) return [];
+	return enabled.map((e) => ({ id: e.id, name: environmentDisplayName(e) }));
+}

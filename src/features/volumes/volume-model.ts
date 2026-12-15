@@ -48,7 +48,6 @@ export function computeVolumeSections(
 	volumes: readonly VolumeItem[],
 	filter: {
 		search: string;
-		environmentFilter?: string;
 		scopeFilter: VolumeScopeFilter;
 		sortOrder: ListSortOrder;
 	},
@@ -57,11 +56,6 @@ export function computeVolumeSections(
 	const query = filter.search;
 	const filtered = volumes
 		.filter((volume) => {
-			if (
-				filter.environmentFilter !== undefined &&
-				volume.environmentID !== filter.environmentFilter
-			)
-				return false;
 			const matchesSearch =
 				query === '' ||
 				containsCaseInsensitive(volume.value.name, query) ||

@@ -87,6 +87,8 @@ export const Keys = {
 	activeEnvironmentName: 'arcane.activeEnvironmentName',
 	activeEnvironmentByServer: 'arcane.activeEnvironmentByServer',
 	allEnvironmentsPreview: 'arcane.allEnvironmentsPreview',
+	environmentFilterByServer: 'arcane.environmentFilterByServer',
+	containersGroupBy: 'arcane.containersGroupBy',
 	refreshedDashboardPreview: 'arcane.refreshedDashboardPreview',
 	serverAPIGeneration: 'arcane.serverAPIGeneration',
 	accentColorHex: 'accentColorHex',
@@ -100,5 +102,6 @@ export const Keys = {
 	appLockEnabled: 'arcane.appLockEnabled',
 	appLockGraceSeconds: 'arcane.appLockGraceSeconds',
 	shortcutToken: 'arcane.shortcutToken',
-	showSwarmTaskHostnames: 'arcane.showSwarmTaskHostnames'
+	showSwarmTaskHostnames: 'arcane.showSwarmTaskHostnames',
+	dashboardHiddenAgentFields: 'arcane.dashboardHiddenAgentFields'
 } as const;

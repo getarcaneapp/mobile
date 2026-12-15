@@ -13,6 +13,11 @@ export interface DashboardWidgetLayout {
 	hidden?: boolean;
 }
 
+export interface TablePreferences {
+	hiddenColumns?: string[];
+	[key: string]: unknown;
+}
+
 export interface UserPreferences {
 	themeMode?: string;
 	applicationTheme?: string;
@@ -28,6 +33,7 @@ export interface UserPreferences {
 	defaultLandingPage?: string;
 	defaultProjectEditorLayout?: string;
 	dashboardLayout?: DashboardWidgetLayout[];
+	tablePreferences?: Record<string, TablePreferences>;
 }
 
 export interface ResourceGrant {

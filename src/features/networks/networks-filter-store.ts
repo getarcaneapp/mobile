@@ -1,21 +1,17 @@
 import { create } from 'zustand';
 
 import type { ListSortOrder } from '@/core/list-sort-order';
-import type { ListEnvironment } from '@/stores/environments-store';
 
 import type { NetworkTypeFilter } from './network-model';
 
 export type NetworksFilterState = {
-	environmentFilter?: string;
 	typeFilter: NetworkTypeFilter;
 	sortOrder: ListSortOrder;
-	environments: ListEnvironment[];
 };
 
 export const defaultNetworksFilter: NetworksFilterState = {
 	typeFilter: 'All',
-	sortOrder: 'ascending',
-	environments: []
+	sortOrder: 'ascending'
 };
 
 type Store = {
@@ -42,5 +38,5 @@ export function useNetworksFilter(key: string): NetworksFilterState {
 }
 
 export function activeNetworkFilterCount(filter: NetworksFilterState) {
-	return (filter.typeFilter !== 'All' ? 1 : 0) + (filter.environmentFilter !== undefined ? 1 : 0);
+	return filter.typeFilter !== 'All' ? 1 : 0;
 }

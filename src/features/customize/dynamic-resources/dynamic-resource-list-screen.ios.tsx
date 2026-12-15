@@ -74,14 +74,15 @@ export function DynamicResourceRow({
 	item,
 	systemImage,
 	environmentName,
-	environmentColor
+	environmentColor,
+	status
 }: {
 	item: DynamicResource;
 	systemImage: string;
 	environmentName?: string;
 	environmentColor?: string;
+	status?: string;
 }) {
-	const status = DynamicResource.statusText(item);
 	return (
 		<HStack spacing={12}>
 			<RowIcon systemImage={systemImage} />
@@ -128,6 +129,7 @@ function ResourceLink({
 						<DynamicResourceRow
 							item={item.value}
 							systemImage={model.systemImage}
+							status={model.statusText(item.value)}
 							environmentName={item.environmentName}
 							environmentColor={environmentColor}
 						/>
@@ -163,6 +165,13 @@ function ListToolbar({ model }: { model: DynamicResourceListModel }) {
 				accessibilityLabel="Refresh"
 				onPress={() => void model.load()}
 			/>
+			{model.link ? (
+				<Stack.Toolbar.Button
+					icon={model.link.systemImage as SFSymbol}
+					accessibilityLabel={model.link.title}
+					onPress={model.link.onPress}
+				/>
+			) : null}
 			{model.managementTitle ? (
 				<Stack.Toolbar.Button
 					icon="gearshape"

@@ -1,5 +1,6 @@
 import { parseArcaneDate } from '@/sdk/models/base/date';
 import { localizedStandardCompare } from '@/core/list-sort-order';
+import { composeProjectLabel } from '@/features/images/image-usage';
 import type { ContainerDetails } from '@/sdk/models/container/ContainerDetails';
 import {
 	ContainerSummary,
@@ -101,8 +102,20 @@ export function imageUpdateAccessibility(state: ImageUpdateState): string {
 	}
 }
 
-export type ContainerStateFilter = 'All' | 'Running' | 'Stopped';
-export const ContainerStateFilters: ContainerStateFilter[] = ['All', 'Running', 'Stopped'];
+export type ContainerStateFilter = 'All' | 'Running' | 'Stopped' | 'Unhealthy';
+export const ContainerStateFilters: ContainerStateFilter[] = [
+	'All',
+	'Running',
+	'Stopped',
+	'Unhealthy'
+];
+
+export type ContainerGroupBy = 'status' | 'project' | 'environment';
+export const ContainerGroupings: { id: ContainerGroupBy; title: string; systemImage: string }[] = [
+	{ id: 'status', title: 'Status', systemImage: 'play.circle' },
+	{ id: 'project', title: 'Project', systemImage: 'square.stack.3d.up' },
+	{ id: 'environment', title: 'Agent', systemImage: 'server.rack' }
+];
 
 export type ResourceUpdateFilter = 'all' | 'hasUpdates';
 export const ResourceUpdateFilters: { id: ResourceUpdateFilter; title: string }[] = [
@@ -165,18 +178,38 @@ export interface ContainerListItem {
 
 export type ContainerFilters = {
 	search: string;
-	environmentFilter?: string;
 	stateFilter: ContainerStateFilter;
 	updateFilter: ResourceUpdateFilter;
 	showHidden: boolean;
 	sort: ContainerListSort;
+	groupBy?: ContainerGroupBy;
 };
 
 export type ContainerSection<Item> = {
-	id: 'pinned' | 'running' | 'stopped';
+	id: string;
 	title: string;
 	items: Item[];
 };
+
+const ungroupedProjectID = 'project:';
+
+function groupedSections<Item extends ContainerListItem>(
+	items: readonly Item[],
+	group: (item: Item) => { id: string; title: string }
+): ContainerSection<Item>[] {
+	const sections = new Map<string, ContainerSection<Item>>();
+	for (const item of items) {
+		const { id, title } = group(item);
+		const section = sections.get(id);
+		if (section) section.items.push(item);
+		else sections.set(id, { id, title, items: [item] });
+	}
+	return [...sections.values()].sort(
+		(a, b) =>
+			Number(a.id === ungroupedProjectID) - Number(b.id === ungroupedProjectID) ||
+			localizedStandardCompare(a.title, b.title)
+	);
+}
 
 const containsCaseInsensitive = (haystack: string, needle: string) =>
 	haystack.toLowerCase().includes(needle.toLowerCase());
@@ -190,11 +223,6 @@ export function computeContainerSections<Item extends ContainerListItem>(
 	const query = filters.search;
 	const filtered = containers
 		.filter((container) => {
-			if (
-				filters.environmentFilter !== undefined &&
-				container.environmentID !== filters.environmentFilter
-			)
-				return false;
 			const matchesSearch =
 				query === '' ||
 				container.value.names.some((name) => containsCaseInsensitive(name, query)) ||
@@ -203,7 +231,9 @@ export function computeContainerSections<Item extends ContainerListItem>(
 			const matchesState =
 				filters.stateFilter === 'All' ||
 				(filters.stateFilter === 'Running' && running) ||
-				(filters.stateFilter === 'Stopped' && !running);
+				(filters.stateFilter === 'Stopped' && !running) ||
+				(filters.stateFilter === 'Unhealthy' &&
+					container.value.status.toLowerCase().includes('unhealthy'));
 			const matchesUpdate = resourceUpdateFilterMatches(
 				filters.updateFilter,
 				containerHasAvailableUpdate(container.value)
@@ -218,14 +248,27 @@ export function computeContainerSections<Item extends ContainerListItem>(
 		.sort((a, b) => compareContainers(filters.sort, a.key, b.key))
 		.map((entry) => entry.item);
 
-	const pinnedItems: Item[] = [];
-	const running: Item[] = [];
-	const stopped: Item[] = [];
-	for (const container of filtered) {
-		if (pinned.has(container.id)) pinnedItems.push(container);
-		else if (containerIsRunning(container.value)) running.push(container);
-		else stopped.push(container);
+	const pinnedItems = filtered.filter((container) => pinned.has(container.id));
+	const unpinned = filtered.filter((container) => !pinned.has(container.id));
+	if (filters.groupBy === 'project' || filters.groupBy === 'environment') {
+		const byEnvironment = filters.groupBy === 'environment';
+		return [
+			{ id: 'pinned', title: 'Pinned', items: pinnedItems },
+			...groupedSections(unpinned, (item) => {
+				if (byEnvironment)
+					return {
+						id: `environment:${item.environmentID}`,
+						title: item.environmentName ?? item.environmentID
+					};
+				const project = item.value.labels[composeProjectLabel]?.trim() ?? '';
+				return project === ''
+					? { id: ungroupedProjectID, title: 'No Project' }
+					: { id: `project:${project}`, title: project };
+			})
+		];
 	}
+	const running = unpinned.filter((container) => containerIsRunning(container.value));
+	const stopped = unpinned.filter((container) => !containerIsRunning(container.value));
 	return [
 		{ id: 'pinned', title: 'Pinned', items: pinnedItems },
 		{ id: 'running', title: 'Running', items: running },
@@ -237,7 +280,6 @@ export function activeFilterCount(
 	filters: Omit<ContainerFilters, 'search' | 'sort'> & { labelFilter: string }
 ): number {
 	let count = filters.stateFilter !== 'All' ? 1 : 0;
-	if (filters.environmentFilter !== undefined) count += 1;
 	if (filters.updateFilter !== 'all') count += 1;
 	if (filters.showHidden) count += 1;
 	if (filters.labelFilter.trim() !== '') count += 1;

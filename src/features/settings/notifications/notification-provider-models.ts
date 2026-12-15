@@ -65,7 +65,9 @@ export const testTypeDisplayName: Record<NotificationTestType, string> = {
 	'prune-report': 'Prune Report',
 	'auto-heal': 'Auto-Heal',
 	'metrics-alert': 'Metrics Alert',
-	'container-event': 'Container Crash'
+	'container-event': 'Container Crash',
+	'deployment-successful': 'Deployment Successful',
+	'deployment-failed': 'Deployment Failed'
 };
 
 let nextRowID = 0;

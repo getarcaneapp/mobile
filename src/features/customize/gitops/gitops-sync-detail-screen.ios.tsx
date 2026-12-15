@@ -278,6 +278,52 @@ function LastSyncSection({ model }: { model: GitOpsSyncDetailModel }) {
 	);
 }
 
+function DriftSection({ model }: { model: GitOpsSyncDetailModel }) {
+	const drift = model.drift;
+	if (drift === undefined) return null;
+	const groups = [
+		{ title: 'Configuration', items: drift.configuration },
+		{ title: 'Runtime', items: drift.runtime }
+	].filter((group) => group.items.length > 0);
+	return (
+		<DetailSection
+			title="Drift"
+			systemImage="doc.text.magnifyingglass"
+			footer={
+				drift.status === 'unknown'
+					? 'A successful sync records the file baseline and a deployment records the runtime baseline.'
+					: undefined
+			}
+		>
+			<LabeledContent label="Status">
+				<ResourceStatusBadge status={model.driftStatus.status} label={model.driftStatus.label} />
+			</LabeledContent>
+			<DateRow label="Checked" date={drift.checkedAt} />
+			{groups.map((group) => (
+				<DisclosureGroup key={group.title}>
+					<DisclosureGroup.Label>
+						<LabeledContent label={group.title}>
+							<Text>{String(group.items.length)}</Text>
+						</LabeledContent>
+					</DisclosureGroup.Label>
+					{group.items.map((item) => (
+						<Text
+							key={item}
+							modifiers={[
+								font({ textStyle: 'callout', design: 'monospaced' }),
+								lineLimit(3),
+								textSelection(true)
+							]}
+						>
+							{item}
+						</Text>
+					))}
+				</DisclosureGroup>
+			))}
+		</DetailSection>
+	);
+}
+
 function ValueRow({ label, value }: { label: string; value: string }) {
 	return (
 		<LabeledContent label={label}>
@@ -466,6 +512,7 @@ export function GitOpsSyncDetailScreen() {
 					) : (
 						<>
 							<LastSyncSection model={model} />
+							<DriftSection model={model} />
 							<AutomationSection model={model} />
 							<PreDeploySection model={model} />
 						</>

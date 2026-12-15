@@ -11,6 +11,10 @@ vi.mock('@/stores/client-manager', () => ({
 	}
 }));
 vi.mock('@/stores/pinned-items-store', () => ({ usePinnedItemsStore: {} }));
+const environmentFilter = vi.hoisted(() => ({ ids: [] as string[] }));
+vi.mock('@/stores/environments-store', () => ({
+	useEnvironmentsStore: { getState: () => ({ environmentFilter: () => environmentFilter.ids }) }
+}));
 
 import { ListSnapshots } from '@/core/networking/list-snapshots';
 import {
@@ -159,6 +163,25 @@ describe('EnvironmentPagedList snapshots', () => {
 		expect(ListSnapshots.isHeld(other.key)).toBe(true);
 		unsubscribe();
 		expect(ListSnapshots.isHeld(other.key)).toBe(false);
+	});
+
+	it('keys all-agent lists by the agent filter', () => {
+		const all = listCacheKey('containers', 'env', true);
+		environmentFilter.ids = ['a', 'b'];
+		const filtered = listCacheKey('containers', 'env', true);
+		const single = listCacheKey('containers', 'env', false);
+		environmentFilter.ids = [];
+		expect(filtered.key).not.toBe(all.key);
+		expect(single.key).toBe(listCacheKey('containers', 'env', false).key);
+	});
+
+	it('drops agent labels when only one agent is shown', async () => {
+		const list = new EnvironmentPagedList<Item>();
+		await list.reload([{ id: 'up', name: 'Up' }], fetchOf(['a']));
+		expect(list.getSnapshot().items.map((item) => [item.id, item.environmentName])).toEqual([
+			['a', undefined]
+		]);
+		expect(list.getSnapshot().environments).toEqual([{ id: 'up', name: 'Up' }]);
 	});
 
 	it('shows the catalog failure instead of an empty list', async () => {

@@ -60,6 +60,17 @@ export function ImagePatchTargetsScreen() {
 							{model.error}
 						</Text>
 					) : null}
+					{model.showsDeployments ? (
+						<Section>
+							<Button onPress={model.openDeployments} modifiers={[buttonStyle('plain')]}>
+								<HStack modifiers={[contentShape(shapes.rectangle())]}>
+									<Text>Patch Deployments</Text>
+									<Spacer />
+									<DisclosureChevron />
+								</HStack>
+							</Button>
+						</Section>
+					) : null}
 					{model.targets.map((target) => (
 						<Button
 							key={target.imageId}

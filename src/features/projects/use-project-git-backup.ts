@@ -242,6 +242,8 @@ export function useProjectGitBackup({ project, environmentID }: ProjectGitBackup
 		info(twoWay ? 'Last Sync' : 'Last Backup', date(details.lastBackupAt));
 		info('Last Check', date(details.lastSyncAt));
 		info('Trigger', sync.backupOnSave ? 'On Save' : 'Manual');
+		if (v3 && twoWay && details.drift)
+			info('Drift', GitOpsSyncDetails.driftPresentation(details.drift.status).label);
 		if (sync.autoSync) info('Schedule', GitOpsSyncDetails.intervalDescription(sync.syncInterval));
 		const error = GitOpsSyncDetails.visibleError(details);
 		if (error) info(error);

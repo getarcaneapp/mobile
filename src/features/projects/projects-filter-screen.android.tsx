@@ -48,11 +48,7 @@ export function ProjectsFilterScreen() {
 						onSelect={(sortOrder) => update({ sortOrder })}
 					/>
 				</M3Section>
-				<EnvironmentFilterSection
-					environments={filter.environments}
-					selection={filter.environmentFilter}
-					onSelectionChange={(id) => update({ environmentFilter: id })}
-				/>
+				<EnvironmentFilterSection />
 				<M3Section title="Status">
 					<RadioGroup
 						options={ProjectStatusFilters.map((value) => ({ value, title: value }))}

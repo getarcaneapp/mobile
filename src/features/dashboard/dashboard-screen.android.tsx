@@ -17,6 +17,8 @@ import { CardEntranceView } from '@/ui/components/motion-views';
 import { GlassCard } from '@/ui/components/surfaces';
 import { m3Type } from '@/ui/components/type-scale';
 
+import { environmentCardFields } from './agent-card-fields';
+import { AgentFieldsMenu } from './components/agent-fields-menu';
 import { AllEnvironmentsDashboard } from './components/all-environments-dashboard';
 import { AttentionCenterSheet, AttentionSummarySheet } from './components/attention.android';
 import {
@@ -32,6 +34,7 @@ import { EnvironmentRow } from './components/environment-row';
 import { MaterialSheet } from './components/material-sheet';
 import { DashboardPinnedSection } from './components/pinned-section';
 import { displayName } from './dashboard-logic';
+import { useAgentCardFields } from './use-agent-card-fields';
 import { useDashboardModel, type DashboardModel } from './use-dashboard-model';
 import { useEnvironmentCounts } from './use-environment-counts';
 
@@ -169,9 +172,13 @@ function OverviewSection({ model }: { model: DashboardModel }) {
 
 function EnvironmentsSection({ model }: { model: DashboardModel }) {
 	const { view } = model;
+	const fields = useAgentCardFields(environmentCardFields);
 	return (
 		<View style={{ gap: 14 }}>
-			<DashboardSectionTitle title="Agents" />
+			<View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+				<DashboardSectionTitle title="Agents" />
+				<AgentFieldsMenu model={fields} />
+			</View>
 			{model.showsStreamFailedBanner ? <StreamFailedBanner onRetry={model.retryStream} /> : null}
 			{model.liveStatsMessage ? (
 				<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
@@ -280,12 +287,12 @@ export function DashboardScreen() {
 			<Stack.Toolbar placement="right">
 				<Stack.Toolbar.View>
 					<View style={{ flexDirection: 'row', alignItems: 'center' }}>
-						{model.canPrune ? (
+						{model.canSearch ? (
 							<ToolbarIconButton
-								icon="trash"
-								label="System Prune"
-								color={systemColors.red}
-								onPress={() => model.openPrune()}
+								icon="magnifyingglass"
+								label="Search"
+								color={m3.onSurfaceVariant}
+								onPress={model.openSearch}
 							/>
 						) : null}
 					</View>

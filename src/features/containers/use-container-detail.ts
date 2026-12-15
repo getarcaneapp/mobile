@@ -30,6 +30,7 @@ import {
 } from './container-actions';
 import { uptimeText } from './container-detail-logic';
 import { boundedContainerInspectWithAutoUpdate } from './container-inspect';
+import { attachConfirmation, attachSupport } from './terminal-mode';
 import {
 	capitalized,
 	containerDisplayName,
@@ -162,6 +163,8 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 	const canEdit = advanced && canEditPermission;
 	const canCommit = useClientManager(() => hasPermission('images:commit', environmentID));
 	const canKill = useClientManager(() => hasPermission('containers:kill', environmentID));
+	const canExec = useClientManager(() => hasPermission(Permission.Containers.exec, environmentID));
+	const apiGeneration = useClientManager((s) => s.apiGeneration);
 
 	const containerRef = useRef(container);
 	useLayoutEffect(() => {
@@ -228,6 +231,7 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 	const statusString = details?.state.status ?? container.status;
 	const isRunning = details?.state.running ?? containerIsRunning(container);
 	const isPaused = statusString.toLowerCase() === 'paused';
+	const attach = attachSupport(apiGeneration, details?.config);
 	const displayedName = (() => {
 		const trimmed = trimSlashes(details?.name ?? '');
 		return trimmed !== '' ? trimmed : containerDisplayName(container);
@@ -473,7 +477,19 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 						systemImage: 'terminal.fill',
 						tint: accent,
 						action: () => nav.openTerminal(environmentID, container.id, displayedName)
-					}
+					},
+					...(attach && canExec
+						? [
+								{
+									id: 'attach',
+									title: 'Attach',
+									systemImage: 'link',
+									tint: accent,
+									confirmationMessage: attachConfirmation(attach),
+									action: () => nav.openTerminal(environmentID, container.id, displayedName, attach)
+								}
+							]
+						: [])
 				]
 			: []),
 		...(isRunning && canKill

@@ -7,7 +7,14 @@ import { Icon } from '@/ui/Icon';
 import { monoFamily, m3Type } from '@/ui/components/type-scale';
 import { GlassCard } from '@/ui/components/surfaces';
 
-import { revealedEnvironmentIDs, ringValueText, useEnvironmentRow } from '../use-environment-row';
+import { environmentCardFields } from '../agent-card-fields';
+import { useAgentCardFields } from '../use-agent-card-fields';
+import {
+	revealedEnvironmentIDs,
+	ringGauges,
+	ringValueText,
+	useEnvironmentRow
+} from '../use-environment-row';
 import type { EnvironmentRowProps } from './environment-row.types';
 import { MaterialMenu } from './material-menu';
 import { MetricRing } from './metric-ring';
@@ -100,6 +107,7 @@ function RingGauge({
 export function EnvironmentRow(props: EnvironmentRowProps) {
 	const { environment, dockerInfo, isActive, allEnvironmentsPreview, onOpen, onRefresh } = props;
 	const row = useEnvironmentRow(environment, dockerInfo, onRefresh);
+	const { isVisible } = useAgentCardFields(environmentCardFields);
 	const [menuOpen, setMenuOpen] = useState(false);
 	const [gaugesRevealed, setGaugesRevealed] = useState(() => {
 		const seen = revealedEnvironmentIDs.has(environment.id);
@@ -114,6 +122,7 @@ export function EnvironmentRow(props: EnvironmentRowProps) {
 
 	const name = environment.name ?? environment.id;
 	const borderColor = allEnvironmentsPreview && row.colorHex ? parseHex(row.colorHex) : undefined;
+	const gauges = ringGauges(row, isVisible);
 
 	return (
 		<View>
@@ -148,33 +157,41 @@ export function EnvironmentRow(props: EnvironmentRowProps) {
 							</Text>
 							<View style={{ flex: 1, minWidth: 10 }} />
 							<View style={{ flexDirection: 'row', gap: 10 }}>
-								<Count
-									value={row.updatesText}
-									icon="arrow.triangle.2.circlepath"
-									tint={systemColors.green}
-									label="Updates"
-								/>
-								<Count
-									value={row.containersText}
-									icon="cube.box.fill"
-									tint={systemColors.orange}
-									label="Containers"
-								/>
-								<Count
-									value={row.imagesText}
-									icon="square.3.layers.3d.top.filled"
-									tint={systemColors.purple}
-									label="Images"
-								/>
-								<Count
-									value={row.vulnerabilitiesText}
-									icon="exclamationmark.shield.fill"
-									tint={
-										row.vulnerabilities > 0 ? systemColors.red : (colors.secondaryLabel as string)
-									}
-									label="Vulnerabilities"
-									highlight={row.vulnerabilities > 0 ? systemColors.red : undefined}
-								/>
+								{isVisible('updates') ? (
+									<Count
+										value={row.updatesText}
+										icon="arrow.triangle.2.circlepath"
+										tint={systemColors.green}
+										label="Updates"
+									/>
+								) : null}
+								{isVisible('containers') ? (
+									<Count
+										value={row.containersText}
+										icon="cube.box.fill"
+										tint={systemColors.orange}
+										label="Containers"
+									/>
+								) : null}
+								{isVisible('images') ? (
+									<Count
+										value={row.imagesText}
+										icon="square.3.layers.3d.top.filled"
+										tint={systemColors.purple}
+										label="Images"
+									/>
+								) : null}
+								{isVisible('risk') ? (
+									<Count
+										value={row.vulnerabilitiesText}
+										icon="exclamationmark.shield.fill"
+										tint={
+											row.vulnerabilities > 0 ? systemColors.red : (colors.secondaryLabel as string)
+										}
+										label="Vulnerabilities"
+										highlight={row.vulnerabilities > 0 ? systemColors.red : undefined}
+									/>
+								) : null}
 							</View>
 						</View>
 						<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 18 }}>
@@ -200,37 +217,13 @@ export function EnvironmentRow(props: EnvironmentRowProps) {
 							) : null}
 						</View>
 					</View>
-					<View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
-						<RingGauge
-							title="CPU"
-							percent={row.cpuPercent}
-							tint={systemColors.blue}
-							revealed={gaugesRevealed}
-						/>
-						<RingGauge
-							title="Memory"
-							percent={row.memoryPercent}
-							tint={systemColors.purple}
-							revealed={gaugesRevealed}
-						/>
-						<RingGauge
-							title="Disk"
-							percent={row.diskPercent}
-							tint={systemColors.teal}
-							revealed={gaugesRevealed}
-						/>
-						{row.temperature ? (
-							<RingGauge
-								title="Temp"
-								percent={row.temperature.percent}
-								tint={systemColors[row.temperature.tint]}
-								revealed={gaugesRevealed}
-								valueText={row.temperature.text}
-								spokenLabel={row.temperature.accessibilityLabel}
-								spokenValue={row.temperature.text}
-							/>
-						) : null}
-					</View>
+					{gauges.length > 0 ? (
+						<View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+							{gauges.map((gauge) => (
+								<RingGauge key={gauge.title} {...gauge} revealed={gaugesRevealed} />
+							))}
+						</View>
+					) : null}
 				</Pressable>
 			</GlassCard>
 			<MaterialMenu

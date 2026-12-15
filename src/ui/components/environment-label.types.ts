@@ -10,12 +10,6 @@ export type EnvironmentLabelProps = {
 	color?: string;
 };
 
-export type EnvironmentFilterSectionProps = {
-	environments: ListEnvironment[];
-	selection?: string;
-	onSelectionChange: (id: string | undefined) => void;
-};
-
 export type EnvironmentLoadFailuresSectionProps = {
 	failures: EnvironmentLoadFailure[];
 	retry: () => void;
@@ -30,6 +24,3 @@ export type EnvironmentActionButtonProps = {
 
 export const environmentActionIsMenu = (environments: ListEnvironment[]) =>
 	environments.length > 1 || environments[0]?.name !== undefined;
-
-export const showsEnvironmentFilter = (environments: ListEnvironment[]) =>
-	environments.some((e) => e.name !== undefined);

@@ -22,14 +22,28 @@ export const releaseNotes: ReleaseNote[] = [
 				appliesTo: 'v3'
 			},
 			{ text: 'Project CPU, memory, network and disk I/O history.', appliesTo: 'v3' },
-			{ text: 'Git backups and recent commits under Project Backups.', appliesTo: 'both' },
-			{ text: 'Two-way Git sync setup and conflict resolution for projects.', appliesTo: 'v3' },
+			{ text: 'Global search across resources from the dashboard toolbar.', appliesTo: 'v3' },
+			{ text: 'Agent filter across resource lists, saved per server.', appliesTo: 'both' },
+			{ text: 'Group containers by status, project or agent, and filter by Unhealthy.' },
+			{ text: 'Choose which stats show on dashboard agent cards.', appliesTo: 'both' },
+			{ text: 'Attach to a container’s main process from the container menu.', appliesTo: 'v3' },
+			{ text: 'Quadlet previews, systemd journal and editor checks.', appliesTo: 'v3' },
+			{ text: 'Git backup and two-way sync with conflict resolution for projects.' },
 			{ text: 'Manual image builds with BuildKit, Depot and per-agent defaults.', appliesTo: 'v3' },
 			{
 				text: 'Compare settings and automation schedules across online agents.',
 				appliesTo: 'both'
 			},
-			{ text: 'Image patch refresh, deployment and pruning after updates.', appliesTo: 'v3' },
+			{
+				text: 'Image patch refresh, approval, rollback and pruning after updates.',
+				appliesTo: 'v3'
+			},
+			{
+				text: 'GitOps drift checks, changed-files syncs and saved Git credentials.',
+				appliesTo: 'v3'
+			},
+			{ text: 'Webhooks that trigger several projects or GitOps syncs.', appliesTo: 'v3' },
+			{ text: 'Notifications for successful and failed deployments.', appliesTo: 'v3' },
 			{
 				text: 'Opt-in host bind mounts for project backups and in-place restores.',
 				appliesTo: 'v3'
@@ -44,8 +58,12 @@ export const releaseNotes: ReleaseNote[] = [
 				text: 'Agent settings grouped by category with a separate screen for each automation.',
 				appliesTo: 'both'
 			},
-			{ text: 'Rounded Arcane logo on app icons, sign-in and loading screens.', appliesTo: 'both' },
-			{ text: 'Server compatibility badges in What’s New.', appliesTo: 'both' }
+			{
+				text: 'Rounded Arcane logo, and server compatibility badges in What’s New.',
+				appliesTo: 'both'
+			},
+			{ text: 'Per-page agent pickers replaced by a shared agent filter.', appliesTo: 'both' },
+			{ text: 'System Prune moved from the dashboard toolbar to the agent menu.' }
 		],
 		fixed: [{ text: 'Offline agents selectable in job schedules.', appliesTo: 'both' }]
 	},

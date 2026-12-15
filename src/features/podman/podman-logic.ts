@@ -1,3 +1,5 @@
+import { friendlyErrorMessage } from '@/core/errors';
+import { ArcaneNotFoundError, ArcaneServerError } from '@/sdk/errors/ArcaneError';
 import type { PodAction } from '@/sdk/models/podman/Pod';
 import type { QuadletAction } from '@/sdk/models/podman/Quadlet';
 import { Permission } from '@/sdk/models/role/Permission';
@@ -183,3 +185,27 @@ export function memoryLimitLabel(bytes: number | undefined): string | undefined 
 	}
 	return `${Number.isInteger(value) ? value : value.toFixed(1)} ${units[unit]}`;
 }
+
+export type QuadletPreviewFailure = { unavailable: boolean; message: string };
+
+export function quadletPreviewFailure(error: unknown): QuadletPreviewFailure {
+	if (error instanceof ArcaneNotFoundError)
+		return { unavailable: true, message: 'Generator previews need a newer Arcane server.' };
+	if (
+		error instanceof ArcaneServerError &&
+		(error.code === 'HTTP_503' || error.code.toUpperCase().includes('UNAVAILABLE'))
+	)
+		return {
+			unavailable: true,
+			message:
+				error.serverMessage.trim() ||
+				'No Quadlet generator matches this agent’s Podman version. Only editor checks apply.'
+		};
+	return { unavailable: false, message: friendlyErrorMessage(error) };
+}
+
+export const journalLines = (journal: string) =>
+	journal
+		.split('\n')
+		.filter((line, index, all) => line !== '' || index < all.length - 1)
+		.map((text, index) => ({ id: index, text }));

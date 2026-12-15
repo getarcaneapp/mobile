@@ -33,7 +33,7 @@ import {
 	truncationMode,
 	tint
 } from '@expo/ui/swift-ui/modifiers';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
@@ -46,7 +46,14 @@ import { GlassCardBackground } from '@/ui/components/swiftui-surfaces';
 
 import type { EnvironmentRowProps } from './environment-row.types';
 import { MetricRing } from './metric-ring';
-import { revealedEnvironmentIDs, ringValueText, useEnvironmentRow } from '../use-environment-row';
+import { environmentCardFields } from '../agent-card-fields';
+import { useAgentCardFields } from '../use-agent-card-fields';
+import {
+	revealedEnvironmentIDs,
+	ringGauges,
+	ringValueText,
+	useEnvironmentRow
+} from '../use-environment-row';
 
 const statusColors = () =>
 	({
@@ -168,6 +175,7 @@ function RingGauge({
 export function EnvironmentRow(props: EnvironmentRowProps) {
 	const { environment, dockerInfo, isActive, allEnvironmentsPreview, onOpen, onRefresh } = props;
 	const row = useEnvironmentRow(environment, dockerInfo, onRefresh);
+	const { isVisible } = useAgentCardFields(environmentCardFields);
 	const name = environment.name ?? environment.id;
 	const [revealed] = useState(() => {
 		const seen = revealedEnvironmentIDs.has(environment.id);
@@ -181,6 +189,7 @@ export function EnvironmentRow(props: EnvironmentRowProps) {
 		return () => clearTimeout(timer);
 	}, [gaugesRevealed]);
 	const borderColor = allEnvironmentsPreview && row.colorHex ? parseHex(row.colorHex) : undefined;
+	const gauges = ringGauges(row, isVisible);
 
 	const card = (
 		<GlassCardBackground isHighlighted={isActive && !allEnvironmentsPreview}>
@@ -229,31 +238,39 @@ export function EnvironmentRow(props: EnvironmentRowProps) {
 							</Text>
 							<Spacer minLength={10} />
 							<HStack spacing={10} modifiers={[layoutPriority(1)]}>
-								<Count
-									value={row.updatesText}
-									systemImage="arrow.triangle.2.circlepath"
-									tint={systemColors.green}
-									label="Updates"
-								/>
-								<Count
-									value={row.containersText}
-									systemImage="cube.box.fill"
-									tint={systemColors.orange}
-									label="Containers"
-								/>
-								<Count
-									value={row.imagesText}
-									systemImage="square.3.layers.3d.top.filled"
-									tint={systemColors.purple}
-									label="Images"
-								/>
-								<Count
-									value={row.vulnerabilitiesText}
-									systemImage="exclamationmark.shield.fill"
-									tint={row.vulnerabilities > 0 ? systemColors.red : '#8E8E93'}
-									label="Vulnerabilities"
-									highlight={row.vulnerabilities > 0 ? systemColors.red : undefined}
-								/>
+								{isVisible('updates') ? (
+									<Count
+										value={row.updatesText}
+										systemImage="arrow.triangle.2.circlepath"
+										tint={systemColors.green}
+										label="Updates"
+									/>
+								) : null}
+								{isVisible('containers') ? (
+									<Count
+										value={row.containersText}
+										systemImage="cube.box.fill"
+										tint={systemColors.orange}
+										label="Containers"
+									/>
+								) : null}
+								{isVisible('images') ? (
+									<Count
+										value={row.imagesText}
+										systemImage="square.3.layers.3d.top.filled"
+										tint={systemColors.purple}
+										label="Images"
+									/>
+								) : null}
+								{isVisible('risk') ? (
+									<Count
+										value={row.vulnerabilitiesText}
+										systemImage="exclamationmark.shield.fill"
+										tint={row.vulnerabilities > 0 ? systemColors.red : '#8E8E93'}
+										label="Vulnerabilities"
+										highlight={row.vulnerabilities > 0 ? systemColors.red : undefined}
+									/>
+								) : null}
 							</HStack>
 						</HStack>
 						<HStack spacing={8} modifiers={[padding({ leading: 18 })]}>
@@ -282,42 +299,16 @@ export function EnvironmentRow(props: EnvironmentRowProps) {
 							) : null}
 						</HStack>
 					</VStack>
-					<HStack spacing={0}>
-						<RingGauge
-							title="CPU"
-							percent={row.cpuPercent}
-							tint={systemColors.blue}
-							revealed={gaugesRevealed}
-						/>
-						<Spacer minLength={12} />
-						<RingGauge
-							title="Memory"
-							percent={row.memoryPercent}
-							tint={systemColors.purple}
-							revealed={gaugesRevealed}
-						/>
-						<Spacer minLength={12} />
-						<RingGauge
-							title="Disk"
-							percent={row.diskPercent}
-							tint={systemColors.teal}
-							revealed={gaugesRevealed}
-						/>
-						{row.temperature ? (
-							<>
-								<Spacer minLength={12} />
-								<RingGauge
-									title="Temp"
-									percent={row.temperature.percent}
-									tint={systemColors[row.temperature.tint]}
-									revealed={gaugesRevealed}
-									valueText={row.temperature.text}
-									spokenLabel={row.temperature.accessibilityLabel}
-									spokenValue={row.temperature.text}
-								/>
-							</>
-						) : null}
-					</HStack>
+					{gauges.length > 0 ? (
+						<HStack spacing={0}>
+							{gauges.map((gauge, index) => (
+								<Fragment key={gauge.title}>
+									{index > 0 ? <Spacer minLength={12} /> : null}
+									<RingGauge {...gauge} revealed={gaugesRevealed} />
+								</Fragment>
+							))}
+						</HStack>
+					) : null}
 				</VStack>
 			</Button>
 		</GlassCardBackground>

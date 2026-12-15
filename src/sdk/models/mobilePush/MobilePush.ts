@@ -13,7 +13,9 @@ export type MobilePushEvent =
 	| 'metrics_alert'
 	| 'container_oom'
 	| 'container_died'
-	| 'container_unhealthy';
+	| 'container_unhealthy'
+	| 'deployment_successful'
+	| 'deployment_failed';
 
 export const MobilePushEvent = {
 	imageUpdate: 'image_update',
@@ -25,6 +27,8 @@ export const MobilePushEvent = {
 	containerOom: 'container_oom',
 	containerDied: 'container_died',
 	containerUnhealthy: 'container_unhealthy',
+	deploymentSuccessful: 'deployment_successful',
+	deploymentFailed: 'deployment_failed',
 	allCases: [
 		'image_update',
 		'container_update',
@@ -34,7 +38,9 @@ export const MobilePushEvent = {
 		'metrics_alert',
 		'container_oom',
 		'container_died',
-		'container_unhealthy'
+		'container_unhealthy',
+		'deployment_successful',
+		'deployment_failed'
 	] as const satisfies readonly MobilePushEvent[]
 } as const;
 

@@ -1,13 +1,18 @@
 import { Host } from '@expo/ui';
 import {
+	Checkbox,
 	DropdownMenu,
 	DropdownMenuItem,
-	RadioButton,
 	Text as ComposeText
 } from '@expo/ui/jetpack-compose';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import {
+	useEnvironmentFilter,
+	useEnvironmentsStore,
+	useFilterableEnvironments
+} from '@/stores/environments-store';
 import { colors } from '@/theme/colors';
 import { Icon } from '@/ui/Icon';
 import { MaterialListGroup, MaterialListItem, MaterialSectionHeader } from '@/ui/material/list';
@@ -15,9 +20,7 @@ import { MaterialListGroup, MaterialListItem, MaterialSectionHeader } from '@/ui
 import {
 	environmentActionIsMenu,
 	environmentTitle,
-	showsEnvironmentFilter,
 	type EnvironmentActionButtonProps,
-	type EnvironmentFilterSectionProps,
 	type EnvironmentLabelProps,
 	type EnvironmentLoadFailuresSectionProps
 } from './environment-label.types';
@@ -35,7 +38,7 @@ export function EnvironmentLabel({ name, color }: EnvironmentLabelProps) {
 	);
 }
 
-function RadioRow({
+function CheckboxRow({
 	title,
 	selected,
 	onPress
@@ -47,8 +50,8 @@ function RadioRow({
 	return (
 		<Pressable
 			onPress={onPress}
-			accessibilityRole="radio"
-			accessibilityState={{ selected }}
+			accessibilityRole="checkbox"
+			accessibilityState={{ checked: selected }}
 			android_ripple={{ color: colors.separator as string }}
 			style={{
 				flexDirection: 'row',
@@ -59,34 +62,32 @@ function RadioRow({
 			}}
 		>
 			<Host matchContents>
-				<RadioButton selected={selected} onClick={onPress} />
+				<Checkbox value={selected} onCheckedChange={onPress} />
 			</Host>
 			<Text style={[m3Type.bodyLarge, { color: colors.label, flex: 1 }]}>{title}</Text>
 		</Pressable>
 	);
 }
 
-export function EnvironmentFilterSection({
-	environments,
-	selection,
-	onSelectionChange
-}: EnvironmentFilterSectionProps) {
-	if (!showsEnvironmentFilter(environments)) return null;
+export function EnvironmentFilterSection() {
+	const environments = useFilterableEnvironments();
+	const filter = useEnvironmentFilter();
+	if (environments.length === 0) return null;
 	return (
 		<View>
-			<MaterialSectionHeader title="Agent" />
+			<MaterialSectionHeader title="Agents" />
 			<MaterialListGroup>
-				<RadioRow
+				<CheckboxRow
 					title="All Agents"
-					selected={selection === undefined}
-					onPress={() => onSelectionChange(undefined)}
+					selected={!environments.some((e) => filter.includes(e.id))}
+					onPress={() => useEnvironmentsStore.getState().setEnvironmentFilter([])}
 				/>
 				{environments.map((environment) => (
-					<RadioRow
+					<CheckboxRow
 						key={environment.id}
 						title={environmentTitle(environment)}
-						selected={selection === environment.id}
-						onPress={() => onSelectionChange(environment.id)}
+						selected={filter.includes(environment.id)}
+						onPress={() => useEnvironmentsStore.getState().toggleEnvironmentFilter(environment.id)}
 					/>
 				))}
 			</MaterialListGroup>

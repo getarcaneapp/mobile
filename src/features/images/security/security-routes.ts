@@ -81,6 +81,9 @@ export function useSecurityNavigation() {
 			openPatchTargets(envID: EnvironmentID) {
 				router.push(href('image-patch-targets', { envID }));
 			},
+			openPatchDeployments(envID: EnvironmentID) {
+				router.push(href('patch-deployments', { envID }));
+			},
 			openPatch(envID: EnvironmentID, imageID: string, imageName: string, localOnly = false) {
 				router.push(
 					href(imagePath(imageID, '/patch'), {

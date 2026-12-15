@@ -14,6 +14,10 @@ export const EdgeMTLSCertificate = {
 	}
 } as const;
 
+export interface AgentTunnelStats {
+	dedicatedListenerPort?: string;
+}
+
 export interface Environment {
 	id: string;
 	name?: string;
@@ -33,6 +37,7 @@ export interface Environment {
 	lastHeartbeat?: ISODateString;
 	lastPollAt?: ISODateString;
 	edgeMTLSCertificate?: EdgeMTLSCertificate;
+	agentTunnelStats?: AgentTunnelStats;
 	apiKey?: string;
 }
 

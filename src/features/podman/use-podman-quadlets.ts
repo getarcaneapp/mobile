@@ -1,6 +1,7 @@
 import { useAdvancedFeatures } from '@/core/advanced-features';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { SFSymbol } from 'sf-symbols-typescript';
 
 import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
@@ -8,7 +9,9 @@ import type { EnvironmentID } from '@/sdk/client/environment';
 import {
 	QuadletDetail,
 	QuadletInstallReport,
-	type QuadletAction
+	QuadletType,
+	type QuadletAction,
+	type QuadletPreview
 } from '@/sdk/models/podman/Quadlet';
 import { Permission } from '@/sdk/models/role/Permission';
 import { useClientManager } from '@/stores/client-manager';
@@ -22,14 +25,22 @@ import { screenCache } from '@/features/networks/tab-routes';
 
 import { podmanChanged, usePodmanCan, usePodmanVersion } from './podman-common';
 import {
+	journalLines,
 	podmanStateLabel,
 	quadletActionInfo,
 	quadletActions,
-	quadletFileNameError
+	quadletFileNameError,
+	quadletPreviewFailure
 } from './podman-logic';
 import { podmanKeys, usePodmanNavigation } from './podman-routes';
 import type { PodmanMenuAction } from './podman-parts.types';
 import { usePodmanPagedList } from './use-podman-list';
+import {
+	analyzeQuadlet,
+	applyQuadletFix,
+	hasQuadletErrors,
+	type QuadletDiagnostic
+} from './quadlet-analysis';
 
 export type QuadletRow = QuadletDetail & { id: string };
 
@@ -234,6 +245,14 @@ export function usePodmanQuadletDetail() {
 		: [];
 
 	const overflow: ActionButtonItem[] = [];
+	if (detail?.journalAvailable && !detail.template && can(Permission.Containers.logs))
+		overflow.push({
+			id: 'journal',
+			title: 'Journal',
+			systemImage: 'terminal',
+			tint: systemColors.blue,
+			action: () => podman.openQuadletJournal(environmentID, name)
+		});
 	if (detail && content !== undefined && advanced && can(Permission.Podman.quadletsUpdate))
 		overflow.push({
 			id: 'edit',
@@ -316,6 +335,58 @@ PublishPort=8080:80
 WantedBy=default.target
 `;
 
+type PreviewResult =
+	| { status: 'done'; preview: QuadletPreview }
+	| { status: 'failed'; unavailable: boolean; message: string };
+
+type PreviewState = ({ status: 'loading' } | PreviewResult) & { draft: string };
+
+async function fetchPreview(
+	environmentID: EnvironmentID,
+	isEditing: boolean,
+	name: string,
+	content: string
+): Promise<PreviewResult | undefined> {
+	const client = useClientManager.getState().client;
+	if (!client) return undefined;
+	try {
+		const preview = await client.podman.previewQuadlet({
+			request: { name, content },
+			intent: isEditing ? 'update' : 'create',
+			envID: environmentID
+		});
+		return { status: 'done', preview };
+	} catch (error) {
+		return { status: 'failed', ...quadletPreviewFailure(error) };
+	}
+}
+
+const maxShownProblems = 20;
+
+export type QuadletPreviewSummary = {
+	tone: 'success' | 'error' | 'info';
+	title: string;
+	systemImage: SFSymbol;
+	diagnostics?: string;
+	generated?: string;
+};
+
+function previewOutcome(preview: PreviewState | undefined): QuadletPreviewSummary | undefined {
+	if (preview === undefined || preview.status === 'loading') return undefined;
+	if (preview.status === 'failed')
+		return preview.unavailable
+			? { tone: 'info', title: preview.message, systemImage: 'info.circle' }
+			: { tone: 'error', title: preview.message, systemImage: 'xmark.octagon.fill' };
+	const { valid, diagnostics, generated } = preview.preview;
+	return {
+		tone: valid ? 'success' : 'error',
+		title: valid ? 'Podman accepted this draft' : 'Podman rejected this draft',
+		systemImage: valid ? 'checkmark.circle.fill' : 'xmark.octagon.fill',
+		diagnostics: diagnostics.trim() || undefined,
+		generated: generated.trim() || undefined
+	};
+}
+
 async function saveQuadlet(
 	environmentID: EnvironmentID,
 	existingName: string | undefined,
@@ -356,8 +427,31 @@ export function usePodmanQuadletEditor() {
 	const [content, setContent] = useState(() => (isEditing ? original : quadletTemplate));
 	const [isSaving, setIsSaving] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string>();
+	const [previewState, setPreviewState] = useState<PreviewState>();
 	const trimmedName = name.trim();
 	const nameError = isEditing ? undefined : quadletFileNameError(trimmedName);
+	const fileName = isEditing ? existingName : trimmedName;
+	const quadletType = QuadletType.fromFileName(fileName);
+	const diagnostics: QuadletDiagnostic[] =
+		quadletType === undefined ? [] : analyzeQuadlet(content, quadletType);
+	const hasErrors = hasQuadletErrors(diagnostics);
+	const draft = `${fileName}\n${content}`;
+	const preview = previewState?.draft === draft ? previewState : undefined;
+	const canPreview =
+		preview?.status !== 'loading' &&
+		content.trim() !== '' &&
+		quadletType !== undefined &&
+		nameError === undefined;
+
+	const previewSummary = previewOutcome(preview);
+
+	const runPreview = async () => {
+		setPreviewState({ status: 'loading', draft });
+		const result = await fetchPreview(environmentID, isEditing, fileName, content);
+		setPreviewState((current) =>
+			current?.draft === draft && result ? { ...result, draft } : current
+		);
+	};
 	const hasChanges = isEditing
 		? content !== original
 		: trimmedName !== '' || content !== quadletTemplate;
@@ -395,8 +489,17 @@ export function usePodmanQuadletEditor() {
 		isSaving,
 		errorMessage,
 		hasChanges,
+		problems: diagnostics.slice(0, maxShownProblems),
+		hiddenProblemCount: Math.max(0, diagnostics.length - maxShownProblems),
+		applyFix: (diagnostic: QuadletDiagnostic) =>
+			setContent((current) => applyQuadletFix(current, diagnostic)),
+		previewSummary,
+		isPreviewing: preview?.status === 'loading',
+		canPreview,
+		runPreview: () => void runPreview(),
 		canSave:
 			!isSaving &&
+			!hasErrors &&
 			content.trim() !== '' &&
 			(isEditing ? content !== original : trimmedName !== '' && nameError === undefined),
 		cancel: dismiss,
@@ -405,3 +508,46 @@ export function usePodmanQuadletEditor() {
 }
 
 export type PodmanQuadletEditorModel = ReturnType<typeof usePodmanQuadletEditor>;
+
+async function fetchJournal(environmentID: EnvironmentID, name: string) {
+	const client = useClientManager.getState().client;
+	if (!client) return undefined;
+	return journalLines(await client.podman.quadletJournal({ name, envID: environmentID }));
+}
+
+export function usePodmanQuadletJournal() {
+	const { name = '', envID = '0' } = useLocalSearchParams<{ name?: string; envID?: string }>();
+	const environmentID = envID;
+	const client = useClientManager((s) => s.client);
+	const [lines, setLines] = useState<{ id: number; text: string }[]>();
+	const [errorMessage, setErrorMessage] = useState<string>();
+	const loading = useRef(false);
+
+	const load = useCallback(async () => {
+		if (loading.current) return;
+		loading.current = true;
+		await withCleanup(
+			async () => {
+				try {
+					const fetched = await fetchJournal(environmentID, name);
+					if (!fetched) return;
+					setLines(fetched);
+					setErrorMessage(undefined);
+				} catch (error) {
+					setErrorMessage(friendlyErrorMessage(error));
+				}
+			},
+			() => {
+				loading.current = false;
+			}
+		);
+	}, [environmentID, name]);
+
+	useEffect(() => {
+		void load();
+	}, [load, client]);
+
+	return { name, lines, errorMessage, load };
+}
+
+export type PodmanQuadletJournalModel = ReturnType<typeof usePodmanQuadletJournal>;

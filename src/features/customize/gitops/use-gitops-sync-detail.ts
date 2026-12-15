@@ -4,7 +4,9 @@ import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking } from 'react-native';
 
+import { usePermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
+import { Permission } from '@/sdk/models/role/Permission';
 import { withCleanup } from '@/core/with-cleanup';
 import { settingsPayloads } from '@/features/settings/shared/settings-routes';
 import { useClientManager } from '@/stores/client-manager';
@@ -47,6 +49,9 @@ export function useGitOpsSyncDetail() {
 	const [resource, setResource] = useState<DynamicResource>();
 	const [runningActionID, setRunningActionID] = useState<string>();
 	const environmentName = useEnvironmentsStore((s) => s.displayName(environmentID));
+	const isV3 = useClientManager((s) => s.apiGeneration === 'v3');
+	const canSync = usePermission(Permission.GitOps.sync, environmentID);
+	const canRead = usePermission(Permission.GitOps.read, environmentID);
 
 	const syncPath = useCallback(() => {
 		const client = useClientManager.getState().client;
@@ -75,13 +80,19 @@ export function useGitOpsSyncDetail() {
 
 	const isBackup = GitOpsSyncDetails.isBackup(sync);
 
-	const performSync = async () => {
+	const performSync = async (changedFilesOnly = false) => {
 		const client = useClientManager.getState().client;
 		if (!client) return;
-		setRunningActionID('sync');
+		setRunningActionID(changedFilesOnly ? 'sync-changed' : 'sync');
 		const runSync = async () => {
-			const result = await client.gitops.performSync({ id: sync.id, envID: environmentID });
-			if (result.success) {
+			const result = await client.gitops.performSync({
+				id: sync.id,
+				envID: environmentID,
+				changedFilesOnly
+			});
+			if (result.success && result.skipped) {
+				showToast(Toasts.success(nonEmptyResourceValue(result.message) ?? 'No files changed'));
+			} else if (result.success) {
 				showToast(Toasts.success(isBackup ? 'Backup completed' : 'Sync completed'));
 			} else {
 				showToast(Toasts.error(nonEmptyResourceValue(result.error) ?? result.message));
@@ -94,6 +105,29 @@ export function useGitOpsSyncDetail() {
 		}
 		await reload();
 		onChange?.();
+		setRunningActionID(undefined);
+	};
+
+	const checkDrift = async () => {
+		const client = useClientManager.getState().client;
+		if (!client) return;
+		setRunningActionID('drift');
+		const check = async () => {
+			const status = await client.gitops.getSyncStatus({
+				id: sync.id,
+				envID: environmentID,
+				checkDrift: true
+			});
+			const drift = GitOpsSyncDetails.driftFromValue(status.drift);
+			if (drift === undefined) {
+				showToast(Toasts.error('Drift checks aren’t available for this sync'));
+				return;
+			}
+			setSync((current) => ({ ...current, drift }));
+			showToast(Toasts.success(GitOpsSyncDetails.driftPresentation(drift.status).label));
+			onChange?.();
+		};
+		await check().catch((error) => showToast(Toasts.error(friendlyErrorMessage(error))));
 		setRunningActionID(undefined);
 	};
 
@@ -171,7 +205,26 @@ export function useGitOpsSyncDetail() {
 				action: () => void performSync()
 			};
 
+	const showsDrift = isV3 && GitOpsSyncDetails.supportsDrift(sync);
 	const overflowActions: ActionButtonItem[] = [];
+	if (isV3 && canSync && GitOpsSyncDetails.supportsChangedFilesOnly(sync)) {
+		overflowActions.push({
+			id: 'sync-changed',
+			title: 'Sync Changed Files',
+			systemImage: 'arrow.triangle.2.circlepath.circle',
+			tint: accent,
+			action: () => void performSync(true)
+		});
+	}
+	if (showsDrift && canRead) {
+		overflowActions.push({
+			id: 'drift',
+			title: 'Check Drift',
+			systemImage: 'doc.text.magnifyingglass',
+			tint: accent,
+			action: () => void checkDrift()
+		});
+	}
 	if (repositoryWebURL !== undefined) {
 		overflowActions.push({
 			id: 'open-repository',
@@ -230,6 +283,8 @@ export function useGitOpsSyncDetail() {
 				: 'arrow.triangle.merge',
 		status: GitOpsSyncDetails.statusPresentation(sync),
 		syncStatus: GitOpsSyncDetails.syncStatusPresentation(sync.lastSyncStatus),
+		drift: showsDrift ? sync.drift : undefined,
+		driftStatus: GitOpsSyncDetails.driftPresentation(sync.drift?.status),
 		backupStatus: GitOpsSyncDetails.backupStatePresentation(sync.backupState),
 		visibleError: GitOpsSyncDetails.visibleError(sync),
 		backupFailureDescription: GitOpsSyncDetails.backupFailureDescription(sync),

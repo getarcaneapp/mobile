@@ -28,16 +28,13 @@ export function partitionNetworks(
 	networks: NetworkItem[],
 	options: {
 		search: string;
-		environmentFilter?: string;
 		typeFilter: NetworkTypeFilter;
 		sortOrder: ListSortOrder;
 	}
 ): { system: NetworkItem[]; user: NetworkItem[] } {
-	const { search, environmentFilter, typeFilter, sortOrder } = options;
+	const { search, typeFilter, sortOrder } = options;
 	const filtered = networks
 		.filter((network) => {
-			if (environmentFilter !== undefined && network.environmentID !== environmentFilter)
-				return false;
 			const matchesSearch =
 				search === '' ||
 				contains(network.value.name, search) ||

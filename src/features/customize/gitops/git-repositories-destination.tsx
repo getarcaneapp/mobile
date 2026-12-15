@@ -1,3 +1,5 @@
+import { useSettingsNavigation } from '@/features/settings/shared/settings-routes';
+
 import {
 	backendFormField,
 	backendListAction,
@@ -5,6 +7,8 @@ import {
 	type BackendFormField
 } from '../dynamic-resources/dynamic-resource';
 import { DynamicResourceListView } from '../dynamic-resources/dynamic-resource-list-screen';
+import { repositoryCredentialBody, repositoryFieldsWithCredentials } from './git-credentials-logic';
+import { GitCredentialRoutes, useGitCredentialList } from './use-git-credentials';
 
 const fields: BackendFormField[] = [
 	backendFormField('name', 'Name', { required: true }),
@@ -44,6 +48,15 @@ const editConfig = dynamicEditConfig('Edit Git Repository', fields);
 const repositoriesPath = () => 'customize/git-repositories';
 
 export function GitRepositoriesDestination() {
+	const nav = useSettingsNavigation();
+	const { enabled, unsupported, credentials } = useGitCredentialList();
+	const formFields = credentials ? repositoryFieldsWithCredentials(fields, credentials) : fields;
+	const edit = credentials
+		? {
+				...dynamicEditConfig('Edit Git Repository', formFields),
+				prepareBody: repositoryCredentialBody
+			}
+		: editConfig;
 	return (
 		<DynamicResourceListView
 			title="Git Repositories"
@@ -52,9 +65,19 @@ export function GitRepositoriesDestination() {
 			emptyTitle="No Git Repositories"
 			actions={actions}
 			createTitle="Add Git Repository"
-			createFields={fields}
+			createFields={formFields}
 			createPath={repositoriesPath}
-			edit={editConfig}
+			edit={edit}
+			prepareBody={credentials ? repositoryCredentialBody : undefined}
+			link={
+				enabled && !unsupported
+					? {
+							title: 'Credentials',
+							systemImage: 'key',
+							onPress: () => nav.push(GitCredentialRoutes.list)
+						}
+					: undefined
+			}
 		/>
 	);
 }

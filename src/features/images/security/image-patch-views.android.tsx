@@ -63,6 +63,27 @@ export function ImagePatchTargetsScreen() {
 						{model.error}
 					</Text>
 				) : null}
+				{model.showsDeployments ? (
+					<MaterialListGroup>
+						<Pressable
+							onPress={model.openDeployments}
+							accessibilityRole="button"
+							android_ripple={{ color: colors.separator as string }}
+							style={{
+								flexDirection: 'row',
+								alignItems: 'center',
+								gap: 12,
+								minHeight: 56,
+								paddingHorizontal: 16
+							}}
+						>
+							<Text style={[m3Type.bodyLarge, { color: colors.label, flex: 1 }]}>
+								Patch Deployments
+							</Text>
+							<Icon name="chevron.right" size={20} color={colors.secondaryLabel} />
+						</Pressable>
+					</MaterialListGroup>
+				) : null}
 				{model.targets.length > 0 || model.hasMore ? (
 					<MaterialListGroup>
 						{model.targets.map((target) => (

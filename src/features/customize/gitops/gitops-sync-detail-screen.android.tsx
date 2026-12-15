@@ -190,6 +190,75 @@ function Header({ model }: { model: GitOpsSyncDetailModel }) {
 	);
 }
 
+function DriftGroup({ title, items }: { title: string; items: string[] }) {
+	const [expanded, setExpanded] = useState(false);
+	if (items.length === 0) return null;
+	return (
+		<>
+			<Pressable
+				onPress={() => setExpanded((value) => !value)}
+				accessibilityRole="button"
+				accessibilityState={{ expanded }}
+				android_ripple={{ color: colors.separator as string }}
+				style={rowStyle}
+			>
+				<Text style={[m3Type.bodyLarge, { color: colors.label, flex: 1 }]}>{title}</Text>
+				<Text style={[m3Type.bodyMedium, { color: colors.secondaryLabel }]}>
+					{String(items.length)}
+				</Text>
+				<Icon
+					name={expanded ? 'chevron.up' : 'chevron.down'}
+					size={18}
+					color={colors.secondaryLabel}
+				/>
+			</Pressable>
+			{expanded
+				? items.map((item) => (
+						<Text
+							key={item}
+							selectable
+							numberOfLines={3}
+							style={[
+								m3Type.bodyMedium,
+								{
+									color: colors.label,
+									fontFamily: monoFamily,
+									paddingHorizontal: 16,
+									paddingVertical: 8
+								}
+							]}
+						>
+							{item}
+						</Text>
+					))
+				: null}
+		</>
+	);
+}
+
+function DriftSection({ model }: { model: GitOpsSyncDetailModel }) {
+	const drift = model.drift;
+	if (drift === undefined) return null;
+	return (
+		<DetailSection
+			title="Drift"
+			systemImage="doc.text.magnifyingglass"
+			footer={
+				drift.status === 'unknown'
+					? 'A successful sync records the file baseline and a deployment records the runtime baseline.'
+					: undefined
+			}
+		>
+			<LabeledRow title="Status">
+				<ResourceStatusBadge status={model.driftStatus.status} label={model.driftStatus.label} />
+			</LabeledRow>
+			<DateRow label="Checked" date={drift.checkedAt} />
+			<DriftGroup title="Configuration" items={drift.configuration} />
+			<DriftGroup title="Runtime" items={drift.runtime} />
+		</DetailSection>
+	);
+}
+
 function SyncedFiles({ model }: { model: GitOpsSyncDetailModel }) {
 	const [expanded, setExpanded] = useState(false);
 	const files = model.sync.syncedFiles;
@@ -382,6 +451,7 @@ export function GitOpsSyncDetailScreen() {
 							<DateRow label="Synced" date={sync.lastSyncAt} />
 							<CommitRow model={model} />
 						</DetailSection>
+						<DriftSection model={model} />
 						<DetailSection title="Automation" systemImage="gearshape.2">
 							<ValueRow
 								title="Auto Sync"

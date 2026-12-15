@@ -11,7 +11,7 @@ import {
 	type EnvironmentFetch,
 	type EnvironmentItem
 } from '@/stores/environment-paged-list';
-import { useEnvironmentsStore } from '@/stores/environments-store';
+import { useEnvironmentFilter, useEnvironmentsStore } from '@/stores/environments-store';
 import { systemColors } from '@/theme/colors';
 
 import { useDebounced, useOnChange } from '@/features/containers/hooks';
@@ -154,6 +154,7 @@ export function usePortsList({ environmentID, allEnvironments = false }: PortsLi
 	);
 	useOnChange(debouncedSearch, () => void load());
 	useOnChange(client, () => void load());
+	useOnChange(useEnvironmentFilter(), () => void load());
 
 	const sections = useMemo(() => portGroups(ports, debouncedSearch), [ports, debouncedSearch]);
 

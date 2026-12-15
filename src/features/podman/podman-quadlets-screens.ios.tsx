@@ -65,6 +65,7 @@ import {
 	quadletSubtitle,
 	usePodmanQuadletDetail,
 	usePodmanQuadletEditor,
+	usePodmanQuadletJournal,
 	usePodmanQuadlets,
 	type PodmanQuadletsModel,
 	type QuadletRow as QuadletRowValue
@@ -351,6 +352,88 @@ function PodmanQuadletEditorScreenContent() {
 									]}
 								/>
 							</Section>
+							{model.problems.length > 0 ? (
+								<Section
+									title="Problems"
+									footer={
+										model.hiddenProblemCount > 0 ? (
+											<Text>{`${model.hiddenProblemCount} more`}</Text>
+										) : undefined
+									}
+								>
+									{model.problems.map((problem) => (
+										<VStack
+											key={`${problem.from}:${problem.message}`}
+											alignment="leading"
+											spacing={6}
+										>
+											<Label
+												title={`Line ${problem.line}: ${problem.message}`}
+												systemImage="exclamationmark.triangle.fill"
+												modifiers={[
+													foregroundStyle(
+														problem.severity === 'error' ? systemColors.red : systemColors.orange
+													),
+													font({ textStyle: 'callout' })
+												]}
+											/>
+											{problem.fix !== undefined ? (
+												<Button
+													label={`Use ${problem.fix}`}
+													onPress={() => model.applyFix(problem)}
+													modifiers={[buttonStyle('borderless'), font({ textStyle: 'callout' })]}
+												/>
+											) : null}
+										</VStack>
+									))}
+								</Section>
+							) : null}
+							<Section title="Generator Preview">
+								<Button
+									label={model.isPreviewing ? 'Checking…' : 'Check with Podman'}
+									systemImage="checkmark.seal"
+									onPress={model.runPreview}
+									modifiers={[disabled(!model.canPreview)]}
+								/>
+								{model.previewSummary ? (
+									<Label
+										title={model.previewSummary.title}
+										systemImage={model.previewSummary.systemImage}
+										modifiers={[
+											foregroundStyle(
+												model.previewSummary.tone === 'success'
+													? systemColors.green
+													: model.previewSummary.tone === 'error'
+														? systemColors.red
+														: { type: 'hierarchical', style: 'secondary' }
+											),
+											font({ textStyle: 'callout' })
+										]}
+									/>
+								) : null}
+								{model.previewSummary?.diagnostics ? (
+									<Text
+										modifiers={[
+											font({ textStyle: 'caption', design: 'monospaced' }),
+											textSelection(true)
+										]}
+									>
+										{model.previewSummary.diagnostics}
+									</Text>
+								) : null}
+							</Section>
+							{model.previewSummary?.generated ? (
+								<Section title="Generated Units">
+									<Text
+										modifiers={[
+											font({ textStyle: 'caption', design: 'monospaced' }),
+											textSelection(true)
+										]}
+									>
+										{model.previewSummary.generated}
+									</Text>
+								</Section>
+							) : null}
 							{model.errorMessage ? (
 								<Section>
 									<Label
@@ -389,5 +472,55 @@ export function PodmanQuadletEditorScreen() {
 		<AdvancedGate>
 			<PodmanQuadletEditorScreenContent />
 		</AdvancedGate>
+	);
+}
+
+export function PodmanQuadletJournalScreen() {
+	const model = usePodmanQuadletJournal();
+	const lines = model.lines ?? [];
+	const accent = useAccentColor();
+	const icon = useToolbarIcons(['arrow.clockwise']);
+	return (
+		<>
+			<Stack.Screen options={{ title: 'Journal', headerLargeTitleEnabled: false }} />
+			<AppToolbar placement="right" tintColor={accent}>
+				<AppToolbar.Button
+					icon={icon('arrow.clockwise')}
+					accessibilityLabel="Refresh"
+					onPress={() => void model.load()}
+				/>
+			</AppToolbar>
+			<Host style={{ flex: 1 }}>
+				<SwarmListState
+					isLoading={model.lines === undefined}
+					isEmpty={lines.length === 0}
+					errorMessage={model.errorMessage}
+					emptyTitle="No Entries"
+					emptySystemImage="terminal"
+					retry={() => void model.load()}
+				>
+					<List
+						modifiers={[
+							listStyle('plain'),
+							scrollEdgeEffectStyle('soft', 'top'),
+							refreshable(model.load)
+						]}
+					>
+						<List.ForEach data={lines} keyExtractor={stableItemKey} estimatedItemSize={20}>
+							{({ item }) => (
+								<Text
+									modifiers={[
+										font({ textStyle: 'caption', design: 'monospaced' }),
+										textSelection(true)
+									]}
+								>
+									{item.text}
+								</Text>
+							)}
+						</List.ForEach>
+					</List>
+				</SwarmListState>
+			</Host>
+		</>
 	);
 }

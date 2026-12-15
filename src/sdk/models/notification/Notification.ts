@@ -80,6 +80,8 @@ export interface NotificationEvents {
 	containerOom: boolean;
 	containerDied: boolean;
 	containerUnhealthy: boolean;
+	deploymentSuccessful: boolean;
+	deploymentFailed: boolean;
 }
 
 function makeNotificationEvents(init: Partial<NotificationEvents> = {}): NotificationEvents {
@@ -92,14 +94,21 @@ function makeNotificationEvents(init: Partial<NotificationEvents> = {}): Notific
 		metricsAlert: init.metricsAlert ?? true,
 		containerOom: init.containerOom ?? true,
 		containerDied: init.containerDied ?? true,
-		containerUnhealthy: init.containerUnhealthy ?? true
+		containerUnhealthy: init.containerUnhealthy ?? true,
+		deploymentSuccessful: init.deploymentSuccessful ?? false,
+		deploymentFailed: init.deploymentFailed ?? false
 	};
 }
 
 export const NotificationEvents = {
 	make: makeNotificationEvents,
 	defaults: makeNotificationEvents(),
-	allEnabled: makeNotificationEvents({ pruneReport: true, autoHeal: true }),
+	allEnabled: makeNotificationEvents({
+		pruneReport: true,
+		autoHeal: true,
+		deploymentSuccessful: true,
+		deploymentFailed: true
+	}),
 
 	decode(this: void, raw: unknown): NotificationEvents {
 		const o = D.object(raw, 'NotificationEvents');
@@ -112,7 +121,9 @@ export const NotificationEvents = {
 			metricsAlert: D.optBoolean(o, 'metrics_alert') ?? true,
 			containerOom: D.optBoolean(o, 'container_oom') ?? true,
 			containerDied: D.optBoolean(o, 'container_died') ?? true,
-			containerUnhealthy: D.optBoolean(o, 'container_unhealthy') ?? true
+			containerUnhealthy: D.optBoolean(o, 'container_unhealthy') ?? true,
+			deploymentSuccessful: D.optBoolean(o, 'deployment_successful') ?? false,
+			deploymentFailed: D.optBoolean(o, 'deployment_failed') ?? false
 		};
 	},
 
@@ -126,7 +137,9 @@ export const NotificationEvents = {
 			metrics_alert: value.metricsAlert,
 			container_oom: value.containerOom,
 			container_died: value.containerDied,
-			container_unhealthy: value.containerUnhealthy
+			container_unhealthy: value.containerUnhealthy,
+			deployment_successful: value.deploymentSuccessful,
+			deployment_failed: value.deploymentFailed
 		};
 	}
 } as const;
@@ -439,7 +452,9 @@ export type NotificationTestType =
 	| 'prune-report'
 	| 'auto-heal'
 	| 'metrics-alert'
-	| 'container-event';
+	| 'container-event'
+	| 'deployment-successful'
+	| 'deployment-failed';
 
 export const NotificationTestType = {
 	simple: 'simple',
@@ -450,6 +465,8 @@ export const NotificationTestType = {
 	autoHeal: 'auto-heal',
 	metricsAlert: 'metrics-alert',
 	containerEvent: 'container-event',
+	deploymentSuccessful: 'deployment-successful',
+	deploymentFailed: 'deployment-failed',
 	allCases: [
 		'simple',
 		'image-update',
@@ -458,7 +475,9 @@ export const NotificationTestType = {
 		'prune-report',
 		'auto-heal',
 		'metrics-alert',
-		'container-event'
+		'container-event',
+		'deployment-successful',
+		'deployment-failed'
 	] as const satisfies readonly NotificationTestType[]
 } as const;
 

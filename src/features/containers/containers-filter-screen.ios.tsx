@@ -77,11 +77,7 @@ export function ContainersFilterScreen() {
 								))}
 							</Picker>
 						</Section>
-						<EnvironmentFilterSection
-							environments={filter.environments}
-							selection={filter.environmentFilter}
-							onSelectionChange={(id) => update({ environmentFilter: id })}
-						/>
+						<EnvironmentFilterSection />
 						<Section title="State">
 							<Picker
 								label="State"

@@ -765,14 +765,7 @@ function FilterSheet({ model }: { model: ImageUpdatesModel }) {
 					onSelect={model.setSortOrder}
 				/>
 			</M3Section>
-			<EnvironmentFilterSection
-				environments={model.buckets.map((bucket) => ({
-					id: bucket.id,
-					name: environmentDisplayName(bucket.env)
-				}))}
-				selection={model.environmentFilter}
-				onSelectionChange={model.setEnvironmentFilter}
-			/>
+			<EnvironmentFilterSection />
 		</View>
 	);
 }
@@ -853,10 +846,9 @@ export function ImageUpdatesView({
 
 	const detailTarget = model.detailTarget;
 	const updaterRunTarget = model.updaterRunTarget;
-	const filterIcon =
-		model.environmentFilter !== undefined
-			? 'line.3.horizontal.decrease.circle.fill'
-			: 'line.3.horizontal.decrease.circle';
+	const filterIcon = model.isEnvironmentFiltered
+		? 'line.3.horizontal.decrease.circle.fill'
+		: 'line.3.horizontal.decrease.circle';
 
 	return (
 		<>

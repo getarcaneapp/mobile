@@ -51,11 +51,7 @@ export function VolumesFilterScreen() {
 						onSelect={(sortOrder) => update({ sortOrder })}
 					/>
 				</M3Section>
-				<EnvironmentFilterSection
-					environments={filter.environments}
-					selection={filter.environmentFilter}
-					onSelectionChange={(id) => update({ environmentFilter: id })}
-				/>
+				<EnvironmentFilterSection />
 				<M3Section title="Scope">
 					<RadioGroup
 						options={VolumeScopeFilters.map((value) => ({ value, title: value }))}

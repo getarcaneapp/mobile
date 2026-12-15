@@ -42,11 +42,7 @@ export function SecurityFilterScreen() {
 							navigationBarTitleDisplayMode('inline')
 						]}
 					>
-						<EnvironmentFilterSection
-							environments={filter.environments}
-							selection={filter.environmentFilter}
-							onSelectionChange={(id) => actions.update({ environmentFilter: id })}
-						/>
+						<EnvironmentFilterSection />
 						<Section title="Severity">
 							{VulnerabilitySeverities.map((severity) => (
 								<Toggle

@@ -68,11 +68,7 @@ export function NetworksFilterScreen() {
 								))}
 							</Picker>
 						</Section>
-						<EnvironmentFilterSection
-							environments={filter.environments}
-							selection={filter.environmentFilter}
-							onSelectionChange={(id) => update({ environmentFilter: id })}
-						/>
+						<EnvironmentFilterSection />
 						<Section title="Type">
 							<Picker
 								label="Type"

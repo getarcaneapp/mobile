@@ -131,6 +131,18 @@ export function ContainersToolbar({ model }: { model: ContainersListModel }) {
 	}
 	items.push({
 		kind: 'menu',
+		id: 'group-by',
+		icon: 'square.stack.3d.up',
+		label: 'Group by',
+		items: model.groupings.map((grouping) => ({
+			id: grouping.id,
+			title: grouping.title,
+			selected: model.groupBy === grouping.id,
+			onPress: () => model.setGroupBy(grouping.id)
+		}))
+	});
+	items.push({
+		kind: 'menu',
 		id: 'options',
 		icon: 'ellipsis.circle',
 		label: 'More options',

@@ -157,24 +157,9 @@ export function useAllVulnerabilities({
 	const filterCount =
 		filter.selectedSeverities.length +
 		(filter.selectedImage === undefined ? 0 : 1) +
-		(filter.onlyFixAvailable ? 1 : 0) +
-		(filter.environmentFilter === undefined ? 0 : 1);
+		(filter.onlyFixAvailable ? 1 : 0);
 
-	const displayedItems = useMemo(
-		() =>
-			cleared
-				? []
-				: items.filter(
-						(item) =>
-							filter.environmentFilter === undefined ||
-							item.environmentID === filter.environmentFilter
-					),
-		[cleared, items, filter.environmentFilter]
-	);
-
-	useEffect(() => {
-		updateFilter(listKey, { environments: snapshot.environments });
-	}, [listKey, snapshot.environments, updateFilter]);
+	const displayedItems = useMemo(() => (cleared ? [] : items), [cleared, items]);
 
 	const showError = (message: string) => showToast(Toasts.error(message));
 

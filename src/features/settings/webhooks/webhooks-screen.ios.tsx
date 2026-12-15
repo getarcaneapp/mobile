@@ -44,6 +44,7 @@ import {
 	webhookIcon,
 	type WebhooksModel
 } from './use-webhooks';
+import { webhookOwner, webhookTargetSummary } from './webhook-models';
 
 const tertiary = { type: 'hierarchical', style: 'tertiary' } as const;
 
@@ -51,6 +52,8 @@ function WebhookRow({ webhook }: { webhook: Webhook }) {
 	const isDark = useIsDark();
 	const secondary = secondaryHex[isDark ? 'dark' : 'light'];
 	const triggered = webhook.lastTriggeredAt ? relativeStyle(webhook.lastTriggeredAt) : undefined;
+	const target = webhookTargetSummary(webhook);
+	const owner = webhookOwner(webhook);
 	return (
 		<VStack
 			alignment="leading"
@@ -97,9 +100,14 @@ function WebhookRow({ webhook }: { webhook: Webhook }) {
 					]}
 				/>
 			</HStack>
-			{webhook.targetName ? (
+			{target ? (
 				<Text modifiers={[font({ textStyle: 'caption2' }), foregroundStyle(tertiary)]}>
-					{webhook.targetName}
+					{target}
+				</Text>
+			) : null}
+			{owner ? (
+				<Text modifiers={[font({ textStyle: 'caption2' }), foregroundStyle(tertiary)]}>
+					{owner}
 				</Text>
 			) : null}
 			<HStack>
@@ -122,6 +130,8 @@ function WebhookRow({ webhook }: { webhook: Webhook }) {
 
 function WebhookPreview({ webhook }: { webhook: Webhook }) {
 	const isDark = useIsDark();
+	const target = webhookTargetSummary(webhook);
+	const owner = webhookOwner(webhook);
 	return (
 		<RowPreviewCard
 			icon={webhookIcon(webhook.targetType)}
@@ -135,11 +145,10 @@ function WebhookPreview({ webhook }: { webhook: Webhook }) {
 				{ text: capitalized(webhook.targetType), color: accentColorAsset }
 			]}
 			details={[
-				...(webhook.targetName
-					? [{ icon: 'scope', label: 'Target', value: webhook.targetName }]
-					: []),
+				...(target ? [{ icon: 'scope', label: 'Target', value: target }] : []),
 				{ icon: 'arrow.right.circle', label: 'Action', value: capitalized(webhook.actionType) },
-				{ icon: 'key', label: 'Token', value: `${webhook.tokenPrefix}…` }
+				{ icon: 'key', label: 'Token', value: `${webhook.tokenPrefix}…` },
+				...(owner ? [{ icon: 'person', label: 'Owner', value: owner }] : [])
 			]}
 		/>
 	);
@@ -154,18 +163,29 @@ function WebhookItem({ model, webhook }: { model: WebhooksModel; webhook: Webhoo
 				</HStack>
 			</ContextMenu.Trigger>
 			<ContextMenu.Items>
-				<Button
-					label={webhook.enabled ? 'Disable' : 'Enable'}
-					systemImage={webhook.enabled ? 'pause.circle' : 'play.circle'}
-					onPress={() => model.toggleWebhook(webhook)}
-				/>
-				<Button
-					role="destructive"
-					onPress={() => model.requestDelete(webhook)}
-					modifiers={[tint(systemColors.red)]}
-				>
-					<DestructiveLabel text="Delete" />
-				</Button>
+				{model.canEditTargets(webhook) ? (
+					<Button
+						label="Edit Targets"
+						systemImage="scope"
+						onPress={() => model.showEditSheet(webhook)}
+					/>
+				) : null}
+				{model.canUpdate ? (
+					<Button
+						label={webhook.enabled ? 'Disable' : 'Enable'}
+						systemImage={webhook.enabled ? 'pause.circle' : 'play.circle'}
+						onPress={() => model.toggleWebhook(webhook)}
+					/>
+				) : null}
+				{model.canDelete ? (
+					<Button
+						role="destructive"
+						onPress={() => model.requestDelete(webhook)}
+						modifiers={[tint(systemColors.red)]}
+					>
+						<DestructiveLabel text="Delete" />
+					</Button>
+				) : null}
 			</ContextMenu.Items>
 			<ContextMenu.Preview>
 				<WebhookPreview webhook={webhook} />
@@ -191,7 +211,9 @@ export function WebhooksDestination() {
 				title="No Webhooks"
 				systemImage="link.badge.plus"
 				description="Create a webhook to trigger actions via HTTP."
-				actions={[{ title: 'Create Webhook', onPress: model.showCreateSheet }]}
+				actions={
+					model.canCreate ? [{ title: 'Create Webhook', onPress: model.showCreateSheet }] : []
+				}
 			/>
 		);
 	} else {
@@ -212,11 +234,13 @@ export function WebhooksDestination() {
 		<>
 			<Stack.Screen options={{ title: 'Webhooks' }} />
 			<AppToolbar>
-				<Stack.Toolbar.Button
-					icon="plus"
-					accessibilityLabel="Add Webhook"
-					onPress={model.showCreateSheet}
-				/>
+				{model.canCreate ? (
+					<Stack.Toolbar.Button
+						icon="plus"
+						accessibilityLabel="Add Webhook"
+						onPress={model.showCreateSheet}
+					/>
+				) : null}
 			</AppToolbar>
 			<Host style={{ flex: 1 }}>{content}</Host>
 		</>

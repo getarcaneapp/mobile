@@ -18,7 +18,7 @@ import { usePermissionCheck } from '@/core/auth/permissions';
 import { BulkActionRunner, type BulkResult } from '@/core/bulk-action-runner';
 import { friendlyErrorMessage } from '@/core/errors';
 import { ResourcePruneAction } from '@/core/resource-prune-action';
-import { Keys, useStoredBool } from '@/core/storage';
+import { Keys, useStoredBool, useStoredString } from '@/core/storage';
 import { nextInstanceKey, withCleanup } from '@/core/with-cleanup';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import type {
@@ -38,7 +38,11 @@ import {
 	type EnvironmentFetch,
 	type EnvironmentItem
 } from '@/stores/environment-paged-list';
-import { useEnvironmentsStore, type ListEnvironment } from '@/stores/environments-store';
+import {
+	useEnvironmentFilter,
+	useEnvironmentsStore,
+	type ListEnvironment
+} from '@/stores/environments-store';
 import {
 	containersListFetch,
 	containersListKey,
@@ -75,10 +79,12 @@ import {
 	containerDisplayName,
 	containerHasAvailableUpdate,
 	containerIsRunning,
+	ContainerGroupings,
 	placeholderSummary,
 	pluralContainers,
 	resourceSortFor,
 	type ContainerBulkAction,
+	type ContainerGroupBy,
 	type ContainerSection,
 	type ContainerStateFilter
 } from './container-model';
@@ -231,10 +237,6 @@ export function useContainersList({
 	const [pendingMaintenance, setPendingMaintenance] = useState<AllEnvironmentsMaintenanceAction>();
 	const isOperationRunning = useAllEnvironmentsOperationStore((s) => s.isRunning);
 
-	useEffect(() => {
-		updateFilter(listKey, { environments: snapshot.environments });
-	}, [listKey, snapshot.environments, updateFilter]);
-
 	const latest = useRef({
 		debouncedSearch,
 		debouncedLabel,
@@ -305,6 +307,7 @@ export function useContainersList({
 	useOnChange(debouncedLabel, () => void loadContainers());
 	useOnChange(resourceSortFor(filter.sort), () => void loadContainers(true));
 	useOnChange(client, () => void loadContainers());
+	useOnChange(useEnvironmentFilter(), () => void loadContainers());
 
 	const isFocused = useIsScreenFocused();
 	const isActive = useAppIsActive();
@@ -370,6 +373,13 @@ export function useContainersList({
 		return pinnedEnvironmentItemIDs('container', containers);
 	}, [containers, pinVersion]);
 
+	const [storedGroupBy, setGroupBy] = useStoredString(Keys.containersGroupBy, 'status');
+	const groupings = ContainerGroupings.filter(
+		(grouping) => grouping.id !== 'environment' || snapshot.environments.length > 1
+	);
+	const groupBy: ContainerGroupBy =
+		groupings.find((grouping) => grouping.id === storedGroupBy)?.id ?? 'status';
+
 	const sortsByResource = resourceSortFor(filter.sort) !== undefined;
 	const sortSamplesRevision = useSyncExternalStore(samples.subscribe, () =>
 		sortsByResource ? samples.getRevision() : 0
@@ -380,11 +390,11 @@ export function useContainersList({
 			containers,
 			{
 				search: debouncedSearch,
-				environmentFilter: filter.environmentFilter,
 				stateFilter: filter.stateFilter,
 				updateFilter: filter.updateFilter,
 				showHidden: filter.showHidden,
-				sort: filter.sort
+				sort: filter.sort,
+				groupBy
 			},
 			pinnedIDs,
 			resourceSample
@@ -392,11 +402,11 @@ export function useContainersList({
 	}, [
 		containers,
 		debouncedSearch,
-		filter.environmentFilter,
 		filter.stateFilter,
 		filter.updateFilter,
 		filter.showHidden,
 		filter.sort,
+		groupBy,
 		pinnedIDs,
 		resourceSample,
 		sortSamplesRevision
@@ -768,6 +778,9 @@ export function useContainersList({
 		setSearchText,
 		filter,
 		activeFilterCount: activeFilterCount(filter),
+		groupings,
+		groupBy,
+		setGroupBy,
 		openFilter: () => nav.openFilter(listKey),
 		loadContainers,
 		loadMore,

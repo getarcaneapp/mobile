@@ -6,7 +6,7 @@ import type { EnvironmentID } from '@/sdk/client/environment';
 import type { JobStatus } from '@/sdk/models/jobSchedule/JobSchedule';
 import { useClientManager } from '@/stores/client-manager';
 import { useEnvironmentPagedList } from '@/stores/environment-paged-list';
-import { useEnvironmentsStore } from '@/stores/environments-store';
+import { useEnvironmentFilter, useEnvironmentsStore } from '@/stores/environments-store';
 
 import {
 	copyJobName,
@@ -58,6 +58,7 @@ export function useJobsList({ environmentID, allEnvironments }: JobsListProps) {
 		}, [load])
 	);
 	useOnChange(client, () => void load());
+	useOnChange(useEnvironmentFilter(), () => void load());
 
 	const jobs = snapshot.items;
 	const { groups, filteredCount } = useMemo(

@@ -1,17 +1,21 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vite-plus/test';
 
+import { ArcaneError } from '@/sdk/errors/ArcaneError';
+
 import {
 	autoUpdateUpdatedLabel,
 	autoUpdateUpdatedStatus,
 	isRunningPod,
+	journalLines,
 	memoryLimitLabel,
 	podActions,
 	podmanBadgeStatus,
 	podmanStateLabel,
 	podmanStateVariant,
 	quadletActions,
-	quadletFileNameError
+	quadletFileNameError,
+	quadletPreviewFailure
 } from '../podman-logic';
 
 describe('podmanStateVariant', () => {
@@ -100,5 +104,28 @@ describe('memoryLimitLabel', () => {
 		assert.equal(memoryLimitLabel(0), undefined);
 		assert.equal(memoryLimitLabel(512 * 1024 * 1024), '512 MiB');
 		assert.equal(memoryLimitLabel(1.5 * 1024 * 1024 * 1024), '1.5 GiB');
+	});
+});
+
+describe('quadletPreviewFailure', () => {
+	it('treats a missing generator or endpoint as unavailable', () => {
+		const missing = quadletPreviewFailure(ArcaneError.server('HTTP_503', 'no matching generator'));
+		assert.deepEqual(missing, { unavailable: true, message: 'no matching generator' });
+		assert.equal(quadletPreviewFailure(ArcaneError.notFound()).unavailable, true);
+		assert.deepEqual(quadletPreviewFailure(ArcaneError.server('HTTP_500', 'boom')), {
+			unavailable: false,
+			message: 'boom'
+		});
+	});
+});
+
+describe('journalLines', () => {
+	it('splits output and drops the trailing newline', () => {
+		assert.deepEqual(journalLines('a\n\nb\n'), [
+			{ id: 0, text: 'a' },
+			{ id: 1, text: '' },
+			{ id: 2, text: 'b' }
+		]);
+		assert.deepEqual(journalLines(''), []);
 	});
 });

@@ -212,7 +212,8 @@ export const Permission = {
 
 	ImageUpdates: {
 		read: 'image-updates:read',
-		check: 'image-updates:check'
+		check: 'image-updates:check',
+		apply: 'image-updates:apply'
 	},
 
 	Events: {
@@ -318,6 +319,7 @@ const legacyPermissionNames: Readonly<Record<string, string>> = {
 	'events:list': 'events:read',
 	'variables:list': 'variables:read',
 	'image-updates:list': 'image-updates:read',
+	'image-updates:apply': 'image-updates:check',
 	'vulnerabilities:list': 'vulnerabilities:read',
 	'vulnerabilities:update': 'vulnerabilities:manage',
 	'activities:list': 'activities:read',

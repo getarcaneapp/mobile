@@ -7,13 +7,13 @@ import type {
 	CreateGitRepository,
 	GitOpsBranchesResponse,
 	GitOpsBrowseResponse,
-	GitOpsSync,
 	GitOpsSyncResult,
 	GitOpsSyncStatus,
 	GitRepository,
 	UpdateGitOpsSync,
 	UpdateGitRepository
 } from '../models/gitOps/GitOps';
+import { GitOpsSync } from '../models/gitOps/GitOps';
 import type { PaginatedResponse } from '../pagination/PaginatedResponse';
 import {
 	ResolveGitBackupConflictRequest,
@@ -139,12 +139,29 @@ export class GitOpsService {
 		return this.rest.deleteVoid(this.rest.environmentPath(args.envID, `gitops-syncs/${args.id}`));
 	}
 
-	performSync(args: { id: string; envID?: EnvironmentID }): Promise<GitOpsSyncResult> {
-		return this.rest.post(this.rest.environmentPath(args.envID, `gitops-syncs/${args.id}/sync`));
+	async performSync(args: {
+		id: string;
+		envID?: EnvironmentID;
+		changedFilesOnly?: boolean;
+	}): Promise<GitOpsSyncResult> {
+		const path = this.rest.environmentPath(args.envID, `gitops-syncs/${args.id}/sync`);
+		if (!args.changedFilesOnly) return this.rest.post(path);
+		const status = await this.getSyncStatus({ id: args.id, envID: args.envID });
+		if (!GitOpsSync.supportsChangedFilesOnly(status))
+			throw new Error('Sync Changed Files isn’t available for this sync.');
+		return this.rest.post(path, { query: [q('changedFilesOnly', 'true')] });
 	}
 
-	getSyncStatus(args: { id: string; envID?: EnvironmentID }): Promise<GitOpsSyncStatus> {
-		return this.rest.get(this.rest.environmentPath(args.envID, `gitops-syncs/${args.id}/status`));
+	async getSyncStatus(args: {
+		id: string;
+		envID?: EnvironmentID;
+		checkDrift?: boolean;
+	}): Promise<GitOpsSyncStatus> {
+		if (args.checkDrift && (await this.rest.transport.apiGeneration()) !== 'v3')
+			throw new Error('Drift checks require Arcane v3.');
+		return this.rest.get(this.rest.environmentPath(args.envID, `gitops-syncs/${args.id}/status`), {
+			query: args.checkDrift ? [q('checkDrift', 'true')] : []
+		});
 	}
 
 	browseSyncFiles(args: {

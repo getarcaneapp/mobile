@@ -101,6 +101,9 @@ import {
 	useUsageCard,
 	type AllEnvironmentsDashboardModel
 } from '../use-all-environments-dashboard';
+import { hostRowFields, type AgentCardFieldID } from '../agent-card-fields';
+import { useAgentCardFields } from '../use-agent-card-fields';
+import { AgentFieldsMenu } from './agent-fields-menu';
 import type { AllEnvironmentsDashboardProps } from './all-environments-dashboard.types';
 import { DashboardRowChevron, DashboardSectionTitle } from './dashboard-parts';
 import { useEnvironmentCounts } from '../use-environment-counts';
@@ -496,6 +499,7 @@ function HostRow({
 	index,
 	info,
 	volumes,
+	isVisible,
 	onOpenEnvironment
 }: {
 	model: AllEnvironmentsDashboardModel;
@@ -503,6 +507,7 @@ function HostRow({
 	index: number;
 	info: DockerInfo | undefined;
 	volumes: number | undefined;
+	isVisible: (id: AgentCardFieldID) => boolean;
 	onOpenEnvironment: (environment: Environment) => void;
 }) {
 	const isOnline = environmentIsOnline(environment);
@@ -514,10 +519,10 @@ function HostRow({
 	const label = [
 		displayName(environment),
 		isOnline ? 'online' : 'offline',
-		info ? `${running} of ${total} containers running` : undefined,
-		images !== undefined ? pluralCount(images, 'image') : undefined,
-		volumes !== undefined ? pluralCount(volumes, 'volume') : undefined,
-		disk !== undefined ? `disk ${disk.toFixed(0)} percent full` : undefined
+		info && isVisible('containers') ? `${running} of ${total} containers running` : undefined,
+		images !== undefined && isVisible('images') ? pluralCount(images, 'image') : undefined,
+		volumes !== undefined && isVisible('volumes') ? pluralCount(volumes, 'volume') : undefined,
+		disk !== undefined && isVisible('disk') ? `disk ${disk.toFixed(0)} percent full` : undefined
 	]
 		.filter(Boolean)
 		.join(', ');
@@ -558,33 +563,43 @@ function HostRow({
 						) : null}
 						<DashboardRowChevron />
 					</HStack>
-					<HStack alignment="top" spacing={14}>
-						<HostStatColumn
-							title="Running"
-							value={info ? `${running}/${total}` : undefined}
-							meter={{
-								fraction: total !== undefined && total > 0 ? (running ?? 0) / total : undefined,
-								tint: systemColors.green
-							}}
-						/>
-						<HostStatColumn
-							title="Images"
-							value={images !== undefined ? String(images) : undefined}
-						/>
-						<HostStatColumn
-							title="Volumes"
-							value={volumes !== undefined ? String(volumes) : undefined}
-						/>
-						<HostStatColumn
-							title="Disk"
-							value={disk !== undefined ? percent0(disk) : undefined}
-							meter={{
-								fraction: disk !== undefined ? disk / 100 : undefined,
-								tint: systemColors.teal,
-								warnsAbove: 0.9
-							}}
-						/>
-					</HStack>
+					{hostRowFields.some((field) => isVisible(field.id)) ? (
+						<HStack alignment="top" spacing={14}>
+							{isVisible('containers') ? (
+								<HostStatColumn
+									title="Running"
+									value={info ? `${running}/${total}` : undefined}
+									meter={{
+										fraction: total !== undefined && total > 0 ? (running ?? 0) / total : undefined,
+										tint: systemColors.green
+									}}
+								/>
+							) : null}
+							{isVisible('images') ? (
+								<HostStatColumn
+									title="Images"
+									value={images !== undefined ? String(images) : undefined}
+								/>
+							) : null}
+							{isVisible('volumes') ? (
+								<HostStatColumn
+									title="Volumes"
+									value={volumes !== undefined ? String(volumes) : undefined}
+								/>
+							) : null}
+							{isVisible('disk') ? (
+								<HostStatColumn
+									title="Disk"
+									value={disk !== undefined ? percent0(disk) : undefined}
+									meter={{
+										fraction: disk !== undefined ? disk / 100 : undefined,
+										tint: systemColors.teal,
+										warnsAbove: 0.9
+									}}
+								/>
+							) : null}
+						</HStack>
+					) : null}
 				</VStack>
 			</Button>
 		</VStack>
@@ -1329,17 +1344,22 @@ function EnvironmentsWidget({
 	model: AllEnvironmentsDashboardModel;
 	props: AllEnvironmentsDashboardProps;
 }) {
+	const fields = useAgentCardFields(hostRowFields);
 	return (
 		<VStack alignment="leading" spacing={14}>
-			<VStack alignment="leading" spacing={2}>
-				<DashboardSectionTitle title="Agents" />
-				<Text
-					modifiers={[
-						font({ textStyle: 'caption' }),
-						foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-					]}
-				>{`${model.onlineCount} of ${model.environments.length} online`}</Text>
-			</VStack>
+			<HStack>
+				<VStack alignment="leading" spacing={2}>
+					<DashboardSectionTitle title="Agents" />
+					<Text
+						modifiers={[
+							font({ textStyle: 'caption' }),
+							foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+						]}
+					>{`${model.onlineCount} of ${model.environments.length} online`}</Text>
+				</VStack>
+				<Spacer />
+				<AgentFieldsMenu model={fields} />
+			</HStack>
 			<GlassCardBackground>
 				<VStack spacing={0} modifiers={[padding({ vertical: 4 })]}>
 					{model.environments.map((environment, index) => (
@@ -1350,6 +1370,7 @@ function EnvironmentsWidget({
 							index={index}
 							info={props.dockerInfo[environment.id]}
 							volumes={props.volumeCounts[environment.id]}
+							isVisible={fields.isVisible}
 							onOpenEnvironment={props.onOpenEnvironment}
 						/>
 					))}

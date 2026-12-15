@@ -25,6 +25,7 @@ export default function TabStackLayout({ segment }: { segment?: string }) {
 		<TabStackGroupContext value={segment}>
 			<Stack screenOptions={screenOptions}>
 				<Stack.Screen name="containers-filter" options={sheetOptions} />
+				<Stack.Screen name="search" options={searchOptions} />
 				<Stack.Screen name="container-configuration" options={largeSheetOptions} />
 				<Stack.Screen name="containers-compose" options={largeSheetOptions} />
 				<Stack.Screen name="container/[id]/inspect" options={largeSheetOptions} />
@@ -76,6 +77,10 @@ export default function TabStackLayout({ segment }: { segment?: string }) {
 				<Stack.Screen name="settings/templates/registry-form" options={plainLargeSheetOptions} />
 				<Stack.Screen name="settings/templates/editor" options={plainLargeSheetOptions} />
 				<Stack.Screen name="settings/customize/resource-form" options={plainLargeSheetOptions} />
+				<Stack.Screen
+					name="settings/customize/git-credential-form"
+					options={plainLargeSheetOptions}
+				/>
 				<Stack.Screen name="settings/customize/variable-editor" options={largeSheetOptions} />
 				<Stack.Screen
 					name="settings/customize/secret-provider-editor"
@@ -167,6 +172,13 @@ const sheetOptions: ScreenOptions = {
 };
 
 const largeSheetOptions: ScreenOptions = { ...sheetOptions, sheetAllowedDetents: [1] };
+
+const searchOptions: ScreenOptions = {
+	presentation: 'modal',
+	headerShown: true,
+	headerLargeTitleEnabled: false,
+	headerTransparent: false
+};
 
 const plainLargeSheetOptions: ScreenOptions = { ...largeSheetOptions, sheetGrabberVisible: false };
 

@@ -1,10 +1,13 @@
 import { AdvancedGate } from '@/features/navigation/advanced-gate';
+import { FlashList } from '@shopify/flash-list';
 import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { PodmanContainer, QuadletDetail } from '@/sdk/models/podman/Quadlet';
+import { useAccentColor } from '@/theme/accent';
 import { colors, systemColors } from '@/theme/colors';
+import { Icon } from '@/ui/Icon';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { FormTextField } from '@/ui/components/form-fields';
 import { GroupedFlashList, groupPosition } from '@/ui/components/grouped-flash-list';
@@ -29,6 +32,7 @@ import {
 	quadletSubtitle,
 	usePodmanQuadletDetail,
 	usePodmanQuadletEditor,
+	usePodmanQuadletJournal,
 	usePodmanQuadlets,
 	type PodmanQuadletsModel,
 	type QuadletRow as QuadletRowValue
@@ -269,8 +273,18 @@ export function PodmanQuadletDetailScreen() {
 	);
 }
 
+const monoTextStyle = { fontFamily: monoFamily, fontSize: 12, color: colors.label };
+
 function PodmanQuadletEditorScreenContent() {
 	const model = usePodmanQuadletEditor();
+	const accent = useAccentColor();
+	const summary = model.previewSummary;
+	const summaryColor =
+		summary?.tone === 'success'
+			? systemColors.green
+			: summary?.tone === 'error'
+				? m3.error
+				: (colors.secondaryLabel as string);
 	return (
 		<>
 			<Stack.Screen
@@ -345,6 +359,71 @@ function PodmanQuadletEditorScreenContent() {
 						}}
 					/>
 				</M3Section>
+				{model.problems.length > 0 ? (
+					<M3Section
+						title="Problems"
+						footer={model.hiddenProblemCount > 0 ? `${model.hiddenProblemCount} more` : undefined}
+					>
+						{model.problems.map((problem) => (
+							<View key={`${problem.from}:${problem.message}`} style={rowStyle}>
+								<Icon
+									name="exclamationmark.triangle.fill"
+									size={20}
+									color={problem.severity === 'error' ? m3.error : systemColors.orange}
+								/>
+								<Text style={[m3Type.bodyMedium, { color: colors.label, flex: 1 }]}>
+									{`Line ${problem.line}: ${problem.message}`}
+								</Text>
+								{problem.fix !== undefined ? (
+									<Pressable
+										accessibilityRole="button"
+										onPress={() => model.applyFix(problem)}
+										android_ripple={{ color: colors.separator as string }}
+										style={{ paddingHorizontal: 8, paddingVertical: 6 }}
+									>
+										<Text
+											style={[m3Type.labelLarge, { color: accent }]}
+										>{`Use ${problem.fix}`}</Text>
+									</Pressable>
+								) : null}
+							</View>
+						))}
+					</M3Section>
+				) : null}
+				<M3Section title="Generator Preview">
+					<Pressable
+						accessibilityRole="button"
+						disabled={!model.canPreview}
+						onPress={model.runPreview}
+						android_ripple={{ color: colors.separator as string }}
+						style={[rowStyle, { minHeight: 56, opacity: model.canPreview ? 1 : 0.38 }]}
+					>
+						<Icon name="checkmark.seal" size={24} color={accent} />
+						<Text style={[m3Type.bodyLarge, { color: accent, flex: 1 }]}>
+							{model.isPreviewing ? 'Checking…' : 'Check with Podman'}
+						</Text>
+					</Pressable>
+					{summary ? (
+						<View style={rowStyle}>
+							<Icon name={summary.systemImage} size={20} color={summaryColor} />
+							<Text style={[m3Type.bodyMedium, { color: summaryColor, flex: 1 }]}>
+								{summary.title}
+							</Text>
+						</View>
+					) : null}
+					{summary?.diagnostics ? (
+						<Text selectable style={[monoTextStyle, { padding: 16 }]}>
+							{summary.diagnostics}
+						</Text>
+					) : null}
+				</M3Section>
+				{summary?.generated ? (
+					<M3Section title="Generated Units">
+						<Text selectable style={[monoTextStyle, { padding: 16 }]}>
+							{summary.generated}
+						</Text>
+					</M3Section>
+				) : null}
 				<SheetError message={model.errorMessage} />
 			</ScrollView>
 		</>
@@ -356,5 +435,56 @@ export function PodmanQuadletEditorScreen() {
 		<AdvancedGate>
 			<PodmanQuadletEditorScreenContent />
 		</AdvancedGate>
+	);
+}
+
+export function PodmanQuadletJournalScreen() {
+	const model = usePodmanQuadletJournal();
+	const lines = model.lines ?? [];
+	const [refreshing, setRefreshing] = useState(false);
+	return (
+		<>
+			<Stack.Screen options={{ title: 'Journal' }} />
+			<AndroidToolbar
+				items={[
+					{
+						kind: 'button',
+						id: 'refresh',
+						icon: 'arrow.clockwise',
+						label: 'Refresh',
+						onPress: () => void model.load()
+					}
+				]}
+			/>
+			<SwarmListState
+				isLoading={model.lines === undefined}
+				isEmpty={lines.length === 0}
+				errorMessage={model.errorMessage}
+				emptyTitle="No Entries"
+				emptySystemImage="terminal"
+				retry={() => void model.load()}
+			>
+				<FlashList
+					data={lines}
+					keyExtractor={(line) => String(line.id)}
+					renderItem={({ item }) => (
+						<Text selectable style={[monoTextStyle, { paddingHorizontal: 16, paddingVertical: 2 }]}>
+							{item.text}
+						</Text>
+					)}
+					refreshControl={
+						<RefreshControl
+							refreshing={refreshing}
+							onRefresh={() => {
+								setRefreshing(true);
+								void model.load().finally(() => setRefreshing(false));
+							}}
+						/>
+					}
+					contentContainerStyle={{ paddingVertical: 8 }}
+					style={{ backgroundColor: colors.systemBackground }}
+				/>
+			</SwarmListState>
+		</>
 	);
 }

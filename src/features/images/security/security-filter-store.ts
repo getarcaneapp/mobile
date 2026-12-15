@@ -1,15 +1,11 @@
 import { create } from 'zustand';
 
-import type { ListEnvironment } from '@/stores/environments-store';
-
 import type { VulnerabilitySeverity } from './vulnerability-model';
 
 export type SecurityFilterState = {
 	selectedSeverities: VulnerabilitySeverity[];
 	selectedImage?: string;
 	onlyFixAvailable: boolean;
-	environmentFilter?: string;
-	environments: ListEnvironment[];
 	imageOptions: string[];
 	doneRevision: number;
 };
@@ -17,7 +13,6 @@ export type SecurityFilterState = {
 export const defaultSecurityFilter: SecurityFilterState = {
 	selectedSeverities: [],
 	onlyFixAvailable: false,
-	environments: [],
 	imageOptions: [],
 	doneRevision: 0
 };
@@ -66,8 +61,7 @@ export function securityFilterActions(key: string) {
 			update({
 				selectedSeverities: [],
 				selectedImage: undefined,
-				onlyFixAvailable: false,
-				environmentFilter: undefined
+				onlyFixAvailable: false
 			});
 		},
 		done(this: void) {

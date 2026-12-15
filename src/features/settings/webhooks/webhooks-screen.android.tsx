@@ -16,6 +16,7 @@ import { CenteredMessage } from '../shared/android-material';
 import { AndroidToolbar } from '../shared/android-toolbar';
 import { LongPressMenu } from '../shared/long-press-menu';
 import { capitalized, relativeStyle, useWebhooks, webhookIcon } from './use-webhooks';
+import { webhookOwner, webhookTargetSummary } from './webhook-models';
 
 function Chip({ icon, text }: { icon: string; text: string }) {
 	return (
@@ -28,6 +29,8 @@ function Chip({ icon, text }: { icon: string; text: string }) {
 
 function WebhookRow({ webhook }: { webhook: Webhook }) {
 	const triggered = webhook.lastTriggeredAt ? relativeStyle(webhook.lastTriggeredAt) : undefined;
+	const target = webhookTargetSummary(webhook);
+	const owner = webhookOwner(webhook);
 	return (
 		<View style={{ gap: 4, flex: 1 }}>
 			<View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -56,10 +59,11 @@ function WebhookRow({ webhook }: { webhook: Webhook }) {
 				<Chip icon={webhookIcon(webhook.targetType)} text={capitalized(webhook.targetType)} />
 				<Chip icon="arrow.right.circle" text={capitalized(webhook.actionType)} />
 			</View>
-			{webhook.targetName ? (
-				<Text style={[m3Type.labelSmall, { color: colors.tertiaryLabel }]}>
-					{webhook.targetName}
-				</Text>
+			{target ? (
+				<Text style={[m3Type.labelSmall, { color: colors.tertiaryLabel }]}>{target}</Text>
+			) : null}
+			{owner ? (
+				<Text style={[m3Type.labelSmall, { color: colors.tertiaryLabel }]}>{owner}</Text>
 			) : null}
 			<View style={{ flexDirection: 'row', alignItems: 'center' }}>
 				<Text
@@ -114,7 +118,9 @@ export function WebhooksDestination() {
 				icon="link.badge.plus"
 				title="No Webhooks"
 				message="Create a webhook to trigger actions via HTTP."
-				action={{ title: 'Create Webhook', onPress: model.showCreateSheet }}
+				action={
+					model.canCreate ? { title: 'Create Webhook', onPress: model.showCreateSheet } : undefined
+				}
 			/>
 		);
 	} else {
@@ -137,17 +143,34 @@ export function WebhooksDestination() {
 						<LongPressMenu
 							title={webhook.name}
 							items={[
-								{
-									id: 'toggle',
-									title: webhook.enabled ? 'Disable' : 'Enable',
-									onPress: () => model.toggleWebhook(webhook)
-								},
-								{
-									id: 'delete',
-									title: 'Delete',
-									destructive: true,
-									onPress: () => model.requestDelete(webhook)
-								}
+								...(model.canEditTargets(webhook)
+									? [
+											{
+												id: 'targets',
+												title: 'Edit Targets',
+												onPress: () => model.showEditSheet(webhook)
+											}
+										]
+									: []),
+								...(model.canUpdate
+									? [
+											{
+												id: 'toggle',
+												title: webhook.enabled ? 'Disable' : 'Enable',
+												onPress: () => model.toggleWebhook(webhook)
+											}
+										]
+									: []),
+								...(model.canDelete
+									? [
+											{
+												id: 'delete',
+												title: 'Delete',
+												destructive: true,
+												onPress: () => model.requestDelete(webhook)
+											}
+										]
+									: [])
 							]}
 							style={{ flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 12 }}
 						>
@@ -169,15 +192,19 @@ export function WebhooksDestination() {
 		<>
 			<Stack.Screen options={{ title: 'Webhooks' }} />
 			<AndroidToolbar
-				items={[
-					{
-						kind: 'button',
-						id: 'add',
-						icon: 'plus',
-						label: 'Add Webhook',
-						onPress: model.showCreateSheet
-					}
-				]}
+				items={
+					model.canCreate
+						? [
+								{
+									kind: 'button',
+									id: 'add',
+									icon: 'plus',
+									label: 'Add Webhook',
+									onPress: model.showCreateSheet
+								}
+							]
+						: []
+				}
 			/>
 			{webhooks.length > 0 ? (
 				content

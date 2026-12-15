@@ -686,6 +686,20 @@ function EventSection({ model }: { model: NotificationProviderFormModel }) {
 					/>
 				</>
 			) : null}
+			{model.eventSupport.deployments ? (
+				<>
+					<SwitchRow
+						title="Successful Deployments"
+						value={events.deploymentSuccessful}
+						onValueChange={(isOn) => model.updateEvent('deploymentSuccessful', isOn)}
+					/>
+					<SwitchRow
+						title="Failed Deployments"
+						value={events.deploymentFailed}
+						onValueChange={(isOn) => model.updateEvent('deploymentFailed', isOn)}
+					/>
+				</>
+			) : null}
 		</M3Section>
 	);
 }

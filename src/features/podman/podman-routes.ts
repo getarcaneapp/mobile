@@ -34,6 +34,8 @@ export function usePodmanNavigation() {
 					screenCache.set(podmanKeys.quadletContent(envID, existing.name), existing.content);
 				nav.push('podman-quadlet-editor', { envID, name: existing?.name });
 			},
+			openQuadletJournal: (envID: EnvironmentID, name: string) =>
+				nav.push('podman-quadlet-journal', { envID, name }),
 			openKube: (envID: EnvironmentID, podName?: string) =>
 				nav.push('podman-kube', { envID, pod: podName }),
 			openSecrets: (envID: EnvironmentID) => nav.push('podman-secrets', { envID }),

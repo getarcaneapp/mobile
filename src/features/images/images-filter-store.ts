@@ -1,21 +1,17 @@
 import { create } from 'zustand';
 
 import type { ListSortOrder } from '@/core/list-sort-order';
-import type { ListEnvironment } from '@/stores/environments-store';
 
 import type { ImageTagsFilter } from './image-model';
 
 export type ImagesFilterState = {
-	environmentFilter?: string;
 	tagsFilter: ImageTagsFilter;
 	sortOrder: ListSortOrder;
-	environments: ListEnvironment[];
 };
 
 export const defaultImagesFilter: ImagesFilterState = {
 	tagsFilter: 'All',
-	sortOrder: 'ascending',
-	environments: []
+	sortOrder: 'ascending'
 };
 
 type Store = {

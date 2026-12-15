@@ -68,11 +68,7 @@ export function ImagesFilterScreen() {
 								))}
 							</Picker>
 						</Section>
-						<EnvironmentFilterSection
-							environments={filter.environments}
-							selection={filter.environmentFilter}
-							onSelectionChange={(id) => update({ environmentFilter: id })}
-						/>
+						<EnvironmentFilterSection />
 						<Section title="Tags">
 							<Picker
 								label="Tags"

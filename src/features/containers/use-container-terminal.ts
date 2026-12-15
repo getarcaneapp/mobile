@@ -2,7 +2,11 @@ import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
-import { boundedExec, type BoundedTerminalSession } from '@/core/networking/bounded-streams';
+import {
+	boundedAttach,
+	boundedExec,
+	type BoundedTerminalSession
+} from '@/core/networking/bounded-streams';
 import {
 	TerminalOutputFollowBehavior,
 	TerminalOutputProcessor,
@@ -12,6 +16,8 @@ import type { EnvironmentID } from '@/sdk/client/environment';
 import type { TerminalSize } from '@/sdk/streaming/TerminalSession';
 import { useClientManager } from '@/stores/client-manager';
 import { showToast, Toasts } from '@/ui/toast';
+
+import { canSendInput, usesRawInput, type AttachSupport } from './terminal-mode';
 
 export const terminalShells = ['/bin/sh', '/bin/bash', '/bin/zsh', '/bin/ash'] as const;
 
@@ -23,7 +29,8 @@ async function pumpTerminalOutput(
 	terminal: BoundedTerminalSession,
 	processor: TerminalOutputProcessor,
 	publish: () => void,
-	isCurrent: () => boolean
+	isCurrent: () => boolean,
+	replyToQueries: boolean
 ): Promise<PumpResult> {
 	let lastFlush: number | undefined;
 	let pendingTimer: ReturnType<typeof setTimeout> | undefined;
@@ -31,7 +38,8 @@ async function pumpTerminalOutput(
 		for await (const chunk of terminal.output) {
 			if (!isCurrent()) return { kind: 'stale' };
 			const replies = processor.append(chunk);
-			for (let i = 0; i < replies; i++) void terminal.send('\u001b[1;1R').catch(() => {});
+			if (replyToQueries)
+				for (let i = 0; i < replies; i++) void terminal.send('\u001b[1;1R').catch(() => {});
 			const now = Date.now();
 			if (lastFlush === undefined || now - lastFlush >= flushIntervalMs) {
 				publish();
@@ -50,7 +58,13 @@ async function pumpTerminalOutput(
 	return { kind: 'finished' };
 }
 
-export function useContainerTerminal(environmentID: EnvironmentID, containerID: string) {
+export function useContainerTerminal(
+	environmentID: EnvironmentID,
+	containerID: string,
+	attach?: AttachSupport
+) {
+	const canSend = canSendInput(attach);
+	const rawInput = usesRawInput(attach);
 	const [outputLines, setOutputLines] = useState<TerminalOutputLine[]>([]);
 	const [outputRevision, setOutputRevision] = useState(0);
 	const [shell, setShell] = useState<string>('/bin/sh');
@@ -84,7 +98,7 @@ export function useContainerTerminal(environmentID: EnvironmentID, containerID: 
 	const consumeOutput = useCallback(
 		async (terminal: BoundedTerminalSession, run: number) => {
 			const isCurrent = () => run === generation.current;
-			const ended = await pumpTerminalOutput(terminal, processor, publish, isCurrent);
+			const ended = await pumpTerminalOutput(terminal, processor, publish, isCurrent, rawInput);
 			if (!isCurrent()) return;
 			if (ended.kind === 'failed') setConnectError(`Disconnected: ${ended.message}`);
 			if (ended.kind === 'stale') return;
@@ -92,7 +106,7 @@ export function useContainerTerminal(environmentID: EnvironmentID, containerID: 
 			publish();
 			setIsConnected(false);
 		},
-		[processor, publish]
+		[processor, publish, rawInput]
 	);
 
 	const connect = useCallback(
@@ -110,12 +124,14 @@ export function useContainerTerminal(environmentID: EnvironmentID, containerID: 
 			const execShell = requestedShell ?? shell;
 			const execSize = size.current;
 			try {
-				const terminal = await boundedExec(client, {
-					envID: environmentID,
-					id: containerID,
-					shell: execShell,
-					size: execSize
-				});
+				const terminal = attach
+					? await boundedAttach(client, { envID: environmentID, id: containerID })
+					: await boundedExec(client, {
+							envID: environmentID,
+							id: containerID,
+							shell: execShell,
+							size: execSize
+						});
 				if (run !== generation.current) {
 					await terminal.close();
 					return;
@@ -124,7 +140,7 @@ export function useContainerTerminal(environmentID: EnvironmentID, containerID: 
 				setOutputLines([]);
 				follow.resume();
 				session.current = terminal;
-				if (size.current) void terminal.resize(size.current).catch(() => {});
+				if (size.current && rawInput) void terminal.resize(size.current).catch(() => {});
 				setIsConnected(true);
 				setIsConnecting(false);
 				void consumeOutput(terminal, run);
@@ -134,7 +150,7 @@ export function useContainerTerminal(environmentID: EnvironmentID, containerID: 
 				setIsConnecting(false);
 			}
 		},
-		[environmentID, containerID, shell, processor, follow, consumeOutput]
+		[environmentID, containerID, attach, rawInput, shell, processor, follow, consumeOutput]
 	);
 
 	const connectOnMount = useEffectEvent(() => void connect());
@@ -145,6 +161,7 @@ export function useContainerTerminal(environmentID: EnvironmentID, containerID: 
 	}, []);
 
 	const send = (text: string) => {
+		if (!canSend) return;
 		void session.current?.send(text).catch(() => {});
 	};
 
@@ -152,12 +169,15 @@ export function useContainerTerminal(environmentID: EnvironmentID, containerID: 
 		if (cols < 1 || rows < 1) return;
 		if (size.current?.cols === cols && size.current.rows === rows) return;
 		size.current = { cols, rows };
+		if (!rawInput) return;
 		void session.current?.resize({ cols, rows }).catch(() => {});
 	};
 
 	return {
 		outputLines,
 		outputRevision,
+		canSend,
+		rawInput,
 		shell,
 		selectShell: (next: string) => {
 			if (next === shell) return;

@@ -18,7 +18,7 @@ import {
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { ItemEnvironment } from '@/sdk/pagination/PaginatedResponse';
 import { useClientManager } from '@/stores/client-manager';
-import type { ListEnvironment } from '@/stores/environments-store';
+import { useEnvironmentsStore, type ListEnvironment } from '@/stores/environments-store';
 import { reusingUnchanged } from '@/stores/environment-item-identity';
 import { usePinnedItemsStore, type PinnedItemKind } from '@/stores/pinned-items-store';
 
@@ -91,7 +91,9 @@ export function listCacheKey(
 			cacheSessionIdentity,
 			currentUser?.id ?? '',
 			resource,
-			allEnvironments ? '' : environmentID,
+			allEnvironments
+				? useEnvironmentsStore.getState().environmentFilter().join(',')
+				: environmentID,
 			allEnvironments,
 			query.map((value) => value ?? null)
 		])
@@ -284,8 +286,10 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 			list.push(item);
 			previousItems.set(item.environmentID, list);
 		}
+		const labelled: ListEnvironment[] =
+			environments.length > 1 ? environments : environments.map(({ id }) => ({ id }));
 		this.cursors = new Map();
-		this.sources = singleEnvironmentSources(environments);
+		this.sources = singleEnvironmentSources(labelled);
 		this.update({
 			environments,
 			isLoadingMore: false,
@@ -295,7 +299,7 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 		});
 
 		const sources = options.aggregates
-			? await environmentSources(useClientManager.getState().client, environments)
+			? await environmentSources(useClientManager.getState().client, labelled)
 			: this.sources;
 		if (request !== this.generation) return;
 		this.sources = sources;
@@ -358,7 +362,7 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 						}
 					}
 					const merged = sources.flatMap((source) => arrived.get(source.key) ?? previousOf(source));
-					const showsAll = environments.some((e) => e.name !== undefined);
+					const showsAll = labelled.some((e) => e.name !== undefined);
 					const allResolved = resolvedCount === requests.length;
 					const nextFailures = showsAll ? failures : [];
 					this.update({

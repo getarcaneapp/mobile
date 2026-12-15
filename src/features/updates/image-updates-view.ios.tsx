@@ -822,14 +822,7 @@ function FilterSheet({ model }: { model: ImageUpdatesModel }) {
 						))}
 					</Picker>
 				</Section>
-				<EnvironmentFilterSection
-					environments={model.buckets.map((bucket) => ({
-						id: bucket.id,
-						name: environmentDisplayName(bucket.env)
-					}))}
-					selection={model.environmentFilter}
-					onSelectionChange={model.setEnvironmentFilter}
-				/>
+				<EnvironmentFilterSection />
 			</Form>
 			<Toolbar.Content>
 				<ToolbarItem placement="confirmationAction">
@@ -859,10 +852,9 @@ export function ImageUpdatesView({
 }: ImageUpdatesViewProps) {
 	const model = useImageUpdates({ dismissOnOperationStart, onDismiss });
 	const accent = useAccentColor();
-	const filterIcon =
-		model.environmentFilter !== undefined
-			? 'line.3.horizontal.decrease.circle.fill'
-			: 'line.3.horizontal.decrease.circle';
+	const filterIcon = model.isEnvironmentFiltered
+		? 'line.3.horizontal.decrease.circle.fill'
+		: 'line.3.horizontal.decrease.circle';
 	const icon = useToolbarIcons([filterIcon, 'ellipsis.circle', historyAction?.systemImage ?? '']);
 
 	let content: ReactNode;

@@ -19,7 +19,11 @@ import {
 	useEnvironmentPagedList,
 	type EnvironmentFetch
 } from '@/stores/environment-paged-list';
-import { useEnvironmentsStore, type ListEnvironment } from '@/stores/environments-store';
+import {
+	useEnvironmentFilter,
+	useEnvironmentsStore,
+	type ListEnvironment
+} from '@/stores/environments-store';
 import { volumesListFetch, volumesListKey } from '@/stores/resource-list-queries';
 import { usePinnedItemsStore } from '@/stores/pinned-items-store';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
@@ -86,7 +90,6 @@ export function useVolumesList({ environmentID, allEnvironments = false }: Volum
 	const client = useClientManager((s) => s.client);
 	const [listKey] = useState(() => nextInstanceKey('volumes'));
 	const filter = useVolumesFilter(listKey);
-	const updateFilter = useVolumesFilterStore((s) => s.update);
 	useEffect(() => () => useVolumesFilterStore.getState().remove(listKey), [listKey]);
 
 	const [searchText, setSearchText] = useState('');
@@ -111,10 +114,6 @@ export function useVolumesList({ environmentID, allEnvironments = false }: Volum
 	const [bulkRunningActionID, setBulkRunningActionID] = useState<string>();
 	const [pendingDestructive, setPendingDestructive] = useState<VolumeDestructive>();
 	const isOperationRunning = useAllEnvironmentsOperationStore((s) => s.isRunning);
-
-	useEffect(() => {
-		updateFilter(listKey, { environments: snapshot.environments });
-	}, [listKey, snapshot.environments, updateFilter]);
 
 	const volumesPage = useCallback((): EnvironmentFetch<Volume> | undefined => {
 		const current = useClientManager.getState().client;
@@ -182,6 +181,7 @@ export function useVolumesList({ environmentID, allEnvironments = false }: Volum
 	);
 	useOnChange(mutationVersion, () => void loadVolumes(true));
 	useOnChange(client, () => void loadVolumes());
+	useOnChange(useEnvironmentFilter(), () => void loadVolumes());
 
 	const pinnedIDs = useMemo(() => {
 		void pinVersion;
@@ -194,20 +194,12 @@ export function useVolumesList({ environmentID, allEnvironments = false }: Volum
 				volumes,
 				{
 					search: debouncedSearch,
-					environmentFilter: filter.environmentFilter,
 					scopeFilter: filter.scopeFilter,
 					sortOrder: filter.sortOrder
 				},
 				pinnedIDs
 			),
-		[
-			volumes,
-			debouncedSearch,
-			filter.environmentFilter,
-			filter.scopeFilter,
-			filter.sortOrder,
-			pinnedIDs
-		]
+		[volumes, debouncedSearch, filter.scopeFilter, filter.sortOrder, pinnedIDs]
 	);
 
 	useEffect(() => {

@@ -88,6 +88,18 @@ export function ContainersToolbar({ model }: { model: ContainersListModel }) {
 				<Stack.Toolbar.MenuAction icon="checklist" onPress={model.enterSelectionMode}>
 					Select
 				</Stack.Toolbar.MenuAction>
+				<Stack.Toolbar.Menu title="Group By" icon="square.stack.3d.up">
+					{model.groupings.map((grouping) => (
+						<Stack.Toolbar.MenuAction
+							key={grouping.id}
+							icon={grouping.systemImage as SFSymbol}
+							isOn={model.groupBy === grouping.id}
+							onPress={() => model.setGroupBy(grouping.id)}
+						>
+							{grouping.title}
+						</Stack.Toolbar.MenuAction>
+					))}
+				</Stack.Toolbar.Menu>
 				{model.allEnvironments ? (
 					<Stack.Toolbar.Menu inline>
 						<Stack.Toolbar.MenuAction

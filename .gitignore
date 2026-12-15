@@ -46,3 +46,4 @@ example
 # Native module build output
 modules/*/android/build/
 modules/*/android/.cxx/
+.vitest/

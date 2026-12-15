@@ -5,7 +5,8 @@ import { capitalized } from '@/ui/components/resource-status';
 import {
 	isJSONObject,
 	type DynamicResource,
-	type JSONObject
+	type JSONObject,
+	type JSONValue
 } from '../dynamic-resources/dynamic-resource';
 
 export type GitOpsSyncMode = 'deploy' | 'backup' | 'bidirectional';
@@ -29,6 +30,13 @@ function syncMode(value: string | undefined): GitOpsSyncMode {
 export interface StatusPresentation {
 	status: string;
 	label: string;
+}
+
+export interface GitOpsSyncDrift {
+	status: string;
+	configuration: string[];
+	runtime: string[];
+	checkedAt?: Date;
 }
 
 export interface GitOpsSyncDetails {
@@ -61,6 +69,7 @@ export interface GitOpsSyncDetails {
 	lastSyncStatus?: string;
 	lastSyncError?: string;
 	lastSyncCommit?: string;
+	drift?: GitOpsSyncDrift;
 	backupDirectory?: string;
 	backupPaths: string[];
 	backupOnSave: boolean;
@@ -171,6 +180,7 @@ export const GitOpsSyncDetails = {
 			lastSyncStatus: r.string('lastSyncStatus'),
 			lastSyncError: r.string('lastSyncError'),
 			lastSyncCommit: r.string('lastSyncCommit'),
+			drift: GitOpsSyncDetails.driftFromValue(values.drift),
 			backupDirectory: r.string('backupDirectory'),
 			backupPaths: r.stringArray('backupPaths'),
 			backupOnSave: r.bool('backupOnSave'),
@@ -185,6 +195,44 @@ export const GitOpsSyncDetails = {
 			createdAt: r.date('createdAt'),
 			updatedAt: r.date('updatedAt')
 		};
+	},
+
+	driftFromValue(value: unknown): GitOpsSyncDrift | undefined {
+		if (!isJSONObject(value as JSONValue | undefined)) return undefined;
+		const r = reader(value as JSONObject);
+		return {
+			status: r.string('status') ?? 'unknown',
+			configuration: r.stringArray('configuration'),
+			runtime: r.stringArray('runtime'),
+			checkedAt: r.date('checkedAt')
+		};
+	},
+
+	driftPresentation(status: string | undefined): StatusPresentation {
+		switch (status) {
+			case 'in_sync':
+				return { status: 'success', label: 'In Sync' };
+			case 'configuration':
+				return { status: 'partial', label: 'Configuration Drift' };
+			case 'runtime':
+				return { status: 'partial', label: 'Runtime Drift' };
+			case 'both':
+				return { status: 'failed', label: 'Configuration & Runtime Drift' };
+			default:
+				return { status: '', label: 'Unknown' };
+		}
+	},
+
+	supportsDrift: (sync: GitOpsSyncDetails) => sync.drift !== undefined && sync.mode !== 'backup',
+
+	supportsChangedFilesOnly: (sync: GitOpsSyncDetails) =>
+		sync.drift !== undefined && sync.mode === 'deploy',
+
+	listStatus(values: JSONObject): string | undefined {
+		const mode = typeof values.mode === 'string' ? values.mode : undefined;
+		const drift = GitOpsSyncDetails.driftFromValue(values.drift);
+		if (drift === undefined || mode === 'backup') return undefined;
+		return GitOpsSyncDetails.driftPresentation(drift.status).label;
 	},
 
 	isBackup: (sync: GitOpsSyncDetails) => sync.mode === 'backup',

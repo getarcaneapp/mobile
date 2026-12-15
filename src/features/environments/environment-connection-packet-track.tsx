@@ -25,11 +25,13 @@ function useAppIsActive() {
 export function EnvironmentPacketTrack({
 	live,
 	isEdge,
-	leg
+	leg,
+	legs = 2
 }: {
 	live: boolean;
 	isEdge: boolean;
-	leg: 0 | 1;
+	leg: number;
+	legs?: number;
 }) {
 	const reduceMotion = useReduceMotion();
 	const isActive = useAppIsActive();
@@ -49,7 +51,7 @@ export function EnvironmentPacketTrack({
 	const packetStyle = useAnimatedStyle(() => {
 		const phase = (time.value % duration) / duration;
 		const progress = isEdge ? 1 - phase : phase < 0.5 ? phase * 2 : (1 - phase) * 2;
-		const position = progress * 2 - leg;
+		const position = progress * legs - leg;
 		const visible = animating && position >= 0 && position <= 1;
 		return {
 			opacity: visible ? 1 : 0,

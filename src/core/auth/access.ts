@@ -60,6 +60,8 @@ export function canAccessTab(tab: AppTab, context: AccessContext): boolean {
 			if (context.apiGeneration !== 'v3' || !Group.isSupported(context.permissionsManifest))
 				return false;
 			break;
+		case 'search':
+			return context.apiGeneration === 'v3';
 		case 'systemBackups':
 			return User.isGlobalAdmin(user) && User.hasPermission(user, 'system-backups:read');
 		case 'podman':

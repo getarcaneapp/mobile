@@ -131,7 +131,10 @@ export function connectionPresentation({
 		return [...features, `${commands} commands`].join(' · ');
 	})();
 
-	const transportCaption = [transport, dataPlane]
+	const listenerPort = live ? environment.agentTunnelStats?.dedicatedListenerPort : undefined;
+	const listener = listenerPort ? `Listener :${listenerPort}` : undefined;
+
+	const transportCaption = [transport, dataPlane, listener]
 		.filter((part): part is string => part !== undefined)
 		.join(' · ');
 
@@ -143,11 +146,20 @@ export function connectionPresentation({
 		agentName,
 		transport,
 		transportCaption,
+		listener,
 		security,
 		securityIcon,
 		tunnelMetrics,
 		capabilities,
-		accessibilityLabel: `${managerName} to ${agentName}, ${transport}, ${security}, ${connectionStatus}`,
+		accessibilityLabel: [
+			`${managerName} to ${agentName}`,
+			transport,
+			listener,
+			security,
+			connectionStatus
+		]
+			.filter((part): part is string => part !== undefined)
+			.join(', '),
 		lastSeen: parseDate(environment.lastSeen),
 		connectedAt: parseDate(environment.connectedAt),
 		lastPollAt: parseDate(environment.lastPollAt),

@@ -6,6 +6,7 @@ import { useClientManager } from '@/stores/client-manager';
 import { backendListAction } from '../dynamic-resources/dynamic-resource';
 import { DynamicResourceListView } from '../dynamic-resources/dynamic-resource-list-screen';
 import { gitOpsSyncEditConfig, gitOpsSyncFields, useGitOpsNavigation } from './gitops-routes';
+import { GitOpsSyncDetails } from './gitops-sync-details';
 
 const actions = [
 	backendListAction({
@@ -38,6 +39,7 @@ export function GitOpsSyncsView({
 	const nav = useGitOpsNavigation();
 	const canManageRepositories = useClientManager((s) => s.canAccess('gitRepositories'));
 	const [advanced] = useAdvancedFeatures();
+	const isV3 = useClientManager((s) => s.apiGeneration === 'v3');
 	return (
 		<DynamicResourceListView
 			title="GitOps"
@@ -52,6 +54,7 @@ export function GitOpsSyncsView({
 			createPath={advanced ? syncsPath : undefined}
 			edit={advanced ? gitOpsSyncEditConfig : undefined}
 			managementDestination={canManageRepositories ? 'gitRepositories' : undefined}
+			statusText={isV3 ? (item) => GitOpsSyncDetails.listStatus(item.values) : undefined}
 			openDetail={(item, onChange) =>
 				nav.openSync({ resource: item.value, environmentID: item.environmentID, onChange })
 			}

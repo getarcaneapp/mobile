@@ -10,6 +10,7 @@ import { PodmanStatus } from '../models/podman/PodmanStatus';
 import {
 	QuadletDetail,
 	QuadletInstallReport,
+	QuadletPreview,
 	QuadletRemoveReport,
 	QuadletType
 } from '../models/podman/Quadlet';
@@ -161,6 +162,25 @@ describe('QuadletDetail.decode', () => {
 			parse({ name: 'db.pod', status: 'Not loaded', type: 'pod', template: false })
 		);
 		assert.equal(QuadletDetail.state(quadlet), 'Not loaded');
+		assert.equal(quadlet.journalAvailable, false);
+		assert.equal(
+			QuadletDetail.decode(parse({ name: 'a.container', journalAvailable: true })).journalAvailable,
+			true
+		);
+	});
+});
+
+describe('QuadletPreview.decode', () => {
+	it('decodes generator output', () => {
+		assert.deepEqual(
+			QuadletPreview.decode(parse({ generated: '[Unit]', diagnostics: '', valid: true })),
+			{ generated: '[Unit]', diagnostics: '', valid: true }
+		);
+		assert.deepEqual(QuadletPreview.decode(parse({})), {
+			generated: '',
+			diagnostics: '',
+			valid: false
+		});
 	});
 });
 

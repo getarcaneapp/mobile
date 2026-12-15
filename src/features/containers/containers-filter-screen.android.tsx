@@ -58,11 +58,7 @@ export function ContainersFilterScreen() {
 						onSelect={(sort) => update({ sort })}
 					/>
 				</M3Section>
-				<EnvironmentFilterSection
-					environments={filter.environments}
-					selection={filter.environmentFilter}
-					onSelectionChange={(id) => update({ environmentFilter: id })}
-				/>
+				<EnvironmentFilterSection />
 				<M3Section title="State">
 					<RadioGroup
 						options={ContainerStateFilters.map((value) => ({ value, title: value }))}

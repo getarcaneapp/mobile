@@ -329,6 +329,7 @@ export function useDashboardModel() {
 	const openVolumes = () => push('volumes');
 	const openImageUpdates = () => push('image-updates-sheet');
 	const openActivityCenter = () => push('activity-center');
+	const openSearch = () => push('search');
 	const openAPIKeys = () => push('apiKeys');
 	const openUpdateAll = () => push('update-all-environments');
 
@@ -501,6 +502,8 @@ export function useDashboardModel() {
 		openProject,
 		openTile,
 		openActivityCenter,
+		canSearch: canAccess('search'),
+		openSearch,
 		openActivity: (status?: 'failed') => push('activity-center', status ? { status } : undefined),
 		openImageUpdates,
 		openSecurity: () =>

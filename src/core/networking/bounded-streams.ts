@@ -5,7 +5,9 @@ import { ArcaneError, CancellationError } from '@/sdk/errors/ArcaneError';
 import { encodeUTF8 } from '@/sdk/http/json';
 import { BufferingPolicy } from '@/sdk/streaming/AsyncQueue';
 import { decodeLogFrame } from '@/sdk/streaming/Streams';
+import type { QueryItem } from '@/sdk/client/url';
 import {
+	containerTerminalPath,
 	terminalQuery,
 	terminalResizeFrame,
 	type TerminalSize
@@ -148,13 +150,10 @@ export class BoundedTerminalSession {
 	static async connect(
 		client: ArcaneClient,
 		path: string,
-		shell: string,
-		size?: TerminalSize
+		query: QueryItem[]
 	): Promise<BoundedTerminalSession> {
 		const transport = client.transport;
-		const request = await transport.websocketRequest(path, {
-			query: terminalQuery(shell, size)
-		});
+		const request = await transport.websocketRequest(path, { query });
 		const channel = new WebSocketChannel<string, Uint8Array>({
 			request,
 			factory: transport.webSocketConfig.factory,
@@ -187,9 +186,15 @@ export function boundedExec(
 	client: ArcaneClient,
 	args: { envID: EnvironmentID; id: string; shell?: string; size?: TerminalSize }
 ) {
-	const path = client.rest.environmentPath(
-		args.envID,
-		`ws/containers/${encodeURIComponent(args.id)}/terminal`
+	const path = client.rest.environmentPath(args.envID, containerTerminalPath(args.id, 'exec'));
+	return BoundedTerminalSession.connect(
+		client,
+		path,
+		terminalQuery(args.shell ?? '/bin/sh', args.size)
 	);
-	return BoundedTerminalSession.connect(client, path, args.shell ?? '/bin/sh', args.size);
+}
+
+export function boundedAttach(client: ArcaneClient, args: { envID: EnvironmentID; id: string }) {
+	const path = client.rest.environmentPath(args.envID, containerTerminalPath(args.id, 'attach'));
+	return BoundedTerminalSession.connect(client, path, []);
 }

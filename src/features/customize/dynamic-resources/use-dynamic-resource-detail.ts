@@ -77,7 +77,12 @@ export function useDynamicResourceDetail() {
 				const client = useClientManager.getState().client;
 				if (!client || basePath === undefined) return;
 				const target = `${basePath}/${escapedPathComponent(resource.id)}`;
-				const response = await sendRequest(client, target, edit.method, body);
+				const response = await sendRequest(
+					client,
+					target,
+					edit.method,
+					edit.prepareBody ? edit.prepareBody(body, resource.values) : body
+				);
 				try {
 					setResource(client.transport.decodeEnvelope(response, DynamicResource.decode));
 				} catch {}

@@ -6,6 +6,8 @@ import type { EnvironmentID } from '@/sdk/client/environment';
 import type { ContainerDetails } from '@/sdk/models/container/ContainerDetails';
 import type { ContainerSummary } from '@/sdk/models/container/ContainerSummary';
 
+import { attachRouteParams, type AttachSupport } from './terminal-mode';
+
 const containerKey = (environmentID: EnvironmentID, id: string) => `${environmentID}/${id}`;
 
 const summaries = new Map<string, ContainerSummary>();
@@ -78,8 +80,19 @@ export function useContainerNavigation() {
 					href(containerPath(id, '/logs'), { envID: environmentID, title, store: storeToken })
 				);
 			},
-			openTerminal: (environmentID: EnvironmentID, id: string, title: string) => {
-				router.push(href(containerPath(id, '/terminal'), { envID: environmentID, title }));
+			openTerminal: (
+				environmentID: EnvironmentID,
+				id: string,
+				title: string,
+				attach?: AttachSupport
+			) => {
+				router.push(
+					href(containerPath(id, '/terminal'), {
+						envID: environmentID,
+						title,
+						...(attach ? attachRouteParams(attach) : {})
+					})
+				);
 			},
 			openSubpage: (
 				page: 'inspect' | 'commit' | 'env' | 'labels' | 'mounts' | 'health',

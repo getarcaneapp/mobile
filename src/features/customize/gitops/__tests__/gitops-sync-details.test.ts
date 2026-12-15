@@ -58,4 +58,33 @@ describe('GitOpsSyncDetails', () => {
 			'https://git.example.com/team/app/-/commit/abc123'
 		);
 	});
+
+	it('reads drift and gates changed-files sync on it', () => {
+		const drift = {
+			status: 'both',
+			configuration: ['Modified: compose.yaml'],
+			runtime: ['web: image changed'],
+			checkedAt: '2026-01-01T00:00:00Z'
+		};
+		const sync = GitOpsSyncDetails.fromValues({ mode: 'deploy', drift }, 'sync-1');
+		assert.deepEqual(sync.drift?.configuration, ['Modified: compose.yaml']);
+		assert.equal(sync.drift?.checkedAt?.toISOString(), '2026-01-01T00:00:00.000Z');
+		assert.equal(GitOpsSyncDetails.supportsDrift(sync), true);
+		assert.equal(GitOpsSyncDetails.supportsChangedFilesOnly(sync), true);
+		assert.equal(
+			GitOpsSyncDetails.listStatus({ mode: 'deploy', drift }),
+			'Configuration & Runtime Drift'
+		);
+
+		const legacy = GitOpsSyncDetails.fromValues({ mode: 'deploy' }, 'sync-1');
+		assert.equal(legacy.drift, undefined);
+		assert.equal(GitOpsSyncDetails.supportsChangedFilesOnly(legacy), false);
+		assert.equal(GitOpsSyncDetails.listStatus({ mode: 'deploy' }), undefined);
+
+		const twoWay = GitOpsSyncDetails.fromValues({ mode: 'bidirectional', drift }, 'sync-1');
+		assert.equal(GitOpsSyncDetails.supportsDrift(twoWay), true);
+		assert.equal(GitOpsSyncDetails.supportsChangedFilesOnly(twoWay), false);
+		assert.equal(GitOpsSyncDetails.listStatus({ mode: 'backup', drift }), undefined);
+		assert.equal(GitOpsSyncDetails.driftPresentation('mystery').label, 'Unknown');
+	});
 });

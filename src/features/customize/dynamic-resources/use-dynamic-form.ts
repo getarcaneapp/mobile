@@ -4,7 +4,12 @@ import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
 import { useSettingsNavigation } from '@/features/settings/shared/settings-routes';
 
-import { formBody, jsonDisplayString, type BackendFormField } from './dynamic-resource';
+import {
+	backendFieldVisible,
+	formBody,
+	jsonDisplayString,
+	type BackendFormField
+} from './dynamic-resource';
 import { useRoutePayload, type DynamicFormPayload } from './dynamic-resource-routes';
 
 function initialState(payload: DynamicFormPayload | undefined) {
@@ -36,7 +41,9 @@ export function useDynamicForm() {
 	const [isSaving, setIsSaving] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string>();
 
-	const fields = payload?.fields ?? [];
+	const fields = (payload?.fields ?? []).filter((field) =>
+		backendFieldVisible(field, state.values)
+	);
 	const isEditing = payload?.initial !== undefined;
 
 	const canSave =

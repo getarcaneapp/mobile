@@ -15,6 +15,7 @@ import { showToast, Toasts } from '@/ui/toast';
 import { useActivityNavigation } from '@/features/activities/activity-routes';
 
 import { useSecurityNavigation } from './security-routes';
+import { usePatchDeploymentsAvailable } from './use-patch-deployments';
 
 const targetsPageSize = 30;
 
@@ -228,6 +229,7 @@ async function submitPatch({
 
 export function useImagePatchTargets(environmentID: EnvironmentID) {
 	const nav = useSecurityNavigation();
+	const showsDeployments = usePatchDeploymentsAvailable(environmentID);
 	const serverURL = useClientManager((s) => s.serverURL);
 	const clientGeneration = useClientManager((s) => s.clientGeneration);
 	const [targets, setTargets] = useState<ImagePatchTarget[]>([]);
@@ -285,7 +287,9 @@ export function useImagePatchTargets(environmentID: EnvironmentID) {
 		refresh: () => load(true),
 		loadMore: () => void load(false),
 		openPatch: (target: ImagePatchTarget) =>
-			nav.openPatch(environmentID, target.imageId, target.imageRef, target.localOnly === true)
+			nav.openPatch(environmentID, target.imageId, target.imageRef, target.localOnly === true),
+		showsDeployments,
+		openDeployments: () => nav.openPatchDeployments(environmentID)
 	};
 }
 

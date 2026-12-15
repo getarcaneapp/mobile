@@ -1,6 +1,7 @@
 import type { ISODateString } from '../base/date';
 
 export interface GitRepository {
+	credentialId?: string;
 	id: string;
 	name: string;
 	url: string;
@@ -15,9 +16,10 @@ export interface GitRepository {
 }
 
 export interface CreateGitRepository {
+	credentialId?: string;
 	name: string;
 	url: string;
-	authType: string;
+	authType?: string;
 	username?: string;
 	token?: string;
 	sshKey?: string;
@@ -27,6 +29,7 @@ export interface CreateGitRepository {
 }
 
 export interface UpdateGitRepository {
+	credentialId?: string;
 	name?: string;
 	url?: string;
 	authType?: string;
@@ -38,7 +41,23 @@ export interface UpdateGitRepository {
 	enabled?: boolean;
 }
 
+export type GitOpsDriftStatus =
+	| 'unknown'
+	| 'in_sync'
+	| 'configuration'
+	| 'runtime'
+	| 'both'
+	| (string & {});
+
+export interface GitOpsDrift {
+	status: GitOpsDriftStatus;
+	configuration: string[];
+	runtime: string[];
+	checkedAt: ISODateString;
+}
+
 export interface GitOpsSync {
+	drift?: GitOpsDrift;
 	id: string;
 	name: string;
 	environmentId: string;
@@ -88,6 +107,10 @@ export const GitOpsRedeployPolicy = {
 export const GitOpsSync = {
 	isBackup(sync: GitOpsSync): boolean {
 		return sync.mode === 'backup';
+	},
+
+	supportsChangedFilesOnly(sync: { mode?: string; drift?: GitOpsDrift }): boolean {
+		return sync.drift !== undefined && (sync.mode ?? 'deploy') === 'deploy';
 	}
 } as const;
 
@@ -151,6 +174,7 @@ export interface UpdateGitOpsSync {
 }
 
 export interface GitOpsSyncResult {
+	skipped?: boolean;
 	success: boolean;
 	message: string;
 	error?: string;
@@ -187,6 +211,8 @@ export interface GitOpsBranchesResponse {
 }
 
 export interface GitOpsSyncStatus {
+	mode?: string;
+	drift?: GitOpsDrift;
 	id: string;
 	autoSync: boolean;
 	nextSyncAt?: ISODateString;

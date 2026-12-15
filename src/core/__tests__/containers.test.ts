@@ -134,6 +134,69 @@ describe('container model', () => {
 		);
 	});
 
+	test('unhealthy filter and grouping by project or agent', () => {
+		const list = [
+			{
+				...item('api', 'running', { labels: { 'com.docker.compose.project': 'shop' } }),
+				environmentID: '2',
+				environmentName: 'Edge'
+			},
+			{
+				...item('web', 'running', {
+					status: 'Up 2 hours (unhealthy)',
+					labels: { 'com.docker.compose.project': 'shop' }
+				}),
+				environmentID: '1',
+				environmentName: 'Core'
+			},
+			item('solo', 'exited'),
+			{
+				...item('db', 'running', { labels: { 'com.docker.compose.project': 'data' } }),
+				environmentID: '2',
+				environmentName: 'Edge'
+			}
+		];
+		const unhealthy = computeContainerSections(
+			list,
+			{ ...filters, stateFilter: 'Unhealthy' },
+			new Set(),
+			() => undefined
+		);
+		assert.deepEqual(
+			unhealthy.flatMap((s) => s.items.map((i) => i.id)),
+			['web']
+		);
+		const byProject = computeContainerSections(
+			list,
+			{ ...filters, groupBy: 'project' },
+			new Set(['db']),
+			() => undefined
+		);
+		assert.deepEqual(
+			byProject.map((s) => [s.title, s.items.map((i) => i.id)]),
+			[
+				['Pinned', ['db']],
+				['shop', ['api', 'web']],
+				['No Project', ['solo']]
+			]
+		);
+		const byAgent = computeContainerSections(
+			list,
+			{ ...filters, groupBy: 'environment' },
+			new Set(),
+			() => undefined
+		);
+		assert.deepEqual(
+			byAgent.map((s) => [s.title, s.items.map((i) => i.id)]),
+			[
+				['Pinned', []],
+				['0', ['solo']],
+				['Core', ['web']],
+				['Edge', ['api', 'db']]
+			]
+		);
+	});
+
 	test('search, state filter, and natural name sort', () => {
 		const list = [item('web10', 'running'), item('web2', 'running'), item('db', 'exited')];
 		const sections = computeContainerSections(
@@ -198,10 +261,9 @@ describe('container model', () => {
 				stateFilter: 'Running',
 				updateFilter: 'hasUpdates',
 				showHidden: true,
-				labelFilter: ' a=b ',
-				environmentFilter: '1'
+				labelFilter: ' a=b '
 			}),
-			5
+			4
 		);
 		assert.equal(
 			activeFilterCount({

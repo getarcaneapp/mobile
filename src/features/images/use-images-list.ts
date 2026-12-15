@@ -23,7 +23,11 @@ import {
 	type EnvironmentFetch,
 	type EnvironmentItem
 } from '@/stores/environment-paged-list';
-import { useEnvironmentsStore, type ListEnvironment } from '@/stores/environments-store';
+import {
+	useEnvironmentFilter,
+	useEnvironmentsStore,
+	type ListEnvironment
+} from '@/stores/environments-store';
 import { imagesListFetch, imagesListKey } from '@/stores/resource-list-queries';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
 import { systemColors } from '@/theme/colors';
@@ -80,7 +84,6 @@ export function useImagesList({ environmentID, allEnvironments = false }: Images
 	const client = useClientManager((s) => s.client);
 	const [listKey] = useState(() => nextInstanceKey('images'));
 	const filter = useImagesFilter(listKey);
-	const updateFilter = useImagesFilterStore((s) => s.update);
 	useEffect(() => () => useImagesFilterStore.getState().remove(listKey), [listKey]);
 
 	const [searchText, setSearchText] = useState('');
@@ -104,10 +107,6 @@ export function useImagesList({ environmentID, allEnvironments = false }: Images
 	const [pendingMaintenance, setPendingMaintenance] = useState<AllEnvironmentsMaintenanceAction>();
 	const isOperationRunning = useAllEnvironmentsOperationStore((s) => s.isRunning);
 	const enabledEnvironments = useEnvironmentsStore((s) => s.environments).filter((e) => e.enabled);
-
-	useEffect(() => {
-		updateFilter(listKey, { environments: snapshot.environments });
-	}, [listKey, snapshot.environments, updateFilter]);
 
 	const listEnvironments: ListEnvironment[] = allEnvironments
 		? snapshot.environments
@@ -210,6 +209,7 @@ export function useImagesList({ environmentID, allEnvironments = false }: Images
 	);
 	useOnChange(mutationVersion, () => void loadImages(true));
 	useOnChange(client, () => void loadImages());
+	useOnChange(useEnvironmentFilter(), () => void loadImages());
 
 	const refresh = useCallback(() => loadImages(), [loadImages]);
 
@@ -217,11 +217,6 @@ export function useImagesList({ environmentID, allEnvironments = false }: Images
 		const query = debouncedSearch.toLowerCase();
 		const filtered = images
 			.filter((image) => {
-				if (
-					filter.environmentFilter !== undefined &&
-					image.environmentID !== filter.environmentFilter
-				)
-					return false;
 				const name = imageDisplayName(image.value);
 				const matchesSearch =
 					query === '' ||
@@ -261,14 +256,7 @@ export function useImagesList({ environmentID, allEnvironments = false }: Images
 			{ id: 'used', title: 'Used', items: used },
 			{ id: 'unused', title: 'Unused', items: unused }
 		];
-	}, [
-		images,
-		debouncedSearch,
-		filter.environmentFilter,
-		filter.tagsFilter,
-		filter.sortOrder,
-		updateInfo
-	]);
+	}, [images, debouncedSearch, filter.tagsFilter, filter.sortOrder, updateInfo]);
 
 	useEffect(() => {
 		const valid = new Set(images.map((image) => image.id));
@@ -278,8 +266,7 @@ export function useImagesList({ environmentID, allEnvironments = false }: Images
 		});
 	}, [images]);
 
-	const activeFilterCount =
-		(filter.tagsFilter !== 'All' ? 1 : 0) + (filter.environmentFilter !== undefined ? 1 : 0);
+	const activeFilterCount = filter.tagsFilter !== 'All' ? 1 : 0;
 
 	const enterSelectionMode = useCallback(() => {
 		lightHaptic();

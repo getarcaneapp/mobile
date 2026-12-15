@@ -45,6 +45,8 @@ import { EnvironmentSwitcherToolbarButton } from '@/ui/components/environment-sw
 import { CardEntrance } from '@/ui/components/swiftui-motion';
 import { GlassCardBackground } from '@/ui/components/swiftui-surfaces';
 
+import { environmentCardFields } from './agent-card-fields';
+import { AgentFieldsMenu } from './components/agent-fields-menu';
 import { AllEnvironmentsDashboard } from './components/all-environments-dashboard';
 import { AttentionCenterSheet } from './components/attention';
 import {
@@ -59,6 +61,7 @@ import {
 import { EnvironmentRow } from './components/environment-row';
 import { DashboardPinnedSection } from './components/pinned-section';
 import { displayName } from './dashboard-logic';
+import { useAgentCardFields } from './use-agent-card-fields';
 import { useDashboardModel, type DashboardModel } from './use-dashboard-model';
 import { useEnvironmentCounts } from './use-environment-counts';
 
@@ -225,13 +228,18 @@ function OverviewSection({
 
 function EnvironmentsSection({ model }: { model: DashboardModel }) {
 	const { view } = model;
+	const fields = useAgentCardFields(environmentCardFields);
 	const rows = chunk(
 		view.environments.map((environment, index) => ({ environment, index })),
 		environmentColumnCount
 	);
 	return (
 		<VStack alignment="leading" spacing={14}>
-			<DashboardSectionTitle title="Agents" />
+			<HStack>
+				<DashboardSectionTitle title="Agents" />
+				<Spacer />
+				<AgentFieldsMenu model={fields} />
+			</HStack>
 			{model.showsStreamFailedBanner ? <StreamFailedBanner onRetry={model.retryStream} /> : null}
 			{model.liveStatsMessage ? (
 				<Text
@@ -329,13 +337,12 @@ export function DashboardScreen() {
 				/>
 			) : null}
 			<AppToolbar placement="right">
-				{model.canPrune ? (
+				{model.canSearch ? (
 					<Stack.Toolbar.Button
-						icon="trash"
+						icon="magnifyingglass"
 						separateBackground
-						tintColor={systemColors.red}
-						accessibilityLabel="System Prune"
-						onPress={() => model.openPrune()}
+						accessibilityLabel="Search"
+						onPress={model.openSearch}
 					/>
 				) : null}
 			</AppToolbar>

@@ -679,6 +679,20 @@ function EventSection({ model }: { model: NotificationProviderFormModel }) {
 					/>
 				</>
 			) : null}
+			{model.eventSupport.deployments ? (
+				<>
+					<Toggle
+						label="Successful Deployments"
+						isOn={events.deploymentSuccessful}
+						onIsOnChange={(isOn) => model.updateEvent('deploymentSuccessful', isOn)}
+					/>
+					<Toggle
+						label="Failed Deployments"
+						isOn={events.deploymentFailed}
+						onIsOnChange={(isOn) => model.updateEvent('deploymentFailed', isOn)}
+					/>
+				</>
+			) : null}
 		</Section>
 	);
 }

@@ -61,14 +61,15 @@ export function DynamicResourceRow({
 	item,
 	systemImage,
 	environmentName,
-	environmentColor
+	environmentColor,
+	status
 }: {
 	item: DynamicResource;
 	systemImage: string;
 	environmentName?: string;
 	environmentColor?: string;
+	status?: string;
 }) {
-	const status = DynamicResource.statusText(item);
 	return (
 		<View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
 			<RowIcon systemImage={systemImage} />
@@ -123,6 +124,7 @@ function ResourceRow({
 			<DynamicResourceRow
 				item={item.value}
 				systemImage={model.systemImage}
+				status={model.statusText(item.value)}
 				environmentName={item.environmentName}
 				environmentColor={environmentColor}
 			/>
@@ -141,6 +143,15 @@ function toolbarItems(model: DynamicResourceListModel): AndroidToolbarItem[] {
 			onPress: () => void model.load()
 		}
 	];
+	if (model.link) {
+		items.push({
+			kind: 'button',
+			id: 'link',
+			icon: model.link.systemImage,
+			label: model.link.title,
+			onPress: model.link.onPress
+		});
+	}
 	if (model.managementTitle) {
 		items.push({
 			kind: 'button',

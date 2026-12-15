@@ -1,6 +1,6 @@
 import { D, object } from '../base/decoding';
 
-export type KubeGenerateType = 'pod' | 'service' | 'deployment' | 'daemonset' | 'job';
+export type KubeGenerateType = 'pod' | 'deployment' | 'daemonset' | 'job';
 
 export interface KubePlayRequest {
 	yaml: string;

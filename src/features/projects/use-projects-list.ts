@@ -20,7 +20,11 @@ import {
 	type EnvironmentFetch,
 	type EnvironmentItem
 } from '@/stores/environment-paged-list';
-import { useEnvironmentsStore, type ListEnvironment } from '@/stores/environments-store';
+import {
+	useEnvironmentFilter,
+	useEnvironmentsStore,
+	type ListEnvironment
+} from '@/stores/environments-store';
 import { projectsListFetch, projectsListKey } from '@/stores/resource-list-queries';
 import { usePinnedItemsStore } from '@/stores/pinned-items-store';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
@@ -93,8 +97,8 @@ export function useProjectsList({ environmentID, allEnvironments = false }: Proj
 	);
 
 	useEffect(() => {
-		updateFilter(listKey, { environments: snapshot.environments, listEnvironments });
-	}, [listKey, snapshot.environments, listEnvironments, updateFilter]);
+		updateFilter(listKey, { listEnvironments });
+	}, [listKey, listEnvironments, updateFilter]);
 
 	const tagsRef = useRef(filter.tagFilter);
 	const tagFilter = filter.tagFilter;
@@ -144,6 +148,7 @@ export function useProjectsList({ environmentID, allEnvironments = false }: Proj
 	useOnChange(mutationVersion, () => void loadProjects(true));
 	useOnChange(filter.tagFilter.join(','), () => void loadProjects());
 	useOnChange(client, () => void loadProjects());
+	useOnChange(useEnvironmentFilter(), () => void loadProjects());
 
 	const pinnedIDs = useMemo(() => {
 		void pinVersion;
@@ -156,7 +161,6 @@ export function useProjectsList({ environmentID, allEnvironments = false }: Proj
 				projects,
 				{
 					search: debouncedSearch,
-					environmentFilter: filter.environmentFilter,
 					statusFilter: filter.statusFilter,
 					updateFilter: filter.updateFilter,
 					sortOrder: filter.sortOrder
@@ -166,7 +170,6 @@ export function useProjectsList({ environmentID, allEnvironments = false }: Proj
 		[
 			projects,
 			debouncedSearch,
-			filter.environmentFilter,
 			filter.statusFilter,
 			filter.updateFilter,
 			filter.sortOrder,

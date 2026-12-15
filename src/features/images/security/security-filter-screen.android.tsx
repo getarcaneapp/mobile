@@ -48,11 +48,7 @@ export function SecurityFilterScreen() {
 				style={{ backgroundColor: colors.systemGroupedBackground }}
 				contentContainerStyle={{ paddingBottom: 32 }}
 			>
-				<EnvironmentFilterSection
-					environments={filter.environments}
-					selection={filter.environmentFilter}
-					onSelectionChange={(id) => actions.update({ environmentFilter: id })}
-				/>
+				<EnvironmentFilterSection />
 				<M3Section title="Severity">
 					{VulnerabilitySeverities.map((severity) => {
 						const isOn = filter.selectedSeverities.includes(severity);

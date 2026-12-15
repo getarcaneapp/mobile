@@ -5,6 +5,7 @@ import {
 	Form,
 	HStack,
 	Label,
+	List,
 	NavigationStack,
 	Picker,
 	ProgressView,
@@ -15,26 +16,28 @@ import {
 	ToolbarItem
 } from '@expo/ui/swift-ui';
 import {
+	buttonStyle,
+	contentShape,
 	disabled,
 	foregroundStyle,
 	navigationBarTitleDisplayMode,
 	navigationTitle,
 	scaleEffect,
+	shapes,
 	tag
 } from '@expo/ui/swift-ui/modifiers';
 import { View } from 'react-native';
 
+import { useAccentColor } from '@/theme/accent';
 import { systemColors } from '@/theme/colors';
 import { FormTextField } from '@/ui/components/form-fields';
+import { stableItemKey } from '@/ui/components/stable-sectioned-list.types';
+import { Image } from '@/ui/components/swiftui-image';
 import { ToastHost } from '@/ui/toast';
 
 import { capitalized } from './use-webhooks';
 import { useCreateWebhook, type CreateWebhookModel } from './use-create-webhook';
-import {
-	webhookTargetTypes,
-	type WebhookActionType,
-	type WebhookTargetType
-} from './webhook-models';
+import type { WebhookActionType, WebhookTargetType } from './webhook-models';
 import { sheetGlassModifiers } from '@/ui/components/swiftui-surfaces';
 
 function SelectPicker({
@@ -62,18 +65,64 @@ function SelectPicker({
 	);
 }
 
-function TargetPicker({ model }: { model: CreateWebhookModel }) {
-	if (model.loadingTargets) {
-		return (
-			<HStack>
-				<Text modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}>
-					Loading targets…
-				</Text>
+function LoadingTargets() {
+	return (
+		<HStack>
+			<Text modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}>
+				Loading targets…
+			</Text>
+			<Spacer />
+			<ProgressView modifiers={[scaleEffect(0.7)]} />
+		</HStack>
+	);
+}
+
+function TargetCheckRow({
+	title,
+	checked,
+	accent,
+	onToggle
+}: {
+	title: string;
+	checked: boolean;
+	accent: string;
+	onToggle: () => void;
+}) {
+	return (
+		<Button onPress={onToggle} modifiers={[buttonStyle('plain')]}>
+			<HStack spacing={12} modifiers={[contentShape(shapes.rectangle())]}>
+				<Text>{title}</Text>
 				<Spacer />
-				<ProgressView modifiers={[scaleEffect(0.7)]} />
+				{checked ? <Image systemName="checkmark" modifiers={[foregroundStyle(accent)]} /> : null}
 			</HStack>
-		);
-	}
+		</Button>
+	);
+}
+
+function MultiTargetSection({ model }: { model: CreateWebhookModel }) {
+	const accent = useAccentColor();
+	return (
+		<Section header={<Text>{`${model.targetsTitle} (${model.selectedCount})`}</Text>}>
+			{model.loadingTargets ? (
+				<LoadingTargets />
+			) : (
+				<List.ForEach data={model.multiOptions} keyExtractor={stableItemKey} estimatedItemSize={44}>
+					{({ item }) => (
+						<TargetCheckRow
+							title={item.label}
+							checked={item.checked}
+							accent={accent}
+							onToggle={() => model.toggleTarget(item.value)}
+						/>
+					)}
+				</List.ForEach>
+			)}
+		</Section>
+	);
+}
+
+function TargetPicker({ model }: { model: CreateWebhookModel }) {
+	if (model.loadingTargets) return <LoadingTargets />;
 	switch (model.targetType) {
 		case 'container':
 			return <SelectPicker label="Container" model={model} options={model.containerOptions} />;
@@ -97,46 +146,53 @@ export function CreateWebhookScreen() {
 						<Form
 							modifiers={[
 								...sheetGlassModifiers(),
-								navigationTitle('Create Webhook'),
+								navigationTitle(model.isEditing ? 'Edit Targets' : 'Create Webhook'),
 								navigationBarTitleDisplayMode('inline')
 							]}
 						>
-							<Section
-								header={<Text>Webhook Details</Text>}
-								footer={<Text>Use a name that explains what this webhook will trigger.</Text>}
-							>
-								<FormTextField
-									title="Name"
-									placeholder="Restart API container"
-									text={model.name}
-									onChangeText={model.setName}
-								/>
-							</Section>
-							<Section title="Target">
-								<Picker
-									label="Target Type"
-									selection={model.targetType}
-									onSelectionChange={(value: WebhookTargetType) => model.setTargetType(value)}
+							{model.isEditing ? null : (
+								<Section
+									header={<Text>Webhook Details</Text>}
+									footer={<Text>Use a name that explains what this webhook will trigger.</Text>}
 								>
-									{webhookTargetTypes.map((type) => (
-										<Text key={type.value} modifiers={[tag(type.value)]}>
-											{type.title}
-										</Text>
-									))}
-								</Picker>
-								<Picker
-									label="Action"
-									selection={model.actionType}
-									onSelectionChange={(value: WebhookActionType) => model.setActionType(value)}
-								>
-									{model.actions.map((action) => (
-										<Text key={action} modifiers={[tag(action)]}>
-											{capitalized(action)}
-										</Text>
-									))}
-								</Picker>
-								{model.needsTargetId ? <TargetPicker model={model} /> : null}
-							</Section>
+									<FormTextField
+										title="Name"
+										placeholder="Restart API container"
+										text={model.name}
+										onChangeText={model.setName}
+									/>
+								</Section>
+							)}
+							{model.isEditing ? null : (
+								<Section title="Target">
+									<Picker
+										label="Target Type"
+										selection={model.targetType}
+										onSelectionChange={(value: WebhookTargetType) => model.setTargetType(value)}
+									>
+										{model.targetTypes.map((type) => (
+											<Text key={type.value} modifiers={[tag(type.value)]}>
+												{type.title}
+											</Text>
+										))}
+									</Picker>
+									<Picker
+										label="Action"
+										selection={model.actionType}
+										onSelectionChange={(value: WebhookActionType) => model.setActionType(value)}
+									>
+										{model.actions.map((action) => (
+											<Text key={action} modifiers={[tag(action)]}>
+												{capitalized(action)}
+											</Text>
+										))}
+									</Picker>
+									{model.needsTargetId && !model.multiTarget ? (
+										<TargetPicker model={model} />
+									) : null}
+								</Section>
+							)}
+							{model.multiTarget ? <MultiTargetSection model={model} /> : null}
 							{model.errorMessage ? (
 								<Section>
 									<Label
@@ -153,9 +209,9 @@ export function CreateWebhookScreen() {
 							</ToolbarItem>
 							<ToolbarItem placement="confirmationAction">
 								<Button
-									label="Create"
-									onPress={model.createWebhook}
-									modifiers={[disabled(model.createDisabled), ...toolbarSymbol]}
+									label={model.isEditing ? 'Save' : 'Create'}
+									onPress={model.save}
+									modifiers={[disabled(model.saveDisabled), ...toolbarSymbol]}
 								/>
 							</ToolbarItem>
 						</Toolbar.Content>

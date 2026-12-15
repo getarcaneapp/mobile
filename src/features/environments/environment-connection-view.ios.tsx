@@ -163,7 +163,17 @@ function ConnectionSymbol({ symbol }: { symbol: string }) {
 	);
 }
 
-function PacketTrack({ live, isEdge, leg }: { live: boolean; isEdge: boolean; leg: 0 | 1 }) {
+function PacketTrack({
+	live,
+	isEdge,
+	leg,
+	legs
+}: {
+	live: boolean;
+	isEdge: boolean;
+	leg: number;
+	legs: number;
+}) {
 	return (
 		<HStack
 			modifiers={[
@@ -172,7 +182,7 @@ function PacketTrack({ live, isEdge, leg }: { live: boolean; isEdge: boolean; le
 			]}
 		>
 			<RNHostView>
-				<EnvironmentPacketTrack live={live} isEdge={isEdge} leg={leg} />
+				<EnvironmentPacketTrack live={live} isEdge={isEdge} leg={leg} legs={legs} />
 			</RNHostView>
 		</HStack>
 	);
@@ -187,6 +197,7 @@ function ConnectionPath({
 	isEdge: boolean;
 	isAccessibilitySize: boolean;
 }) {
+	const legs = p.listener ? 3 : 2;
 	const captionModifiers = [
 		font({ textStyle: 'caption' }),
 		foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
@@ -229,9 +240,15 @@ function ConnectionPath({
 		>
 			<HStack spacing={12}>
 				<ConnectionSymbol symbol="server.rack" />
-				<PacketTrack live={p.live} isEdge={isEdge} leg={0} />
+				<PacketTrack live={p.live} isEdge={isEdge} leg={0} legs={legs} />
+				{p.listener ? (
+					<>
+						<ConnectionSymbol symbol="network" />
+						<PacketTrack live={p.live} isEdge={isEdge} leg={1} legs={legs} />
+					</>
+				) : null}
 				<ConnectionSymbol symbol={p.securityIcon} />
-				<PacketTrack live={p.live} isEdge={isEdge} leg={1} />
+				<PacketTrack live={p.live} isEdge={isEdge} leg={legs - 1} legs={legs} />
 				<ConnectionSymbol symbol="externaldrive.connected.to.line.below" />
 			</HStack>
 			{isAccessibilitySize ? (

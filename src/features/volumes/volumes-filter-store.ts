@@ -1,21 +1,17 @@
 import { create } from 'zustand';
 
 import type { ListSortOrder } from '@/core/list-sort-order';
-import type { ListEnvironment } from '@/stores/environments-store';
 
 import type { VolumeScopeFilter } from './volume-model';
 
 export type VolumesFilterState = {
-	environmentFilter?: string;
 	scopeFilter: VolumeScopeFilter;
 	sortOrder: ListSortOrder;
-	environments: ListEnvironment[];
 };
 
 export const defaultVolumesFilter: VolumesFilterState = {
 	scopeFilter: 'All',
-	sortOrder: 'ascending',
-	environments: []
+	sortOrder: 'ascending'
 };
 
 type Store = {
@@ -42,5 +38,5 @@ export function useVolumesFilter(key: string): VolumesFilterState {
 }
 
 export function volumesActiveFilterCount(filter: VolumesFilterState) {
-	return (filter.scopeFilter !== 'All' ? 1 : 0) + (filter.environmentFilter !== undefined ? 1 : 0);
+	return filter.scopeFilter !== 'All' ? 1 : 0;
 }

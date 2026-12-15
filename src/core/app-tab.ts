@@ -2,6 +2,7 @@ import type { SystemColorName } from '@/theme/colors';
 
 export const AppTabIDs = [
 	'dashboard',
+	'search',
 	'updates',
 	'projects',
 	'containers',
@@ -55,6 +56,7 @@ export const sectionTitle: Record<AppTabSection, string> = {
 
 export const tabTitle: Record<AppTab, string> = {
 	dashboard: 'Dashboard',
+	search: 'Search',
 	updates: 'Updates',
 	projects: 'Projects',
 	containers: 'Containers',
@@ -115,6 +117,7 @@ export function tabBarTitle(tab: AppTab): string {
 
 export const systemImage: Record<AppTab, string> = {
 	dashboard: 'chart.bar.fill',
+	search: 'magnifyingglass',
 	updates: 'arrow.triangle.2.circlepath',
 	projects: 'folder.fill',
 	containers: 'cube.box.fill',
@@ -190,6 +193,7 @@ export function iconColor(tab: AppTab): SystemColorName {
 		case 'podman':
 			return 'purple';
 		case 'settings':
+		case 'search':
 			return 'gray';
 		case 'templateRegistries':
 		case 'gitRepositories':
@@ -215,6 +219,7 @@ export function iconColor(tab: AppTab): SystemColorName {
 export function section(tab: AppTab): AppTabSection {
 	switch (tab) {
 		case 'dashboard':
+		case 'search':
 		case 'updates':
 		case 'projects':
 			return 'management';
@@ -495,6 +500,7 @@ export function accessSurfaceIDs(tab: AppTab): string[] {
 		case 'systemBackups':
 			return ['settings.category.systembackups'];
 		case 'federatedCredentials':
+		case 'search':
 			return [];
 		case 'oidcRoleMappings':
 			return ['route.oidc-role-mappings'];

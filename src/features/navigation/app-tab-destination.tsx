@@ -2,6 +2,7 @@ import { tabTitle, type AppTab } from '@/core/app-tab';
 
 import { ContainersDestination } from '@/features/containers/containers-destination';
 import { DashboardScreen } from '@/features/dashboard/dashboard-screen';
+import { SearchScreen } from '@/features/search/search-screen';
 import { ImagesDestination } from '@/features/images/images-destination';
 import { SecurityDestination } from '@/features/images/security/security-destination';
 import { VolumesDestination } from '@/features/volumes/volumes-destination';
@@ -49,6 +50,8 @@ export function AppTabDestination({ tab }: { tab: AppTab }) {
 	switch (tab) {
 		case 'dashboard':
 			return <DashboardScreen />;
+		case 'search':
+			return <SearchScreen />;
 		case 'containers':
 			return <ContainersDestination />;
 		case 'projects':

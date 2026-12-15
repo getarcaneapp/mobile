@@ -1,7 +1,5 @@
 import { create } from 'zustand';
 
-import type { ListEnvironment } from '@/stores/environments-store';
-
 import type {
 	ContainerListSort,
 	ContainerStateFilter,
@@ -9,13 +7,11 @@ import type {
 } from './container-model';
 
 export type ContainersFilterState = {
-	environmentFilter?: string;
 	stateFilter: ContainerStateFilter;
 	updateFilter: ResourceUpdateFilter;
 	showHidden: boolean;
 	labelFilter: string;
 	sort: ContainerListSort;
-	environments: ListEnvironment[];
 };
 
 export const defaultContainersFilter: ContainersFilterState = {
@@ -23,8 +19,7 @@ export const defaultContainersFilter: ContainersFilterState = {
 	updateFilter: 'all',
 	showHidden: false,
 	labelFilter: '',
-	sort: 'nameAscending',
-	environments: []
+	sort: 'nameAscending'
 };
 
 type Store = {

@@ -10,6 +10,7 @@ import { useClientManager } from '@/stores/client-manager';
 import { SystemStatsDisplay } from '@/stores/dashboard-stream-logic';
 import { useDashboardEnvironmentState } from '@/stores/dashboard-stream-store';
 import { useEnvironmentColorStore } from '@/stores/environment-color-store';
+import { systemColors } from '@/theme/colors';
 import { useImageUpdateCountStore } from '@/stores/image-update-count-store';
 import { useStatsSeries } from '@/stores/system-stats-history-store';
 import { showToast, Toasts } from '@/ui/toast';
@@ -30,6 +31,7 @@ import {
 	loadedSnapshot,
 	memoryPercentFor
 } from './dashboard-logic';
+import type { AgentCardFieldID } from './agent-card-fields';
 
 export const revealedEnvironmentIDs = new Set<string>();
 
@@ -122,6 +124,41 @@ export function useEnvironmentRow(
 				}
 			: undefined
 	};
+}
+
+export type RingGaugeSpec = {
+	title: string;
+	percent: number | undefined;
+	tint: string;
+	valueText?: string;
+	spokenLabel?: string;
+	spokenValue?: string;
+};
+
+export function ringGauges(
+	row: Pick<
+		ReturnType<typeof useEnvironmentRow>,
+		'cpuPercent' | 'memoryPercent' | 'diskPercent' | 'temperature'
+	>,
+	isVisible: (id: AgentCardFieldID) => boolean
+): RingGaugeSpec[] {
+	const gauges: RingGaugeSpec[] = [];
+	if (isVisible('cpu'))
+		gauges.push({ title: 'CPU', percent: row.cpuPercent, tint: systemColors.blue });
+	if (isVisible('memory'))
+		gauges.push({ title: 'Memory', percent: row.memoryPercent, tint: systemColors.purple });
+	if (isVisible('disk'))
+		gauges.push({ title: 'Disk', percent: row.diskPercent, tint: systemColors.teal });
+	if (row.temperature && isVisible('temperature'))
+		gauges.push({
+			title: 'Temp',
+			percent: row.temperature.percent,
+			tint: systemColors[row.temperature.tint],
+			valueText: row.temperature.text,
+			spokenLabel: row.temperature.accessibilityLabel,
+			spokenValue: row.temperature.text
+		});
+	return gauges;
 }
 
 export const ringValueText = (percent: number | undefined) =>

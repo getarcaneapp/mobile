@@ -130,7 +130,6 @@ export const ListSortOrders: { id: ListSortOrder; title: string; systemImage: st
 
 export type ProjectListFilters = {
 	search: string;
-	environmentFilter?: string;
 	statusFilter: ProjectStatusFilter;
 	updateFilter: ResourceUpdateFilter;
 	sortOrder: ListSortOrder;
@@ -155,11 +154,6 @@ export function computeProjectSections<Item extends ProjectListItem>(
 	const query = filters.search;
 	const filtered = projects
 		.filter((project) => {
-			if (
-				filters.environmentFilter !== undefined &&
-				project.environmentID !== filters.environmentFilter
-			)
-				return false;
 			const matchesSearch =
 				query === '' || containsCaseInsensitive(projectDisplayName(project.value), query);
 			const status = project.value.status.toLowerCase();
