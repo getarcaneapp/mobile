@@ -61,7 +61,7 @@ export function ProjectBackupRestoreScreen() {
 				</M3Section>
 			) : null}
 			{model.showsShareExternal ? (
-				<M3Section footer="External volumes you do not restore and bind mounts into the original project keep pointing at the original project's data.">
+				<M3Section footer={model.sharingNote}>
 					<SwitchRow
 						title="Share Data with Original Project"
 						value={model.shareExternal}

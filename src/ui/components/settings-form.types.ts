@@ -46,7 +46,6 @@ const password: SettingFieldType = { kind: 'password' };
 const textarea: SettingFieldType = { kind: 'textarea' };
 const select = (options: string[]): SettingFieldType => ({ kind: 'select', options });
 const networkSelect: SettingFieldType = { kind: 'networkSelect' };
-const containerMultiSelect: SettingFieldType = { kind: 'containerMultiSelect' };
 
 export const environmentFeatureSections: SettingsSectionDef[] = [
 	{
@@ -268,7 +267,6 @@ export const environmentSecuritySections: Record<EnvironmentSecuritySection, Set
 				id: 'image-patching',
 				title: 'Image Patching',
 				fields: [
-					{ key: 'imageAutoPatchEnabled', label: 'Auto-Patch Images', type: boolean },
 					{ key: 'imagePatchAllPlatforms', label: 'Patch All Platforms', type: boolean },
 					{ key: 'imagePatchSuffix', label: 'Tag Suffix', type: text },
 					{ key: 'imagePatchTimeoutSec', label: 'Timeout (s)', type: number, minValue: 1 }
@@ -293,43 +291,7 @@ export const environmentSecuritySections: Record<EnvironmentSecuritySection, Set
 		]
 	};
 
-export const environmentAutomationSections: SettingsSectionDef[] = [
-	{
-		id: 'updates',
-		title: 'Updates',
-		fields: [
-			{ key: 'pollingEnabled', label: 'Image Polling', type: boolean },
-			{ key: 'imageEventWatcherEnabled', label: 'Image Event Watcher', type: boolean },
-			{ key: 'autoUpdate', label: 'Auto-Update', type: boolean },
-			{
-				key: 'autoUpdateExcludedContainers',
-				label: 'Excluded Containers',
-				type: containerMultiSelect
-			}
-		]
-	},
-	{
-		id: 'monitoring',
-		title: 'Monitoring',
-		fields: [
-			{ key: 'autoHealEnabled', label: 'Auto-Heal', type: boolean },
-			{
-				key: 'autoHealExcludedContainers',
-				label: 'Excluded Containers',
-				type: containerMultiSelect
-			},
-			{ key: 'autoHealMaxRestarts', label: 'Max Restarts', type: number },
-			{ key: 'autoHealRestartWindow', label: 'Restart Window (min)', type: number }
-		]
-	},
-	{
-		id: 'maintenance',
-		title: 'Maintenance',
-		fields: [
-			{ key: 'scheduledPruneEnabled', label: 'Scheduled Pruning', type: boolean },
-			{ key: 'vulnerabilityScanEnabled', label: 'Scheduled Vulnerability Scans', type: boolean }
-		]
-	},
+export const environmentMetricsSections: SettingsSectionDef[] = [
 	{
 		id: 'metrics-history',
 		title: 'Metrics History',

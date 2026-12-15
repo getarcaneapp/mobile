@@ -20,7 +20,12 @@ export function JobScheduleEnvironmentsScreen() {
 							{model.environments.map((environment) => (
 								<JobsNavRow
 									key={environment.id}
-									title={environment.displayName}
+									title={
+										environment.online
+											? environment.displayName
+											: `${environment.displayName} · Offline`
+									}
+									disabled={!environment.online}
 									systemImage="server.rack"
 									onPress={() => model.open(environment)}
 								/>

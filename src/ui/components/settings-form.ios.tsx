@@ -1,4 +1,5 @@
 import { Host } from '@/ui/host';
+import { CronExpression } from '@/features/jobs/cron-expression';
 import {
 	Button,
 	ContentUnavailableView,
@@ -37,7 +38,7 @@ import {
 	useDraft,
 	isFieldVisible,
 	registeredSettingsDraft,
-	settingLockCaption,
+	fieldLockCaption,
 	type EnvironmentSettingsDraft
 } from './settings-form-draft';
 import {
@@ -71,7 +72,7 @@ type SettingFieldRowProps = {
 };
 
 export function SettingFieldRow(props: SettingFieldRowProps) {
-	const lockCaption = useDraft(props.draft, (s) => settingLockCaption(s.locks[props.field.key]));
+	const lockCaption = useDraft(props.draft, (s) => fieldLockCaption(s, props.field.key));
 	if (lockCaption === undefined) return <SettingFieldControl {...props} />;
 	return (
 		<VStack alignment="leading" spacing={6} modifiers={[disabledModifier(true)]}>
@@ -176,7 +177,7 @@ function SettingFieldControl({ field, draft, onOpenContainerSelect }: SettingFie
 					axis={isMultiline ? 'vertical' : 'horizontal'}
 					lineLimit={isMultiline ? { min: 3, max: 10 } : undefined}
 					monospaced={isCode}
-					helper={field.description}
+					helper={type.kind === 'cron' ? CronExpression.readable(value) : field.description}
 					layout={field.stacked ? 'stacked' : 'automatic'}
 				/>
 			);
@@ -278,9 +279,11 @@ export function SaveBarClearanceSection({
 export function SettingsCategoryView({
 	category,
 	environmentID,
-	environmentName
+	environmentName,
+	readOnly = false
 }: {
 	category: SettingsCategoryDef;
+	readOnly?: boolean;
 	environmentID?: string;
 	environmentName?: string;
 }) {
@@ -294,6 +297,7 @@ export function SettingsCategoryView({
 					<Form modifiers={[refreshable(model.load)]}>
 						<SettingsSectionsView
 							sections={category.sections}
+							disabled={readOnly || !model.hasLoaded || model.isSaving}
 							draft={draft}
 							draftToken={model.draftToken}
 						/>
@@ -319,6 +323,7 @@ export function SettingsCategoryView({
 				) : null}
 				<SettingsSaveBar
 					hasChanges={model.hasChanges}
+					canSave={!readOnly}
 					isSaving={model.isSaving}
 					isInteractionDisabled={model.isLoading}
 					onSave={model.save}

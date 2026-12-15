@@ -26,15 +26,17 @@ import type { EnvironmentSecuritySection } from '@/ui/components/settings-form.t
 import { showToast, Toasts } from '@/ui/toast';
 
 import {
-	allEnvironmentSettingsFields,
+	securityFields,
 	decodeEnvironmentDetails,
 	environmentDetailSectionCases,
 	environmentDetailSectionImage,
-	isSettingsSection,
 	type EnvironmentDetailSection,
 	type EnvironmentDetails
 } from './environment-detail-model';
 import { normalizeV3Environment } from '@/sdk/client/v3Responses';
+
+import { agentCategories, automationRows, comparisonSummary } from './environment-settings';
+import { useAgentComparison } from './use-agent-comparison';
 
 const refreshIntervalMs = 30_000;
 
@@ -80,6 +82,7 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 	const isSaving = useDraft(draft, (s) => s.isSaving);
 	const draftIsLoading = useDraft(draft, (s) => s.isLoading);
 	const draftHasLoaded = useDraft(draft, (s) => s.hasLoaded);
+	const values = useDraft(draft, (s) => s.original);
 	const draftError = useDraft(draft, (s) => s.errorMessage);
 
 	const environment = details?.environment ?? storeEnvironment;
@@ -213,7 +216,7 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 	const loadSettings = useCallback(async () => {
 		const client = useClientManager.getState().client;
 		if (!client) return;
-		await draft.getState().load(client, allEnvironmentSettingsFields);
+		await draft.getState().load(client, securityFields);
 	}, [draft]);
 
 	useEffect(() => {
@@ -222,19 +225,27 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 			setSelectedTab(first);
 			return;
 		}
-		if (isSettingsSection(selectedTab) && !draft.getState().hasLoaded) void loadSettings();
-	}, [selectedTab, sections, draft, loadSettings]);
+	}, [selectedTab, sections]);
+
+	const needsSettings =
+		sections.includes(selectedTab) &&
+		(selectedTab === 'Security' || selectedTab === 'Automations' || selectedTab === 'Settings');
+	useFocusEffect(
+		useCallback(() => {
+			if (needsSettings && !draftHasChanges(draft.getState())) void loadSettings();
+		}, [needsSettings, draft, loadSettings, clientGeneration])
+	);
 
 	const refresh = useCallback(async () => {
 		await loadStatic();
-		if (isSettingsSection(selectedTab)) await loadSettings();
-	}, [loadStatic, loadSettings, selectedTab]);
+		if (needsSettings && !draftHasChanges(draft.getState())) await loadSettings();
+	}, [loadStatic, loadSettings, needsSettings, draft]);
 
 	const saveSettings = useCallback(() => {
 		void (async () => {
 			const client = useClientManager.getState().client;
 			if (!client) return;
-			if (await draft.getState().save(client, allEnvironmentSettingsFields))
+			if (await draft.getState().save(client, securityFields))
 				showToast(Toasts.success('Settings saved'));
 		})();
 	}, [draft]);
@@ -270,6 +281,30 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 		[push, environmentID]
 	);
 
+	const compare = useAgentComparison(environmentID, values);
+	const buildSummary = [
+		'buildProvider',
+		'buildTimeout',
+		'buildsDirectory',
+		'buildDefaultPlatforms',
+		'buildDefaultPull',
+		'buildDefaultNoCache'
+	].some((key) => compare.comparison?.has(key))
+		? 'Varies by agent'
+		: '';
+	const settingsRows = agentCategories.filter(
+		(item) => item.id !== 'metrics' || values.metricsEnabled !== undefined
+	);
+	const rows =
+		selectedTab === 'Automations'
+			? automationRows(values, compare.comparison)
+			: settingsRows.map((item) => ({
+					...item,
+					summary: comparisonSummary(item, compare.comparison)
+				}));
+	const openCategory = (category: string) =>
+		push(`environment/${encodeURIComponent(environmentID)}/settings`, { name: title, category });
+	const openBuilds = () => push('builds', { envID: environmentID });
 	const tabOptions = sections.map((section) => ({
 		value: section,
 		title: section,
@@ -303,7 +338,12 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 		draftIsLoading,
 		draftHasLoaded,
 		draftError,
-		showsSaveBar: isSettingsSection(selectedTab) || hasChanges,
+		showsSaveBar: selectedTab === 'Security' || hasChanges,
+		rows,
+		compare,
+		buildSummary,
+		openCategory,
+		openBuilds,
 		refresh,
 		saveSettings,
 		revertSettings,

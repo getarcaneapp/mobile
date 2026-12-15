@@ -46,6 +46,12 @@ export const draftHasChanges = (
 	state: Pick<EnvironmentSettingsDraftState, 'values' | 'original'>
 ) => Object.keys(changedValues(state)).length > 0;
 
+export function fieldLockCaption(state: EnvironmentSettingsDraftState, key: string) {
+	if (key === 'autoUpdate' && state.values.pollingEnabled === 'false' && !state.locks[key])
+		return 'Turn on Image Update Watcher first.';
+	return settingLockCaption(state.locks[key]);
+}
+
 export function settingLockCaption(reason: SettingLockReason | undefined): string | undefined {
 	switch (reason) {
 		case undefined:
@@ -66,6 +72,8 @@ export function isFieldVisible(field: SettingFieldDef, values: Record<string, st
 
 function validate(fields: SettingFieldDef[], values: Record<string, string>): string | undefined {
 	for (const field of fields) {
+		if (field.type.kind === 'cron' && values[field.key]?.trim() === '')
+			return 'Schedule cannot be empty.';
 		if (field.type.kind !== 'number') continue;
 		const raw = (values[field.key] ?? '').trim();
 		if (raw === '') continue;

@@ -127,6 +127,9 @@ export interface UpdateSettings {
 	autoHealMaxRestarts?: string;
 	autoHealRestartWindow?: string;
 	buildProvider?: string;
+	buildDefaultPlatforms?: string;
+	buildDefaultPull?: string;
+	buildDefaultNoCache?: string;
 	buildsDirectory?: string;
 	buildTimeout?: string;
 	depotProjectId?: string;

@@ -28,7 +28,7 @@ function cubicLength(p0: Point, p1: Point, p2: Point, p3: Point) {
 }
 
 function pathLength(data: string) {
-	const tokens = data.match(/[MmLlHhVvCcZz]|-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g) ?? [];
+	const tokens = data.match(/[MmLlHhVvCcQqZz]|-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g) ?? [];
 	let current: Point = [0, 0];
 	let start: Point = [0, 0];
 	let command = 'M';
@@ -76,6 +76,18 @@ function pathLength(data: string) {
 				current = next;
 				break;
 			}
+			case 'Q': {
+				const origin: Point = rel ? current : [0, 0];
+				const control: Point = [origin[0] + num(), origin[1] + num()];
+				const end: Point = [origin[0] + num(), origin[1] + num()];
+				const handle = (p: Point): Point => [
+					(p[0] + 2 * control[0]) / 3,
+					(p[1] + 2 * control[1]) / 3
+				];
+				length += cubicLength(current, handle(current), handle(end), end);
+				current = end;
+				break;
+			}
 			case 'C': {
 				const [x1, y1, x2, y2, x, y] = [num(), num(), num(), num(), num(), num()];
 				const o: Point = rel ? current : [0, 0];
@@ -113,7 +125,9 @@ for (const element of svg.match(/<(?:path|polygon)\b[^>]*>/g) ?? []) {
 			'Z';
 	}
 	const order = Number(/--i:\s*(\d+)/.exec(element)?.[1] ?? pieces.length);
-	pieces.push({ d: d.trim(), order, length: Math.round(pathLength(d) * 100) / 100 });
+	const length = pathLength(d);
+	if (!Number.isFinite(length) || length <= 0) throw new Error(`Invalid logo path ${order}`);
+	pieces.push({ d: d.trim(), order, length: Math.round(length * 100) / 100 });
 }
 pieces.sort((a, b) => a.order - b.order);
 

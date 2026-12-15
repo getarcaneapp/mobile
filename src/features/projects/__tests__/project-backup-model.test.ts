@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import type { ProjectBackup, ProjectVolume } from '@/sdk/models/project/ProjectBackup';
+import {
+	type ProjectBackup,
+	ProjectVolume,
+	ProjectVolumeKind
+} from '@/sdk/models/project/ProjectBackup';
 
 import {
 	exportedArchiveFileName,
@@ -18,6 +22,7 @@ import {
 	restoreAsNewSharesExternalVolumes,
 	selectedProjectVolumeKeys
 } from '../project-backup-model';
+import { projectVolumeSubtitle } from '../project-volume-checklist.types';
 
 function volume(key: string, patch: Partial<ProjectVolume> = {}): ProjectVolume {
 	return { key, name: `app_${key}`, kind: 'named', included: true, ...patch };
@@ -34,6 +39,38 @@ describe('volume selection', () => {
 		expect(selectedProjectVolumeKeys(volumes, {})).toEqual(['data']);
 		expect(selectedProjectVolumeKeys(volumes, { data: false })).toEqual([]);
 		expect(selectedProjectVolumeKeys(volumes, { cache: true })).toEqual(['data']);
+	});
+
+	it('requires explicit selection of bind paths for backups and schedules', () => {
+		const bind = ProjectVolume.decode({
+			key: '/srv/app',
+			name: '/srv/app',
+			kind: 'bind',
+			included: false
+		});
+		expect(bind.kind).toBe(ProjectVolumeKind.bind);
+		expect(projectVolumeSubtitle(bind, undefined)).toBe('');
+		const options = [...volumes, bind];
+		expect(selectedProjectVolumeKeys(options, {})).toEqual(['data']);
+		expect(selectedProjectVolumeKeys(options, { [bind.key]: true })).toEqual(['data', bind.key]);
+		const draft = ProjectBackupPolicyDraft.make('id');
+		expect(ProjectBackupPolicyDraft.volumeChecked(draft, { ...bind, included: true })).toBe(false);
+		const edited = ProjectBackupPolicyDraft.toggleVolume(draft, options, bind.key, true);
+		expect(ProjectBackupPolicyDraft.volumeChecked(edited, bind)).toBe(true);
+		expect(ProjectBackupPolicyDraft.update(edited).volumes).toEqual(['data', bind.key]);
+	});
+
+	it('only restores bind data in place after opt-in and requires sharing for a new project', () => {
+		const bind = volume('/srv/app', { kind: 'bind' });
+		const captured = [volume('data'), bind];
+		const overrides = { [bind.key]: true };
+		const inPlace = restorableProjectVolumes(captured);
+		expect(selectedProjectVolumeKeys(inPlace, {})).toEqual(['data']);
+		expect(selectedProjectVolumeKeys(inPlace, overrides)).toEqual(['data', bind.key]);
+		const asNew = restorableProjectVolumes(captured, true);
+		expect(asNew).toEqual([volume('data')]);
+		expect(selectedProjectVolumeKeys(asNew, overrides)).toEqual(['data']);
+		expect(restoreAsNewSharesExternalVolumes(captured, ['data'])).toBe(true);
 	});
 
 	it('uses a custom default for restoring as a new project', () => {

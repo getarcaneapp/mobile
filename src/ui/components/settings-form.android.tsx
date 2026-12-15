@@ -1,5 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Fragment, useState } from 'react';
+import { CronExpression } from '@/features/jobs/cron-expression';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { colors, systemColors } from '@/theme/colors';
@@ -14,7 +15,7 @@ import {
 	isFieldVisible,
 	registeredSettingsDraft,
 	type EnvironmentSettingsDraft,
-	settingLockCaption
+	fieldLockCaption
 } from './settings-form-draft';
 import {
 	useOpenContainerMultiSelect,
@@ -53,7 +54,7 @@ type SettingFieldRowProps = {
 };
 
 export function SettingFieldRow(props: SettingFieldRowProps) {
-	const lockCaption = useDraft(props.draft, (s) => settingLockCaption(s.locks[props.field.key]));
+	const lockCaption = useDraft(props.draft, (s) => fieldLockCaption(s, props.field.key));
 	if (lockCaption === undefined) return <SettingFieldControl {...props} />;
 	return (
 		<View accessibilityState={{ disabled: true }}>
@@ -179,7 +180,7 @@ function SettingFieldControl({ field, draft, onOpenContainerSelect }: SettingFie
 					axis={isMultiline ? 'vertical' : 'horizontal'}
 					lineLimit={isMultiline ? { min: 3, max: 10 } : undefined}
 					monospaced={isCode}
-					helper={field.description}
+					helper={type.kind === 'cron' ? CronExpression.readable(value) : field.description}
 					layout={field.stacked ? 'stacked' : 'automatic'}
 				/>
 			);
@@ -295,9 +296,11 @@ export function SaveBarClearanceSection() {
 export function SettingsCategoryView({
 	category,
 	environmentID,
-	environmentName
+	environmentName,
+	readOnly = false
 }: {
 	category: SettingsCategoryDef;
+	readOnly?: boolean;
 	environmentID?: string;
 	environmentName?: string;
 }) {
@@ -323,6 +326,7 @@ export function SettingsCategoryView({
 				>
 					<SettingsSectionsView
 						sections={category.sections}
+						disabled={readOnly || !model.hasLoaded || model.isSaving}
 						draft={draft}
 						draftToken={model.draftToken}
 					/>
@@ -347,6 +351,7 @@ export function SettingsCategoryView({
 				) : null}
 				<SettingsSaveBar
 					hasChanges={model.hasChanges}
+					canSave={!readOnly}
 					isSaving={model.isSaving}
 					isInteractionDisabled={model.isLoading}
 					onSave={model.save}

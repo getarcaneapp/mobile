@@ -17,12 +17,8 @@ import {
 } from '@/ui/components/settings-form';
 import { SettingsSaveBar } from '@/features/settings/shared/settings-save-bar';
 import {
-	environmentAutomationSections,
-	environmentDockerSections,
-	environmentFeatureSections,
 	environmentSecuritySectionCases,
 	environmentSecuritySections,
-	environmentStorageSections,
 	type EnvironmentSecuritySection,
 	type SettingsSectionDef
 } from '@/ui/components/settings-form.types';
@@ -138,11 +134,13 @@ function NavigationRow({
 	title,
 	icon,
 	footer,
+	summary,
 	onPress
 }: {
 	title: string;
 	icon: string;
-	footer: string;
+	footer?: string;
+	summary?: string;
 	onPress: () => void;
 }) {
 	return (
@@ -161,18 +159,25 @@ function NavigationRow({
 					}}
 				>
 					<Icon name={icon} size={22} color={colors.secondaryLabel} />
-					<Text style={[m3Type.bodyLarge, { color: colors.label, flex: 1 }]}>{title}</Text>
+					<View style={{ flex: 1, paddingVertical: 10 }}>
+						<Text style={[m3Type.bodyLarge, { color: colors.label }]}>{title}</Text>
+						{summary ? (
+							<Text style={[m3Type.bodyMedium, { color: colors.secondaryLabel }]}>{summary}</Text>
+						) : null}
+					</View>
 					<Icon name="chevron.right" size={18} color={colors.secondaryLabel} />
 				</Pressable>
 			</MaterialListGroup>
-			<Text
-				style={[
-					m3Type.bodySmall,
-					{ color: colors.secondaryLabel, paddingHorizontal: 32, paddingTop: 6 }
-				]}
-			>
-				{footer}
-			</Text>
+			{footer ? (
+				<Text
+					style={[
+						m3Type.bodySmall,
+						{ color: colors.secondaryLabel, paddingHorizontal: 32, paddingTop: 6 }
+					]}
+				>
+					{footer}
+				</Text>
+			) : null}
 		</View>
 	);
 }
@@ -310,12 +315,6 @@ function TabContent({ model }: { model: EnvironmentDetailModel }) {
 					) : null}
 				</FlatRow>
 			);
-		case 'Features':
-			return <SettingsContent model={model} sections={environmentFeatureSections} />;
-		case 'Storage':
-			return <SettingsContent model={model} sections={environmentStorageSections} />;
-		case 'Docker':
-			return <SettingsContent model={model} sections={environmentDockerSections} />;
 		case 'Security':
 			return (
 				<>
@@ -330,16 +329,42 @@ function TabContent({ model }: { model: EnvironmentDetailModel }) {
 					/>
 				</>
 			);
+		case 'Settings':
 		case 'Automations':
+			if (!model.draftHasLoaded) return <SettingsContent model={model} sections={[]} />;
 			return (
 				<>
-					<SettingsContent model={model} sections={environmentAutomationSections} />
-					<NavigationRow
-						title="Schedules"
-						icon="clock.arrow.2.circlepath"
-						footer="How often each job runs."
-						onPress={model.openSchedules}
-					/>
+					{model.compare.available ? (
+						<NavigationRow
+							title={model.compare.title}
+							icon="arrow.left.arrow.right"
+							onPress={model.compare.toggle}
+						/>
+					) : null}
+					{model.rows.map((row) => (
+						<NavigationRow
+							key={row.id}
+							title={row.title}
+							summary={row.summary}
+							icon={row.icon}
+							onPress={() => model.openCategory(row.id)}
+						/>
+					))}
+					{model.selectedTab === 'Settings' ? (
+						<NavigationRow
+							title="Builds"
+							summary={model.buildSummary}
+							icon="hammer.fill"
+							onPress={model.openBuilds}
+						/>
+					) : (
+						<NavigationRow
+							title="Schedules"
+							icon="clock.arrow.2.circlepath"
+							onPress={model.openSchedules}
+						/>
+					)}
+					<SettingsErrorSection draft={model.draft} />
 				</>
 			);
 		case 'GitOps':

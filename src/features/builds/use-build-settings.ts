@@ -1,181 +1,183 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 
+import { usePermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
-import { EnvironmentID } from '@/sdk/client/environment';
-import type { PublicSetting } from '@/sdk/models/settings/Settings';
+import { Permission } from '@/sdk/models/role/Permission';
+import type { EnvironmentID } from '@/sdk/client/environment';
 import { useClientManager } from '@/stores/client-manager';
 import { showToast, Toasts } from '@/ui/toast';
 
-type BuildSettingsFormState = {
-	buildProvider: string;
-	buildTimeout: string;
-	buildsDirectory: string;
-	depotProjectId: string;
-	depotToken: string;
-};
+import {
+	buildSettingsBody,
+	buildSettingsError,
+	buildSettingsState,
+	manualBuildDefaults,
+	manualBuildRequest,
+	type BuildSettingsFormState
+} from './build-settings';
 
-const defaults: BuildSettingsFormState = {
-	buildProvider: 'local',
-	buildTimeout: '1800',
-	buildsDirectory: '',
-	depotProjectId: '',
-	depotToken: ''
-};
-
-export const buildProviderOptions: { label: string; value: string }[] = [
-	{ label: 'Local', value: 'local' },
-	{ label: 'Depot', value: 'depot' }
-];
-
-function sameState(a: BuildSettingsFormState, b: BuildSettingsFormState) {
-	return (
-		a.buildProvider === b.buildProvider &&
-		a.buildTimeout === b.buildTimeout &&
-		a.buildsDirectory === b.buildsDirectory &&
-		a.depotProjectId === b.depotProjectId &&
-		a.depotToken === b.depotToken
-	);
+export function useBuildEnvironment(environmentID?: EnvironmentID) {
+	const { envID } = useLocalSearchParams<{ envID?: string }>();
+	const active = useClientManager((s) => s.activeEnvironmentID);
+	return environmentID ?? envID ?? active;
 }
 
-const trimWhitespace = (value: string) => value.replace(/^[ \t]+|[ \t]+$/g, '');
-
-function buildSettingsState(dtos: PublicSetting[]): BuildSettingsFormState {
-	const dict = new Map(dtos.map((dto) => [dto.key, dto.value]));
-	return {
-		buildProvider: dict.get('buildProvider') ?? 'local',
-		buildTimeout: dict.get('buildTimeout') ?? '1800',
-		buildsDirectory: dict.get('buildsDirectory') ?? '',
-		depotProjectId: dict.get('depotProjectId') ?? '',
-		depotToken: dict.get('depotToken') ?? ''
-	};
-}
-
-function buildSettingsBody(
-	snapshot: BuildSettingsFormState,
-	original: BuildSettingsFormState | undefined,
-	timeoutText: string
-): Record<string, string> {
-	const body: Record<string, string> = {
-		buildProvider: snapshot.buildProvider,
-		buildTimeout: timeoutText
-	};
-	const trimmedDir = trimWhitespace(snapshot.buildsDirectory);
-	if (trimmedDir !== '' || trimWhitespace(original?.buildsDirectory ?? '') !== '')
-		body.buildsDirectory = trimmedDir;
-	if (snapshot.buildProvider === 'depot') {
-		const trimmedProject = trimWhitespace(snapshot.depotProjectId);
-		if (trimmedProject !== '' || trimWhitespace(original?.depotProjectId ?? '') !== '')
-			body.depotProjectId = trimmedProject;
-		if (snapshot.depotToken !== '') body.depotToken = snapshot.depotToken;
-	}
-	return body;
-}
-
-export function useBuildSettings(environmentID: EnvironmentID = EnvironmentID.localDocker) {
+export function useBuildSettings(environmentID: EnvironmentID) {
 	const client = useClientManager((s) => s.client);
-	const [form, setForm] = useState<BuildSettingsFormState>(defaults);
-	const [isLoading, setIsLoading] = useState(false);
+	const isV3 = useClientManager((s) => s.apiGeneration === 'v3');
+	const canBuild = usePermission(Permission.Images.build, environmentID);
+	const canEdit = usePermission(Permission.EnvironmentSettings.update, environmentID);
+	const [locks, setLocks] = useState<Set<string>>(() => new Set());
+	const [form, setForm] = useState(() => buildSettingsState([], false));
+	const [original, setOriginal] = useState<BuildSettingsFormState>();
+	const [manual, setManual] = useState<ReturnType<typeof manualBuildDefaults>>();
 	const [isSaving, setIsSaving] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string | undefined>();
-	const [originalState, setOriginalState] = useState<BuildSettingsFormState | undefined>();
-	const generation = useRef(0);
-
-	useEffect(
-		() => () => {
-			generation.current += 1;
-		},
-		[]
-	);
-
-	const loadSettings = useCallback(async () => {
-		if (!client) return;
-		const token = ++generation.current;
-		setIsLoading(true);
-		setErrorMessage(undefined);
-		setOriginalState(undefined);
-		setForm(defaults);
-		await withCleanup(
-			async () => {
-				try {
-					const dtos: PublicSetting[] = await client.settings.getSettings({ envID: environmentID });
-					if (token !== generation.current) return;
-					const loaded = buildSettingsState(dtos);
-					setForm(loaded);
-					setOriginalState(loaded);
-				} catch (error) {
-					if (token !== generation.current) return;
-					setErrorMessage(friendlyErrorMessage(error));
-				}
-			},
-			() => {
-				if (token === generation.current) setIsLoading(false);
-			}
-		);
-	}, [client, environmentID]);
+	const [isLoading, setIsLoading] = useState(true);
+	const [errorMessage, setErrorMessage] = useState<string>();
+	const [reload, setReload] = useState(0);
 
 	useEffect(() => {
-		void loadSettings();
-	}, [loadSettings]);
-
-	const hasChanges = !isLoading && originalState !== undefined && !sameState(form, originalState);
-
-	const revertChanges = () => {
-		if (!originalState) return;
-		setForm(originalState);
-		setErrorMessage(undefined);
-	};
-
-	const save = async () => {
 		if (!client) return;
-		const timeoutText = trimWhitespace(form.buildTimeout);
-		const timeout = Number(timeoutText);
-		if (timeoutText !== '' && (!/^\d+$/.test(timeoutText) || timeout < 60 || timeout > 14400)) {
-			setErrorMessage('Build Timeout must be between 60 and 14400 seconds.');
+		let cancelled = false;
+		setIsLoading(true);
+		setOriginal(undefined);
+		setManual(undefined);
+		setErrorMessage(undefined);
+		client.settings.getSettings({ envID: environmentID }).then(
+			(dtos) => {
+				if (cancelled) return;
+				const loaded = buildSettingsState(dtos, isV3);
+				setLocks(new Set(dtos.filter((item) => item.locked).map((item) => item.key)));
+				setOriginal(loaded);
+				setForm(loaded);
+				setIsLoading(false);
+			},
+			(error: unknown) => {
+				if (cancelled) return;
+				setErrorMessage(friendlyErrorMessage(error));
+				setIsLoading(false);
+			}
+		);
+		return () => {
+			cancelled = true;
+		};
+	}, [client, environmentID, isV3, reload]);
+
+	const body = original && buildSettingsBody(form, original);
+	const hasChanges = !!body && Object.keys(body).length > 0;
+	const save = async () => {
+		if (
+			!client ||
+			!original ||
+			!body ||
+			isSaving ||
+			!hasChanges ||
+			!canEdit ||
+			Object.keys(body).some((key) => locks.has(key))
+		)
+			return;
+		const error = buildSettingsError(form);
+		if (error) {
+			setErrorMessage(error);
 			return;
 		}
-		const token = generation.current;
-		const snapshot = form;
-		const body = buildSettingsBody(snapshot, originalState, timeoutText);
 		setIsSaving(true);
 		setErrorMessage(undefined);
 		await withCleanup(
 			async () => {
 				try {
-					await client.rest.put<PublicSetting[]>(
-						client.rest.environmentPath(environmentID, 'settings'),
-						{ body }
-					);
-					if (token !== generation.current) return;
-					setOriginalState(snapshot);
+					await client.settings.updateSettings({ envID: environmentID, body });
+					const saved =
+						form.buildProvider === 'depot'
+							? form
+							: {
+									...form,
+									depotProjectId: original.depotProjectId,
+									depotToken: original.depotToken
+								};
+					setOriginal(saved);
+					setForm(saved);
 					showToast(Toasts.success('Build settings saved'));
 				} catch (error) {
-					if (token !== generation.current) return;
 					setErrorMessage(friendlyErrorMessage(error));
 				}
 			},
-			() => {
-				if (token === generation.current) setIsSaving(false);
-			}
+			() => setIsSaving(false)
 		);
 	};
 
-	const update = (patch: Partial<BuildSettingsFormState>) =>
-		setForm((current) => ({ ...current, ...patch }));
+	const build = async () => {
+		if (!client || !canBuild || !original || !manual?.contextDir.trim() || isSaving) return;
+		if (
+			manual.provider === 'depot' &&
+			(!original.depotProjectId.trim() || !original.depotToken.trim())
+		) {
+			showToast(Toasts.error('Configure the Depot project ID and token in Builds first.'));
+			return;
+		}
+		setIsSaving(true);
+		await withCleanup(
+			async () => {
+				try {
+					await client.images.build({ envID: environmentID, request: manualBuildRequest(manual) });
+					setManual(undefined);
+					showToast(Toasts.success('Image built'));
+				} catch (error) {
+					showToast(Toasts.error(friendlyErrorMessage(error)));
+				}
+			},
+			() => setIsSaving(false)
+		);
+	};
 
+	const locked = (key: keyof BuildSettingsFormState) =>
+		!manual && (!original || !canEdit || locks.has(key));
+	const update = (patch: Partial<BuildSettingsFormState>) => {
+		if (!canEdit || !original || Object.keys(patch).some((key) => locks.has(key))) return;
+		setErrorMessage(undefined);
+		setForm((current) => ({ ...current, ...patch }));
+	};
+	const editBuild = (patch: Partial<ReturnType<typeof manualBuildDefaults>>) =>
+		setManual((current) => current && { ...current, ...patch });
+	const showDefaults =
+		form.buildDefaultPlatforms !== undefined ||
+		form.buildDefaultPull !== undefined ||
+		form.buildDefaultNoCache !== undefined;
 	return {
 		form,
-		setBuildProvider: (value: string) => update({ buildProvider: value }),
+		manual,
+		editBuild,
+		showDefaults,
+		locked,
+		canBuild: canBuild && showDefaults && !!original && !hasChanges,
+		startBuild: () => original && setManual(manualBuildDefaults(original)),
+		cancelBuild: () => setManual(undefined),
+		build: () => void build(),
+		setBuildProvider: (value: string) =>
+			manual ? editBuild({ provider: value }) : update({ buildProvider: value }),
 		setBuildTimeout: (value: string) => update({ buildTimeout: value }),
 		setBuildsDirectory: (value: string) => update({ buildsDirectory: value }),
 		setDepotProjectId: (value: string) => update({ depotProjectId: value }),
 		setDepotToken: (value: string) => update({ depotToken: value }),
+		setPlatforms: (value: string) =>
+			manual ? editBuild({ platforms: value }) : update({ buildDefaultPlatforms: value }),
+		setPull: (value: boolean) =>
+			manual ? editBuild({ pull: value }) : update({ buildDefaultPull: value }),
+		setNoCache: (value: boolean) =>
+			manual ? editBuild({ noCache: value }) : update({ buildDefaultNoCache: value }),
 		isLoading,
 		isSaving,
 		errorMessage,
 		hasChanges,
-		loadSettings,
-		revertChanges,
+		loadSettings: async () => {
+			if (!isSaving && !manual) setReload((n) => n + 1);
+		},
+		revertChanges: () => {
+			if (original) setForm(original);
+			setErrorMessage(undefined);
+		},
 		save: () => void save()
 	};
 }

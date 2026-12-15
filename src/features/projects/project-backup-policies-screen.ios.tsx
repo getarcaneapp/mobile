@@ -10,7 +10,11 @@ import { FormTextField } from '@/ui/components/form-fields';
 
 import { BackupDestinationPicker } from '@/features/volumes/backup-destination-picker';
 
-import { projectVolumeNote, type ProjectBackupPolicyDraft } from './project-backup-model';
+import {
+	projectVolumeNote,
+	projectVolumeSelectable,
+	type ProjectBackupPolicyDraft
+} from './project-backup-model';
 import { ProjectVolumeChecklist } from './project-volume-checklist';
 import {
 	useProjectBackupPolicies,
@@ -84,7 +88,7 @@ function PolicySection({
 					<ProjectVolumeChecklist
 						volumes={model.volumes}
 						isChecked={(volume) => model.isVolumeChecked(policy, volume)}
-						isSelectable={(volume) => volume.included}
+						isSelectable={projectVolumeSelectable}
 						onChange={(volume, checked) => model.setVolumeChecked(policy, volume, checked)}
 						note={backupNote}
 					/>

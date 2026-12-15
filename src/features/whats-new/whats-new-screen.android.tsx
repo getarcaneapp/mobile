@@ -3,7 +3,11 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { BackHandler, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import type { ReleaseNoteBadge, ReleaseNoteBullet } from '@/release-notes';
+import {
+	releaseTargetLabels,
+	type ReleaseNoteBadge,
+	type ReleaseNoteBullet
+} from '@/release-notes';
 import { colors, systemColors, withOpacity } from '@/theme/colors';
 import { Radius } from '@/theme/tokens';
 import { m3 } from '@/ui/components/material-colors';
@@ -271,13 +275,40 @@ function FeatureText({ section }: { section: PresentationSection }) {
 }
 
 function BulletRow({ bullet }: { bullet: ReleaseNoteBullet }) {
-	if (bullet.badge) return <BadgedReleaseNote text={bullet.text} badge={bullet.badge} />;
+	const target = bullet.appliesTo && releaseTargetLabels[bullet.appliesTo];
+	const content = bullet.badge ? (
+		<BadgedReleaseNote text={bullet.text} badge={bullet.badge} />
+	) : (
+		<Text style={bulletText()}>{bullet.text}</Text>
+	);
+	if (bullet.badge && !target) return content;
 	return (
-		<View style={{ flexDirection: 'row', gap: 8 }}>
-			<Text style={[bulletText(), { color: colors.tertiaryLabel }]} importantForAccessibility="no">
-				•
-			</Text>
-			<Text style={[bulletText(), { flex: 1 }]}>{bullet.text}</Text>
+		<View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+			{target ? (
+				<Text
+					accessibilityLabel={`Arcane ${target}`}
+					style={[
+						m3Type.labelSmall,
+						{
+							backgroundColor: m3.secondaryContainer,
+							color: m3.onSecondaryContainer,
+							borderRadius: 6,
+							paddingHorizontal: 6,
+							paddingVertical: 2
+						}
+					]}
+				>
+					{target}
+				</Text>
+			) : (
+				<Text
+					style={[bulletText(), { color: colors.tertiaryLabel }]}
+					importantForAccessibility="no"
+				>
+					•
+				</Text>
+			)}
+			<View style={{ flex: 1 }}>{content}</View>
 		</View>
 	);
 }

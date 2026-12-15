@@ -3,12 +3,8 @@ import type { Environment, EnvironmentVersion } from '@/sdk/models/environment/E
 import type { DockerInfo } from '@/sdk/models/system/DockerInfo';
 import { JSONValue } from '@/sdk/types/json';
 import {
-	environmentAutomationSections,
-	environmentDockerSections,
-	environmentFeatureSections,
 	environmentSecuritySectionCases,
 	environmentSecuritySections,
-	environmentStorageSections,
 	sectionFields,
 	type SettingFieldDef
 } from '@/ui/components/settings-form.types';
@@ -16,9 +12,7 @@ import {
 export type EnvironmentDetailSection =
 	| 'Info'
 	| 'Connection'
-	| 'Features'
-	| 'Storage'
-	| 'Docker'
+	| 'Settings'
 	| 'Security'
 	| 'Automations'
 	| 'GitOps';
@@ -26,9 +20,7 @@ export type EnvironmentDetailSection =
 export const environmentDetailSectionCases: EnvironmentDetailSection[] = [
 	'Info',
 	'Connection',
-	'Features',
-	'Storage',
-	'Docker',
+	'Settings',
 	'Security',
 	'Automations',
 	'GitOps'
@@ -37,28 +29,15 @@ export const environmentDetailSectionCases: EnvironmentDetailSection[] = [
 export const environmentDetailSectionImage: Record<EnvironmentDetailSection, string> = {
 	Info: 'info.circle',
 	Connection: 'network',
-	Features: 'switch.2',
-	Storage: 'externaldrive',
-	Docker: 'shippingbox.fill',
+	Settings: 'gearshape',
 	Security: 'shield.lefthalf.filled',
 	Automations: 'calendar.badge.clock',
 	GitOps: 'arrow.triangle.merge'
 };
 
-export const isSettingsSection = (section: EnvironmentDetailSection) =>
-	section === 'Features' ||
-	section === 'Storage' ||
-	section === 'Docker' ||
-	section === 'Security' ||
-	section === 'Automations';
-
-export const allEnvironmentSettingsFields: SettingFieldDef[] = sectionFields([
-	...environmentFeatureSections,
-	...environmentStorageSections,
-	...environmentDockerSections,
-	...environmentSecuritySectionCases.flatMap((section) => environmentSecuritySections[section]),
-	...environmentAutomationSections
-]);
+export const securityFields: SettingFieldDef[] = sectionFields(
+	environmentSecuritySectionCases.flatMap((section) => environmentSecuritySections[section])
+);
 
 export type EnvironmentDetails = {
 	environment: Environment;

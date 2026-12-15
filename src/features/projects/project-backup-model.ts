@@ -47,14 +47,18 @@ export function projectVolumeNote(
 }
 
 export function projectVolumeSelectable(volume: ProjectVolume): boolean {
-	return volume.included;
+	return volume.included || volume.kind === 'bind';
+}
+
+function projectVolumeDefault(volume: ProjectVolume): boolean {
+	return volume.included && volume.kind !== 'bind';
 }
 
 export function projectVolumeChecked(
 	volume: ProjectVolume,
 	overrides: VolumeOverrides,
 	selectable: (volume: ProjectVolume) => boolean = projectVolumeSelectable,
-	checkedByDefault: (volume: ProjectVolume) => boolean = (v) => v.included
+	checkedByDefault: (volume: ProjectVolume) => boolean = projectVolumeDefault
 ): boolean {
 	return selectable(volume) && (overrides[volume.key] ?? checkedByDefault(volume));
 }
@@ -70,9 +74,12 @@ export function selectedProjectVolumeKeys(
 		.map((volume) => volume.key);
 }
 
-export function restorableProjectVolumes(volumes: readonly ProjectBackupVolume[]): ProjectVolume[] {
+export function restorableProjectVolumes(
+	volumes: readonly ProjectBackupVolume[],
+	asNew = false
+): ProjectVolume[] {
 	return volumes
-		.filter((volume) => volume.included)
+		.filter((volume) => volume.included && (!asNew || volume.kind !== 'bind'))
 		.map((volume) => ({
 			key: volume.key,
 			name: volume.name,
@@ -243,7 +250,9 @@ export const ProjectBackupPolicyDraft = {
 	},
 	volumeChecked(this: void, draft: ProjectBackupPolicyDraft, volume: ProjectVolume): boolean {
 		if (!projectVolumeSelectable(volume)) return false;
-		return draft.volumes === undefined ? volume.included : draft.volumes.includes(volume.key);
+		return draft.volumes === undefined
+			? projectVolumeDefault(volume)
+			: draft.volumes.includes(volume.key);
 	},
 	toggleVolume(
 		this: void,
@@ -296,13 +305,17 @@ export function exportedArchiveFileName(sessionFileName: string, projectName: st
 	return `${safe}.arcane.tar.gz`;
 }
 
-export const restoreAsNewCheckedByDefault = (volume: ProjectVolume) => volume.kind !== 'external';
+export const restoreAsNewCheckedByDefault = (volume: ProjectVolume) =>
+	projectVolumeDefault(volume) && volume.kind !== 'external';
 
 export function restoreAsNewSharesExternalVolumes(
 	volumes: readonly ProjectBackupVolume[],
 	selectedKeys: readonly string[]
 ): boolean {
-	return volumes.some((volume) => volume.kind === 'external' && !selectedKeys.includes(volume.key));
+	return volumes.some(
+		(volume) =>
+			volume.kind === 'bind' || (volume.kind === 'external' && !selectedKeys.includes(volume.key))
+	);
 }
 
 export const restoredProjectName = (projectName: string) => `${projectName}-restored`;

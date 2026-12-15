@@ -1,5 +1,10 @@
 export type ReleaseNoteBadge = 'premium' | 'preview';
-export type ReleaseNoteBullet = { text: string; badge?: ReleaseNoteBadge };
+export const releaseTargetLabels = { v2: 'v2', v3: 'v3', both: 'v2 + v3' } as const;
+export type ReleaseNoteBullet = {
+	text: string;
+	badge?: ReleaseNoteBadge;
+	appliesTo?: keyof typeof releaseTargetLabels;
+};
 export type ReleaseNote = {
 	version: string;
 	new?: ReleaseNoteBullet[];
@@ -10,16 +15,42 @@ export type ReleaseNote = {
 
 export const releaseNotes: ReleaseNote[] = [
 	{
+		version: '0.15.0',
+		new: [
+			{ text: 'Manual image builds with BuildKit, Depot and per-agent defaults.', appliesTo: 'v3' },
+			{
+				text: 'Compare settings and automation schedules across online agents.',
+				appliesTo: 'both'
+			},
+			{ text: 'Image patch refresh, deployment and pruning after updates.', appliesTo: 'v3' },
+			{
+				text: 'Opt-in host bind mounts for project backups and in-place restores.',
+				appliesTo: 'v3'
+			}
+		],
+		changed: [
+			{
+				text: 'Agent settings grouped by category with a separate screen for each automation.',
+				appliesTo: 'both'
+			},
+			{ text: 'Rounded Arcane logo on app icons, sign-in and loading screens.', appliesTo: 'both' },
+			{ text: 'Server compatibility badges in What’s New.', appliesTo: 'both' }
+		],
+		fixed: [{ text: 'Offline agents selectable in job schedules.', appliesTo: 'both' }]
+	},
+	{
 		version: '0.14.0',
 		new: [
 			{
-				text: 'Project backups with volumes, schedules and restore as a new project on Arcane v3.'
+				text: 'Project backups with volumes, schedules and restore as a new project.',
+				appliesTo: 'v3'
 			},
 			{
 				text: 'Export, import, copy or move projects with their volumes between environments.'
 			},
 			{
-				text: 'Metrics history, host temperatures and threshold alerts for agents on Arcane v3.'
+				text: 'Metrics history, host temperatures and threshold alerts for agents.',
+				appliesTo: 'v3'
 			},
 			{
 				text: 'Notifications for container OOM kills, crashes and failing health checks.'
@@ -31,10 +62,12 @@ export const releaseNotes: ReleaseNote[] = [
 				text: 'LDAP settings with Sync Now, and LDAP sign-in when local login is off.'
 			},
 			{
-				text: 'Secret providers for variables, with a Secrets tab on Arcane v3.'
+				text: 'Secret providers for variables, with a Secrets tab.',
+				appliesTo: 'v3'
 			},
 			{
-				text: 'Backup storage statistics and recovery key verification on Arcane v3.'
+				text: 'Backup storage statistics and recovery key verification.',
+				appliesTo: 'v3'
 			},
 			{
 				text: 'Update overview with a daily trend and the most updated containers.'
@@ -76,7 +109,8 @@ export const releaseNotes: ReleaseNote[] = [
 		version: '0.13.1',
 		new: [
 			{
-				text: 'Blocked image updates show the reason on container detail on Arcane v3.'
+				text: 'Blocked image updates show the reason on container detail.',
+				appliesTo: 'v3'
 			}
 		],
 		changed: [
@@ -94,13 +128,16 @@ export const releaseNotes: ReleaseNote[] = [
 		],
 		fixed: [
 			{
-				text: 'Edit, Swarm and environment settings controls missing for non-admins on Arcane v3.'
+				text: 'Edit, Swarm and environment settings controls missing for non-admins.',
+				appliesTo: 'v3'
 			},
 			{
-				text: 'Editing role assignments widening resource-scoped grants on Arcane v3.'
+				text: 'Editing role assignments widening resource-scoped grants.',
+				appliesTo: 'v3'
 			},
 			{
-				text: 'Dashboard counts and action items going stale on Arcane v3.'
+				text: 'Dashboard counts and action items going stale.',
+				appliesTo: 'v3'
 			},
 			{
 				text: 'Container stats not matching the list, and streaming while hidden.'
@@ -115,7 +152,8 @@ export const releaseNotes: ReleaseNote[] = [
 				text: 'Image Updates missing images beyond the first page, and digest pulls using latest.'
 			},
 			{
-				text: 'Webhooks list stopping at 20 and mixing environments on Arcane v3.'
+				text: 'Webhooks list stopping at 20 and mixing environments.',
+				appliesTo: 'v3'
 			},
 			{
 				text: 'Swarm configs and secrets stopping at 20 items, and server job runs not showing.'
@@ -171,16 +209,19 @@ export const releaseNotes: ReleaseNote[] = [
 				text: 'Sidebar on iPad and navigation rail on Android tablets.'
 			},
 			{
-				text: 'Podman section with pods, quadlets, Kube YAML, secrets and auto-update on Arcane v3.'
+				text: 'Podman section with pods, quadlets, Kube YAML, secrets and auto-update.',
+				appliesTo: 'v3'
 			},
 			{
 				text: 'Live Activities for system backups and restores.'
 			},
 			{
-				text: 'Branding: upload or remove the logo, favicon and app icon on Arcane v3.'
+				text: 'Branding: upload or remove the logo, favicon and app icon.',
+				appliesTo: 'v3'
 			},
 			{
-				text: 'Agent Tunnel settings for HTTP/2 and stream buffer windows on Arcane v3.'
+				text: 'Agent Tunnel settings for HTTP/2 and stream buffer windows.',
+				appliesTo: 'v3'
 			},
 			{
 				text: 'Diagnostics with live runtime stats, connections, actors, goroutines and logs.'
@@ -220,7 +261,8 @@ export const releaseNotes: ReleaseNote[] = [
 				text: 'Live Activities going stale during long operations.'
 			},
 			{
-				text: 'Agent upgrades only updating the manager on Arcane v3.'
+				text: 'Agent upgrades only updating the manager.',
+				appliesTo: 'v3'
 			},
 			{
 				text: 'Toasts sitting wider than the tab bar on iOS.'
@@ -282,10 +324,12 @@ export const releaseNotes: ReleaseNote[] = [
 				text: 'Prune All Agents and image prune ignoring the server prune settings.'
 			},
 			{
-				text: 'Git Repositories not loading on Arcane v3.'
+				text: 'Git Repositories not loading.',
+				appliesTo: 'v3'
 			},
 			{
-				text: 'Authentication and avatar upload settings not loading or saving on Arcane v3.'
+				text: 'Authentication and avatar upload settings not loading or saving.',
+				appliesTo: 'v3'
 			},
 			{
 				text: 'Templates, registries, variables and Git Repositories hidden for scoped roles.'
@@ -296,22 +340,26 @@ export const releaseNotes: ReleaseNote[] = [
 		version: '0.12.0',
 		new: [
 			{
-				text: 'Arcane v3 server support.'
+				text: 'Server support.',
+				appliesTo: 'v3'
 			},
 			{
 				text: 'Live upgrade progress and per-agent logs, with Update All and Retry Failed.'
 			},
 			{
-				text: 'Dashboard widgets and Edit Dashboard on Arcane v3.'
+				text: 'Dashboard widgets and Edit Dashboard.',
+				appliesTo: 'v3'
 			},
 			{
-				text: 'Live list refresh and environment variable setting locks on Arcane v3.'
+				text: 'Live list refresh and environment variable setting locks.',
+				appliesTo: 'v3'
 			},
 			{
 				text: 'Show Advanced Features setting.'
 			},
 			{
-				text: 'Password rule and variable container injection settings on Arcane v3.'
+				text: 'Password rule and variable container injection settings.',
+				appliesTo: 'v3'
 			},
 			{
 				text: 'Required password change prompt after sign-in.'
@@ -325,7 +373,8 @@ export const releaseNotes: ReleaseNote[] = [
 				text: 'Local server addresses without a scheme use http://.'
 			},
 			{
-				text: 'All Agents and the refreshed dashboard are always on with Arcane v3.'
+				text: 'All Agents and the refreshed dashboard are always on.',
+				appliesTo: 'v3'
 			},
 			{
 				text: 'Faster loading and scrolling.'
@@ -377,13 +426,15 @@ export const releaseNotes: ReleaseNote[] = [
 				text: 'Interrupted deployments leaving their toast and Live Activity open.'
 			},
 			{
-				text: 'An offline agent stalling the app and dropped connections breaking v3 requests.'
+				text: 'An offline agent stalling the app and dropped connections breaking requests.',
+				appliesTo: 'v3'
 			},
 			{
 				text: 'Volume browsing without manage permission and hidden server error messages.'
 			},
 			{
-				text: 'Backup actions, file saves and subfolders failing on Arcane v3.'
+				text: 'Backup actions, file saves and subfolders failing.',
+				appliesTo: 'v3'
 			},
 			{
 				text: 'Editing network options breaking compact compose files.'
@@ -1808,7 +1859,8 @@ export const releaseNotes: ReleaseNote[] = [
 				text: 'A floating progress pill tracks the running operation inside the app — tap it any time to reopen the full log.'
 			},
 			{
-				text: 'Deployments are now synced with the server: if the connection drops mid-operation, the app re-attaches and picks up where the server is, and Cancel stops the operation server-side too. (Arcane v2 servers)'
+				text: 'Deployments are now synced with the server: if the connection drops mid-operation, the app re-attaches and picks up where the server is, and Cancel stops the operation server-side too.',
+				appliesTo: 'v2'
 			},
 			{
 				text: 'Pulling an image from the Images tab now shows real download progress with the same pill and Live Activity treatment.'

@@ -43,7 +43,11 @@ import { useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
-import type { ReleaseNoteBadge, ReleaseNoteBullet } from '@/release-notes';
+import {
+	releaseTargetLabels,
+	type ReleaseNoteBadge,
+	type ReleaseNoteBullet
+} from '@/release-notes';
 import { useAccentColor } from '@/theme/accent';
 import { systemColors, withOpacity } from '@/theme/colors';
 import { Radius } from '@/theme/tokens';
@@ -218,11 +222,33 @@ function FeatureText({ section }: { section: PresentationSection }) {
 }
 
 function BulletRow({ bullet }: { bullet: ReleaseNoteBullet }) {
-	if (bullet.badge) return <BadgedReleaseNote text={bullet.text} badge={bullet.badge} />;
+	const accent = useAccentColor();
+	const target = bullet.appliesTo && releaseTargetLabels[bullet.appliesTo];
+	const content = bullet.badge ? (
+		<BadgedReleaseNote text={bullet.text} badge={bullet.badge} />
+	) : (
+		<Text>{bullet.text}</Text>
+	);
+	if (bullet.badge && !target) return content;
 	return (
 		<HStack alignment="firstTextBaseline" spacing={8}>
-			<Text modifiers={[foregroundStyle(tertiary), accessibilityHidden(true)]}>•</Text>
-			<Text>{bullet.text}</Text>
+			{target ? (
+				<Text
+					modifiers={[
+						font({ textStyle: 'caption2', weight: 'semibold' }),
+						foregroundStyle(accent),
+						padding({ horizontal: 6, vertical: 2 }),
+						background(withOpacity(accent, 0.12), shapes.capsule()),
+						fixedSize(),
+						accessibilityLabel(`Arcane ${target}`)
+					]}
+				>
+					{target}
+				</Text>
+			) : (
+				<Text modifiers={[foregroundStyle(tertiary), accessibilityHidden(true)]}>•</Text>
+			)}
+			{content}
 		</HStack>
 	);
 }

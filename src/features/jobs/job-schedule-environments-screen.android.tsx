@@ -51,8 +51,13 @@ export function JobScheduleEnvironmentsScreen() {
 									headline={environment.displayName}
 									icon="server.rack"
 									iconColor={accent}
-									trailing={<Icon name="chevron.right" size={20} color={colors.secondaryLabel} />}
-									onPress={() => model.open(environment)}
+									supporting={environment.online ? undefined : 'Offline'}
+									trailing={
+										environment.online ? (
+											<Icon name="chevron.right" size={20} color={colors.secondaryLabel} />
+										) : null
+									}
+									onPress={environment.online ? () => model.open(environment) : undefined}
 								/>
 							))}
 						</MaterialListGroup>

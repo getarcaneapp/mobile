@@ -2,10 +2,11 @@ import type { ISODateString } from '../base/date';
 import { D, decodeEnumString } from '../base/decoding';
 import type { UpdateBackupPolicy } from '../backup/UpdateBackupPolicy';
 
-export type ProjectVolumeKind = 'named' | 'external' | 'driverOpts' | (string & {});
+export type ProjectVolumeKind = 'named' | 'external' | 'driverOpts' | 'bind' | (string & {});
 
 export const ProjectVolumeKind = {
 	named: 'named',
+	bind: 'bind',
 	external: 'external',
 	driverOpts: 'driverOpts'
 } as const;

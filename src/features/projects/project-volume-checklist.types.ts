@@ -13,7 +13,7 @@ export function projectVolumeSubtitle(
 	volume: ProjectVolume,
 	note: ((volume: ProjectVolume) => string | undefined) | undefined
 ): string {
-	return [volume.name, note?.(volume)]
+	return [volume.name === volume.key ? undefined : volume.name, note?.(volume)]
 		.filter((part) => part !== undefined && part !== '')
 		.join('\n');
 }

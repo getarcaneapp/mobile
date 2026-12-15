@@ -52,12 +52,8 @@ import {
 } from '@/ui/components/settings-form';
 import { SettingsSaveBar } from '@/features/settings/shared/settings-save-bar';
 import {
-	environmentAutomationSections,
-	environmentDockerSections,
-	environmentFeatureSections,
 	environmentSecuritySectionCases,
 	environmentSecuritySections,
-	environmentStorageSections,
 	type EnvironmentSecuritySection,
 	type SettingsSectionDef
 } from '@/ui/components/settings-form.types';
@@ -177,16 +173,30 @@ function HeaderCard({ model }: { model: EnvironmentDetailModel }) {
 function NavigationRow({
 	title,
 	systemImage,
+	summary,
 	onPress
 }: {
 	title: string;
 	systemImage: string;
+	summary?: string;
 	onPress: () => void;
 }) {
 	return (
 		<Button onPress={onPress} modifiers={[buttonStyle('plain'), contentShape(shapes.rectangle())]}>
 			<HStack modifiers={[contentShape(shapes.rectangle())]}>
-				<Label title={title} systemImage={systemImage as SFSymbol} />
+				<VStack alignment="leading" spacing={3}>
+					<Label title={title} systemImage={systemImage as SFSymbol} />
+					{summary ? (
+						<Text
+							modifiers={[
+								font({ textStyle: 'caption' }),
+								foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+							]}
+						>
+							{summary}
+						</Text>
+					) : null}
+				</VStack>
 				<Spacer />
 				<DisclosureChevron />
 			</HStack>
@@ -269,12 +279,6 @@ function TabContent({ model }: { model: EnvironmentDetailModel }) {
 					) : null}
 				</FlatRow>
 			);
-		case 'Features':
-			return <SettingsContent model={model} sections={environmentFeatureSections} />;
-		case 'Storage':
-			return <SettingsContent model={model} sections={environmentStorageSections} />;
-		case 'Docker':
-			return <SettingsContent model={model} sections={environmentDockerSections} />;
 		case 'Security':
 			return (
 				<>
@@ -305,17 +309,44 @@ function TabContent({ model }: { model: EnvironmentDetailModel }) {
 					/>
 				</>
 			);
+		case 'Settings':
 		case 'Automations':
+			if (!model.draftHasLoaded) return <SettingsContent model={model} sections={[]} />;
 			return (
 				<>
-					<SettingsContent model={model} sections={environmentAutomationSections} />
-					<Section footer={<Text>How often each job runs.</Text>}>
-						<NavigationRow
-							title="Schedules"
-							systemImage="clock.arrow.2.circlepath"
-							onPress={model.openSchedules}
-						/>
+					<Section>
+						{model.compare.available ? (
+							<NavigationRow
+								title={model.compare.title}
+								systemImage="arrow.left.arrow.right"
+								onPress={model.compare.toggle}
+							/>
+						) : null}
+						{model.rows.map((row) => (
+							<NavigationRow
+								key={row.id}
+								title={row.title}
+								summary={row.summary}
+								systemImage={row.icon}
+								onPress={() => model.openCategory(row.id)}
+							/>
+						))}
+						{model.selectedTab === 'Settings' ? (
+							<NavigationRow
+								title="Builds"
+								summary={model.buildSummary}
+								systemImage="hammer.fill"
+								onPress={model.openBuilds}
+							/>
+						) : (
+							<NavigationRow
+								title="Schedules"
+								systemImage="clock.arrow.2.circlepath"
+								onPress={model.openSchedules}
+							/>
+						)}
 					</Section>
+					<SettingsErrorSection draft={model.draft} />
 				</>
 			);
 		case 'GitOps':

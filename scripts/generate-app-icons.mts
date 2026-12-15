@@ -16,7 +16,7 @@ const [, , logoWidth = 0, logoHeight = 0] = (/viewBox="([^"]+)"/.exec(logo)?.[1]
 	.split(/\s+/)
 	.map(Number);
 const logoGroup = (/<g\b[^>]*>[\s\S]*<\/g>/.exec(logo)?.[0] ?? '').replace(
-	/\s(?:id|class)="[^"]*"/g,
+	/\s(?:id|class|style)="[^"]*"/g,
 	''
 );
 if (!logoGroup || !logoWidth || !logoHeight) throw new Error('Could not parse logo.svg');
@@ -538,6 +538,14 @@ render(arcane('#2a1756', '#110b24', '#07060c', 0.5), join(images, 'icon.png'));
 render(arcane('#160c30', '#08060f', '#000000', 0.4), join(images, 'icon-dark.png'));
 render(foreground, join(images, 'android-icon-foreground.png'));
 render(background, join(images, 'android-icon-background.png'));
+const silhouette = { body: '<use href="#mark" fill="#fff"/>', opaque: false };
+render(
+	{ ...silhouette, markWidth: foreground.markWidth },
+	join(images, 'android-icon-monochrome.png')
+);
+const notification = join(images, 'notification-icon.png');
+render({ ...silhouette, markWidth: SIZE }, notification);
+execFileSync('sips', ['-z', '560', '560', notification], { stdio: 'ignore' });
 preview(join(images, 'icon.png'), 'AppIcon');
 for (const [name, file, theme] of alternates) {
 	const output = join(root, 'assets/app-icons', `${name}.appiconset`, file);
@@ -546,4 +554,4 @@ for (const [name, file, theme] of alternates) {
 }
 
 rmSync(work, { recursive: true, force: true });
-console.log(`Wrote ${alternates.length + 4} icons`);
+console.log(`Wrote ${alternates.length + 6} icons`);

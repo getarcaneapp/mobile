@@ -96,7 +96,7 @@ export function useProjectBackupRestore() {
 	const [busy, setBusy] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string>();
 
-	const volumes: ProjectVolume[] = restorableProjectVolumes(backup?.volumes ?? []);
+	const volumes: ProjectVolume[] = restorableProjectVolumes(backup?.volumes ?? [], isNew);
 	const checkedByDefault = isNew ? restoreAsNewCheckedByDefault : undefined;
 	const selected = selectedProjectVolumeKeys(volumes, overrides, allSelectable, checkedByDefault);
 	const sharesExternal =
@@ -159,10 +159,15 @@ export function useProjectBackupRestore() {
 			projectVolumeChecked(volume, overrides, allSelectable, checkedByDefault),
 		setChecked: (volume: ProjectVolume, checked: boolean) =>
 			setOverrides((o) => ({ ...o, [volume.key]: checked })),
-		volumeNote: (volume: ProjectVolume) =>
-			isNew && volume.kind === 'external'
-				? 'External volume: the new project keeps its name, so it is restored only if no volume of that name exists.'
-				: undefined,
+		volumeNote: (volume: ProjectVolume) => {
+			if (volume.kind === 'bind')
+				return 'Restoring this bind mount replaces the contents of the host directory.';
+			if (isNew && volume.kind === 'external')
+				return 'External volume: the new project keeps its name, so it is restored only if no volume of that name exists.';
+			return undefined;
+		},
+		sharingNote:
+			'The new project shares host bind mounts and unrestored external volumes with the original project. Bind mount data is not restored.',
 		showsRedeploy: !isNew && (payload?.running ?? false),
 		redeploy,
 		setRedeploy,

@@ -20,7 +20,9 @@ import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 import { MaterialListGroup } from '@/ui/material/list';
 
-import { buildProviderOptions, useBuildSettings } from './use-build-settings';
+import { SwitchRow, TextButtonRow } from '@/features/settings/shared/android-material';
+import { buildProviderOptions } from './build-settings';
+import { useBuildEnvironment, useBuildSettings } from './use-build-settings';
 
 function FormSection({
 	title,
@@ -69,66 +71,108 @@ function FormSection({
 }
 
 export function BuildSettingsScreen({ environmentID }: { environmentID?: EnvironmentID }) {
+	const envID = useBuildEnvironment(environmentID);
+	return <BuildForm key={envID} environmentID={envID} />;
+}
+
+function BuildForm({ environmentID }: { environmentID: EnvironmentID }) {
 	const model = useBuildSettings(environmentID);
-	const { form } = model;
+	const { form, manual } = model;
 	return (
 		<View style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}>
-			<Stack.Screen options={{ title: 'Builds' }} />
+			<Stack.Screen options={{ title: manual ? 'Build Image' : 'Builds' }} />
 			<ScrollView
+				key={manual ? 'manual' : 'settings'}
+				pointerEvents={model.isSaving || model.isLoading ? 'none' : 'auto'}
 				contentContainerStyle={{ paddingBottom: settingsSaveBarHeight + 16 }}
 				keyboardShouldPersistTaps="handled"
 				refreshControl={
 					<RefreshControl
+						enabled={!manual}
 						refreshing={false}
 						onRefresh={() => void model.loadSettings()}
 						colors={[m3.primary as string]}
 					/>
 				}
 			>
-				<FormSection
-					title="Build Workspace"
-					icon="folder"
-					footer="Directory used for build workspaces."
-				>
-					<FormTextField
-						title="Builds Directory"
-						placeholder="/path/to/builds"
-						text={form.buildsDirectory}
-						onChangeText={model.setBuildsDirectory}
-						autocapitalization="never"
-						autocorrectionDisabled
-						monospaced
-						layout="stacked"
-					/>
-				</FormSection>
+				{manual ? (
+					<FormSection title="Build Workspace" icon="folder">
+						<FormTextField
+							title="Context Directory"
+							placeholder="/builds/my-app"
+							text={manual.contextDir}
+							onChangeText={(contextDir) => model.editBuild({ contextDir })}
+							autocapitalization="never"
+							autocorrectionDisabled
+							layout="stacked"
+						/>
+						<FormTextField
+							title="Tags"
+							placeholder="my-app:latest"
+							text={manual.tags}
+							onChangeText={(tags) => model.editBuild({ tags })}
+							autocapitalization="never"
+							autocorrectionDisabled
+							layout="stacked"
+						/>
+					</FormSection>
+				) : (
+					<FormSection
+						title="Build Workspace"
+						icon="folder"
+						footer="Directory used for build workspaces."
+					>
+						<FormTextField
+							title="Builds Directory"
+							placeholder="/path/to/builds"
+							text={form.buildsDirectory}
+							disabled={model.locked('buildsDirectory')}
+							onChangeText={model.setBuildsDirectory}
+							autocapitalization="never"
+							autocorrectionDisabled
+							monospaced
+							layout="stacked"
+						/>
+					</FormSection>
+				)}
 
 				<FormSection
 					title="Build Provider"
 					icon="hammer"
-					footer="Choose where Arcane runs image builds. Timeout is in seconds (60–14400)."
+					footer={manual ? undefined : 'Timeout is in seconds (60–14400).'}
 				>
-					<FormPicker
-						title="Build Provider"
-						selection={form.buildProvider}
-						onSelectionChange={model.setBuildProvider}
-						options={buildProviderOptions}
-					/>
-					<FormNumberField
-						title="Build Timeout"
-						placeholder="1800"
-						text={form.buildTimeout}
-						onChangeText={model.setBuildTimeout}
-						minValue={60}
-						maxValue={14400}
-					/>
+					<View
+						pointerEvents={model.locked('buildProvider') ? 'none' : 'auto'}
+						accessibilityState={{ disabled: model.locked('buildProvider') }}
+						style={{ opacity: model.locked('buildProvider') ? 0.5 : 1 }}
+					>
+						<FormPicker
+							title="Build Provider"
+							selection={manual?.provider ?? form.buildProvider}
+							onSelectionChange={model.setBuildProvider}
+							options={buildProviderOptions}
+						/>
+					</View>
+					{!manual ? (
+						<FormNumberField
+							title="Build Timeout"
+							placeholder="1800"
+							text={form.buildTimeout}
+							disabled={model.locked('buildTimeout')}
+							onChangeText={model.setBuildTimeout}
+							minValue={60}
+							maxValue={14400}
+						/>
+					) : null}
 				</FormSection>
 
-				{form.buildProvider === 'depot' ? (
+				{!manual && form.buildProvider === 'depot' ? (
 					<FormSection title="Depot" icon="key">
 						<FormTextField
 							title="Project ID"
 							placeholder="Depot project ID"
 							text={form.depotProjectId}
+							disabled={model.locked('depotProjectId')}
 							onChangeText={model.setDepotProjectId}
 							autocapitalization="never"
 							autocorrectionDisabled
@@ -137,11 +181,58 @@ export function BuildSettingsScreen({ environmentID }: { environmentID?: Environ
 							title="Depot Token"
 							placeholder="Required for Depot builds"
 							text={form.depotToken}
+							disabled={model.locked('depotToken')}
 							onChangeText={model.setDepotToken}
 						/>
 					</FormSection>
 				) : null}
 
+				{model.showDefaults ? (
+					<FormSection title={manual ? 'Build Options' : 'Manual Build Defaults'}>
+						{manual || form.buildDefaultPlatforms !== undefined ? (
+							<FormTextField
+								title="Platforms"
+								placeholder="linux/amd64, linux/arm64"
+								text={manual?.platforms ?? form.buildDefaultPlatforms ?? ''}
+								onChangeText={model.setPlatforms}
+								disabled={model.locked('buildDefaultPlatforms')}
+								autocapitalization="never"
+								autocorrectionDisabled
+								layout="stacked"
+							/>
+						) : null}
+						{manual || form.buildDefaultPull !== undefined ? (
+							<SwitchRow
+								title="Pull Base Images"
+								value={manual?.pull ?? form.buildDefaultPull ?? false}
+								onValueChange={model.setPull}
+								disabled={model.locked('buildDefaultPull')}
+							/>
+						) : null}
+						{manual || form.buildDefaultNoCache !== undefined ? (
+							<SwitchRow
+								title="No Cache"
+								value={manual?.noCache ?? form.buildDefaultNoCache ?? false}
+								onValueChange={model.setNoCache}
+								disabled={model.locked('buildDefaultNoCache')}
+							/>
+						) : null}
+					</FormSection>
+				) : null}
+				{manual ? (
+					<FormSection>
+						<TextButtonRow
+							title={model.isSaving ? 'Building…' : 'Build Image'}
+							onPress={model.build}
+							disabled={!manual.contextDir.trim() || model.isSaving}
+						/>
+						<TextButtonRow title="Cancel" onPress={model.cancelBuild} disabled={model.isSaving} />
+					</FormSection>
+				) : model.canBuild ? (
+					<FormSection>
+						<TextButtonRow title="Build Image" onPress={model.startBuild} />
+					</FormSection>
+				) : null}
 				{model.errorMessage !== undefined ? (
 					<FormSection>
 						<View

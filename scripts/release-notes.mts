@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { releaseNoteCategories, releaseNotes } from '../src/release-notes.ts';
+import { releaseNoteCategories, releaseNotes, releaseTargetLabels } from '../src/release-notes.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const config = readFileSync(join(root, 'app.config.ts'), 'utf8');
@@ -31,7 +31,8 @@ const sections = releaseNoteCategories.flatMap(({ key, title }) => {
 	const bullets = entry[key];
 	if (!bullets?.length) return [];
 	const lines = bullets.map(
-		({ text, badge }) => `- ${text}${badge ? ` _(${badgeLabels[badge]})_` : ''}`
+		({ text, badge, appliesTo }) =>
+			`- ${appliesTo ? `\`${releaseTargetLabels[appliesTo]}\` ` : ''}${text}${badge ? ` _(${badgeLabels[badge]})_` : ''}`
 	);
 	return [`## ${title}\n\n${lines.join('\n')}`];
 });
