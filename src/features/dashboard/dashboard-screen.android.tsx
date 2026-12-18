@@ -40,6 +40,7 @@ import { DashboardPinnedSection } from './components/pinned-section';
 import { displayName } from './dashboard-logic';
 import { useAgentCardFields } from './use-agent-card-fields';
 import { useDashboardModel, type DashboardModel } from './use-dashboard-model';
+import { activateEnvironment } from './use-environment-row';
 import { useEnvironmentCounts } from './use-environment-counts';
 
 const count = (value: number | undefined) => (value === undefined ? '—' : String(value));
@@ -199,16 +200,12 @@ function EnvironmentsSection({ model }: { model: DashboardModel }) {
 						dockerInfo={model.dockerInfoByEnvironmentID[environment.id]}
 						isActive={!model.allEnvironmentsPreview && environment.id === model.activeEnvironmentID}
 						allEnvironmentsPreview={model.allEnvironmentsPreview}
-						onOpen={() => model.openEnvironment(environment)}
-						onRefresh={() => model.refreshEnvironmentDockerInfo(environment.id)}
-						onUseEnvironment={() =>
-							useClientManager
-								.getState()
-								.setActiveEnvironment(environment.id, environment.name ?? environment.id)
-						}
-						onColor={() => model.openEnvironmentColor(environment)}
-						onUpgrade={() => model.openSystemUpgrade(environment.id)}
-						onPrune={() => model.openPrune(environment.id)}
+						onOpen={model.openEnvironment}
+						onRefresh={model.refreshEnvironmentDockerInfo}
+						onUseEnvironment={activateEnvironment}
+						onColor={model.openEnvironmentColor}
+						onUpgrade={model.openSystemUpgrade}
+						onPrune={model.openPrune}
 					/>
 				</CardEntranceView>
 			))}

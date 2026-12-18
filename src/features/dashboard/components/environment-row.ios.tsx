@@ -194,7 +194,7 @@ export function EnvironmentRow(props: EnvironmentRowProps) {
 	const card = (
 		<GlassCardBackground isHighlighted={isActive && !allEnvironmentsPreview}>
 			<Button
-				onPress={onOpen}
+				onPress={() => onOpen(environment)}
 				modifiers={[
 					cardRowLinkStyle(),
 					accessibilityHint('Opens system details. Hold for actions.')
@@ -341,16 +341,24 @@ export function EnvironmentRow(props: EnvironmentRowProps) {
 			</ContextMenu.Trigger>
 			<ContextMenu.Items>
 				{allEnvironmentsPreview ? (
-					<Button label="Agent Color" systemImage="paintpalette" onPress={props.onColor} />
+					<Button
+						label="Agent Color"
+						systemImage="paintpalette"
+						onPress={() => props.onColor(environment)}
+					/>
 				) : null}
 				{!isActive && !allEnvironmentsPreview ? (
 					<Button
 						label="Use Agent"
 						systemImage="checkmark.circle"
-						onPress={props.onUseEnvironment}
+						onPress={() => props.onUseEnvironment(environment)}
 					/>
 				) : null}
-				<Button label="View Details" systemImage="info.circle" onPress={onOpen} />
+				<Button
+					label="View Details"
+					systemImage="info.circle"
+					onPress={() => onOpen(environment)}
+				/>
 				<Divider />
 				<Button
 					label="Sync"
@@ -359,10 +367,17 @@ export function EnvironmentRow(props: EnvironmentRowProps) {
 					modifiers={[disabled(row.isSyncing)]}
 				/>
 				{row.canUpgrade ? (
-					<Button label="Upgrade Arcane" systemImage="arrow.up.circle" onPress={props.onUpgrade} />
+					<Button
+						label="Upgrade Arcane"
+						systemImage="arrow.up.circle"
+						onPress={() => props.onUpgrade(environment.id)}
+					/>
 				) : null}
 				{row.canPrune ? (
-					<Button onPress={props.onPrune} modifiers={[tint(systemColors.red)]}>
+					<Button
+						onPress={() => props.onPrune(environment.id)}
+						modifiers={[tint(systemColors.red)]}
+					>
 						<DestructiveLabel text="System Prune" />
 					</Button>
 				) : null}

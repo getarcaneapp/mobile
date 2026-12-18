@@ -6,10 +6,10 @@ export type EnvironmentRowProps = {
 	dockerInfo: DockerInfo | undefined;
 	isActive: boolean;
 	allEnvironmentsPreview: boolean;
-	onOpen: () => void;
-	onRefresh: () => Promise<void>;
-	onUseEnvironment: () => void;
-	onColor: () => void;
-	onUpgrade: () => void;
-	onPrune: () => void;
+	onOpen: (environment: Environment) => void;
+	onRefresh: (environmentID: string) => Promise<void>;
+	onUseEnvironment: (environment: Environment) => void;
+	onColor: (environment: Environment) => void;
+	onUpgrade: (environmentID: string) => void;
+	onPrune: (environmentID: string) => void;
 };

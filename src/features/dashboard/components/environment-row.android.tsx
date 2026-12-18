@@ -131,7 +131,7 @@ export function EnvironmentRow(props: EnvironmentRowProps) {
 				style={[{ overflow: 'hidden' }, borderColor ? { borderWidth: 1.5, borderColor } : null]}
 			>
 				<Pressable
-					onPress={onOpen}
+					onPress={() => onOpen(environment)}
 					onLongPress={() => setMenuOpen(true)}
 					android_ripple={{ color: colors.separator as string }}
 					accessibilityRole="button"
@@ -236,7 +236,7 @@ export function EnvironmentRow(props: EnvironmentRowProps) {
 									kind: 'item' as const,
 									id: 'color',
 									title: 'Agent Color',
-									onPress: props.onColor
+									onPress: () => props.onColor(environment)
 								}
 							]
 						: []),
@@ -246,11 +246,16 @@ export function EnvironmentRow(props: EnvironmentRowProps) {
 									kind: 'item' as const,
 									id: 'use',
 									title: 'Use Agent',
-									onPress: props.onUseEnvironment
+									onPress: () => props.onUseEnvironment(environment)
 								}
 							]
 						: []),
-					{ kind: 'item', id: 'details', title: 'View Details', onPress: onOpen },
+					{
+						kind: 'item',
+						id: 'details',
+						title: 'View Details',
+						onPress: () => onOpen(environment)
+					},
 					{ kind: 'divider', id: 'divider' },
 					{
 						kind: 'item',
@@ -265,7 +270,7 @@ export function EnvironmentRow(props: EnvironmentRowProps) {
 									kind: 'item' as const,
 									id: 'upgrade',
 									title: 'Upgrade Arcane',
-									onPress: props.onUpgrade
+									onPress: () => props.onUpgrade(environment.id)
 								}
 							]
 						: []),
@@ -276,7 +281,7 @@ export function EnvironmentRow(props: EnvironmentRowProps) {
 									id: 'prune',
 									title: 'System Prune',
 									destructive: true,
-									onPress: props.onPrune
+									onPress: () => props.onPrune(environment.id)
 								}
 							]
 						: [])

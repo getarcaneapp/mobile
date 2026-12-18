@@ -35,10 +35,16 @@ import type { AgentCardFieldID } from './agent-card-fields';
 
 export const revealedEnvironmentIDs = new Set<string>();
 
+export function activateEnvironment(environment: Environment) {
+	useClientManager
+		.getState()
+		.setActiveEnvironment(environment.id, environment.name ?? environment.id);
+}
+
 export function useEnvironmentRow(
 	environment: Environment,
 	dockerInfo: DockerInfo | undefined,
-	onRefresh: () => Promise<void>
+	onRefresh: (environmentID: string) => Promise<void>
 ) {
 	const streamState = useDashboardEnvironmentState(environment.id);
 	const series = useStatsSeries(environment.id);
@@ -81,7 +87,7 @@ export function useEnvironmentRow(
 				try {
 					await client.environments.sync({ id: environment.id });
 					ResponseCache.invalidateEnvironment(environment.id);
-					await onRefresh();
+					await onRefresh(environment.id);
 					showToast(Toasts.success('Agent synced'));
 				} catch {
 					showToast(Toasts.error('Sync failed'));
