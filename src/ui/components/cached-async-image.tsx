@@ -81,6 +81,7 @@ export function useCachedImageSource(url: string | undefined, headers?: Record<s
 	return {
 		source,
 		loadID,
+		generation,
 		isLoaded: loadedID === loadID || loadedThisSession.has(loadID),
 		onLoad: () => {
 			loadedThisSession.add(loadID);
@@ -100,7 +101,10 @@ export function CachedAsyncImage({
 	headers,
 	fallback
 }: CachedAsyncImageProps) {
-	const { source, loadID, isLoaded, onLoad, onError } = useCachedImageSource(url, headers);
+	const { source, loadID, generation, isLoaded, onLoad, onError } = useCachedImageSource(
+		url,
+		headers
+	);
 	const inner = tiled ? size * 0.64 : size;
 	return (
 		<View
@@ -116,7 +120,7 @@ export function CachedAsyncImage({
 			) : null}
 			{source ? (
 				<Image
-					key={loadID}
+					key={generation}
 					source={source}
 					recyclingKey={loadID}
 					cachePolicy="memory-disk"

@@ -15,7 +15,10 @@ export function CachedAsyncImageSwiftUI({
 	headers,
 	fallback
 }: Omit<CachedAsyncImageProps, 'fallback'> & { fallback: ReactNode }) {
-	const { source, loadID, isLoaded, onLoad, onError } = useCachedImageSource(url, headers);
+	const { source, loadID, generation, isLoaded, onLoad, onError } = useCachedImageSource(
+		url,
+		headers
+	);
 	const inner = tiled ? size * 0.64 : size;
 	return (
 		<ZStack
@@ -42,7 +45,7 @@ export function CachedAsyncImageSwiftUI({
 					<RNHostView matchContents>
 						<View style={{ width: inner, height: inner }}>
 							<Image
-								key={loadID}
+								key={generation}
 								source={source}
 								recyclingKey={loadID}
 								cachePolicy="memory-disk"
