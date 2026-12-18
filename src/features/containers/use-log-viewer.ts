@@ -10,7 +10,10 @@ import {
 	LogViewerPreferences,
 	LogViewerStore
 } from '@/stores/log-viewer-store';
+import { ListUX } from '@/ui/components/paginated-list.types';
 import { showToast, Toasts } from '@/ui/toast';
+
+import { useDebounced } from './hooks';
 
 import { routePayloads } from './container-routes';
 import { shareTextFile } from './share-file';
@@ -100,6 +103,15 @@ export function useLogViewer(
 }
 
 export type LogViewerModel = ReturnType<typeof useLogViewer>;
+
+export function useLogSearchText(store: LogViewerStore) {
+	const [text, setText] = useState(() => store.getSnapshot().query);
+	const debounced = useDebounced(text, ListUX.searchDebounce);
+	useEffect(() => {
+		store.setFilter(debounced, store.getSnapshot().severity);
+	}, [store, debounced]);
+	return [text, setText] as const;
+}
 
 export type LogSearchBarProps = {
 	model: LogViewerModel;

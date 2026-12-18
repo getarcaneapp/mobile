@@ -7,7 +7,7 @@ import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 
 import { logSeverities, type LogSeverityFilter } from '@/stores/log-viewer-store';
-import type { LogSearchBarProps, LogViewerModel } from './use-log-viewer';
+import { useLogSearchText, type LogSearchBarProps, type LogViewerModel } from './use-log-viewer';
 
 export function LogSearchBar({
 	model,
@@ -17,7 +17,8 @@ export function LogSearchBar({
 	onCopy,
 	onClose
 }: LogSearchBarProps) {
-	const { query, severity, matches } = model.snapshot;
+	const { severity, matches } = model.snapshot;
+	const [query, setQuery] = useLogSearchText(model.store);
 	return (
 		<View
 			style={{
@@ -64,13 +65,16 @@ export function LogSearchBar({
 						autoCapitalize="none"
 						autoCorrect={false}
 						value={query}
-						onChangeText={(value) => model.store.setFilter(value, severity)}
+						onChangeText={setQuery}
 					/>
 					{position ? (
 						<IconButton
 							icon="xmark"
 							label="Clear filters"
-							onPress={() => model.store.setFilter('', 'all')}
+							onPress={() => {
+								setQuery('');
+								model.store.setFilter('', 'all');
+							}}
 						/>
 					) : null}
 				</>

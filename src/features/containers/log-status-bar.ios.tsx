@@ -39,7 +39,7 @@ import { DestructiveLabel } from '@/ui/components/labels';
 
 import { logSeverities, type LogSeverityFilter } from '@/stores/log-viewer-store';
 import { BoundTextField } from './swiftui-text-field';
-import type { LogSearchBarProps, LogViewerModel } from './use-log-viewer';
+import { useLogSearchText, type LogSearchBarProps, type LogViewerModel } from './use-log-viewer';
 
 export function LogSearchBar({
 	model,
@@ -49,7 +49,8 @@ export function LogSearchBar({
 	onCopy,
 	onClose
 }: LogSearchBarProps) {
-	const { query, severity, matches } = model.snapshot;
+	const { severity, matches } = model.snapshot;
+	const [query, setQuery] = useLogSearchText(model.store);
 	const navigation = [labelStyle('iconOnly'), disabled(matches.length === 0)];
 	return (
 		<Host matchContents={{ vertical: true }} style={{ width: '100%' }}>
@@ -107,14 +108,17 @@ export function LogSearchBar({
 									: `Search ${logSeverities[severity].toLowerCase()} logs`
 							}
 							value={query}
-							onChangeText={(value) => model.store.setFilter(value, severity)}
+							onChangeText={setQuery}
 							modifiers={[textInputAutocapitalization('never'), autocorrectionDisabled()]}
 						/>
 						{position ? (
 							<Button
 								label="Clear filters"
 								systemImage="xmark.circle.fill"
-								onPress={() => model.store.setFilter('', 'all')}
+								onPress={() => {
+									setQuery('');
+									model.store.setFilter('', 'all');
+								}}
 								modifiers={[labelStyle('iconOnly')]}
 							/>
 						) : null}
