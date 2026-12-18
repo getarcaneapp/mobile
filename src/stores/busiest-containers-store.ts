@@ -14,9 +14,11 @@ import {
 	type BusiestEntry,
 	type BusiestRankings
 } from './busiest-containers-logic';
+import { coalescedUpdates } from './coalesced-updates';
 
 export const busiestRefreshIntervalMs = 5_000;
 const perEnvironmentLimit = 5;
+const responseCoalesceMs = 250;
 
 type Snapshot = { updatedAt: number; rankings: BusiestRankings };
 
@@ -83,6 +85,15 @@ type BusiestContainersState = {
 
 export const useBusiestContainersStore = create<BusiestContainersState>((set, get) => {
 	let cacheKey: string | undefined;
+	let persisted: BusiestRankings | undefined;
+
+	const updates = coalescedUpdates<BusiestRankings>((pending) => {
+		const current = get().rankings;
+		let rankings = current;
+		for (const transforms of pending.values())
+			for (const transform of transforms) rankings = transform(rankings);
+		set({ ...(rankings !== current ? { rankings } : {}), updatedAt: Date.now(), isLive: true });
+	}, responseCoalesceMs);
 
 	const apply = (
 		response: ContainerListResponse,
@@ -90,6 +101,7 @@ export const useBusiestContainersStore = create<BusiestContainersState>((set, ge
 		environmentID: string
 	) => {
 		if (!response.resourceSortSupported) {
+			updates.flush();
 			const unsupported = new Set(get().unsupported);
 			unsupported.add(environmentID);
 			const rankings = Object.fromEntries(
@@ -102,20 +114,12 @@ export const useBusiestContainersStore = create<BusiestContainersState>((set, ge
 			return;
 		}
 		const ranked = response.data.filter((c) => c.resourceSample !== undefined);
-		const existing = get().rankings[sort]?.[environmentID];
-		const changed = !existing || !deepEqual(existing, ranked);
-		set((s) => ({
-			...(changed
-				? {
-						rankings: {
-							...s.rankings,
-							[sort]: { ...s.rankings[sort], [environmentID]: ranked }
-						}
-					}
-				: {}),
-			updatedAt: Date.now(),
-			isLive: true
-		}));
+		updates.enqueue(`${sort}|${environmentID}`, (rankings) => {
+			const existing = rankings[sort]?.[environmentID];
+			return existing && deepEqual(existing, ranked)
+				? rankings
+				: { ...rankings, [sort]: { ...rankings[sort], [environmentID]: ranked } };
+		});
 	};
 
 	return {
@@ -127,6 +131,7 @@ export const useBusiestContainersStore = create<BusiestContainersState>((set, ge
 		activate: (key) => {
 			if (key === cacheKey) return;
 			cacheKey = key;
+			updates.clear();
 			const snapshot = load(key);
 			set({
 				rankings: snapshot?.rankings ?? {},
@@ -134,6 +139,7 @@ export const useBusiestContainersStore = create<BusiestContainersState>((set, ge
 				isLive: false,
 				unsupported: new Set()
 			});
+			persisted = get().rankings;
 		},
 
 		top: (sort, limit, environments) => topBusiest(get().rankings, sort, limit, environments),
@@ -163,14 +169,19 @@ export const useBusiestContainersStore = create<BusiestContainersState>((set, ge
 				)
 			);
 			if (isStale()) return;
+			updates.flush();
 			const pruned = pruneRankings(get().rankings, new Set(environments));
 			if (pruned !== get().rankings) set({ rankings: pruned });
-			const updatedAt = get().updatedAt;
-			if (cacheKey && updatedAt !== undefined)
-				schedulePersist(cacheKey, { updatedAt, rankings: get().rankings });
+			const { updatedAt, rankings } = get();
+			if (cacheKey && updatedAt !== undefined && rankings !== persisted) {
+				persisted = rankings;
+				schedulePersist(cacheKey, { updatedAt, rankings });
+			}
 		},
 
 		clearCache: () => {
+			updates.clear();
+			persisted = undefined;
 			set({ rankings: {}, updatedAt: undefined, isLive: false });
 			try {
 				const dir = directory();
