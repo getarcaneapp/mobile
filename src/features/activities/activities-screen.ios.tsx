@@ -218,17 +218,17 @@ function ActivityRow({ activity }: { activity: Activity }) {
 }
 
 function ActivityLink({
-	model,
+	onOpen,
 	activity,
 	children
 }: {
-	model: ActivitiesScreenModel;
+	onOpen: (activity: Activity) => void;
 	activity: Activity;
 	children: ReactNode;
 }) {
 	return (
 		<Button
-			onPress={() => model.openActivity(activity)}
+			onPress={() => onOpen(activity)}
 			modifiers={[buttonStyle('plain'), contentShape(shapes.rectangle())]}
 		>
 			<HStack>
@@ -299,7 +299,7 @@ function ActivitySection({
 						estimatedItemSize={96}
 					>
 						{({ item }) => (
-							<ActivityLink model={model} activity={item}>
+							<ActivityLink onOpen={model.openActivity} activity={item}>
 								<ActivityRow activity={item} />
 							</ActivityLink>
 						)}
@@ -316,7 +316,7 @@ function ActivitySection({
 						{segment.batch.activities.map((activity) => (
 							<ActivityLink
 								key={`${ActivityDisplay.sourceEnvironmentKey(activity)}-${activity.id}`}
-								model={model}
+								onOpen={model.openActivity}
 								activity={activity}
 							>
 								<ActivityBatchMemberRow activity={activity} />
