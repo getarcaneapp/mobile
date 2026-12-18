@@ -1,5 +1,6 @@
 import { CryptoDigestAlgorithm, digest, getRandomBytes } from 'expo-crypto';
 import * as WebBrowser from 'expo-web-browser';
+import { Platform } from 'react-native';
 
 import type { AuthSessionPresenter } from '@/sdk/oidc/authSession';
 import type { ArcanePasskeyAuthenticatorOptions } from '@/sdk/passkeys/ArcanePasskeyAuthenticator';
@@ -9,6 +10,8 @@ export const ArcaneMobileOIDC = {
 	callbackURLScheme: 'arcane-mobile',
 	redirectURI: 'arcane-mobile://oidc-callback'
 } as const;
+
+const sheetDismissalMs = 600;
 
 export const presentAuthSession: AuthSessionPresenter = async (url, callbackScheme, signal) => {
 	const onAbort = () => {
@@ -24,6 +27,8 @@ export const presentAuthSession: AuthSessionPresenter = async (url, callbackSche
 		if (result.type === WebBrowser.WebBrowserResultType.LOCKED)
 			throw new Error('Another sign-in window is already open. Close it and try again.');
 		if (result.type !== 'success') throw new CancellationError();
+		if (Platform.OS === 'ios')
+			await new Promise((resolve) => setTimeout(resolve, sheetDismissalMs));
 		return result.url;
 	} finally {
 		signal.removeEventListener('abort', onAbort);

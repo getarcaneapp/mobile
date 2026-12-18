@@ -33,7 +33,8 @@ export const releaseNotes: ReleaseNote[] = [
 			{
 				text: 'Container and project icons blinking while scrolling.',
 				appliesTo: 'both'
-			}
+			},
+			{ text: 'Black screen after OIDC or passkey sign-in on iOS.', appliesTo: 'both' }
 		]
 	},
 	{
