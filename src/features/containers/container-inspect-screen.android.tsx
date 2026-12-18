@@ -1,5 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { ScrollView, Text, View } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
+import { Text, View } from 'react-native';
 
 import { colors } from '@/theme/colors';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
@@ -49,11 +50,19 @@ export function ContainerInspectScreen() {
 						action={{ title: 'Retry', onPress: () => void model.load() }}
 					/>
 				) : (
-					<ScrollView contentContainerStyle={{ padding: 16 }}>
-						<Text selectable style={{ fontFamily: monoFamily, fontSize: 14, color: colors.label }}>
-							{model.displayedJSON}
-						</Text>
-					</ScrollView>
+					<FlashList
+						data={model.displayedChunks}
+						keyExtractor={(chunk) => chunk.id}
+						contentContainerStyle={{ padding: 16 }}
+						renderItem={({ item }) => (
+							<Text
+								selectable
+								style={{ fontFamily: monoFamily, fontSize: 14, color: colors.label }}
+							>
+								{item.text}
+							</Text>
+						)}
+					/>
 				)}
 			</View>
 		</>

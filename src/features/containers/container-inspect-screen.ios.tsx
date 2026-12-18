@@ -4,6 +4,7 @@ import { Image } from '@/ui/components/swiftui-image';
 import { useAppAccentToolbarSymbol } from '@/ui/components/swiftui-toolbar';
 import {
 	Button,
+	LazyVStack,
 	NavigationStack,
 	ScrollView,
 	Text,
@@ -69,17 +70,26 @@ export function ContainerInspectScreen() {
 	} else {
 		body = (
 			<ScrollView modifiers={[...titleModifiers, search, refreshable(model.load)]}>
-				<Text
-					modifiers={[
-						font({ textStyle: 'body', design: 'monospaced' }),
-						textSelection(true),
-						frame({ maxWidth: Infinity, alignment: 'leading' }),
-						fixedSize({ horizontal: false, vertical: true }),
-						padding({ all: 16 })
-					]}
-				>
-					{model.displayedJSON}
-				</Text>
+				<LazyVStack alignment="leading" spacing={0} modifiers={[padding({ all: 16 })]}>
+					<LazyVStack.ForEach
+						data={model.displayedChunks}
+						keyExtractor={(chunk) => chunk.id}
+						estimatedItemSize={800}
+					>
+						{({ item }) => (
+							<Text
+								modifiers={[
+									font({ textStyle: 'body', design: 'monospaced' }),
+									textSelection(true),
+									frame({ maxWidth: Infinity, alignment: 'leading' }),
+									fixedSize({ horizontal: false, vertical: true })
+								]}
+							>
+								{item.text}
+							</Text>
+						)}
+					</LazyVStack.ForEach>
+				</LazyVStack>
 			</ScrollView>
 		);
 	}

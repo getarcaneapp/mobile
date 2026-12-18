@@ -11,6 +11,8 @@ import { showToast, Toasts } from '@/ui/toast';
 import { boundedContainerInspect } from './container-inspect';
 import { useDebounced } from './hooks';
 
+const linesPerChunk = 40;
+
 export function prettySortedJSON(value: unknown): string {
 	const sort = (input: unknown): unknown => {
 		if (Array.isArray(input)) return input.map(sort);
@@ -57,16 +59,23 @@ export function useContainerInspect(environmentID: EnvironmentID, containerID: s
 	}, [load]);
 
 	const lines = useMemo(() => rawJSON.split('\n'), [rawJSON]);
-	const displayedJSON = useMemo(() => {
-		const trimmed = searchText.trim();
-		if (trimmed === '') return rawJSON;
+	const displayedChunks = useMemo(() => {
 		const needle = query.toLowerCase();
-		return lines.filter((line) => line.toLowerCase().includes(needle)).join('\n');
-	}, [rawJSON, lines, query, searchText]);
+		const shown =
+			needle === '' ? lines : lines.filter((line) => line.toLowerCase().includes(needle));
+		const chunks: { id: string; text: string }[] = [];
+		for (let start = 0; start < shown.length; start += linesPerChunk) {
+			chunks.push({
+				id: String(start),
+				text: shown.slice(start, start + linesPerChunk).join('\n')
+			});
+		}
+		return chunks;
+	}, [lines, query]);
 
 	return {
 		rawJSON,
-		displayedJSON,
+		displayedChunks,
 		isLoading,
 		errorMessage,
 		searchText,
