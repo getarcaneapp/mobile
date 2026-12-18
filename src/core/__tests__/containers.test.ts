@@ -525,6 +525,12 @@ describe('terminal output', () => {
 			small.lineSnapshot().map((l) => l.text),
 			['ghijk']
 		);
+		const long = new TerminalOutputBuffer(3, 6);
+		for (const chunk of ['ab\r\ncd', '😀\n', 'ef\ngh', 'ij']) long.append(chunk);
+		assert.deepEqual(
+			long.lineSnapshot().map((l) => l.text),
+			['ghij']
+		);
 	});
 
 	test('processor and follow behavior', () => {

@@ -173,6 +173,7 @@ export class TerminalOutputFollowBehavior {
 export class TerminalOutputBuffer {
 	private lines: TerminalOutputLine[] = [];
 	private nextID = 0;
+	private characterCount = 0;
 	private pendingCarriageReturn = false;
 	readonly maxLines: number;
 	readonly maxCharacters: number;
@@ -183,25 +184,20 @@ export class TerminalOutputBuffer {
 	}
 
 	append(text: string) {
-		for (const character of text) {
+		let start = 0;
+		for (let index = 0; index <= text.length; index++) {
+			const character = text[index];
+			if (character !== undefined && character !== '\r' && character !== '\n') continue;
+			if (index > start) this.appendText(text.slice(start, index));
+			start = index + 1;
+			if (character === undefined) break;
 			if (this.pendingCarriageReturn) {
 				this.appendNewline();
 				this.pendingCarriageReturn = false;
 				if (character === '\n') continue;
 			}
-			switch (character) {
-				case '\r':
-					this.pendingCarriageReturn = true;
-					break;
-				case '\n':
-					this.appendNewline();
-					break;
-				default: {
-					this.ensureCurrentLine();
-					const last = this.lines[this.lines.length - 1]!;
-					this.lines[this.lines.length - 1] = { id: last.id, text: last.text + character };
-				}
-			}
+			if (character === '\r') this.pendingCarriageReturn = true;
+			else this.appendNewline();
 		}
 		this.trimToLimits();
 	}
@@ -209,6 +205,7 @@ export class TerminalOutputBuffer {
 	clear() {
 		this.lines = [];
 		this.nextID = 0;
+		this.characterCount = 0;
 		this.pendingCarriageReturn = false;
 	}
 
@@ -218,6 +215,17 @@ export class TerminalOutputBuffer {
 
 	lineSnapshot(): TerminalOutputLine[] {
 		return [...this.lines];
+	}
+
+	private appendText(text: string) {
+		if (this.pendingCarriageReturn) {
+			this.appendNewline();
+			this.pendingCarriageReturn = false;
+		}
+		this.ensureCurrentLine();
+		const last = this.lines[this.lines.length - 1]!;
+		this.lines[this.lines.length - 1] = { id: last.id, text: last.text + text };
+		this.characterCount += Array.from(text).length;
 	}
 
 	private ensureCurrentLine() {
@@ -233,29 +241,27 @@ export class TerminalOutputBuffer {
 	}
 
 	private trimToLimits() {
-		if (this.lines.length > this.maxLines) this.lines.splice(0, this.lines.length - this.maxLines);
-		let characterCount = this.retainedCharacterCount();
-		let drop = 0;
-		while (this.lines.length - drop > 1 && characterCount > this.maxCharacters) {
-			characterCount -= Array.from(this.lines[drop]!.text).length + 1;
+		let drop = Math.max(0, this.lines.length - this.maxLines);
+		for (let index = 0; index < drop; index++) {
+			this.characterCount -= Array.from(this.lines[index]!.text).length;
+		}
+		let total = this.characterCount + Math.max(0, this.lines.length - drop - 1);
+		while (this.lines.length - drop > 1 && total > this.maxCharacters) {
+			const dropped = Array.from(this.lines[drop]!.text).length;
+			this.characterCount -= dropped;
+			total -= dropped + 1;
 			drop += 1;
 		}
 		if (drop > 0) this.lines.splice(0, drop);
 		const first = this.lines[0];
-		if (characterCount > this.maxCharacters && first) {
+		if (total > this.maxCharacters && first) {
 			const characters = Array.from(first.text);
+			this.characterCount -= characters.length - this.maxCharacters;
 			this.lines[0] = {
 				id: first.id,
 				text: characters.slice(characters.length - this.maxCharacters).join('')
 			};
 		}
-	}
-
-	private retainedCharacterCount() {
-		return this.lines.reduce(
-			(total, line) => total + Array.from(line.text).length,
-			Math.max(0, this.lines.length - 1)
-		);
 	}
 }
 
