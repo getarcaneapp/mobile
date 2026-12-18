@@ -16,6 +16,16 @@ export function useCachedDetails() {
 
 export type EnvironmentVariableEntry = { id: number; variable: ParsedEnvironmentVariable };
 
+export function useSecretReveal(variable: ParsedEnvironmentVariable, revealReset: number) {
+	const [revealed, setRevealed] = useState<{
+		variable: ParsedEnvironmentVariable;
+		revealReset: number;
+	}>();
+	const isRevealed = revealed?.variable === variable && revealed.revealReset === revealReset;
+	const toggle = () => setRevealed(isRevealed ? undefined : { variable, revealReset });
+	return [isRevealed, toggle] as const;
+}
+
 export function useEnvironmentVariables(vars: readonly string[]) {
 	const entries = useMemo(
 		() => vars.map((raw, id) => ({ id, variable: parseEnvironmentVariable(raw) })),

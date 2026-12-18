@@ -1,17 +1,20 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { WellKnownLabelsList } from '@/ui/components/well-known-labels';
 import type { ParsedEnvironmentVariable } from '@/core/environment-secret-detector';
 import { M3Section, TextButtonRow, ValueRow } from '@/features/containers/android-material';
 import { routePayloads } from '@/features/containers/container-routes';
-import { useEnvironmentVariables } from '@/features/containers/use-container-subpages';
+import {
+	useEnvironmentVariables,
+	useSecretReveal
+} from '@/features/containers/use-container-subpages';
 import type { ImageAttestation } from '@/sdk/models/image/ImageAttestation';
 import { colors, systemColors } from '@/theme/colors';
 import { m3Type, monoFamily } from '@/ui/components/type-scale';
+import { groupPosition, GroupedFlashList } from '@/ui/components/grouped-flash-list';
 import { Icon } from '@/ui/Icon';
-import { MaterialListGroup } from '@/ui/material/list';
 
 import { byteString, imageLabels } from './image-model';
 import { imageCache } from './image-routes';
@@ -144,8 +147,7 @@ function VariableRow({
 	variable: ParsedEnvironmentVariable;
 	revealReset: number;
 }) {
-	const [isRevealed, setIsRevealed] = useState(false);
-	useEffect(() => setIsRevealed(false), [revealReset]);
+	const [isRevealed, toggleRevealed] = useSecretReveal(variable, revealReset);
 	if (variable.value === undefined || variable.name === '' || variable.value === '') {
 		return (
 			<Text selectable style={[m3Type.bodySmall, { color: colors.label, padding: 16 }]}>
@@ -177,7 +179,7 @@ function VariableRow({
 				</Text>
 				{variable.isPotentialSecret ? (
 					<Pressable
-						onPress={() => setIsRevealed((value) => !value)}
+						onPress={toggleRevealed}
 						accessibilityRole="button"
 						accessibilityLabel={
 							isRevealed ? `Hide value for ${variable.name}` : `Reveal value for ${variable.name}`
@@ -208,19 +210,21 @@ export function ImageEnvVarsScreen() {
 					}
 				}}
 			/>
-			<ScrollView
-				style={{ backgroundColor: colors.systemGroupedBackground }}
+			<GroupedFlashList
+				data={displayedEntries.map((entry, index) => ({
+					key: String(entry.id),
+					type: 'variable',
+					grouped: groupPosition(index, displayedEntries.length),
+					variable: entry.variable
+				}))}
 				contentContainerStyle={{ paddingVertical: 12 }}
-			>
-				<MaterialListGroup>
-					{displayedEntries.map((entry, index) => (
-						<View key={entry.id}>
-							{index > 0 ? <Separator /> : null}
-							<VariableRow variable={entry.variable} revealReset={revealReset} />
-						</View>
-					))}
-				</MaterialListGroup>
-			</ScrollView>
+				renderEntry={(entry) => (
+					<>
+						{entry.grouped.isFirst ? null : <Separator />}
+						<VariableRow variable={entry.variable} revealReset={revealReset} />
+					</>
+				)}
+			/>
 		</>
 	);
 }

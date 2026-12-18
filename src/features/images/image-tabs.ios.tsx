@@ -1,6 +1,6 @@
 import { Host } from '@/ui/host';
 import { UnavailableView } from '@/ui/components/unavailable-view';
-import { Button, HStack, List, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import { Button, HStack, List, Section, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import { Image } from '@/ui/components/swiftui-image';
 import {
 	buttonStyle,
@@ -84,38 +84,45 @@ export function ImageHistoryView({
 	} else {
 		content = (
 			<List modifiers={[listStyle('insetGrouped'), refreshable(load)]}>
-				{items.map((item, index) => (
-					<VStack
-						key={`${item.id}-${index}`}
-						alignment="leading"
-						spacing={7}
-						modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' })]}
+				<Section>
+					<List.ForEach
+						data={items}
+						keyExtractor={(item, index) => `${item.id}-${index}`}
+						estimatedItemSize={88}
 					>
-						<HStack>
-							<MonospacedValue value={layerTitle(item)} lineLimit={1} />
-							<Spacer minLength={8} />
-							<Text
-								modifiers={[
-									font({ textStyle: 'caption' }),
-									monospacedDigit(),
-									foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-								]}
+						{({ item }) => (
+							<VStack
+								alignment="leading"
+								spacing={7}
+								modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' })]}
 							>
-								{byteString(item.size)}
-							</Text>
-						</HStack>
-						{item.createdBy !== '' ? <MonospacedValue value={item.createdBy} /> : null}
-						<HStack
-							modifiers={[
-								font({ textStyle: 'caption' }),
-								foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-							]}
-						>
-							{item.created > 0 ? <Text>{historyDate(item.created)}</Text> : null}
-							{item.tags.length > 0 ? <Text>{item.tags.join(', ')}</Text> : null}
-						</HStack>
-					</VStack>
-				))}
+								<HStack>
+									<MonospacedValue value={layerTitle(item)} lineLimit={1} />
+									<Spacer minLength={8} />
+									<Text
+										modifiers={[
+											font({ textStyle: 'caption' }),
+											monospacedDigit(),
+											foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+										]}
+									>
+										{byteString(item.size)}
+									</Text>
+								</HStack>
+								{item.createdBy !== '' ? <MonospacedValue value={item.createdBy} /> : null}
+								<HStack
+									modifiers={[
+										font({ textStyle: 'caption' }),
+										foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+									]}
+								>
+									{item.created > 0 ? <Text>{historyDate(item.created)}</Text> : null}
+									{item.tags.length > 0 ? <Text>{item.tags.join(', ')}</Text> : null}
+								</HStack>
+							</VStack>
+						)}
+					</List.ForEach>
+				</Section>
 			</List>
 		);
 	}

@@ -1,17 +1,21 @@
 import { Stack } from 'expo-router';
-import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { WellKnownLabelsList } from '@/ui/components/well-known-labels';
 import type { ParsedEnvironmentVariable } from '@/core/environment-secret-detector';
 import { colors, systemColors } from '@/theme/colors';
 import { m3Type, monoFamily } from '@/ui/components/type-scale';
+import { groupPosition, GroupedFlashList } from '@/ui/components/grouped-flash-list';
 import { Icon } from '@/ui/Icon';
 import { MaterialListGroup } from '@/ui/material/list';
 
 import { M3Section, ValueRow } from './android-material';
 import { formattedHealthDate, mountRows } from './container-detail-logic';
-import { useCachedDetails, useEnvironmentVariables } from './use-container-subpages';
+import {
+	useCachedDetails,
+	useEnvironmentVariables,
+	useSecretReveal
+} from './use-container-subpages';
 
 const Separator = () => (
 	<View style={{ height: 0.5, marginLeft: 16, backgroundColor: colors.separator }} />
@@ -24,8 +28,7 @@ function VariableRow({
 	variable: ParsedEnvironmentVariable;
 	revealReset: number;
 }) {
-	const [isRevealed, setIsRevealed] = useState(false);
-	useEffect(() => setIsRevealed(false), [revealReset]);
+	const [isRevealed, toggleRevealed] = useSecretReveal(variable, revealReset);
 	if (variable.value === undefined || variable.name === '' || variable.value === '') {
 		return (
 			<Text selectable style={[m3Type.bodySmall, { color: colors.label, padding: 16 }]}>
@@ -57,7 +60,7 @@ function VariableRow({
 				</Text>
 				{variable.isPotentialSecret ? (
 					<Pressable
-						onPress={() => setIsRevealed((value) => !value)}
+						onPress={toggleRevealed}
 						accessibilityRole="button"
 						accessibilityLabel={
 							isRevealed ? `Hide value for ${variable.name}` : `Reveal value for ${variable.name}`
@@ -88,19 +91,21 @@ export function EnvVarsScreen() {
 					}
 				}}
 			/>
-			<ScrollView
-				style={{ backgroundColor: colors.systemGroupedBackground }}
+			<GroupedFlashList
+				data={displayedEntries.map((entry, index) => ({
+					key: String(entry.id),
+					type: 'variable',
+					grouped: groupPosition(index, displayedEntries.length),
+					variable: entry.variable
+				}))}
 				contentContainerStyle={{ paddingVertical: 12 }}
-			>
-				<MaterialListGroup>
-					{displayedEntries.map((entry, index) => (
-						<View key={entry.id}>
-							{index > 0 ? <Separator /> : null}
-							<VariableRow variable={entry.variable} revealReset={revealReset} />
-						</View>
-					))}
-				</MaterialListGroup>
-			</ScrollView>
+				renderEntry={(entry) => (
+					<>
+						{entry.grouped.isFirst ? null : <Separator />}
+						<VariableRow variable={entry.variable} revealReset={revealReset} />
+					</>
+				)}
+			/>
 		</>
 	);
 }

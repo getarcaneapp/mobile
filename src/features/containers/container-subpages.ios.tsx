@@ -26,13 +26,16 @@ import {
 	textSelection
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
-import { useEffect, useState } from 'react';
 
 import type { ParsedEnvironmentVariable } from '@/core/environment-secret-detector';
 import { colors, systemColors } from '@/theme/colors';
 
 import { formattedHealthDate, mountRows } from './container-detail-logic';
-import { useCachedDetails, useEnvironmentVariables } from './use-container-subpages';
+import {
+	useCachedDetails,
+	useEnvironmentVariables,
+	useSecretReveal
+} from './use-container-subpages';
 
 function VariableRow({
 	variable,
@@ -41,8 +44,7 @@ function VariableRow({
 	variable: ParsedEnvironmentVariable;
 	revealReset: number;
 }) {
-	const [isRevealed, setIsRevealed] = useState(false);
-	useEffect(() => setIsRevealed(false), [revealReset]);
+	const [isRevealed, toggleRevealed] = useSecretReveal(variable, revealReset);
 	const hides = variable.isPotentialSecret && !isRevealed;
 	if (variable.value === undefined || variable.name === '' || variable.value === '') {
 		return (
@@ -101,7 +103,7 @@ function VariableRow({
 				</Text>
 				{variable.isPotentialSecret ? (
 					<Button
-						onPress={() => setIsRevealed((value) => !value)}
+						onPress={toggleRevealed}
 						modifiers={[
 							buttonStyle('borderless'),
 							accessibilityLabel(
@@ -143,9 +145,15 @@ export function EnvVarsScreen() {
 			/>
 			<Host style={{ flex: 1 }}>
 				<List modifiers={[listStyle('insetGrouped')]}>
-					{displayedEntries.map((entry) => (
-						<VariableRow key={entry.id} variable={entry.variable} revealReset={revealReset} />
-					))}
+					<Section>
+						<List.ForEach
+							data={displayedEntries}
+							keyExtractor={(entry) => String(entry.id)}
+							estimatedItemSize={64}
+						>
+							{({ item }) => <VariableRow variable={item.variable} revealReset={revealReset} />}
+						</List.ForEach>
+					</Section>
 				</List>
 			</Host>
 		</>
