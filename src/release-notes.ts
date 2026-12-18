@@ -28,7 +28,8 @@ export const releaseNotes: ReleaseNote[] = [
 			{
 				text: 'Slow opening of large variable, layer, network and Inspect views.',
 				appliesTo: 'both'
-			}
+			},
+			{ text: 'Operation sheet stuttering on long output.', appliesTo: 'both' }
 		]
 	},
 	{

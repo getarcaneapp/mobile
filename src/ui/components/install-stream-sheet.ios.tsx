@@ -3,6 +3,7 @@ import {
 	Button,
 	Circle,
 	HStack,
+	LazyVStack,
 	ProgressView,
 	Rectangle,
 	ScrollView,
@@ -342,7 +343,7 @@ export function InstallStreamSheet({
 						defaultScrollAnchorForRole('bottom', 'sizeChanges')
 					]}
 				>
-					<VStack
+					<LazyVStack
 						alignment="leading"
 						spacing={4}
 						modifiers={[
@@ -370,7 +371,7 @@ export function InstallStreamSheet({
 						) : terminal && !isStatusMode && operation.lines.length === 0 ? (
 							<Text modifiers={[mono('caption'), foregroundStyle(palette.dim)]}>no output</Text>
 						) : null}
-					</VStack>
+					</LazyVStack>
 				</ScrollView>
 
 				<VStack spacing={8} modifiers={[padding({ horizontal: 20, top: 12, bottom: 16 })]}>
