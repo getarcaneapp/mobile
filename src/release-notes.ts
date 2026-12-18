@@ -20,7 +20,8 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Search typing lag on resource lists, events and logs.', appliesTo: 'both' },
 			{ text: 'Activities stuttering while an activity runs.', appliesTo: 'both' },
 			{ text: 'Terminal stalling on heavy output.', appliesTo: 'both' },
-			{ text: 'Log and terminal headers flickering while output streams.', appliesTo: 'both' }
+			{ text: 'Log and terminal headers flickering while output streams.', appliesTo: 'both' },
+			{ text: 'Typing lag in the Compose and file editors.', appliesTo: 'both' }
 		]
 	},
 	{

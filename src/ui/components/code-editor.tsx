@@ -104,6 +104,7 @@ const editorPadding = {
 };
 
 const maximumHighlightedLength = 120_000;
+const maximumEditableHighlightedLength = 20_000;
 
 type Span = { text: string; color?: ColorName };
 
@@ -209,7 +210,9 @@ export function CodeEditor({
 	const lastJumpTokenRef = useRef<number | undefined>(undefined);
 	const [pendingSelection, setPendingSelection] = useState<Selection>();
 	const [focused, setFocused] = useState(false);
-	const spans = useMemo(() => highlight(text, language), [text, language]);
+	const highlightLanguage =
+		!readOnly && text.length > maximumEditableHighlightedLength ? 'plaintext' : language;
+	const spans = useMemo(() => highlight(text, highlightLanguage), [text, highlightLanguage]);
 
 	useLayoutEffect(() => {
 		latestTextRef.current = text;
