@@ -22,7 +22,8 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Terminal stalling on heavy output.', appliesTo: 'both' },
 			{ text: 'Log and terminal headers flickering while output streams.', appliesTo: 'both' },
 			{ text: 'Typing lag in the Compose and file editors.', appliesTo: 'both' },
-			{ text: 'Dashboard stuttering with many agents.', appliesTo: 'both' }
+			{ text: 'Dashboard stuttering with many agents.', appliesTo: 'both' },
+			{ text: 'Images tab hitching when opened.', appliesTo: 'both' }
 		]
 	},
 	{

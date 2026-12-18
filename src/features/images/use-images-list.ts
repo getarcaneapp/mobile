@@ -6,6 +6,7 @@ import {
 	performAllEnvironmentsPrune
 } from '@/core/all-environments-actions';
 import { BulkActionRunner } from '@/core/bulk-action-runner';
+import { deepEqual } from '@/core/deep-equal';
 import { friendlyErrorMessage } from '@/core/errors';
 import { nextInstanceKey, withCleanup } from '@/core/with-cleanup';
 import { ListSortOrder } from '@/core/list-sort-order';
@@ -153,10 +154,10 @@ export function useImagesList({ environmentID, allEnvironments = false }: Images
 					clientGeneration !== useClientManager.getState().clientGeneration
 				)
 					return;
-				setUpdateInfo((info) => ({
-					...info,
-					[envID]: { ...info[envID], ...checkedUpdateResults(map) }
-				}));
+				setUpdateInfo((info) => {
+					const next = { ...info[envID], ...checkedUpdateResults(map) };
+					return deepEqual(info[envID], next) ? info : { ...info, [envID]: next };
+				});
 			})
 		);
 	}, []);
@@ -180,7 +181,9 @@ export function useImagesList({ environmentID, allEnvironments = false }: Images
 			const loaded = list.getSnapshot().items;
 			const shown = new Set(loaded.map((image) => image.environmentID));
 			setUpdateInfo((info) =>
-				Object.fromEntries(Object.entries(info).filter(([envID]) => shown.has(envID)))
+				Object.keys(info).every((envID) => shown.has(envID))
+					? info
+					: Object.fromEntries(Object.entries(info).filter(([envID]) => shown.has(envID)))
 			);
 			await loadUpdateInfo(loaded);
 		},
