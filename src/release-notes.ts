@@ -15,6 +15,10 @@ export type ReleaseNote = {
 
 export const releaseNotes: ReleaseNote[] = [
 	{
+		version: '0.15.3',
+		fixed: []
+	},
+	{
 		version: '0.15.2',
 		new: [
 			{ text: 'Quick agent switching from the dashboard toolbar menu.', appliesTo: 'both' },
