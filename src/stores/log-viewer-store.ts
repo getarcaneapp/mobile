@@ -266,6 +266,7 @@ export class LogViewerStore {
 	resumeFollowing() {
 		if (this.state.isFollowing && this.state.newLinesWhilePaused === 0) return;
 		this.update({ isFollowing: true, inspected: undefined, newLinesWhilePaused: 0 });
+		this.flushPending();
 	}
 
 	inspect = (entry?: LogViewerLine) => {
@@ -345,6 +346,13 @@ export class LogViewerStore {
 		if (this.flushTimer !== undefined) clearTimeout(this.flushTimer);
 		this.flushTimer = undefined;
 		if (this.pendingLines.length === 0) return;
+		if (!this.state.isFollowing) {
+			const held = this.pendingLines.length - LogViewerStore.maximumRetainedLines;
+			if (held > 0) this.pendingLines.splice(0, held);
+			if (this.state.newLinesWhilePaused < this.pendingLines.length)
+				this.update({ newLinesWhilePaused: this.pendingLines.length });
+			return;
+		}
 		const batch = this.pendingLines;
 		this.pendingLines = [];
 		this.receive(batch);
