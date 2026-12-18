@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
-import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import { RefreshControl, Text, View } from 'react-native';
 
 import { withCleanup } from '@/core/with-cleanup';
 import { formattedClockTime, formattedISO8601 } from '@/core/date-formatting';
@@ -8,6 +8,7 @@ import type { ActivityMessage } from '@/sdk/models/activity/Activity';
 import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { ErrorBanner } from '@/ui/components/error-banner';
+import { groupPosition, GroupedFlashList } from '@/ui/components/grouped-flash-list';
 import { ResourceStatusBadge } from '@/ui/components/resource-status-badge';
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
@@ -118,6 +119,12 @@ export function ActivityDetailScreen({
 	const error = activity.error;
 	const source = activity.sourceEnvironmentName;
 	const resourceID = activity.resourceID;
+	const messageEntries = messages.map((message, index) => ({
+		key: message.id,
+		type: 'message',
+		grouped: groupPosition(index, messages.length),
+		message
+	}));
 
 	const { errorMessage } = model;
 	const dismissError = useEffectEvent(() => model.dismissError());
@@ -159,10 +166,14 @@ export function ActivityDetailScreen({
 				}
 			/>
 			<View style={{ flex: 1 }}>
-				<ScrollView
-					contentInsetAdjustmentBehavior="automatic"
-					style={{ backgroundColor: colors.systemGroupedBackground }}
-					contentContainerStyle={{ paddingBottom: 24 }}
+				<GroupedFlashList
+					data={messageEntries}
+					renderEntry={(entry) => (
+						<>
+							{entry.grouped?.isFirst ? null : <Divider />}
+							<ActivityMessageRow message={entry.message} />
+						</>
+					)}
 					refreshControl={
 						<RefreshControl
 							refreshing={refreshing}
@@ -170,110 +181,115 @@ export function ActivityDetailScreen({
 							colors={[systemColors.blue]}
 						/>
 					}
-				>
-					{model.streamErrorMessage !== undefined ? (
-						<View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
-							<ErrorBanner
-								message={model.streamErrorMessage}
-								severity="warning"
-								retry={model.retryStream}
-							/>
-						</View>
-					) : null}
-					<Group>
-						{[
-							<View
-								key="header"
-								style={{
-									flexDirection: 'row',
-									alignItems: 'center',
-									gap: 14,
-									paddingHorizontal: 16,
-									paddingVertical: 14
-								}}
-							>
-								<ActivityIcon activity={activity} />
-								<View style={{ flex: 1, gap: 4 }}>
-									<Text style={[m3Type.titleMedium, { color: colors.label }]}>
-										{ActivityDisplay.displayTitle(activity)}
-									</Text>
-									<Text style={[m3Type.bodyMedium, { color: colors.secondaryLabel }]}>
-										{ActivityDisplay.subtitle(activity)}
-									</Text>
-								</View>
-								<ResourceStatusBadge status={activity.status} />
-							</View>,
-							ActivityDisplay.displayProgress(activity) !== undefined ||
-							ActivityDisplay.isCancellable(activity) ? (
-								<View key="progress" style={{ paddingHorizontal: 16, paddingVertical: 12 }}>
-									<ActivityProgressView
-										progress={ActivityDisplay.displayProgress(activity)}
-										isActive={ActivityDisplay.isCancellable(activity)}
-										tint={ActivityDisplay.statusTint(activity)}
-										showsPercentage
+					header={
+						<>
+							{model.streamErrorMessage !== undefined ? (
+								<View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
+									<ErrorBanner
+										message={model.streamErrorMessage}
+										severity="warning"
+										retry={model.retryStream}
 									/>
 								</View>
-							) : null,
-							error !== undefined && error !== '' ? (
-								<Text
-									key="error"
-									selectable
-									style={[
-										m3Type.bodyMedium,
-										{ color: systemColors.red, paddingHorizontal: 16, paddingVertical: 12 }
-									]}
-								>
-									{error}
-								</Text>
-							) : null
-						]}
-					</Group>
-					<Group title="Details">
-						{[
-							<ValueRow
-								key="type"
-								title="Type"
-								value={ActivityDisplay.typeDisplayName(activity)}
-							/>,
-							<ValueRow key="status" title="Status" value={capitalizedWords(activity.status)} />,
-							<ValueRow
-								key="started"
-								title="Started"
-								value={formattedISO8601(activity.startedAt, 'abbreviated', 'standard')}
-							/>,
-							activity.endedAt !== undefined ? (
-								<ValueRow
-									key="ended"
-									title="Ended"
-									value={formattedISO8601(activity.endedAt, 'abbreviated', 'standard')}
-								/>
-							) : null,
-							activity.durationMs !== undefined ? (
-								<ValueRow
-									key="duration"
-									title="Duration"
-									value={formatDuration(activity.durationMs)}
-								/>
-							) : null,
-							activity.startedBy !== undefined ? (
-								<ValueRow key="by" title="Started By" value={startedByLabel(activity.startedBy)} />
-							) : null,
-							source !== undefined && source !== '' ? (
-								<ValueRow key="source" title="Source" value={source} />
-							) : null,
-							resourceID !== undefined && resourceID !== '' ? (
-								<ValueRow key="resource" title="Resource ID" value={resourceID} />
-							) : null
-						]}
-					</Group>
-					{messages.length > 0 ? (
-						<Group title="Messages">
-							{messages.map((message) => (
-								<ActivityMessageRow key={message.id} message={message} />
-							))}
-						</Group>
-					) : null}
-				</ScrollView>
+							) : null}
+							<Group>
+								{[
+									<View
+										key="header"
+										style={{
+											flexDirection: 'row',
+											alignItems: 'center',
+											gap: 14,
+											paddingHorizontal: 16,
+											paddingVertical: 14
+										}}
+									>
+										<ActivityIcon activity={activity} />
+										<View style={{ flex: 1, gap: 4 }}>
+											<Text style={[m3Type.titleMedium, { color: colors.label }]}>
+												{ActivityDisplay.displayTitle(activity)}
+											</Text>
+											<Text style={[m3Type.bodyMedium, { color: colors.secondaryLabel }]}>
+												{ActivityDisplay.subtitle(activity)}
+											</Text>
+										</View>
+										<ResourceStatusBadge status={activity.status} />
+									</View>,
+									ActivityDisplay.displayProgress(activity) !== undefined ||
+									ActivityDisplay.isCancellable(activity) ? (
+										<View key="progress" style={{ paddingHorizontal: 16, paddingVertical: 12 }}>
+											<ActivityProgressView
+												progress={ActivityDisplay.displayProgress(activity)}
+												isActive={ActivityDisplay.isCancellable(activity)}
+												tint={ActivityDisplay.statusTint(activity)}
+												showsPercentage
+											/>
+										</View>
+									) : null,
+									error !== undefined && error !== '' ? (
+										<Text
+											key="error"
+											selectable
+											style={[
+												m3Type.bodyMedium,
+												{ color: systemColors.red, paddingHorizontal: 16, paddingVertical: 12 }
+											]}
+										>
+											{error}
+										</Text>
+									) : null
+								]}
+							</Group>
+							<Group title="Details">
+								{[
+									<ValueRow
+										key="type"
+										title="Type"
+										value={ActivityDisplay.typeDisplayName(activity)}
+									/>,
+									<ValueRow
+										key="status"
+										title="Status"
+										value={capitalizedWords(activity.status)}
+									/>,
+									<ValueRow
+										key="started"
+										title="Started"
+										value={formattedISO8601(activity.startedAt, 'abbreviated', 'standard')}
+									/>,
+									activity.endedAt !== undefined ? (
+										<ValueRow
+											key="ended"
+											title="Ended"
+											value={formattedISO8601(activity.endedAt, 'abbreviated', 'standard')}
+										/>
+									) : null,
+									activity.durationMs !== undefined ? (
+										<ValueRow
+											key="duration"
+											title="Duration"
+											value={formatDuration(activity.durationMs)}
+										/>
+									) : null,
+									activity.startedBy !== undefined ? (
+										<ValueRow
+											key="by"
+											title="Started By"
+											value={startedByLabel(activity.startedBy)}
+										/>
+									) : null,
+									source !== undefined && source !== '' ? (
+										<ValueRow key="source" title="Source" value={source} />
+									) : null,
+									resourceID !== undefined && resourceID !== '' ? (
+										<ValueRow key="resource" title="Resource ID" value={resourceID} />
+									) : null
+								]}
+							</Group>
+							{messages.length > 0 ? <MaterialSectionHeader title="Messages" /> : null}
+						</>
+					}
+				/>
 				{model.isLoading && messages.length === 0 ? (
 					<View
 						pointerEvents="none"

@@ -199,9 +199,13 @@ export function ActivityDetailScreen({
 
 						{messages.length > 0 ? (
 							<Section title="Messages">
-								{messages.map((message) => (
-									<ActivityMessageRow key={message.id} message={message} />
-								))}
+								<List.ForEach
+									data={messages}
+									keyExtractor={(message) => message.id}
+									estimatedItemSize={52}
+								>
+									{({ item }) => <ActivityMessageRow message={item} />}
+								</List.ForEach>
 							</Section>
 						) : null}
 					</List>

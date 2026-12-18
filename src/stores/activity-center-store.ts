@@ -174,11 +174,8 @@ function matchesSearch(activity: Activity, search: string): boolean {
 	);
 }
 
-function insertMessage(
-	message: ActivityMessage,
-	messages: readonly ActivityMessage[]
-): ActivityMessage[] {
-	if (messages.some((existing) => existing.id === message.id)) return [...messages];
+function insertMessage(message: ActivityMessage, messages: ActivityMessage[]): ActivityMessage[] {
+	if (messages.some((existing) => existing.id === message.id)) return messages;
 	const createdAt = dateMs(message.createdAt);
 	let low = 0;
 	let high = messages.length;
@@ -227,6 +224,8 @@ export function createActivityCenterStore(): ActivityCenterStore {
 		let streamConsumers = 0;
 		let pendingStreamStop: ReturnType<typeof setTimeout> | undefined;
 		let pendingRebuild: ReturnType<typeof setTimeout> | undefined;
+		let pendingDetailMessages: { message: ActivityMessage; environmentID: string | undefined }[] =
+			[];
 
 		const filteredActivities = (): Activity[] => {
 			const { activities, searchText, statusFilter, typeFilter, resourceFilter } = get();
@@ -267,9 +266,42 @@ export function createActivityCenterStore(): ActivityCenterStore {
 				set({ availableResourceTypes: nextResourceTypes });
 		};
 
+		const flushDetailMessages = () => {
+			if (pendingDetailMessages.length === 0) return;
+			const pending = pendingDetailMessages;
+			pendingDetailMessages = [];
+			let details = get().activityDetails;
+			for (const { message, environmentID } of pending) {
+				for (const [key, detail] of Object.entries(details)) {
+					if (
+						detail.activity.id !== message.activityID ||
+						(environmentID !== undefined &&
+							environmentID !== ActivityDisplay.sourceEnvironmentKey(detail.activity))
+					) {
+						continue;
+					}
+					const messages = insertMessage(message, detail.messages);
+					if (messages === detail.messages) continue;
+					details = {
+						...details,
+						[key]: {
+							activity: {
+								...detail.activity,
+								latestMessage: message.message,
+								updatedAt: message.createdAt
+							},
+							messages
+						}
+					};
+				}
+			}
+			if (details !== get().activityDetails) set({ activityDetails: details });
+		};
+
 		const rebuildActivities = () => {
 			if (pendingRebuild !== undefined) clearTimeout(pendingRebuild);
 			pendingRebuild = undefined;
+			flushDetailMessages();
 			const next = sortActivities([...activityBuckets.values()].flat());
 			if (sameActivities(next, get().activities)) return;
 			set({ activities: next });
@@ -373,28 +405,7 @@ export function createActivityCenterStore(): ActivityCenterStore {
 				activityBuckets.set(key, next);
 				break;
 			}
-			let details = get().activityDetails;
-			for (const [key, detail] of Object.entries(details)) {
-				if (
-					detail.activity.id !== message.activityID ||
-					(environmentID !== undefined &&
-						environmentID !== ActivityDisplay.sourceEnvironmentKey(detail.activity))
-				) {
-					continue;
-				}
-				details = {
-					...details,
-					[key]: {
-						activity: {
-							...detail.activity,
-							latestMessage: message.message,
-							updatedAt: message.createdAt
-						},
-						messages: insertMessage(message, detail.messages)
-					}
-				};
-			}
-			if (details !== get().activityDetails) set({ activityDetails: details });
+			pendingDetailMessages.push({ message, environmentID });
 			scheduleRebuild();
 		};
 
@@ -547,6 +558,7 @@ export function createActivityCenterStore(): ActivityCenterStore {
 				get().stopStream();
 				if (pendingRebuild !== undefined) clearTimeout(pendingRebuild);
 				pendingRebuild = undefined;
+				pendingDetailMessages = [];
 				activityBuckets = new Map();
 				environmentNames = new Map();
 				loadGeneration += 1;
