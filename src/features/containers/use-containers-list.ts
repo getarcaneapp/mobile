@@ -207,7 +207,7 @@ export function useContainersList({
 		allEnvironments,
 		activeContainerFilters(filter, (patch) => updateFilter(listKey, patch))
 	);
-	const debouncedSearch = useDebounced(controls.searchText, 200);
+	const debouncedSearch = controls.search;
 	const debouncedLabel = useDebounced(filter.labelFilter, 500);
 
 	const [list, snapshot] = useEnvironmentPagedList<ContainerSummary>(pageSize, () =>

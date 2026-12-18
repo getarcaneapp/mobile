@@ -1,16 +1,20 @@
 import { useRef, useState } from 'react';
 import type { SearchBarCommands } from 'react-native-screens';
 
+import { useDebounced } from '@/features/containers/hooks';
 import {
 	useEnvironmentFilter,
 	useEnvironmentsStore,
 	useFilterableEnvironments
 } from '@/stores/environments-store';
 
+import { ListUX } from './paginated-list.types';
+
 export type ActiveFilter = { title: string; onPress: () => void };
 
 export function useResourceFilters(allEnvironments: boolean, filters: (ActiveFilter | false)[]) {
 	const [searchText, setSearchText] = useState('');
+	const search = useDebounced(searchText, ListUX.searchDebounce);
 	const searchBar = useRef<SearchBarCommands>(null);
 	const environmentFilter = useEnvironmentFilter();
 	const environments = useFilterableEnvironments();
@@ -43,7 +47,7 @@ export function useResourceFilters(allEnvironments: boolean, filters: (ActiveFil
 				}
 			: undefined;
 	return {
-		searchText,
+		search,
 		setSearchText,
 		searchBar,
 		environmentFilter,

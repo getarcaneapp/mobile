@@ -12,9 +12,10 @@ import type { JSONValue } from '@/sdk/types/json';
 import { useClientManager } from '@/stores/client-manager';
 import { systemColors } from '@/theme/colors';
 import { useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
+import { ListUX } from '@/ui/components/paginated-list.types';
 import { showToast, Toasts } from '@/ui/toast';
 
-import { useAppIsActive } from '@/features/containers/hooks';
+import { useAppIsActive, useDebounced } from '@/features/containers/hooks';
 import { screenCache, useTabRouter } from '@/features/networks/tab-routes';
 
 import { EventsStore, type EventSeverityFilter } from './events-store';
@@ -124,6 +125,10 @@ export function useEvents() {
 	const isActive = useAppIsActive();
 	const [isFocused, setIsFocused] = useState(false);
 
+	const [searchText, setSearchText] = useState('');
+	const debouncedSearch = useDebounced(searchText, ListUX.searchDebounce);
+	useEffect(() => store.setSearchText(debouncedSearch), [store, debouncedSearch]);
+
 	const queryKey = store.queryKey;
 	const queryTaskKey = `${client ? 'client' : 'none'}|${queryKey}`;
 
@@ -134,7 +139,7 @@ export function useEvents() {
 			void store.poll();
 			return;
 		}
-		const delay = loadedQueryKey.current !== undefined ? 350 : 0;
+		const delay = loadedQueryKey.current !== undefined ? 150 : 0;
 		const timer = setTimeout(() => {
 			loadedQueryKey.current = key;
 			void store.reload(true);
@@ -202,7 +207,7 @@ export function useEvents() {
 		isLive,
 		toggleLive: () => setIsLive((value) => !value),
 		canDeleteEvents,
-		setSearchText: (text: string) => store.setSearchText(text),
+		setSearchText,
 		refresh: async () => {
 			await store.reload();
 			await store.loadSeverityCounts();

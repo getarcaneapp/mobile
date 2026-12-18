@@ -11,7 +11,7 @@ import { nextInstanceKey, withCleanup } from '@/core/with-cleanup';
 import { ListSortOrder } from '@/core/list-sort-order';
 import { ResourcePruneAction } from '@/core/resource-prune-action';
 import { lightHaptic } from '@/features/containers/container-actions';
-import { useDebounced, useOnChange } from '@/features/containers/hooks';
+import { useOnChange } from '@/features/containers/hooks';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import type { ImageSummary } from '@/sdk/models/image/ImageSummary';
 import type { ImageUpdateResponse } from '@/sdk/models/imageUpdate/ImageUpdate';
@@ -89,7 +89,7 @@ export function useImagesList({ environmentID, allEnvironments = false }: Images
 			onPress: () => useImagesFilterStore.getState().update(listKey, { tagsFilter: 'All' })
 		}
 	]);
-	const debouncedSearch = useDebounced(controls.searchText, 200);
+	const debouncedSearch = controls.search;
 
 	const [list, snapshot] = useEnvironmentPagedList<ImageSummary>(pageSize, () =>
 		imagesListKey(environmentID, allEnvironments)

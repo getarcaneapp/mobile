@@ -32,7 +32,7 @@ import { useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { lightHaptic } from '@/features/containers/container-actions';
-import { useDebounced, useOnChange } from '@/features/containers/hooks';
+import { useOnChange } from '@/features/containers/hooks';
 
 import { computeProjectSections, type ProjectSection } from './project-model';
 import { useProjectNavigation } from './project-routes';
@@ -83,7 +83,7 @@ export function useProjectsList({ environmentID, allEnvironments = false }: Proj
 			onPress: () => updateFilter(listKey, { tagFilter: [] })
 		}
 	]);
-	const debouncedSearch = useDebounced(controls.searchText, 200);
+	const debouncedSearch = controls.search;
 
 	const [list, snapshot] = useEnvironmentPagedList<ProjectDetails>(pageSize, () =>
 		projectsListKey(environmentID, allEnvironments, filter.tagFilter)

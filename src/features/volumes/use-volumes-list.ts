@@ -31,7 +31,7 @@ import {
 import type { ActionButtonItem } from '@/ui/components/toolbar';
 import { showToast, Toasts } from '@/ui/toast';
 
-import { useDebounced, useOnChange } from '@/features/containers/hooks';
+import { useOnChange } from '@/features/containers/hooks';
 
 import {
 	computeVolumeSections,
@@ -91,7 +91,7 @@ export function useVolumesList({ environmentID, allEnvironments = false }: Volum
 			onPress: () => useVolumesFilterStore.getState().update(listKey, { scopeFilter: 'All' })
 		}
 	]);
-	const debouncedSearch = useDebounced(controls.searchText, 200);
+	const debouncedSearch = controls.search;
 
 	const [list, snapshot] = useEnvironmentPagedList<Volume>(pageSize, () =>
 		volumesListKey(environmentID, allEnvironments)

@@ -19,7 +19,7 @@ import {
 } from '@/ui/components/delete-confirmation';
 import { showToast, Toasts } from '@/ui/toast';
 
-import { useDebounced, useOnChange } from '@/features/containers/hooks';
+import { useOnChange } from '@/features/containers/hooks';
 
 import { deleteNetworkRequest, networksChanged } from './network-actions';
 import { partitionNetworks, type NetworkItem } from './network-model';
@@ -57,7 +57,7 @@ export function useNetworksList({ environmentID, allEnvironments = false }: Netw
 			onPress: () => useNetworksFilterStore.getState().update(listKey, { typeFilter: 'All' })
 		}
 	]);
-	const debouncedSearch = useDebounced(controls.searchText, 200);
+	const debouncedSearch = controls.search;
 	const [list, snapshot] = useEnvironmentPagedList<NetworkSummary>(pageSize, () =>
 		networksListKey(environmentID, allEnvironments)
 	);

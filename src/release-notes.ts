@@ -16,7 +16,7 @@ export type ReleaseNote = {
 export const releaseNotes: ReleaseNote[] = [
 	{
 		version: '0.15.3',
-		fixed: []
+		fixed: [{ text: 'Search typing lag on resource lists, events and logs.', appliesTo: 'both' }]
 	},
 	{
 		version: '0.15.2',
