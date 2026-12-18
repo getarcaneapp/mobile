@@ -91,6 +91,8 @@ function ModeContent({
 	source: ReactNode;
 	children: ReactNode;
 }) {
+	const [hasShownSource, setHasShownSource] = useState(showsSource);
+	if (showsSource && !hasShownSource) setHasShownSource(true);
 	return (
 		<ZStack modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity })]}>
 			<ZStack
@@ -100,7 +102,7 @@ function ModeContent({
 					accessibilityHidden(!showsSource)
 				]}
 			>
-				{source}
+				{showsSource || hasShownSource ? source : null}
 			</ZStack>
 			{showsSource ? null : children}
 		</ZStack>
