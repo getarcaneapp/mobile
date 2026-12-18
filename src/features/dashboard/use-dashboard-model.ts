@@ -152,7 +152,6 @@ export function useDashboardModel() {
 	const streamFailed = useDashboardStreamStore((s) => s.streamFailed);
 	const streamUnsupported = useDashboardStreamStore((s) => s.streamUnsupported);
 	const streamOffline = useDashboardStreamStore((s) => s.offline);
-	const streamLastUpdatedAt = useDashboardStreamStore((s) => s.lastUpdatedAt);
 	const latestClear = useActivityHistoryMutationStore((s) => s.latestClear);
 	const mutationVersions = useResourceMutationStore((s) => s.versions);
 	usePinnedItemsStore((s) => s.version);
@@ -401,10 +400,6 @@ export function useDashboardModel() {
 		overviewFailed,
 		hasOnlineEnvironment: enabledEnvironments.some(environmentIsOnline)
 	});
-	const lastUpdatedAt =
-		streamLastUpdatedAt !== undefined && view.lastSuccessfulRefreshAt !== undefined
-			? Math.max(streamLastUpdatedAt, view.lastSuccessfulRefreshAt)
-			: (streamLastUpdatedAt ?? view.lastSuccessfulRefreshAt);
 
 	const pinned = useNavTabsStore((s) => s.pinnedTabs);
 	const canAccess = useClientManager((s) => s.canAccess);
@@ -585,7 +580,7 @@ export function useDashboardModel() {
 		countIssues,
 		liveStatsMessage,
 		dashboardWarning,
-		lastUpdatedAt,
+		lastRefreshAt: view.lastSuccessfulRefreshAt,
 		showsSkeleton,
 		showsEmptyState,
 		hasPinnedDashboardResources,

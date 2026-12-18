@@ -129,9 +129,8 @@ export const useDashboardStreamStore = create<DashboardStreamState>((set, get) =
 			for (const environmentID of environmentIDs) {
 				const snapshot = snapshots.get(environmentID);
 				if (snapshot) {
-					const next = applySnapshot(states, environmentID, snapshot);
-					if (next !== states) updated = true;
-					states = next;
+					if (states[environmentID]) updated = true;
+					states = applySnapshot(states, environmentID, snapshot);
 				} else {
 					states = applyError(states, environmentID, failures.get(environmentID), undefined);
 				}
@@ -155,9 +154,12 @@ export const useDashboardStreamStore = create<DashboardStreamState>((set, get) =
 			case 'snapshot':
 				if (event.snapshot) {
 					const currentStates = get().statesByEnvironmentID;
-					const nextStates = applySnapshot(currentStates, environmentID, event.snapshot);
-					if (nextStates !== currentStates) markOnline();
-					commit(nextStates, nextStates !== currentStates ? Date.now() : undefined);
+					const tracked = currentStates[environmentID] !== undefined;
+					if (tracked) markOnline();
+					commit(
+						applySnapshot(currentStates, environmentID, event.snapshot),
+						tracked ? Date.now() : undefined
+					);
 				}
 				break;
 			case 'error':

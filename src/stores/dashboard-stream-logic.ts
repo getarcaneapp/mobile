@@ -1,3 +1,4 @@
+import { deepEqual } from '@/core/deep-equal';
 import { JSONValue } from '@/sdk/types/json';
 import type { DashboardSnapshot, DashboardStreamErrorCode } from '@/sdk/models/dashboard';
 import type { DockerInfo } from '@/sdk/models/system/DockerInfo';
@@ -80,6 +81,13 @@ export function applySnapshot(
 ): DashboardStates {
 	const state = states[environmentID];
 	if (!state) return states;
+	if (
+		state.hasLoaded &&
+		!state.loading &&
+		!state.streamError &&
+		deepEqual(state.snapshot, snapshot)
+	)
+		return states;
 	return {
 		...states,
 		[environmentID]: {

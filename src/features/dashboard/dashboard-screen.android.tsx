@@ -341,7 +341,7 @@ export function DashboardScreen() {
 				{model.dashboardWarning ? (
 					<StreamFailedBanner
 						message={model.dashboardWarning}
-						lastUpdatedAt={model.lastUpdatedAt}
+						lastUpdatedAt={model.lastRefreshAt}
 						onRetry={model.refresh}
 					/>
 				) : null}

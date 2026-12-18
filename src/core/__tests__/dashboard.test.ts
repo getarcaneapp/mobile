@@ -146,6 +146,7 @@ describe('dashboard stream reducers', () => {
 		);
 		assert.equal(resolvedAggregate(states), undefined);
 		states = applySnapshot(states, '1', snapshot({ running: 1, images: 1 }));
+		assert.equal(applySnapshot(states, '1', snapshot({ running: 1, images: 1 })), states);
 		assert.deepEqual(resolvedAggregate(states), {
 			runningContainers: 3,
 			stoppedContainers: 1,
