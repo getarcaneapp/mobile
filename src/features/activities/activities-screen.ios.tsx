@@ -313,15 +313,17 @@ function ActivitySection({
 						<DisclosureGroup.Label>
 							<ActivityBatchRow batch={segment.batch} />
 						</DisclosureGroup.Label>
-						{segment.batch.activities.map((activity) => (
-							<ActivityLink
-								key={`${ActivityDisplay.sourceEnvironmentKey(activity)}-${activity.id}`}
-								onOpen={model.openActivity}
-								activity={activity}
-							>
-								<ActivityBatchMemberRow activity={activity} />
-							</ActivityLink>
-						))}
+						{model.isExpanded(segment.batch.id)
+							? segment.batch.activities.map((activity) => (
+									<ActivityLink
+										key={`${ActivityDisplay.sourceEnvironmentKey(activity)}-${activity.id}`}
+										onOpen={model.openActivity}
+										activity={activity}
+									>
+										<ActivityBatchMemberRow activity={activity} />
+									</ActivityLink>
+								))
+							: null}
 					</DisclosureGroup>
 				)
 			)}
