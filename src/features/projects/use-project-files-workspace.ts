@@ -178,6 +178,20 @@ async function fetchWorkspaceTree(
 
 const workspaceFileText = (file: { content?: string }) => file.content ?? '';
 
+async function loadWorkspaceFileText(
+	client: ArcaneClient,
+	envID: string,
+	projectID: string,
+	relativePath: string
+): Promise<{ content: string } | { error: unknown }> {
+	try {
+		const file = await client.projects.workspaceFile({ envID, projectID, relativePath });
+		return { content: workspaceFileText(file) };
+	} catch (error) {
+		return { error };
+	}
+}
+
 type ProjectLock = 'archived' | 'gitOps';
 
 function projectLockFor(
@@ -574,36 +588,32 @@ export function useProjectFilesWorkspace() {
 			);
 			await withCleanup(
 				async () => {
-					try {
-						const file = await client.projects.workspaceFile({
-							envID,
-							projectID,
-							relativePath: path
-						});
-						if (!isCurrent()) return;
-						const content = workspaceFileText(file);
-						setManagedFileContents((current) => ({ ...current, [path]: content }));
-						setOriginalManagedFileContents((current) => ({ ...current, [path]: content }));
-						if (draftScope) {
-							const saved = composeDraftStore.getFileDraft(draftScope, managedFileDraftKey(path));
-							if (saved) {
-								const entry = latest.current.displayedFiles.find(
-									(item) => item.relativePath === path
-								);
-								const editable = latest.current.canEdit && (!entry || !isProtectedEntry(entry));
-								if (saved.content === content) {
-									composeDraftStore.removeFileDraft(draftScope, managedFileDraftKey(path));
-								} else if (editable) {
-									setPendingDrafts((current) => ({
-										...current,
-										managed: { ...current.managed, [path]: saved }
-									}));
-								}
+					const loaded = await loadWorkspaceFileText(client, envID, projectID, path);
+					if ('error' in loaded) {
+						const message = friendlyErrorMessage(loaded.error);
+						setManagedFileLoadErrors((current) => ({ ...current, [path]: message }));
+						return;
+					}
+					if (!isCurrent()) return;
+					const { content } = loaded;
+					setManagedFileContents((current) => ({ ...current, [path]: content }));
+					setOriginalManagedFileContents((current) => ({ ...current, [path]: content }));
+					if (draftScope) {
+						const saved = composeDraftStore.getFileDraft(draftScope, managedFileDraftKey(path));
+						if (saved) {
+							const entry = latest.current.displayedFiles.find(
+								(item) => item.relativePath === path
+							);
+							const editable = latest.current.canEdit && (!entry || !isProtectedEntry(entry));
+							if (saved.content === content) {
+								composeDraftStore.removeFileDraft(draftScope, managedFileDraftKey(path));
+							} else if (editable) {
+								setPendingDrafts((current) => ({
+									...current,
+									managed: { ...current.managed, [path]: saved }
+								}));
 							}
 						}
-					} catch (error) {
-						const message = friendlyErrorMessage(error);
-						setManagedFileLoadErrors((current) => ({ ...current, [path]: message }));
 					}
 				},
 				() =>
