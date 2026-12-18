@@ -14,8 +14,8 @@ import { AndroidToolbar } from '@/features/containers/android-toolbar';
 import { routePayloads } from '@/features/containers/container-routes';
 import { LogConsole, type LogConsoleHandle } from '@/features/containers/log-console';
 import {
-	logOptionsMenuItems,
-	logOptionsToolbarMenu
+	useLogOptionsMenuItems,
+	useLogOptionsToolbarMenu
 } from '@/features/containers/log-options-toolbar';
 import { LogStatusBar } from '@/features/containers/log-status-bar';
 import { useLogStore, useLogViewer } from '@/features/containers/use-log-viewer';
@@ -76,6 +76,8 @@ export function ProjectLogsScreen() {
 	}>();
 	const store = useLogStore(() => projectLogStore(envID, id), storeToken);
 	const model = useLogViewer(store, title, storeToken ? 'borrowed' : 'owner');
+	const optionsMenuItems = useLogOptionsMenuItems(model);
+	const optionsToolbarMenu = useLogOptionsToolbarMenu(model);
 	const consoleRef = useRef<LogConsoleHandle>(null);
 
 	return (
@@ -102,7 +104,7 @@ export function ProjectLogsScreen() {
 								id: 'options',
 								icon: 'ellipsis.circle',
 								label: 'Log options',
-								items: logOptionsMenuItems(model)
+								items: optionsMenuItems
 							}
 						]}
 					/>
@@ -113,7 +115,7 @@ export function ProjectLogsScreen() {
 						<Stack.Toolbar.Button onPress={() => router.back()}>Done</Stack.Toolbar.Button>
 					</AppToolbar>
 					<AppToolbar placement="right" tintColor={accent}>
-						{logOptionsToolbarMenu(model)}
+						{optionsToolbarMenu}
 					</AppToolbar>
 				</>
 			)}

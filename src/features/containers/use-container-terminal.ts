@@ -12,6 +12,7 @@ import {
 	TerminalOutputProcessor,
 	type TerminalOutputLine
 } from '@/core/terminal-output-processor';
+import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import type { TerminalSize } from '@/sdk/streaming/TerminalSession';
 import { useClientManager } from '@/stores/client-manager';
@@ -56,6 +57,24 @@ async function pumpTerminalOutput(
 		return { kind: 'failed', message: friendlyErrorMessage(error) };
 	}
 	return { kind: 'finished' };
+}
+
+async function openTerminal(
+	client: ArcaneClient,
+	environmentID: EnvironmentID,
+	containerID: string,
+	attach: AttachSupport | undefined,
+	shell: string,
+	size: TerminalSize | undefined
+): Promise<{ terminal: BoundedTerminalSession } | { error: unknown }> {
+	try {
+		const terminal = attach
+			? await boundedAttach(client, { envID: environmentID, id: containerID })
+			: await boundedExec(client, { envID: environmentID, id: containerID, shell, size });
+		return { terminal };
+	} catch (error) {
+		return { error };
+	}
 }
 
 export function useContainerTerminal(
@@ -125,32 +144,32 @@ export function useContainerTerminal(
 			const run = ++generation.current;
 			const execShell = requestedShell ?? shell;
 			const execSize = size.current;
-			try {
-				const terminal = attach
-					? await boundedAttach(client, { envID: environmentID, id: containerID })
-					: await boundedExec(client, {
-							envID: environmentID,
-							id: containerID,
-							shell: execShell,
-							size: execSize
-						});
-				if (run !== generation.current) {
-					await terminal.close();
-					return;
-				}
-				processor.clear();
-				setOutputLines([]);
-				follow.resume();
-				session.current = terminal;
-				if (size.current && rawInput) void terminal.resize(size.current).catch(() => {});
-				setIsConnected(true);
-				setIsConnecting(false);
-				void consumeOutput(terminal, run);
-			} catch (error) {
-				if (run !== generation.current) return;
-				setConnectError(friendlyErrorMessage(error));
-				setIsConnecting(false);
+			const opened = await openTerminal(
+				client,
+				environmentID,
+				containerID,
+				attach,
+				execShell,
+				execSize
+			);
+			if (run !== generation.current) {
+				if ('terminal' in opened) await opened.terminal.close().catch(() => {});
+				return;
 			}
+			if ('error' in opened) {
+				setConnectError(friendlyErrorMessage(opened.error));
+				setIsConnecting(false);
+				return;
+			}
+			const terminal = opened.terminal;
+			processor.clear();
+			setOutputLines([]);
+			follow.resume();
+			session.current = terminal;
+			if (size.current && rawInput) void terminal.resize(size.current).catch(() => {});
+			setIsConnected(true);
+			setIsConnecting(false);
+			void consumeOutput(terminal, run);
 		},
 		[environmentID, containerID, attach, rawInput, shell, processor, follow, consumeOutput]
 	);

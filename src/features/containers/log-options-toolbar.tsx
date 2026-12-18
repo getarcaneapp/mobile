@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 import type { AndroidMenuItem } from './android-toolbar';
 import type { LogViewerModel } from './use-log-viewer';
 
-export function logOptionsToolbarMenu(model: LogViewerModel) {
+export function useLogOptionsToolbarMenu(model: LogViewerModel) {
 	const empty = model.snapshot.lines.length === 0;
 	return (
 		<Stack.Toolbar.Menu icon="ellipsis.circle" accessibilityLabel="Log options">
@@ -47,7 +47,7 @@ export function logOptionsToolbarMenu(model: LogViewerModel) {
 	);
 }
 
-export function logOptionsMenuItems(model: LogViewerModel): AndroidMenuItem[] {
+export function useLogOptionsMenuItems(model: LogViewerModel): AndroidMenuItem[] {
 	const empty = model.snapshot.lines.length === 0;
 	return [
 		{

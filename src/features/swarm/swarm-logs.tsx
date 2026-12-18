@@ -13,8 +13,8 @@ import { colors } from '@/theme/colors';
 import { AndroidToolbar } from '@/features/containers/android-toolbar';
 import { LogConsole, type LogConsoleHandle } from '@/features/containers/log-console';
 import {
-	logOptionsMenuItems,
-	logOptionsToolbarMenu
+	useLogOptionsMenuItems,
+	useLogOptionsToolbarMenu
 } from '@/features/containers/log-options-toolbar';
 import { LogStatusBar } from '@/features/containers/log-status-bar';
 import { useLogStore, useLogViewer } from '@/features/containers/use-log-viewer';
@@ -79,6 +79,8 @@ export function SwarmServiceLogsScreen() {
 	} = useLocalSearchParams<{ id?: string; envID?: string; title?: string; store?: string }>();
 	const store = useLogStore(() => serviceLogStore(envID, id), storeToken);
 	const model = useLogViewer(store, title, storeToken ? 'borrowed' : 'owner');
+	const optionsMenuItems = useLogOptionsMenuItems(model);
+	const optionsToolbarMenu = useLogOptionsToolbarMenu(model);
 	const consoleRef = useRef<LogConsoleHandle>(null);
 	return (
 		<>
@@ -104,7 +106,7 @@ export function SwarmServiceLogsScreen() {
 								id: 'options',
 								icon: 'ellipsis.circle',
 								label: 'Log options',
-								items: logOptionsMenuItems(model)
+								items: optionsMenuItems
 							}
 						]}
 					/>
@@ -115,7 +117,7 @@ export function SwarmServiceLogsScreen() {
 						<Stack.Toolbar.Button onPress={() => router.back()}>Done</Stack.Toolbar.Button>
 					</AppToolbar>
 					<AppToolbar placement="right" tintColor={accent}>
-						{logOptionsToolbarMenu(model)}
+						{optionsToolbarMenu}
 					</AppToolbar>
 				</>
 			)}
