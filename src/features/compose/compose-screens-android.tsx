@@ -334,9 +334,9 @@ function EditorScreen({
 	const jumpCounterRef = useRef(0);
 	const lastSessionTokenRef = useRef<number | undefined>(undefined);
 	const { error, mutate } = useMutate(binding, readOnly);
-	const document = ComposeDocument.tryParse(binding.text);
-	const errorDetail = document ? undefined : parseErrorDetail(binding.text);
 	const yaml = advanced && tab === 'source';
+	const document = yaml ? undefined : ComposeDocument.tryParse(binding.text);
+	const errorDetail = yaml || document ? undefined : parseErrorDetail(binding.text);
 
 	useEffect(() => {
 		if (!sessionJump || sessionJump.token === lastSessionTokenRef.current || !advanced) return;
