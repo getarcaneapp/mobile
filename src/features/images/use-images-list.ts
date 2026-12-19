@@ -135,10 +135,10 @@ export function useImagesList({ environmentID, allEnvironments = false }: Images
 		for (const image of newImages) {
 			const refs = taggedReferences(image.value.repoTags);
 			if (refs.length === 0) continue;
-			refsByEnvironment.set(image.environmentID, [
-				...(refsByEnvironment.get(image.environmentID) ?? []),
-				...refs
-			]);
+			const existing = refsByEnvironment.get(image.environmentID);
+			if (existing) {
+				for (const ref of refs) existing.push(ref);
+			} else refsByEnvironment.set(image.environmentID, refs);
 		}
 		if (refsByEnvironment.size === 0) return;
 		await Promise.all(
