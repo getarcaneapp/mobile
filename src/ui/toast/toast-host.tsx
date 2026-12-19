@@ -8,7 +8,8 @@ import { router, useSegments } from 'expo-router';
 import { useNavigationLayout } from '@/features/navigation/use-navigation-layout';
 import { colors } from '@/theme/colors';
 import { useAccentColor } from '@/theme/accent';
-import { CapsuleProgressBorder } from '@/ui/components/capsule-progress-border';
+import { Motion } from '@/theme/tokens';
+import { useReduceMotion } from '@/ui/components/accessibility';
 import { GlassSurface } from '@/ui/glass';
 import { Icon } from '@/ui/Icon';
 
@@ -16,6 +17,48 @@ import { dismissToast, useToastPresenter, type Toast } from './presenter';
 
 const barClearance = 60;
 const dockInset = Platform.OS === 'ios' ? 21 : 15;
+const capsule = { borderRadius: 999, borderCurve: 'continuous' } as const;
+
+function ToastProgress({ toast }: { toast: Toast }) {
+	const reduceMotion = useReduceMotion();
+	const fraction = toast.activityProgress;
+	const running = toast.activityState === 'running' || (toast.isPersistent && !toast.activityState);
+	if (fraction === undefined && !running) return null;
+
+	return (
+		<Animated.View
+			pointerEvents="none"
+			style={[
+				{
+					position: 'absolute',
+					top: 0,
+					bottom: 0,
+					left: 0,
+					backgroundColor: toast.symbolTint ?? colors.secondaryLabel,
+					opacity: 0.18
+				},
+				fraction === undefined && !reduceMotion
+					? {
+							width: '50%',
+							animationName: {
+								from: { transform: [{ translateX: '-100%' }] },
+								to: { transform: [{ translateX: '200%' }] }
+							},
+							animationDuration: 1800,
+							animationTimingFunction: 'linear',
+							animationIterationCount: 'infinite'
+						}
+					: {
+							width: '100%',
+							transformOrigin: 'left center',
+							transform: [{ scaleX: fraction ?? 1 }],
+							transitionProperty: 'transform',
+							transitionDuration: reduceMotion ? 0 : Motion.state.duration
+						}
+			]}
+		/>
+	);
+}
 
 export function ToastHost({ reservesTabBarSpace = true }: { reservesTabBarSpace?: boolean }) {
 	const toast = useToastPresenter((s) => s.activeToast);
@@ -110,8 +153,9 @@ function ToastCapsule({ toast, inset }: { toast: Toast; inset: number }) {
 				style={{ paddingHorizontal: inset }}
 				accessibilityRole="alert"
 			>
-				<GlassSurface style={{ borderRadius: 999, borderCurve: 'continuous' }}>
-					<View>
+				<GlassSurface style={capsule}>
+					<View style={{ ...capsule, overflow: 'hidden' }}>
+						<ToastProgress toast={toast} />
 						{tapAction ? (
 							<Pressable
 								onPress={() => {
@@ -125,14 +169,6 @@ function ToastCapsule({ toast, inset }: { toast: Toast; inset: number }) {
 							content
 						)}
 					</View>
-					<CapsuleProgressBorder
-						fraction={toast.activityProgress}
-						isActive={
-							toast.activityState === 'running' ||
-							(toast.isPersistent === true && toast.activityState === undefined)
-						}
-						tint={toast.symbolTint ?? (colors.secondaryLabel as string)}
-					/>
 				</GlassSurface>
 			</Animated.View>
 		</GestureDetector>
