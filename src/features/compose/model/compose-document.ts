@@ -742,9 +742,16 @@ export class ComposeDocument {
 	}
 
 	nativeField(path: ComposeFieldPath, name = 'Value'): ComposeNativeField {
-		const fieldPath = [...path];
+		return this.readNativeField([...path], name, () => this.nativeNode(path));
+	}
+
+	private readNativeField(
+		fieldPath: ComposeNativeField['path'],
+		name: string,
+		resolve: () => SyntaxNode | undefined
+	): ComposeNativeField {
 		try {
-			const node = this.nativeNode(path);
+			const node = resolve();
 			if (!node) return { name, path: fieldPath, kind: 'null', value: '' };
 			const content = ComposeDocument.content(node);
 			if (this.nativeUnsafe(node) || !content) throw ComposeDocumentError.unsupported;
@@ -815,12 +822,17 @@ export class ComposeDocument {
 		if (this.nativeMapping(content)) {
 			return this.nativePairs(content).flatMap((pair) => {
 				const name = this.nativeKey(pair);
-				return name === undefined ? [] : [this.nativeField([...path, { key: name }], name)];
+				if (name === undefined) return [];
+				const fieldPath = [...path, { key: name }];
+				if (name === '<<') return [{ name, path: fieldPath, kind: 'unsupported', value: '' }];
+				return [this.readNativeField(fieldPath, name, () => pair.childByFieldName('value'))];
 			});
 		}
 		if (this.nativeSequence(content)) {
-			return this.nativeItems(content).map((_, i) =>
-				this.nativeField([...path, { index: i }], `Item ${i + 1}`)
+			return this.nativeItems(content).map((item, i) =>
+				this.readNativeField([...path, { index: i }], `Item ${i + 1}`, () =>
+					this.nativeItemValue(content, item)
+				)
 			);
 		}
 		return [];
@@ -1105,10 +1117,14 @@ export class ComposeDocument {
 				const items = this.nativeItems(content);
 				const item = items[component.index];
 				if (!item) throw ComposeDocumentError.missing;
-				node = content.type === 'flow_sequence' ? item : ComposeDocument.content(item);
+				node = this.nativeItemValue(content, item);
 			}
 		}
 		return node;
+	}
+
+	private nativeItemValue(sequence: SyntaxNode, item: SyntaxNode) {
+		return sequence.type === 'flow_sequence' ? item : ComposeDocument.content(item);
 	}
 
 	private nativeEntryExists(path: ComposeFieldPath): boolean {

@@ -205,6 +205,24 @@ describe('Compose block scalars', () => {
 });
 
 describe('Compose native fields', () => {
+	it('lists the same fields as individual lookups for mappings and sequences', () => {
+		const document = doc(
+			'base: &base true\nsettings: {<<: {key: true}, empty, other: *base}\nflow: [!custom value, 2]\nblock:\n  -\n  - |\n    hello\n'
+		);
+		for (const [key, names] of [
+			['settings', ['<<', 'empty', 'other']],
+			['flow', ['Item 1', 'Item 2']],
+			['block', ['Item 1', 'Item 2']]
+		] as const) {
+			assert.deepEqual(
+				document.nativeFields([k(key)]),
+				names.map((name, index) =>
+					document.nativeField([k(key), key === 'settings' ? k(name) : i(index)], name)
+				)
+			);
+		}
+	});
+
 	it('creates service with its first setting and preserves project fields', () => {
 		for (const source of [
 			'# keep\nnetworks:\n  shared: {}\n',
