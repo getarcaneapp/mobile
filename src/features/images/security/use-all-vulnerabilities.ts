@@ -1,11 +1,11 @@
-import { File, Paths } from 'expo-file-system';
+import type { File } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 
 import { usePermissionCheck } from '@/core/auth/permissions';
 import { friendlyErrorMessage } from '@/core/errors';
 import { nextInstanceKey, withCleanup } from '@/core/with-cleanup';
-import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
+import { removeItem } from '@/features/volumes/volume-support';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { resourcePage } from '@/core/networking/pagination-loader';
 import { isArcaneError } from '@/sdk/errors/ArcaneError';
@@ -35,6 +35,7 @@ import {
 	useSecurityFilterStore
 } from './security-filter-store';
 import { useSecurityNavigation } from './security-routes';
+import { exportVulnerabilities } from './vulnerability-export';
 import {
 	severityQuery,
 	vulnerabilityFinding,
@@ -61,52 +62,6 @@ const enabledEnvironmentsOf = (environments: Environment[]) =>
 			})
 		);
 
-async function exportVulnerabilities({
-	client,
-	targetEnvironmentID,
-	listKey,
-	search,
-	exportURI,
-	setExportURI,
-	showError
-}: {
-	client: ArcaneClient;
-	targetEnvironmentID: EnvironmentID;
-	listKey: string;
-	search: string | undefined;
-	exportURI: string | undefined;
-	setExportURI: (uri: string) => void;
-	showError: (message: string) => void;
-}) {
-	try {
-		const current = securityFilterSnapshot(listKey);
-		const data = await client.vulnerabilities.exportAll({
-			envID: targetEnvironmentID,
-			search,
-			severity: severityQuery(current.selectedSeverities),
-			imageName: current.selectedImage,
-			fixAvailable: current.onlyFixAvailable ? true : undefined
-		});
-		const file = new File(
-			Paths.cache,
-			`vulnerabilities-${targetEnvironmentID}-${Math.floor(Date.now() / 1000)}.csv`
-		);
-		if (file.exists) file.delete();
-		file.create();
-		await file.write(data);
-		if (exportURI !== undefined) {
-			try {
-				const old = new File(exportURI);
-				if (old.exists) old.delete();
-			} catch {}
-		}
-		setExportURI(file.uri);
-		showToast(Toasts.success('Vulnerabilities exported'));
-	} catch (error) {
-		showError(friendlyErrorMessage(error));
-	}
-}
-
 export function useAllVulnerabilities({
 	environmentID,
 	allEnvironments = false
@@ -129,7 +84,11 @@ export function useAllVulnerabilities({
 	const [overview, setOverview] = useState<VulnerabilityRiskOverview>();
 	const [overviewError, setOverviewError] = useState<string>();
 	const [summary, setSummary] = useState<EnvironmentVulnerabilitySummary>();
-	const [exportURI, setExportURI] = useState<string>();
+	const [exportFile, setExportFile] = useState<File>();
+	const exportURI = exportFile?.uri;
+	const exportController = useRef<AbortController | undefined>(undefined);
+	useEffect(() => () => exportController.current?.abort(), []);
+	useEffect(() => () => removeItem(exportFile), [exportFile]);
 	const [isExporting, setIsExporting] = useState(false);
 	const [focusedVulnerabilityID, setFocusedVulnerabilityIDState] = useState<string>();
 	const [selectedSection, setSelectedSection] = useState<SecuritySection>('overview');
@@ -321,20 +280,30 @@ export function useAllVulnerabilities({
 
 	const exportCSV = async (targetEnvironmentID: EnvironmentID) => {
 		const client = useClientManager.getState().client;
-		if (!client) return;
+		if (!client || exportController.current) return;
+		const controller = new AbortController();
+		exportController.current = controller;
 		setIsExporting(true);
 		await withCleanup(
-			() =>
-				exportVulnerabilities({
-					client,
-					targetEnvironmentID,
-					listKey,
-					search: live.current.focusedVulnerabilityID,
-					exportURI,
-					setExportURI,
-					showError
-				}),
-			() => setIsExporting(false)
+			async () => {
+				try {
+					const file = await exportVulnerabilities(
+						client,
+						targetEnvironmentID,
+						securityFilterSnapshot(listKey),
+						live.current.focusedVulnerabilityID,
+						controller.signal
+					);
+					setExportFile(file);
+					showToast(Toasts.success('Vulnerabilities exported'));
+				} catch (error) {
+					if (!controller.signal.aborted) showError(friendlyErrorMessage(error));
+				}
+			},
+			() => {
+				exportController.current = undefined;
+				setIsExporting(false);
+			}
 		);
 	};
 
