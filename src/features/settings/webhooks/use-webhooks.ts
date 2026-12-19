@@ -78,8 +78,8 @@ async function fetchWebhooks(
 ): Promise<Webhook[]> {
 	const path = client.rest.environmentPath(envID, 'webhooks');
 	if ((await client.apiGeneration()) !== 'v3') return cached.getList<Webhook>(path, envID);
-	return cached.getAllPages(path, envID, async (start, limit) =>
-		resourcePage(await client.webhooks.page({ envID, start, limit }))
+	return cached.getAllPages(path, envID, async (start, limit, signal) =>
+		resourcePage(await client.withSignal(signal).webhooks.page({ envID, start, limit }))
 	);
 }
 

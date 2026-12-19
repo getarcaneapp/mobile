@@ -148,8 +148,8 @@ export function useConnectNetworkContainer(args: {
 			.getAllPages<ContainerSummary>(
 				client.rest.environmentPath(environmentID, 'containers'),
 				environmentID,
-				async (start, limit) => {
-					const response = await client.containers.list({
+				async (start, limit, signal) => {
+					const response = await client.withSignal(signal).containers.list({
 						envID: environmentID,
 						query: { start, limit }
 					});

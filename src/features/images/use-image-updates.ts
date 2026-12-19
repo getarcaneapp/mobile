@@ -47,8 +47,8 @@ async function loadAllImages(
 		const images = await cached.getAllPages<ImageSummary>(
 			client.rest.environmentPath(environmentID, 'images'),
 			environmentID,
-			async (start, limit) => {
-				const response = await client.images.list({
+			async (start, limit, signal) => {
+				const response = await client.withSignal(signal).images.list({
 					envID: environmentID,
 					query: { start, limit }
 				});

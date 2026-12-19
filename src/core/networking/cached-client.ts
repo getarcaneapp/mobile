@@ -60,8 +60,8 @@ export class CachedClient {
 		fetchPage: FetchPage<E>,
 		options: { pageSize?: number; maximumItems?: number } = {}
 	): Promise<E[]> {
-		return this.getCustom(PaginationLoader.cachePath(path), envID, () =>
-			PaginationLoader.collect(fetchPage, options)
+		return this.getCustom(PaginationLoader.cachePath(path), envID, (signal) =>
+			PaginationLoader.collect(fetchPage, { ...options, signal })
 		);
 	}
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'vite-plus/test';
+import { afterAll, beforeAll, describe, it, vi } from 'vite-plus/test';
 
+import { CachedClient } from '../networking/cached-client';
 import {
 	PaginationLoader,
 	ProgressivePaginationState,
@@ -37,6 +38,42 @@ function server(total: number) {
 		}
 	};
 }
+
+describe('CachedClient.getAllPages', () => {
+	const cached = new CachedClient({} as ArcaneClient, 'server', 'user', 'session');
+	beforeAll(() => {
+		vi.stubGlobal('__DEV__', false);
+	});
+	afterAll(() => vi.unstubAllGlobals());
+
+	it('aborts a pending first page without fetching the remaining pages', async () => {
+		const s = server(1000);
+		let pending: AbortSignal | undefined;
+		const result = cached.getAllPages('containers', '0', (start, limit, signal) => {
+			pending = signal;
+			return s.fetch(start, limit);
+		});
+		cached.invalidate('0', ['containers']);
+		await assert.rejects(result, /Cancelled/);
+		assert.ok(pending?.aborted);
+		assert.deepEqual(s.calls, [0]);
+		assert.deepEqual(await cached.getAllPages('containers', '0', s.fetch), items(0, 1000));
+	});
+
+	it('stops queued pages when a global load is invalidated during fan-out', async () => {
+		const s = server(1000);
+		const signals: AbortSignal[] = [];
+		const result = cached.getAllPagesGlobal('environments', async (start, limit, signal) => {
+			signals.push(signal);
+			const page = await s.fetch(start, limit);
+			if (start === limit) cached.invalidateGlobal(['environments']);
+			return page;
+		});
+		await assert.rejects(result, /Cancelled/);
+		assert.ok(signals.every((signal) => signal.aborted));
+		assert.deepEqual(s.calls, [0, 50, 100, 150, 200]);
+	});
+});
 
 describe('PaginationLoader.collect', () => {
 	it('collects every page in order, fetching the rest concurrently', async () => {

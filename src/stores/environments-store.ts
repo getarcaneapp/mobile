@@ -330,8 +330,8 @@ export const useEnvironmentsStore = create<EnvironmentsState>((set, get) => {
 			try {
 				const loaded = await cached.getAllPagesGlobal<Environment>(
 					'environments',
-					async (start, limit) => {
-						const response = await client.environments.list({
+					async (start, limit, signal) => {
+						const response = await client.withSignal(signal).environments.list({
 							query: { start, limit, sortOrder: 'asc' }
 						});
 						return { items: response.data, pagination: response.pagination };

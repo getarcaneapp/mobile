@@ -148,8 +148,8 @@ export function useDashboardPinned(refreshToken: number) {
 							.getAllPages<ContainerSummary>(
 								client.rest.environmentPath(requested, 'containers'),
 								requested,
-								async (start, limit) => {
-									const response = await client.containers.list({
+								async (start, limit, signal) => {
+									const response = await client.withSignal(signal).containers.list({
 										envID: requested,
 										query: { start, limit }
 									});
@@ -164,8 +164,8 @@ export function useDashboardPinned(refreshToken: number) {
 							.getAllPages<ProjectDetails>(
 								client.rest.environmentPath(requested, 'projects'),
 								requested,
-								async (start, limit) => {
-									const response = await client.projects.list({
+								async (start, limit, signal) => {
+									const response = await client.withSignal(signal).projects.list({
 										envID: requested,
 										query: { start, limit }
 									});

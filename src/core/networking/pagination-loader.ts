@@ -2,6 +2,7 @@ import type { PaginationResponse } from '@/sdk/models/base/pagination';
 import type { EnvironmentFailure } from '@/sdk/pagination/PaginatedResponse';
 
 import { RemoteDataLimitError, RemoteDataLimits } from './remote-data-limits';
+import { CancellationError } from './response-cache';
 
 export type Identifiable = { id: string };
 
@@ -23,7 +24,11 @@ export function resourcePage<Element>(response: {
 	};
 }
 
-export type FetchPage<Element> = (start: number, limit: number) => Promise<ResourcePage<Element>>;
+export type FetchPage<Element> = (
+	start: number,
+	limit: number,
+	signal: AbortSignal
+) => Promise<ResourcePage<Element>>;
 
 const maxSafeOffset = Number.MAX_SAFE_INTEGER;
 
@@ -52,13 +57,21 @@ export const PaginationLoader = {
 
 	async collect<Element extends Identifiable>(
 		fetchPage: FetchPage<Element>,
-		options: { pageSize?: number; maximumItems?: number } = {}
+		options: { pageSize?: number; maximumItems?: number; signal?: AbortSignal } = {}
 	): Promise<Element[]> {
 		const limit = Math.max(1, options.pageSize ?? PaginationLoader.defaultPageSize);
 		const itemLimit = Math.max(1, options.maximumItems ?? RemoteDataLimits.maximumCollectionItems);
 		let start = 0;
 		const collected: Element[] = [];
 		const seen = new Set<string>();
+
+		const signal = options.signal ?? new AbortController().signal;
+		const load = async (offset: number) => {
+			if (signal.aborted) throw new CancellationError();
+			const page = await fetchPage(offset, limit, signal);
+			if (signal.aborted) throw new CancellationError();
+			return page;
+		};
 
 		const append = (page: ResourcePage<Element>) => {
 			if (page.pagination.totalItems > itemLimit)
@@ -95,7 +108,7 @@ export const PaginationLoader = {
 
 		let usedKnownTotal = false;
 		while (true) {
-			const page = await fetchPage(start, limit);
+			const page = await load(start);
 			append(page);
 			const following = next(page, start);
 			if (!following) return collected;
@@ -113,9 +126,7 @@ export const PaginationLoader = {
 				start = following.start;
 				continue;
 			}
-			const pages = await mapWithConcurrency(starts, maximumConcurrentPages, (pageStart) =>
-				fetchPage(pageStart, limit)
-			);
+			const pages = await mapWithConcurrency(starts, maximumConcurrentPages, load);
 			for (const loaded of pages) append(loaded);
 			const lastStart = starts[starts.length - 1];
 			const lastPage = pages[pages.length - 1];

@@ -119,8 +119,8 @@ async function loadEnvironments(
 ): Promise<Environment[]> {
 	const envs = await cached.getAllPagesGlobal(
 		'environments',
-		async (start, limit) => {
-			const response = await activeClient.environments.list({
+		async (start, limit, signal) => {
+			const response = await activeClient.withSignal(signal).environments.list({
 				query: { start, limit, sortBy: 'name', sortOrder: 'asc' }
 			});
 			return { items: response.data, pagination: response.pagination };
@@ -358,8 +358,10 @@ export function useImageUpdates({
 		const envID = bucket.env.id;
 		const path = activeClient.rest.environmentPath(envID, 'containers');
 		try {
-			return await cached.getAllPages(path, envID, async (start, limit) => {
-				const response = await activeClient.containers.list({ envID, query: { start, limit } });
+			return await cached.getAllPages(path, envID, async (start, limit, signal) => {
+				const response = await activeClient
+					.withSignal(signal)
+					.containers.list({ envID, query: { start, limit } });
 				return { items: response.data, pagination: response.pagination };
 			});
 		} catch {
