@@ -16,8 +16,7 @@ import { useClientManager } from '@/stores/client-manager';
 import {
 	pinnedEnvironmentItemIDs,
 	toggleEnvironmentItemPin,
-	useEnvironmentPagedList,
-	type EnvironmentFetch
+	useEnvironmentPagedList
 } from '@/stores/environment-paged-list';
 import { useEnvironmentsStore, type ListEnvironment } from '@/stores/environments-store';
 import { volumesListFetch, volumesListKey } from '@/stores/resource-list-queries';
@@ -113,11 +112,6 @@ export function useVolumesList({ environmentID, allEnvironments = false }: Volum
 	const [pendingDestructive, setPendingDestructive] = useState<VolumeDestructive>();
 	const isOperationRunning = useAllEnvironmentsOperationStore((s) => s.isRunning);
 
-	const volumesPage = useCallback((): EnvironmentFetch<Volume> | undefined => {
-		const current = useClientManager.getState().client;
-		return current ? volumesListFetch(current) : undefined;
-	}, []);
-
 	const loadSizesFor = useCallback(async (environmentID: EnvironmentID) => {
 		const current = useClientManager.getState().client;
 		const cached = cachedClient();
@@ -137,13 +131,13 @@ export function useVolumesList({ environmentID, allEnvironments = false }: Volum
 
 	const loadVolumes = useCallback(
 		async (preservingLoadedRange = false) => {
-			const fetch = volumesPage();
-			if (!fetch) return;
 			const environments = await useEnvironmentsStore
 				.getState()
 				.listEnvironments(environmentID, allEnvironments);
+			const current = useClientManager.getState().client;
+			if (!current) return;
 			const sizesLoad = loadSizes(environments.map((e) => e.id));
-			await list.reload(environments, fetch, {
+			await list.reload(environments, volumesListFetch(current), {
 				preservingLoadedRange,
 				aggregates: true,
 				cacheKey: volumesListKey(environmentID, allEnvironments),
@@ -151,19 +145,17 @@ export function useVolumesList({ environmentID, allEnvironments = false }: Volum
 			});
 			await sizesLoad;
 		},
-		[volumesPage, list, environmentID, allEnvironments, loadSizes]
+		[list, environmentID, allEnvironments, loadSizes]
 	);
 
 	const loadMore = useCallback(async () => {
-		const fetch = volumesPage();
-		if (!fetch) return;
-		await list.loadMore(fetch);
+		await list.loadMore();
 		const missing = list
 			.getSnapshot()
 			.environments.map((e) => e.id)
 			.filter((id) => sizesRef.current[id] === undefined);
 		if (missing.length > 0) await loadSizes(missing);
-	}, [volumesPage, list, loadSizes]);
+	}, [list, loadSizes]);
 
 	useFocusEffect(
 		useCallback(() => {

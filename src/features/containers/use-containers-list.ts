@@ -35,7 +35,6 @@ import {
 	pinnedEnvironmentItemIDs,
 	toggleEnvironmentItemPin,
 	useEnvironmentPagedList,
-	type EnvironmentFetch,
 	type EnvironmentItem
 } from '@/stores/environment-paged-list';
 import { useEnvironmentsStore, type ListEnvironment } from '@/stores/environments-store';
@@ -257,36 +256,26 @@ export function useContainersList({
 		return { search, label, showHidden, sort: resourceSortFor(sort) };
 	}, []);
 
-	const containersPage = useCallback((): EnvironmentFetch<ContainerSummary> | undefined => {
-		const current = useClientManager.getState().client;
-		return current ? containersListFetch(current, containersQuery()) : undefined;
-	}, [containersQuery]);
-
 	const loadContainers = useCallback(
 		async (preservingLoadedRange = false) => {
-			const fetch = containersPage();
-			if (!fetch) return;
 			const environments = await useEnvironmentsStore
 				.getState()
 				.listEnvironments(environmentID, allEnvironments);
+			const current = useClientManager.getState().client;
+			if (!current) return;
 			const query = containersQuery();
-			await list.reload(environments, fetch, {
+			const key = containersListKey(environmentID, allEnvironments, query);
+			await list.reload(environments, containersListFetch(current, query), {
 				preservingLoadedRange,
 				aggregates: true,
-				cacheKey:
-					query.search === ''
-						? containersListKey(environmentID, allEnvironments, query)
-						: undefined,
+				...(query.search === '' ? { cacheKey: key } : { localKey: key.key }),
 				unavailableMessage: useEnvironmentsStore.getState().catalogError(allEnvironments)
 			});
 		},
-		[containersPage, containersQuery, list, environmentID, allEnvironments]
+		[containersQuery, list, environmentID, allEnvironments]
 	);
 
-	const loadMore = useCallback(async () => {
-		const fetch = containersPage();
-		if (fetch) await list.loadMore(fetch);
-	}, [containersPage, list]);
+	const loadMore = useCallback(() => list.loadMore(), [list]);
 
 	useFocusEffect(
 		useCallback(() => {

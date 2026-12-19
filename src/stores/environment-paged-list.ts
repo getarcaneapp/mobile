@@ -91,9 +91,7 @@ export function listCacheKey(
 			cacheSessionIdentity,
 			currentUser?.id ?? '',
 			resource,
-			allEnvironments
-				? useEnvironmentsStore.getState().environmentFilter().join(',')
-				: environmentID,
+			allEnvironments ? useEnvironmentsStore.getState().environmentFilter() : environmentID,
 			allEnvironments,
 			query.map((value) => value ?? null)
 		])
@@ -180,6 +178,8 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 	private generation = 0;
 	private listeners = new Set<() => void>();
 	private loaded: { key: string; stamp: number } | undefined;
+	private contentKey: string | undefined;
+	private pageFetch: EnvironmentFetch<Value> | undefined;
 	private reloading = 0;
 	private heldKey: string | undefined;
 	private release: (() => void) | undefined;
@@ -193,6 +193,7 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 		const cached = ListSnapshots.fresh<CachedList<Value>>(cacheKey.key);
 		const stamp = ListSnapshots.stamp(cacheKey.key);
 		if (!cached || stamp === undefined) return;
+		this.contentKey = cacheKey.key;
 		this.state = cached.state;
 		this.sources = cached.sources;
 		this.cursors = new Map(cached.cursors);
@@ -268,6 +269,7 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 			preservingLoadedRange?: boolean;
 			aggregates?: boolean;
 			cacheKey?: ListCacheKey;
+			localKey?: string;
 			unavailableMessage?: string;
 		} = {}
 	): Promise<void> {
@@ -275,13 +277,16 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 		const cacheKey = options.cacheKey;
 		this.hold(cacheKey?.key);
 		const cacheToken = cacheKey ? ListSnapshots.token(cacheKey.resource) : '';
-		const keepsContent = cacheKey !== undefined && cacheKey.key === this.loaded?.key;
+		const key = cacheKey?.key ?? options.localKey;
+		const keepsContent = key !== undefined && key === this.contentKey;
+		this.contentKey = key;
+		this.pageFetch = fetch;
 		if (!keepsContent) this.loaded = undefined;
 		this.reloading = request;
 		let cancelled = false;
-		const previousCursors = this.cursors;
+		const previousCursors = keepsContent ? this.cursors : undefined;
 		const previousItems = new Map<EnvironmentID, EnvironmentItem<Value>[]>();
-		for (const item of this.state.items) {
+		for (const item of keepsContent ? this.state.items : []) {
 			const list = previousItems.get(item.environmentID) ?? [];
 			list.push(item);
 			previousItems.set(item.environmentID, list);
@@ -293,7 +298,7 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 		this.update({
 			environments,
 			isLoadingMore: false,
-			isLoading: this.state.items.length === 0 && !keepsContent ? true : this.state.isLoading,
+			...(!keepsContent ? { items: [], failedEnvironments: [], isLoading: true } : {}),
 			errorMessage: undefined,
 			loadMoreError: undefined
 		});
@@ -314,7 +319,7 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 
 		const requests = sources.map((source) => {
 			const loaded = options.preservingLoadedRange
-				? (previousCursors.get(source.key)?.nextStart ?? 0)
+				? (previousCursors?.get(source.key)?.nextStart ?? 0)
 				: 0;
 			return { source, start: 0, limit: Math.max(this.pageSize, loaded) };
 		});
@@ -400,8 +405,9 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 		this.loaded = stamp === undefined ? undefined : { key: cacheKey.key, stamp };
 	}
 
-	async loadMore(fetch: EnvironmentFetch<Value>): Promise<void> {
-		if (!this.state.hasMore || this.state.isLoadingMore) return;
+	async loadMore(): Promise<void> {
+		const fetch = this.pageFetch;
+		if (!fetch || !this.state.hasMore || this.state.isLoadingMore) return;
 		const request = this.generation;
 		this.update({ isLoadingMore: true, loadMoreError: undefined });
 		try {

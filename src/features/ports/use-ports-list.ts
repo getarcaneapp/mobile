@@ -7,8 +7,8 @@ import type { PortMapping } from '@/sdk/models/port/PortMapping';
 import { resourcePage } from '@/core/networking/pagination-loader';
 import { useClientManager } from '@/stores/client-manager';
 import {
+	listCacheKey,
 	useEnvironmentPagedList,
-	type EnvironmentFetch,
 	type EnvironmentItem
 } from '@/stores/environment-paged-list';
 import { useEnvironmentFilter, useEnvironmentsStore } from '@/stores/environments-store';
@@ -120,32 +120,29 @@ export function usePortsList({ environmentID, allEnvironments = false }: PortsLi
 		searchRef.current = debouncedSearch;
 	});
 
-	const portsPage = useCallback((): EnvironmentFetch<PortMapping> | undefined => {
-		const current = useClientManager.getState().client;
-		if (!current) return undefined;
-		const search = searchRef.current === '' ? undefined : searchRef.current;
-		return async (envID, start, limit) => {
-			const response = await current.ports.list({ envID, query: { search, start, limit } });
-			return resourcePage(response);
-		};
-	}, []);
-
 	const load = useCallback(
 		async (preservingLoadedRange = false) => {
-			const fetch = portsPage();
-			if (!fetch) return;
 			const environments = await useEnvironmentsStore
 				.getState()
 				.listEnvironments(environmentID, allEnvironments);
-			await list.reload(environments, fetch, { preservingLoadedRange, aggregates: true });
+			const current = useClientManager.getState().client;
+			if (!current) return;
+			const search = searchRef.current || undefined;
+			await list.reload(
+				environments,
+				async (envID, start, limit) =>
+					resourcePage(await current.ports.list({ envID, query: { search, start, limit } })),
+				{
+					preservingLoadedRange,
+					aggregates: true,
+					localKey: listCacheKey('ports', environmentID, allEnvironments, [search]).key
+				}
+			);
 		},
-		[portsPage, list, environmentID, allEnvironments]
+		[list, environmentID, allEnvironments]
 	);
 
-	const loadMore = useCallback(async () => {
-		const fetch = portsPage();
-		if (fetch) await list.loadMore(fetch);
-	}, [portsPage, list]);
+	const loadMore = useCallback(() => list.loadMore(), [list]);
 
 	useFocusEffect(
 		useCallback(() => {

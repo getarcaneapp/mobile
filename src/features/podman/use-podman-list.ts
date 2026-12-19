@@ -48,10 +48,7 @@ export function usePodmanPagedList<Value extends Identifiable>(
 		if (f) await list.reload([{ id: environmentID }], f);
 	}, [fetch, list, environmentID]);
 
-	const loadMore = useCallback(async () => {
-		const f = fetch();
-		if (f) await list.loadMore(f);
-	}, [fetch, list]);
+	const loadMore = useCallback(() => list.loadMore(), [list]);
 
 	useEffect(() => {
 		void load();

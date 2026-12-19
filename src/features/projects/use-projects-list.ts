@@ -17,7 +17,6 @@ import {
 	pinnedEnvironmentItemIDs,
 	toggleEnvironmentItemPin,
 	useEnvironmentPagedList,
-	type EnvironmentFetch,
 	type EnvironmentItem
 } from '@/stores/environment-paged-list';
 import { useEnvironmentsStore, type ListEnvironment } from '@/stores/environments-store';
@@ -112,32 +111,25 @@ export function useProjectsList({ environmentID, allEnvironments = false }: Proj
 		tagsRef.current = tagFilter;
 	});
 
-	const projectsPage = useCallback((): EnvironmentFetch<ProjectDetails> | undefined => {
-		const current = useClientManager.getState().client;
-		return current ? projectsListFetch(current, tagsRef.current) : undefined;
-	}, []);
-
 	const loadProjects = useCallback(
 		async (preservingLoadedRange = false) => {
-			const fetch = projectsPage();
-			if (!fetch) return;
 			const lists = await useEnvironmentsStore
 				.getState()
 				.listEnvironments(environmentID, allEnvironments);
-			await list.reload(lists, fetch, {
+			const current = useClientManager.getState().client;
+			if (!current) return;
+			const tags = tagsRef.current;
+			await list.reload(lists, projectsListFetch(current, tags), {
 				preservingLoadedRange,
 				aggregates: true,
-				cacheKey: projectsListKey(environmentID, allEnvironments, tagsRef.current),
+				cacheKey: projectsListKey(environmentID, allEnvironments, tags),
 				unavailableMessage: useEnvironmentsStore.getState().catalogError(allEnvironments)
 			});
 		},
-		[projectsPage, list, environmentID, allEnvironments]
+		[list, environmentID, allEnvironments]
 	);
 
-	const loadMore = useCallback(async () => {
-		const fetch = projectsPage();
-		if (fetch) await list.loadMore(fetch);
-	}, [projectsPage, list]);
+	const loadMore = useCallback(() => list.loadMore(), [list]);
 
 	useFocusEffect(
 		useCallback(() => {

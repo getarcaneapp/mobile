@@ -139,11 +139,7 @@ export function useDynamicResourceList(config: DynamicResourceListConfig) {
 		await list.reload(environments, resourcesPage(current, environments));
 	}, [list, baseEnvironmentID, showsAllEnvironments, resourcesPage]);
 
-	const loadMore = useCallback(async () => {
-		const current = useClientManager.getState().client;
-		if (!current) return;
-		await list.loadMore(resourcesPage(current, list.getSnapshot().environments));
-	}, [list, resourcesPage]);
+	const loadMore = useCallback(() => list.loadMore(), [list]);
 
 	useEffect(() => {
 		void load();

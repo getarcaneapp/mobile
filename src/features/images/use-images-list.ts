@@ -19,11 +19,7 @@ import type { ImageUpdateResponse } from '@/sdk/models/imageUpdate/ImageUpdate';
 import { User } from '@/sdk/models/user/User';
 import { useAllEnvironmentsOperationStore } from '@/stores/all-environments-operation-store';
 import { useClientManager } from '@/stores/client-manager';
-import {
-	useEnvironmentPagedList,
-	type EnvironmentFetch,
-	type EnvironmentItem
-} from '@/stores/environment-paged-list';
+import { useEnvironmentPagedList, type EnvironmentItem } from '@/stores/environment-paged-list';
 import { useEnvironmentsStore, type ListEnvironment } from '@/stores/environments-store';
 import { imagesListFetch, imagesListKey } from '@/stores/resource-list-queries';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
@@ -121,11 +117,6 @@ export function useImagesList({ environmentID, allEnvironments = false }: Images
 
 	const showActionError = (error: unknown) => showToast(Toasts.error(friendlyErrorMessage(error)));
 
-	const imagesPage = useCallback((): EnvironmentFetch<ImageSummary> | undefined => {
-		const current = useClientManager.getState().client;
-		return current ? imagesListFetch(current) : undefined;
-	}, []);
-
 	const loadUpdateInfo = useCallback(async (newImages: readonly ImageItem[]) => {
 		const current = useClientManager.getState().client;
 		if (!current) return;
@@ -164,14 +155,14 @@ export function useImagesList({ environmentID, allEnvironments = false }: Images
 
 	const loadImages = useCallback(
 		async (preservingLoadedRange = false) => {
-			const fetch = imagesPage();
-			if (!fetch) return;
 			loadGeneration.current += 1;
 			const generation = loadGeneration.current;
 			const environments = await useEnvironmentsStore
 				.getState()
 				.listEnvironments(environmentID, allEnvironments);
-			await list.reload(environments, fetch, {
+			const current = useClientManager.getState().client;
+			if (!current) return;
+			await list.reload(environments, imagesListFetch(current), {
 				preservingLoadedRange,
 				aggregates: true,
 				cacheKey: imagesListKey(environmentID, allEnvironments),
@@ -187,18 +178,16 @@ export function useImagesList({ environmentID, allEnvironments = false }: Images
 			);
 			await loadUpdateInfo(loaded);
 		},
-		[imagesPage, list, environmentID, allEnvironments, loadUpdateInfo]
+		[list, environmentID, allEnvironments, loadUpdateInfo]
 	);
 
 	const loadMore = useCallback(async () => {
-		const fetch = imagesPage();
-		if (!fetch) return;
 		const generation = loadGeneration.current;
 		const loadedIDs = new Set(list.getSnapshot().items.map((image) => image.id));
-		await list.loadMore(fetch);
+		await list.loadMore();
 		if (loadGeneration.current !== generation) return;
 		await loadUpdateInfo(list.getSnapshot().items.filter((image) => !loadedIDs.has(image.id)));
-	}, [imagesPage, list, loadUpdateInfo]);
+	}, [list, loadUpdateInfo]);
 
 	useFocusEffect(
 		useCallback(() => {

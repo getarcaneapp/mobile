@@ -41,10 +41,7 @@ export function useArchivedProjects(environmentID: EnvironmentID) {
 		if (page) await list.reload([{ id: environmentID }], page);
 	}, [fetch, list, environmentID]);
 
-	const loadMore = useCallback(async () => {
-		const page = fetch();
-		if (page && list.getSnapshot().hasMore) await list.loadMore(page);
-	}, [fetch, list]);
+	const loadMore = useCallback(() => list.loadMore(), [list]);
 
 	useFocusEffect(
 		useCallback(() => {

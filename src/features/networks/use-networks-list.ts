@@ -9,7 +9,7 @@ import type { EnvironmentID } from '@/sdk/client/environment';
 import type { NetworkSummary } from '@/sdk/models/network/Network';
 import { useAllEnvironmentsOperationStore } from '@/stores/all-environments-operation-store';
 import { useClientManager } from '@/stores/client-manager';
-import { useEnvironmentPagedList, type EnvironmentFetch } from '@/stores/environment-paged-list';
+import { useEnvironmentPagedList } from '@/stores/environment-paged-list';
 import { useEnvironmentsStore, type ListEnvironment } from '@/stores/environments-store';
 import { networksListFetch, networksListKey } from '@/stores/resource-list-queries';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
@@ -69,32 +69,24 @@ export function useNetworksList({ environmentID, allEnvironments = false }: Netw
 		? snapshot.environments
 		: [{ id: environmentID }];
 
-	const networksPage = useCallback((): EnvironmentFetch<NetworkSummary> | undefined => {
-		const current = useClientManager.getState().client;
-		return current ? networksListFetch(current) : undefined;
-	}, []);
-
 	const loadNetworks = useCallback(
 		async (preservingLoadedRange = false) => {
-			const fetch = networksPage();
-			if (!fetch) return;
 			const environments = await useEnvironmentsStore
 				.getState()
 				.listEnvironments(environmentID, allEnvironments);
-			await list.reload(environments, fetch, {
+			const current = useClientManager.getState().client;
+			if (!current) return;
+			await list.reload(environments, networksListFetch(current), {
 				preservingLoadedRange,
 				aggregates: true,
 				cacheKey: networksListKey(environmentID, allEnvironments),
 				unavailableMessage: useEnvironmentsStore.getState().catalogError(allEnvironments)
 			});
 		},
-		[networksPage, list, environmentID, allEnvironments]
+		[list, environmentID, allEnvironments]
 	);
 
-	const loadMore = useCallback(async () => {
-		const fetch = networksPage();
-		if (fetch) await list.loadMore(fetch);
-	}, [networksPage, list]);
+	const loadMore = useCallback(() => list.loadMore(), [list]);
 
 	useFocusEffect(
 		useCallback(() => {

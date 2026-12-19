@@ -111,7 +111,11 @@ export function startListPrefetch(): () => void {
 			const environments = await useEnvironmentsStore
 				.getState()
 				.listEnvironments(environmentID, allEnvironments, { refresh: false });
-			if (useClientManager.getState().client !== client) return;
+			if (
+				useClientManager.getState().client !== client ||
+				target.key(environmentID, allEnvironments).key !== cacheKey.key
+			)
+				return;
 			await new EnvironmentPagedList(resourceListPageSize).reload(
 				environments,
 				target.fetch(client),

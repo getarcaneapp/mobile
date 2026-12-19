@@ -88,6 +88,55 @@ describe('EnvironmentPagedList snapshots', () => {
 		expect(seeded.getSnapshot().failedEnvironments).toHaveLength(1);
 	});
 
+	it('only reuses failed rows and pagination for the same query', async () => {
+		const both = [
+			{ id: 'a', name: 'A' },
+			{ id: 'b', name: 'B' }
+		];
+		const list = new EnvironmentPagedList<Item>(10);
+		const first = listCacheKey('projects', 'env', true, ['one']);
+		const second = listCacheKey('projects', 'env', true, ['two']);
+		await list.reload(both, fetchOf(['old']), { cacheKey: first });
+		const partial = vi.fn<EnvironmentFetch<Item>>(async (id) => {
+			if (id === 'b') throw new Error('offline');
+			return { items: [{ id: 'new' }], pagination: pagination(1) };
+		});
+		await list.reload(both, partial, { cacheKey: first, preservingLoadedRange: true });
+		expect(partial).toHaveBeenCalledWith('a', 0, 50);
+		expect(list.getSnapshot().items.map((item) => item.id)).toEqual(['a/new', 'b/old']);
+
+		const pending = list.reload(both, partial, { cacheKey: second, preservingLoadedRange: true });
+		expect(list.getSnapshot().items).toEqual([]);
+		expect(list.getSnapshot().failedEnvironments).toEqual([]);
+		await pending;
+		expect(partial).toHaveBeenCalledWith('a', 0, 10);
+		const seeded = new EnvironmentPagedList<Item>(10, second).getSnapshot();
+		expect(seeded.items.map((item) => item.id)).toEqual(['a/new']);
+		expect(seeded.failedEnvironments).toHaveLength(1);
+	});
+
+	it('pages the captured search without publishing it', async () => {
+		const list = new EnvironmentPagedList<Item>();
+		const localKey = listCacheKey('containers', 'env', false, ['search']).key;
+		const fetch = vi.fn<EnvironmentFetch<Item>>(async (_, start) => ({
+			items: [{ id: String(start) }],
+			pagination: pagination(51)
+		}));
+		await list.reload(environments, fetch, { localKey });
+		await list.loadMore();
+		expect(fetch).toHaveBeenLastCalledWith('env', 50, 50);
+		await list.reload(environments, fetch, { localKey, preservingLoadedRange: true });
+		expect(fetch).toHaveBeenLastCalledWith('env', 0, 100);
+		expect(ListSnapshots.fresh(localKey)).toBeUndefined();
+	});
+
+	it('does not reuse rows between unkeyed loads', async () => {
+		const list = new EnvironmentPagedList<Item>();
+		await list.reload(environments, fetchOf(['old']));
+		await list.reload(environments, failing);
+		expect(list.getSnapshot().items).toEqual([]);
+	});
+
 	it('does not keep a load that a change overtook', async () => {
 		const cacheKey = listCacheKey('networks', 'env', false);
 		const fetch: EnvironmentFetch<Item> = async () => {

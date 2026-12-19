@@ -21,7 +21,8 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Activity progress fills the toast behind the text.', appliesTo: 'both' }
 		],
 		fixed: [
-			{ text: 'Stale resource details after switching accounts or servers.', appliesTo: 'both' }
+			{ text: 'Stale resource details after switching accounts or servers.', appliesTo: 'both' },
+			{ text: 'Resource lists showing results from a previous filter.', appliesTo: 'both' }
 		]
 	},
 	{

@@ -157,11 +157,7 @@ export function useAllVulnerabilities({
 		if (error !== undefined) showError(error);
 	};
 
-	const loadMore = async () => {
-		const fetch = findingsPage();
-		if (!fetch) return;
-		await list.loadMore(fetch);
-	};
+	const loadMore = () => list.loadMore();
 
 	const loadOverview = async () => {
 		const client = useClientManager.getState().client;
