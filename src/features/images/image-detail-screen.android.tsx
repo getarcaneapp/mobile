@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, Text, View } from 'react-native';
 
 import { M3Section, ValueRow } from '@/features/containers/android-material';
 import { AndroidToolbar, type AndroidToolbarItem } from '@/features/containers/android-toolbar';
@@ -18,6 +18,7 @@ import { StatusIcon } from '@/ui/components/resource-status-badge';
 import { ScrollableTabBar } from '@/ui/components/scrollable-tab-bar';
 import type { ActionButtonItem } from '@/ui/components/toolbar';
 import { m3Type, monoFamily } from '@/ui/components/type-scale';
+import { VirtualizedSectionedList } from '@/ui/components/virtualized-sectioned-list';
 import { Icon } from '@/ui/Icon';
 
 import { byteString, imageConfigRows, imageLabels, shortPredicateName } from './image-model';
@@ -134,14 +135,62 @@ function ImageHeader({ model }: { model: ImageDetailModel }) {
 	);
 }
 
+type OverviewItem =
+	| ImageDetailModel['usingContainers'][number]
+	| { id: string; usage: ImageUsageRow }
+	| { id: string; tag: string };
+
 function OverviewTab({ model }: { model: ImageDetailModel }) {
 	const [refreshing, setRefreshing] = useState(false);
 	const { details, usingContainers } = model;
 	const configRows = details ? imageConfigRows(details.config, imageLabels(model.image)) : [];
 	const usage = useImageUsage(model.environmentID, usingContainers);
 	return (
-		<ScrollView
-			style={{ backgroundColor: colors.systemGroupedBackground }}
+		<VirtualizedSectionedList<string, OverviewItem>
+			sections={[
+				{
+					id: 'usage',
+					title: 'Projects and Stacks',
+					items: usage.map((row) => ({ id: row.group.key, usage: row }))
+				},
+				{ id: 'containers', title: `Used By (${usingContainers.length})`, items: usingContainers },
+				{
+					id: 'tags',
+					title: 'Tags',
+					items:
+						details && details.repoTags.length > 1
+							? details.repoTags.map((tag) => ({ id: tag, tag }))
+							: []
+				}
+			]}
+			renderRow={(item) => {
+				if ('usage' in item) return <ImageUsageItem row={item.usage} />;
+				if ('tag' in item)
+					return (
+						<Text
+							selectable
+							style={{
+								fontFamily: monoFamily,
+								fontSize: 12,
+								color: colors.label,
+								paddingHorizontal: 16,
+								paddingVertical: 12
+							}}
+						>
+							{item.tag}
+						</Text>
+					);
+				const container = item;
+				return (
+					<LinkItem
+						title={containerDisplayName(container)}
+						onPress={() => model.openContainer(container)}
+						leading={
+							<StatusIcon status={container.status} isLive={containerIsRunning(container)} />
+						}
+					/>
+				);
+			}}
 			contentContainerStyle={{ paddingBottom: 32 }}
 			refreshControl={
 				<RefreshControl
@@ -152,90 +201,55 @@ function OverviewTab({ model }: { model: ImageDetailModel }) {
 					}}
 				/>
 			}
-		>
-			<M3Section>
-				<ImageHeader model={model} />
-			</M3Section>
-			{details ? (
+			header={
 				<>
-					<M3Section title="Overview">
-						{model.metadataItems(details).map((item) => (
-							<ValueRow key={item.label} title={item.label} value={item.value} />
-						))}
+					<M3Section>
+						<ImageHeader model={model} />
 					</M3Section>
-					<M3Section title="Identity">
-						<ValueRow title="Image ID" value={details.id} monospaced />
-						{details.repoTags.length === 1 ? (
-							<ValueRow title="Tag" value={details.repoTags[0] ?? ''} monospaced />
-						) : null}
-					</M3Section>
+					{details ? (
+						<>
+							<M3Section title="Overview">
+								{model.metadataItems(details).map((item) => (
+									<ValueRow key={item.label} title={item.label} value={item.value} />
+								))}
+							</M3Section>
+							<M3Section title="Identity">
+								<ValueRow title="Image ID" value={details.id} monospaced />
+								{details.repoTags.length === 1 ? (
+									<ValueRow title="Tag" value={details.repoTags[0] ?? ''} monospaced />
+								) : null}
+							</M3Section>
+						</>
+					) : model.isLoading ? (
+						<View style={{ padding: 24, alignItems: 'center' }}>
+							<ArcaneLoadingView />
+						</View>
+					) : null}
 				</>
-			) : model.isLoading ? (
-				<View style={{ padding: 24, alignItems: 'center' }}>
-					<ArcaneLoadingView />
-				</View>
-			) : null}
-			{usage.length > 0 ? (
-				<M3Section title="Projects and Stacks">
-					{usage.map((row) => (
-						<ImageUsageItem key={row.group.key} row={row} />
-					))}
-				</M3Section>
-			) : null}
-			{usingContainers.length > 0 ? (
-				<M3Section title={`Used By (${usingContainers.length})`}>
-					{usingContainers.map((container) => (
-						<LinkItem
-							key={container.id}
-							title={containerDisplayName(container)}
-							onPress={() => model.openContainer(container)}
-							leading={
-								<StatusIcon status={container.status} isLive={containerIsRunning(container)} />
-							}
-						/>
-					))}
-				</M3Section>
-			) : null}
-			{details && details.repoTags.length > 1 ? (
-				<M3Section title="Tags">
-					{details.repoTags.map((tag) => (
-						<Text
-							key={tag}
-							selectable
-							style={{
-								fontFamily: monoFamily,
-								fontSize: 12,
-								color: colors.label,
-								paddingHorizontal: 16,
-								paddingVertical: 12
-							}}
-						>
-							{tag}
-						</Text>
-					))}
-				</M3Section>
-			) : null}
-			{configRows.length > 0 ? (
-				<M3Section title="Image Config">
-					{configRows.map((row) =>
-						row.kind === 'link' ? (
-							<LinkItem
-								key={row.title}
-								title={row.title}
-								onPress={() => model.openConfigPage(row.page)}
-							/>
-						) : (
-							<ValueRow
-								key={row.label}
-								title={row.label}
-								value={row.value}
-								monospaced={row.kind === 'value'}
-							/>
-						)
-					)}
-				</M3Section>
-			) : null}
-		</ScrollView>
+			}
+			footer={
+				configRows.length > 0 ? (
+					<M3Section title="Image Config">
+						{configRows.map((row) =>
+							row.kind === 'link' ? (
+								<LinkItem
+									key={row.title}
+									title={row.title}
+									onPress={() => model.openConfigPage(row.page)}
+								/>
+							) : (
+								<ValueRow
+									key={row.label}
+									title={row.label}
+									value={row.value}
+									monospaced={row.kind === 'value'}
+								/>
+							)
+						)}
+					</M3Section>
+				) : null
+			}
+		/>
 	);
 }
 

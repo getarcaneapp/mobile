@@ -239,53 +239,63 @@ function OverviewTab({ model }: { model: ImageDetailModel }) {
 			) : null}
 			{usage.length > 0 ? (
 				<Section title="Projects and Stacks">
-					{usage.map((row) => (
-						<ImageUsageRowView key={row.group.key} row={row} />
-					))}
+					<List.ForEach data={usage} keyExtractor={(row) => row.group.key} estimatedItemSize={64}>
+						{({ item: row }) => <ImageUsageRowView row={row} />}
+					</List.ForEach>
 				</Section>
 			) : null}
 			{usingContainers.length > 0 ? (
 				<Section title={`Used By (${usingContainers.length})`}>
-					{usingContainers.map((container) => (
-						<Button
-							key={container.id}
-							onPress={() => model.openContainer(container)}
-							modifiers={[buttonStyle('plain')]}
-						>
-							<HStack spacing={10} modifiers={[contentShape(shapes.rectangle())]}>
-								<StatusIcon status={container.status} isLive={containerIsRunning(container)} />
-								<Text
-									modifiers={[
-										font({ textStyle: 'subheadline' }),
-										foregroundStyle({ type: 'hierarchical', style: 'primary' })
-									]}
-								>
-									{containerDisplayName(container)}
-								</Text>
-								<Spacer minLength={8} />
-								<DisclosureChevron />
-							</HStack>
-						</Button>
-					))}
+					<List.ForEach
+						data={usingContainers}
+						keyExtractor={(container) => container.id}
+						estimatedItemSize={48}
+					>
+						{({ item: container }) => (
+							<Button
+								onPress={() => model.openContainer(container)}
+								modifiers={[buttonStyle('plain')]}
+							>
+								<HStack spacing={10} modifiers={[contentShape(shapes.rectangle())]}>
+									<StatusIcon status={container.status} isLive={containerIsRunning(container)} />
+									<Text
+										modifiers={[
+											font({ textStyle: 'subheadline' }),
+											foregroundStyle({ type: 'hierarchical', style: 'primary' })
+										]}
+									>
+										{containerDisplayName(container)}
+									</Text>
+									<Spacer minLength={8} />
+									<DisclosureChevron />
+								</HStack>
+							</Button>
+						)}
+					</List.ForEach>
 				</Section>
 			) : null}
 			{details ? (
 				<>
 					{details.repoTags.length > 1 ? (
 						<Section title="Tags">
-							{details.repoTags.map((tag) => (
-								<Text
-									key={tag}
-									modifiers={[
-										font({ textStyle: 'caption', design: 'monospaced' }),
-										textSelection(true),
-										truncationMode('middle'),
-										frame({ maxWidth: Infinity, alignment: 'leading' })
-									]}
-								>
-									{tag}
-								</Text>
-							))}
+							<List.ForEach
+								data={details.repoTags}
+								keyExtractor={(tag) => tag}
+								estimatedItemSize={44}
+							>
+								{({ item: tag }) => (
+									<Text
+										modifiers={[
+											font({ textStyle: 'caption', design: 'monospaced' }),
+											textSelection(true),
+											truncationMode('middle'),
+											frame({ maxWidth: Infinity, alignment: 'leading' })
+										]}
+									>
+										{tag}
+									</Text>
+								)}
+							</List.ForEach>
 						</Section>
 					) : null}
 					{configRows.length > 0 ? (

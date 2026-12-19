@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { usePermissionCheck } from '@/core/auth/permissions';
+import { deepEqual } from '@/core/deep-equal';
 import { friendlyErrorMessage } from '@/core/errors';
 import type { CachedClient } from '@/core/networking/cached-client';
 import { cachedClient } from '@/core/networking/use-cached-client';
@@ -25,16 +26,18 @@ import {
 	VolumeRename,
 	volumesChanged
 } from './volume-model';
+import { resolveVolumeConsumers } from './volume-consumers';
 import { useVolumeNavigation, volumeCache } from './volume-routes';
 import { showErrorAlert } from './volume-support';
 
 const placeholderVolume = (name: string) =>
 	Volume.make({ id: name, name, driver: '', mountpoint: '', scope: '', createdAt: '' });
 
-async function fetchContainersByID(
+async function fetchConsumers(
 	client: ArcaneClient,
 	cached: CachedClient,
-	environmentID: EnvironmentID
+	environmentID: EnvironmentID,
+	ids: string[]
 ) {
 	const path = client.rest.environmentPath(environmentID, 'containers');
 	const containers = await cached.getAllPages<ContainerSummary>(
@@ -48,9 +51,7 @@ async function fetchContainersByID(
 			return { items: response.data, pagination: response.pagination };
 		}
 	);
-	const byID: Record<string, ContainerSummary> = {};
-	for (const container of containers) byID[container.id] = container;
-	return byID;
+	return resolveVolumeConsumers(ids, containers);
 }
 
 function volumeSize(sizes: VolumeSizeInfo[], name: string) {
@@ -66,9 +67,7 @@ export function useVolumeDetail(environmentID: EnvironmentID, name: string) {
 	);
 	const [sizeBytes, setSizeBytes] = useState<number>();
 	const [loadingSize, setLoadingSize] = useState(false);
-	const [resolvedContainersByID, setResolvedContainersByID] = useState<
-		Record<string, ContainerSummary>
-	>({});
+	const [consumers, setConsumers] = useState<Map<string, ContainerSummary>>();
 	const can = usePermissionCheck();
 
 	useEffect(() => {
@@ -81,7 +80,11 @@ export function useVolumeDetail(environmentID: EnvironmentID, name: string) {
 				if (cancelled || cacheSessionIdentity !== useClientManager.getState().cacheSessionIdentity)
 					return;
 				volumeCache.setVolume(environmentID, value);
-				setVolume(value);
+				setVolume((previous) =>
+					deepEqual(previous.containers, value.containers)
+						? { ...value, containers: previous.containers }
+						: value
+				);
 			})
 			.catch(() => {});
 		return () => {
@@ -105,28 +108,26 @@ export function useVolumeDetail(environmentID: EnvironmentID, name: string) {
 		);
 	}, [environmentID, name]);
 
-	const containerIDs = volume.containers.join(',');
-	const loadConsumers = useCallback(async () => {
-		const client = useClientManager.getState().client;
-		const cached = cachedClient();
-		if (!client || !cached || containerIDs === '') return;
-		try {
-			setResolvedContainersByID(await fetchContainersByID(client, cached, environmentID));
-		} catch {}
-	}, [environmentID, containerIDs]);
-
 	useEffect(() => {
 		void loadSize();
 	}, [loadSize]);
-	useEffect(() => {
-		void loadConsumers();
-	}, [loadConsumers]);
 
-	const resolvedContainer = (id: string): ContainerSummary | undefined =>
-		resolvedContainersByID[id] ??
-		Object.values(resolvedContainersByID).find(
-			(container) => container.id.startsWith(id) || id.startsWith(container.id)
-		);
+	const containerIDs = volume.containers;
+	useEffect(() => {
+		const client = useClientManager.getState().client;
+		const cached = cachedClient();
+		setConsumers(undefined);
+		if (!client || !cached || containerIDs.length === 0) return;
+		let cancelled = false;
+		void fetchConsumers(client, cached, environmentID, containerIDs)
+			.then((matches) => {
+				if (!cancelled) setConsumers(matches);
+			})
+			.catch(() => {});
+		return () => {
+			cancelled = true;
+		};
+	}, [environmentID, containerIDs]);
 
 	const deleteVolume = async () => {
 		const client = useClientManager.getState().client;
@@ -175,7 +176,7 @@ export function useVolumeDetail(environmentID: EnvironmentID, name: string) {
 		environmentID,
 		volume,
 		metadata,
-		resolvedContainer,
+		consumers,
 		sortedLabels: Object.keys(volume.labels).sort(),
 		sortedOptions: Object.keys(volume.options).sort(),
 		openBrowse: () => nav.openBrowse(environmentID, volume.name),

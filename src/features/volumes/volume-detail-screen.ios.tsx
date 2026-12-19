@@ -39,42 +39,43 @@ function ConsumersSection({ model }: { model: VolumeDetailModel }) {
 	const ids = model.volume.containers;
 	return (
 		<Section header={<Text>{`Consumers (${ids.length})`}</Text>}>
-			{ids.map((containerID) => {
-				const container = model.resolvedContainer(containerID);
-				if (!container) {
+			<List.ForEach data={ids} keyExtractor={(containerID) => containerID} estimatedItemSize={60}>
+				{({ item: containerID }) => {
+					const container = model.consumers?.get(containerID);
+					if (!container) {
+						return (
+							<LabeledContent label="Unavailable container">
+								<MonospacedValue value={containerID} lineLimit={1} />
+							</LabeledContent>
+						);
+					}
 					return (
-						<LabeledContent key={containerID} label="Unavailable container">
-							<MonospacedValue value={containerID} lineLimit={1} />
-						</LabeledContent>
+						<Button
+							onPress={() => model.openContainer(container)}
+							modifiers={[buttonStyle('plain')]}
+						>
+							<HStack modifiers={[contentShape(shapes.rectangle())]}>
+								<StatusIcon status={container.status} isLive={containerIsRunning(container)} />
+								<VStack alignment="leading">
+									<Text modifiers={[font({ textStyle: 'headline' })]}>
+										{containerDisplayName(container)}
+									</Text>
+									<Text
+										modifiers={[
+											font({ textStyle: 'caption', design: 'monospaced' }),
+											foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+										]}
+									>
+										{containerID}
+									</Text>
+								</VStack>
+								<Spacer />
+								<DisclosureChevron />
+							</HStack>
+						</Button>
 					);
-				}
-				return (
-					<Button
-						key={containerID}
-						onPress={() => model.openContainer(container)}
-						modifiers={[buttonStyle('plain')]}
-					>
-						<HStack modifiers={[contentShape(shapes.rectangle())]}>
-							<StatusIcon status={container.status} isLive={containerIsRunning(container)} />
-							<VStack alignment="leading">
-								<Text modifiers={[font({ textStyle: 'headline' })]}>
-									{containerDisplayName(container)}
-								</Text>
-								<Text
-									modifiers={[
-										font({ textStyle: 'caption', design: 'monospaced' }),
-										foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-									]}
-								>
-									{containerID}
-								</Text>
-							</VStack>
-							<Spacer />
-							<DisclosureChevron />
-						</HStack>
-					</Button>
-				);
-			})}
+				}}
+			</List.ForEach>
 		</Section>
 	);
 }
@@ -91,15 +92,17 @@ function KeyValueSection({
 	if (keys.length === 0) return null;
 	return (
 		<Section title={title}>
-			{keys.map((key) => (
-				<LabeledContent key={key} label={key}>
-					<Text
-						modifiers={[font({ textStyle: 'body', design: 'monospaced' }), textSelection(true)]}
-					>
-						{values[key] ?? ''}
-					</Text>
-				</LabeledContent>
-			))}
+			<List.ForEach data={keys} keyExtractor={(key) => key} estimatedItemSize={44}>
+				{({ item: key }) => (
+					<LabeledContent label={key}>
+						<Text
+							modifiers={[font({ textStyle: 'body', design: 'monospaced' }), textSelection(true)]}
+						>
+							{values[key] ?? ''}
+						</Text>
+					</LabeledContent>
+				)}
+			</List.ForEach>
 		</Section>
 	);
 }
