@@ -37,7 +37,6 @@ import {
 	truncationMode
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
 
 import type { ParsedEnvironmentVariable } from '@/core/environment-secret-detector';
 import { routePayloads } from '@/features/containers/container-routes';
@@ -60,7 +59,7 @@ export function ImageAttestationScreen() {
 		envID = '0',
 		token
 	} = useLocalSearchParams<{ id?: string; envID?: string; token?: string }>();
-	const [attestation] = useState(() => routePayloads.get<ImageAttestation>(token));
+	const attestation = routePayloads.usePayload<ImageAttestation>(token);
 	const statement = useAttestationStatement(envID, id, attestation);
 	if (!attestation) return null;
 	const subjects = attestation.subject ?? [];

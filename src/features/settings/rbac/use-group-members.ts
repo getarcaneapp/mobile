@@ -28,7 +28,7 @@ export function manualMemberIDs(members: readonly GroupMember[]): string[] {
 export function useGroupMembers() {
 	const nav = useSettingsNavigation();
 	const params = useLocalSearchParams<{ groupId?: string; token?: string }>();
-	const [payload] = useState(() => settingsPayloads.get<GroupMembersPayload>(params.token));
+	const payload = settingsPayloads.usePayload<GroupMembersPayload>(params.token);
 	const groupId = payload?.group.id ?? params.groupId;
 	const canManage = useIsGlobalAdmin();
 

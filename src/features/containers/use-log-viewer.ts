@@ -34,6 +34,7 @@ export function containerLogStore(environmentID: EnvironmentID, containerID: str
 
 export function useLogStore(make: () => LogViewerStore, storeToken?: string) {
 	const [store] = useState(() => routePayloads.get<LogViewerStore>(storeToken) ?? make());
+	useEffect(() => () => routePayloads.delete(storeToken), [storeToken]);
 	return store;
 }
 

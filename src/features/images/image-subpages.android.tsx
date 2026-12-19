@@ -1,5 +1,4 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { WellKnownLabelsList } from '@/ui/components/well-known-labels';
@@ -30,7 +29,7 @@ export function ImageAttestationScreen() {
 		envID = '0',
 		token
 	} = useLocalSearchParams<{ id?: string; envID?: string; token?: string }>();
-	const [attestation] = useState(() => routePayloads.get<ImageAttestation>(token));
+	const attestation = routePayloads.usePayload<ImageAttestation>(token);
 	const statement = useAttestationStatement(envID, id, attestation);
 	if (!attestation) return null;
 	const subjects = attestation.subject ?? [];

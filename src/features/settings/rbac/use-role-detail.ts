@@ -30,7 +30,7 @@ function sameSet(a: Set<string>, b: Set<string>) {
 export function useRoleDetail(fallbackMode: RoleDetailMode) {
 	const nav = useSettingsNavigation();
 	const { token } = useLocalSearchParams<{ token?: string }>();
-	const [payload] = useState(() => settingsPayloads.get<RoleDetailPayload>(token));
+	const payload = settingsPayloads.usePayload<RoleDetailPayload>(token);
 	const role = payload?.role;
 	const mode = payload?.mode ?? fallbackMode;
 	const isReadOnly = mode === 'readOnly';

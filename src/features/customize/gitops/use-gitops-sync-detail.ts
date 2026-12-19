@@ -35,7 +35,7 @@ export function useGitOpsSyncDetail() {
 	const accent = useAccentColor();
 	const [advanced] = useAdvancedFeatures();
 	const params = useLocalSearchParams<{ id?: string; envID?: string; token?: string }>();
-	const [payload] = useState(() => settingsPayloads.get<GitOpsSyncPayload>(params.token));
+	const payload = settingsPayloads.usePayload<GitOpsSyncPayload>(params.token);
 	const syncID = payload?.resource.id ?? params.id ?? '';
 	const activeEnvironmentID = useClientManager((s) => s.activeEnvironmentID);
 	const environmentID = payload?.environmentID ?? params.envID ?? activeEnvironmentID;

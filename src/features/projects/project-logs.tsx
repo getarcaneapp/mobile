@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { AppToolbar } from '@/ui/app-toolbar';
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Platform, View } from 'react-native';
 
 import { boundedProjectLogs } from '@/core/networking/bounded-streams';
@@ -43,15 +43,13 @@ export function EmbeddedProjectLogs({
 	const store = useLogStore(() => projectLogStore(environmentID, projectID));
 	const model = useLogViewer(store, title, 'owner');
 	const consoleRef = useRef<LogConsoleHandle>(null);
-	const [token] = useState(() => routePayloads.put(store));
-	useEffect(() => () => routePayloads.delete(token), [token]);
 
 	return (
 		<View style={{ flex: 1, backgroundColor: colors.systemBackground }}>
 			<LogStatusBar
 				model={model}
 				embedded
-				onExpand={() => onExpand(token)}
+				onExpand={() => onExpand(routePayloads.put(store))}
 				onJumpToLatest={() => consoleRef.current?.jumpToLatest()}
 			/>
 			<View style={{ height: 0.5, backgroundColor: colors.separator }} />

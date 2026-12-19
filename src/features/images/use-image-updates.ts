@@ -86,6 +86,7 @@ export function useImageUpdates() {
 	const [images, setImages] = useState<ImageSummary[]>(
 		() => routePayloads.get<ImageSummary[]>(token) ?? []
 	);
+	useEffect(() => () => routePayloads.delete(token), [token]);
 	const [summary, setSummary] = useState<ImageUpdateSummary>();
 	const [byRef, setByRef] = useState<Record<string, ImageUpdateResponse>>({});
 	const [isScanning, setIsScanning] = useState(false);

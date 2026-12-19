@@ -62,7 +62,7 @@ const emptyProjectNames: ReadonlyMap<string, string> = new Map();
 export function useUserRoleAssignments() {
 	const nav = useSettingsNavigation();
 	const params = useLocalSearchParams<{ userId?: string; groupId?: string; token?: string }>();
-	const [payload] = useState(() => settingsPayloads.get<UserRoleAssignmentsPayload>(params.token));
+	const payload = settingsPayloads.usePayload<UserRoleAssignmentsPayload>(params.token);
 	const isGlobalAdmin = useIsGlobalAdmin();
 	const groupId = params.groupId;
 	const userId = payload?.user.id ?? params.userId;

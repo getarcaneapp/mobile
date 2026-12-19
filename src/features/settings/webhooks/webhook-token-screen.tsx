@@ -9,7 +9,7 @@ import type { WebhookTokenPayload } from './webhook-models';
 export function WebhookTokenScreen() {
 	const router = useRouter();
 	const { token } = useLocalSearchParams<{ token?: string }>();
-	const created = settingsPayloads.get<WebhookTokenPayload>(token);
+	const created = settingsPayloads.usePayload<WebhookTokenPayload>(token);
 	if (!created) return null;
 	return (
 		<SecretRevealScreen

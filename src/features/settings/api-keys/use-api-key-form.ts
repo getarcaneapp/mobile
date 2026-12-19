@@ -75,7 +75,7 @@ function useSheetDismiss() {
 
 export function useCreateAPIKey() {
 	const { token } = useLocalSearchParams<{ token?: string }>();
-	const payload = settingsPayloads.get<CreateAPIKeyPayload>(token);
+	const payload = settingsPayloads.usePayload<CreateAPIKeyPayload>(token);
 	const dismiss = useSheetDismiss();
 	const [name, setName] = useState('');
 	const [description, setDescription] = useState('');
@@ -145,7 +145,7 @@ export type CreateAPIKeyModel = ReturnType<typeof useCreateAPIKey>;
 
 export function useEditAPIKey() {
 	const { token } = useLocalSearchParams<{ token?: string }>();
-	const payload = settingsPayloads.get<EditAPIKeyPayload>(token);
+	const payload = settingsPayloads.usePayload<EditAPIKeyPayload>(token);
 	const dismiss = useSheetDismiss();
 	const apiKey: APIKey | undefined = payload?.apiKey;
 	const metadata = payload?.metadata;

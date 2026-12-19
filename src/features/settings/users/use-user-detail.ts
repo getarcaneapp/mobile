@@ -16,7 +16,7 @@ export type UserDetailPayload = { user: User; onUpdate: () => Promise<void> };
 export function useUserDetail() {
 	const nav = useSettingsNavigation();
 	const params = useLocalSearchParams<{ id?: string; token?: string }>();
-	const [payload] = useState(() => settingsPayloads.get<UserDetailPayload>(params.token));
+	const payload = settingsPayloads.usePayload<UserDetailPayload>(params.token);
 	const [user, setUser] = useState<User | undefined>(payload?.user);
 
 	const [email, setEmail] = useState(payload?.user.email ?? '');

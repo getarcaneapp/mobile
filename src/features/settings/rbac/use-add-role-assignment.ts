@@ -34,7 +34,7 @@ type ProjectOptions = { environmentId: string; projects: ProjectDetails[]; faile
 export function useAddRoleAssignment() {
 	const nav = useSettingsNavigation();
 	const { token } = useLocalSearchParams<{ token?: string }>();
-	const [payload] = useState(() => settingsPayloads.get<AddRoleAssignmentPayload>(token));
+	const payload = settingsPayloads.usePayload<AddRoleAssignmentPayload>(token);
 	const supportsResourceScopes = useSupportsGroups();
 
 	const [selectedRoleId, setSelectedRoleId] = useState('');

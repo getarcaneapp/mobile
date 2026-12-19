@@ -9,7 +9,7 @@ import type { APIKeySecretPayload } from './api-key-models';
 export function NewAPIKeyScreen() {
 	const router = useRouter();
 	const { token } = useLocalSearchParams<{ token?: string }>();
-	const presentation = settingsPayloads.get<APIKeySecretPayload>(token)?.presentation;
+	const presentation = settingsPayloads.usePayload<APIKeySecretPayload>(token)?.presentation;
 	const done = () => {
 		if (router.canGoBack()) router.back();
 	};

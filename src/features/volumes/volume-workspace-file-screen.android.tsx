@@ -1,5 +1,4 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 
 import { colors, systemColors } from '@/theme/colors';
@@ -122,7 +121,7 @@ export function VolumeWorkspaceFileScreen() {
 export function VolumeWorkspaceReviewScreen() {
 	const router = useRouter();
 	const { token } = useLocalSearchParams<{ token?: string }>();
-	const [payload] = useState(() => routePayloads.get<WorkspaceReviewPayload>(token));
+	const payload = routePayloads.usePayload<WorkspaceReviewPayload>(token);
 	const latest = payload?.latest;
 	return (
 		<>
@@ -137,7 +136,6 @@ export function VolumeWorkspaceReviewScreen() {
 						disabled: latest?.editable !== true,
 						onPress: () => {
 							payload?.onKeep();
-							routePayloads.delete(token);
 							router.back();
 						}
 					}

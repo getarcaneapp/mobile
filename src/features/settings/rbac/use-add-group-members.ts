@@ -28,7 +28,7 @@ const emptyIDs: string[] = [];
 export function useAddGroupMembers() {
 	const nav = useSettingsNavigation();
 	const { token } = useLocalSearchParams<{ token?: string }>();
-	const [payload] = useState(() => settingsPayloads.get<AddGroupMembersPayload>(token));
+	const payload = settingsPayloads.usePayload<AddGroupMembersPayload>(token);
 	const client = useClientManager((s) => s.client);
 	const [existing] = useState(() => new Set(payload?.memberIDs ?? emptyIDs));
 

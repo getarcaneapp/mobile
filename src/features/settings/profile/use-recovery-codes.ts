@@ -1,6 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
 
 import { showToast, Toasts } from '@/ui/toast';
 
@@ -10,7 +9,7 @@ import type { RecoveryCodesPayload } from './use-passkeys-mfa';
 export function useRecoveryCodes() {
 	const router = useRouter();
 	const { payload: token } = useLocalSearchParams<{ payload?: string }>();
-	const [codes] = useState(() => settingsPayloads.get<RecoveryCodesPayload>(token)?.codes ?? []);
+	const codes = settingsPayloads.usePayload<RecoveryCodesPayload>(token)?.codes ?? [];
 
 	return {
 		codes,
@@ -19,7 +18,6 @@ export function useRecoveryCodes() {
 			showToast(Toasts.copied('Recovery codes copied'));
 		},
 		confirmSaved: () => {
-			settingsPayloads.delete(token);
 			if (router.canGoBack()) router.back();
 		}
 	};

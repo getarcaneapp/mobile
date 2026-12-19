@@ -11,7 +11,6 @@ import { useClientManager } from '@/stores/client-manager';
 import { ListUX } from '@/ui/components/paginated-list.types';
 import { showToast, Toasts } from '@/ui/toast';
 
-import { settingsPayloads } from '../shared/settings-routes';
 import type { BackupFilesTarget } from './backup-routes';
 import { backupRequestScope, useAliveRef, useBackupSessionScope } from './backup-scope';
 
@@ -94,16 +93,13 @@ async function fetchBackupFiles(params: {
 	}
 }
 
-export function useBackupFiles(target: BackupFilesTarget & { keyToken?: string }) {
+export function useBackupFiles(target: BackupFilesTarget) {
 	const { backupID, environmentID, volumeName, canRestore } = target;
-	const [recoveryKey] = useState(target.recoveryKey ?? '');
+	const recoveryKey = target.recoveryKey ?? '';
 	const client = useClientManager((s) => s.client);
 	const clientGeneration = useClientManager((s) => s.clientGeneration);
 	const alive = useAliveRef();
 	useBackupSessionScope();
-
-	const keyToken = target.keyToken;
-	useEffect(() => () => settingsPayloads.delete(keyToken), [keyToken]);
 
 	const [path, setPath] = useState('');
 	const [search, setSearch] = useState('');

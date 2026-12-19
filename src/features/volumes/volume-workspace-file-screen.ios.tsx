@@ -24,7 +24,6 @@ import {
 	textSelection
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
 import { View } from 'react-native';
 
 import { systemColors } from '@/theme/colors';
@@ -154,7 +153,7 @@ export function VolumeWorkspaceReviewScreen() {
 	const toolbarSymbol = useAppAccentToolbarSymbol();
 	const router = useRouter();
 	const { token } = useLocalSearchParams<{ token?: string }>();
-	const [payload] = useState(() => routePayloads.get<WorkspaceReviewPayload>(token));
+	const payload = routePayloads.usePayload<WorkspaceReviewPayload>(token);
 	const latest = payload?.latest;
 	return (
 		<Host style={{ flex: 1 }}>
@@ -180,7 +179,6 @@ export function VolumeWorkspaceReviewScreen() {
 								label="Keep my draft"
 								onPress={() => {
 									payload?.onKeep();
-									routePayloads.delete(token);
 									router.back();
 								}}
 								modifiers={[disabled(latest?.editable !== true), ...toolbarSymbol]}

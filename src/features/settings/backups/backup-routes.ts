@@ -107,7 +107,7 @@ export function useProjectTargetsParam(): { policyID: string; target: ProjectSch
 	return { policyID: policyID ?? '', target: target === 'volumes' ? 'volumes' : 'projects' };
 }
 
-export function useFilesParam(): BackupFilesTarget & { keyToken?: string } {
+export function useFilesParam(): BackupFilesTarget {
 	const params = useLocalSearchParams<{
 		backupID?: string;
 		environmentID?: string;
@@ -120,7 +120,6 @@ export function useFilesParam(): BackupFilesTarget & { keyToken?: string } {
 		environmentID: params.environmentID,
 		volumeName: params.volumeName,
 		canRestore: params.canRestore === '1',
-		recoveryKey: settingsPayloads.get<string>(params.key) ?? '',
-		keyToken: params.key
+		recoveryKey: settingsPayloads.usePayload<string>(params.key) ?? ''
 	};
 }

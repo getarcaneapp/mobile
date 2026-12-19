@@ -16,7 +16,7 @@ export type CreateUserPayload = { onSuccess: () => Promise<void> };
 export function useCreateUser() {
 	const nav = useSettingsNavigation();
 	const { token } = useLocalSearchParams<{ token?: string }>();
-	const [payload] = useState(() => settingsPayloads.get<CreateUserPayload>(token));
+	const payload = settingsPayloads.usePayload<CreateUserPayload>(token);
 
 	const [username, setUsername] = useState('');
 	const [password, setPassword] = useState('');

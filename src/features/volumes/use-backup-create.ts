@@ -21,7 +21,7 @@ export function useBackupCreate(token: string | undefined) {
 	const router = useRouter();
 	useBackupSessionScope();
 	const unmounted = useUnmounted();
-	const [store] = useState(() => routePayloads.get<BackupCreateStore>(token));
+	const store = routePayloads.usePayload<BackupCreateStore>(token);
 	const [observed] = useState(() => store ?? makeEmpty());
 	const state = useStore(observed);
 	if (!store) return undefined;

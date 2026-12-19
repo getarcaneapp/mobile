@@ -51,7 +51,7 @@ export function accessRows(credential: FederatedCredential): DetailRowValue[] {
 
 export function useFederatedCredentialDetail() {
 	const { token } = useLocalSearchParams<{ token?: string }>();
-	const payload = settingsPayloads.get<FederatedCredentialDetailPayload>(token);
+	const payload = settingsPayloads.usePayload<FederatedCredentialDetailPayload>(token);
 	const navigation = useSettingsNavigation();
 	const stack = useNavigation();
 	const canEdit = useCanManageFederated();

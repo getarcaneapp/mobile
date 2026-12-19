@@ -19,7 +19,7 @@ export type GroupDetailPayload = { group: Group };
 export function useGroupDetail() {
 	const nav = useSettingsNavigation();
 	const params = useLocalSearchParams<{ id?: string; token?: string }>();
-	const [payload] = useState(() => settingsPayloads.get<GroupDetailPayload>(params.token));
+	const payload = settingsPayloads.usePayload<GroupDetailPayload>(params.token);
 	const groupId = payload?.group.id ?? params.id;
 	const canManage = useIsGlobalAdmin();
 

@@ -38,7 +38,6 @@ async function submitConfiguration({
 	containerID,
 	draft,
 	original,
-	token,
 	onSaved,
 	back,
 	setError,
@@ -51,7 +50,6 @@ async function submitConfiguration({
 	containerID: string | undefined;
 	draft: ContainerConfigurationDraft;
 	original: ContainerConfigurationDraft;
-	token: string | undefined;
 	onSaved: ((id: string) => boolean | void) | undefined;
 	back: () => void;
 	setError: (error: string | undefined) => void;
@@ -79,7 +77,6 @@ async function submitConfiguration({
 		showToast(
 			Toasts.success(containerID === undefined ? 'Container created' : 'Container updated')
 		);
-		routePayloads.delete(token);
 		if (onSaved?.(id) !== true) back();
 	} catch (e) {
 		if (controller.signal.aborted || isCancellation(e)) return;
@@ -98,6 +95,7 @@ export function useContainerConfiguration() {
 		token
 	} = useLocalSearchParams<{ envID?: string; containerID?: string; token?: string }>();
 	const environmentID = envID;
+	const onSaved = routePayloads.usePayload<(id: string) => boolean | void>(token);
 	const [draft, setDraft] = useState<ContainerConfigurationDraft>(emptyDraft);
 	const [original, setOriginal] = useState<ContainerConfigurationDraft>(emptyDraft);
 	const [config, setConfig] = useState<ContainerEditConfig>();
@@ -123,7 +121,6 @@ export function useContainerConfiguration() {
 
 	const dismiss = () => {
 		abort.current?.abort();
-		routePayloads.delete(token);
 		router.back();
 	};
 
@@ -191,7 +188,6 @@ export function useContainerConfiguration() {
 		const controller = new AbortController();
 		abort.current = controller;
 		const run = loadedGeneration.current;
-		const onSaved = routePayloads.get<(id: string) => boolean | void>(token);
 		setBusy(true);
 		await submitConfiguration({
 			client,
@@ -201,7 +197,6 @@ export function useContainerConfiguration() {
 			containerID,
 			draft,
 			original,
-			token,
 			onSaved,
 			back: () => router.back(),
 			setError,

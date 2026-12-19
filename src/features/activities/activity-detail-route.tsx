@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Activity } from '@/sdk/models/activity/Activity';
 
@@ -12,6 +12,7 @@ export function ActivityDetailRoute() {
 		envID = '0',
 		token
 	} = useLocalSearchParams<{ id?: string; envID?: string; token?: string }>();
+	useEffect(() => () => activityRoutePayloads.delete(token), [token]);
 	const [payload] = useState(
 		() =>
 			activityRoutePayloads.get(token) ?? {

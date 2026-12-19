@@ -1,24 +1,10 @@
+import { createRoutePayloads } from '@/core/route-payloads';
 import { useRouter, type Href } from 'expo-router';
 import { useMemo } from 'react';
 
 import { useTabStackGroup } from '@/features/navigation/tab-stack-group';
 
-const payloads = new Map<string, unknown>();
-let nextToken = 0;
-
-export const settingsPayloads = {
-	put(this: void, value: unknown): string {
-		const token = `s${Date.now().toString(36)}${nextToken++}`;
-		payloads.set(token, value);
-		return token;
-	},
-	get<T>(this: void, token: string | undefined): T | undefined {
-		return token ? (payloads.get(token) as T | undefined) : undefined;
-	},
-	delete(this: void, token: string | undefined) {
-		if (token) payloads.delete(token);
-	}
-};
+export const settingsPayloads = createRoutePayloads('s');
 
 export type RouteParams = Record<string, string | undefined>;
 

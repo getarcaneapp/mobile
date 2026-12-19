@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { AppToolbar } from '@/ui/app-toolbar';
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Platform, View } from 'react-native';
 
 import { boundedSwarmServiceLogs } from '@/core/networking/bounded-streams';
@@ -46,8 +46,6 @@ export function EmbeddedServiceLogs({
 	const store = useLogStore(() => serviceLogStore(environmentID, serviceID));
 	const model = useLogViewer(store, title, 'owner');
 	const consoleRef = useRef<LogConsoleHandle>(null);
-	const [token] = useState(() => routePayloads.put(store));
-	useEffect(() => () => routePayloads.delete(token), [token]);
 	return (
 		<View style={{ flex: 1, backgroundColor: colors.systemBackground }}>
 			<LogStatusBar
@@ -57,7 +55,7 @@ export function EmbeddedServiceLogs({
 					nav.push(`swarm-service/${encodeURIComponent(serviceID)}/logs`, {
 						envID: environmentID,
 						title,
-						store: token
+						store: routePayloads.put(store)
 					})
 				}
 				onJumpToLatest={() => consoleRef.current?.jumpToLatest()}

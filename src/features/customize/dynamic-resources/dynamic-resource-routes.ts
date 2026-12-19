@@ -1,5 +1,4 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
 
 import {
 	settingsPayloads,
@@ -49,6 +48,5 @@ export function useDynamicResourceNavigation() {
 
 export function useRoutePayload<T>(): T | undefined {
 	const { token } = useLocalSearchParams<{ token?: string }>();
-	const [payload] = useState(() => settingsPayloads.get<T>(token));
-	return payload;
+	return settingsPayloads.usePayload<T>(token);
 }

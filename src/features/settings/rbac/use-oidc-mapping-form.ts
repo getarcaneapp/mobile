@@ -26,7 +26,7 @@ const scopeOf = (mapping: OidcRoleMapping | undefined): AssignmentScope =>
 export function useOIDCMappingForm() {
 	const nav = useSettingsNavigation();
 	const { token } = useLocalSearchParams<{ token?: string }>();
-	const [payload] = useState(() => settingsPayloads.get<OIDCMappingFormPayload>(token));
+	const payload = settingsPayloads.usePayload<OIDCMappingFormPayload>(token);
 	const editing = payload?.editing;
 
 	const [claimValue, setClaimValue] = useState(editing?.claimValue ?? '');

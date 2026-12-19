@@ -19,7 +19,7 @@ import { useCanManageFederated } from './use-federated-credentials';
 export function useFederatedCredentialFormModel() {
 	const router = useRouter();
 	const { token } = useLocalSearchParams<{ token?: string }>();
-	const payload = settingsPayloads.get<FederatedCredentialFormPayload>(token);
+	const payload = settingsPayloads.usePayload<FederatedCredentialFormPayload>(token);
 	const credential = payload?.credential;
 	const isGlobalAdmin = useCanManageFederated();
 	const clientGeneration = useClientManager((s) => s.clientGeneration);

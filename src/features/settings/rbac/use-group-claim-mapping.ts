@@ -15,7 +15,7 @@ export type GroupClaimMappingPayload = { groupId: string; onSaved: () => Promise
 export function useGroupClaimMapping() {
 	const nav = useSettingsNavigation();
 	const { token } = useLocalSearchParams<{ token?: string }>();
-	const [payload] = useState(() => settingsPayloads.get<GroupClaimMappingPayload>(token));
+	const payload = settingsPayloads.usePayload<GroupClaimMappingPayload>(token);
 
 	const [claimValue, setClaimValue] = useState('');
 	const [isSaving, setIsSaving] = useState(false);

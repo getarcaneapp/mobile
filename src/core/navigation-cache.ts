@@ -9,6 +9,7 @@ export function navigationCache<T>() {
 	caches.push(entries);
 	return {
 		get: (key: string) => entries.get(key),
+		delete: (key: string) => entries.delete(key),
 		set(key: string, value: T) {
 			entries.delete(key);
 			entries.set(key, value);

@@ -15,7 +15,7 @@ export type NewGroupPayload = { onCreated: () => Promise<void> };
 export function useNewGroup() {
 	const nav = useSettingsNavigation();
 	const { token } = useLocalSearchParams<{ token?: string }>();
-	const [payload] = useState(() => settingsPayloads.get<NewGroupPayload>(token));
+	const payload = settingsPayloads.usePayload<NewGroupPayload>(token);
 
 	const [name, setName] = useState('');
 	const [description, setDescription] = useState('');

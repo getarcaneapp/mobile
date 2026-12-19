@@ -87,7 +87,7 @@ async function rotateAPIKey(
 
 export function useAPIKeyDetail() {
 	const { token } = useLocalSearchParams<{ token?: string }>();
-	const payload = settingsPayloads.get<APIKeyDetailPayload>(token);
+	const payload = settingsPayloads.usePayload<APIKeyDetailPayload>(token);
 	const navigation = useSettingsNavigation();
 	const stack = useNavigation();
 	const access = useAPIKeyAccess();

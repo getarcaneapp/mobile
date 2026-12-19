@@ -33,7 +33,7 @@ import {
 export function useCreateWebhook() {
 	const router = useRouter();
 	const { token } = useLocalSearchParams<{ token?: string }>();
-	const payload = settingsPayloads.get<CreateWebhookPayload>(token);
+	const payload = settingsPayloads.usePayload<CreateWebhookPayload>(token);
 	const existing = payload?.existing;
 	const check = usePermissionCheck();
 	const canList = (type: WebhookTargetType) => {
