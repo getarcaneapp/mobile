@@ -41,8 +41,9 @@ export function useNetworkDetail() {
 
 	const network: NetworkSummary = useMemo(() => {
 		const cached = screenCache.get<NetworkSummary>(networkCacheKey(environmentID, id));
-		if (cached) return cached;
+		if (cached && !inspect) return cached;
 		return NetworkSummary.make({
+			...cached,
 			id,
 			name: inspect?.name ?? '',
 			driver: inspect?.driver ?? '',

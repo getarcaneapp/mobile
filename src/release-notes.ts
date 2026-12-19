@@ -19,6 +19,9 @@ export const releaseNotes: ReleaseNote[] = [
 		changed: [
 			{ text: 'Global search opens with recent items and page shortcuts.', appliesTo: 'both' },
 			{ text: 'Activity progress fills the toast behind the text.', appliesTo: 'both' }
+		],
+		fixed: [
+			{ text: 'Stale resource details after switching accounts or servers.', appliesTo: 'both' }
 		]
 	},
 	{

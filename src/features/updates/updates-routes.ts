@@ -1,3 +1,4 @@
+import { navigationCache } from '@/core/navigation-cache';
 import { useRouter, type Href } from 'expo-router';
 import { useMemo } from 'react';
 import { useTabStackGroup } from '@/features/navigation/tab-stack-group';
@@ -5,7 +6,7 @@ import { useTabStackGroup } from '@/features/navigation/tab-stack-group';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import type { AutoUpdateRecord } from '@/sdk/models/updater/Updater';
 
-const records = new Map<string, AutoUpdateRecord>();
+const records = navigationCache<AutoUpdateRecord>();
 
 export const updaterHistoryRecords = {
 	get: (key: string | undefined) => (key ? records.get(key) : undefined)

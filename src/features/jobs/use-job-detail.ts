@@ -17,16 +17,17 @@ export function useJobDetail() {
 	const isRunning = useRunningJobs((s) => (item ? isJobRunning(item, s.ids) : false));
 
 	useEffect(() => {
-		if (item) return;
-		const client = useClientManager.getState().client;
+		const { client, cacheSessionIdentity } = useClientManager.getState();
 		if (!client) return;
 		let cancelled = false;
 		void client.jobs
 			.list({ envID })
 			.then((response) => {
-				if (cancelled) return;
+				if (cancelled || cacheSessionIdentity !== useClientManager.getState().cacheSessionIdentity)
+					return;
 				const job = response.jobs.find((candidate) => candidate.id === id);
 				if (!job) {
+					setItem(undefined);
 					setErrorMessage('Job not found.');
 					return;
 				}
@@ -45,7 +46,7 @@ export function useJobDetail() {
 		return () => {
 			cancelled = true;
 		};
-	}, [item, envID, envName, id]);
+	}, [envID, envName, id]);
 
 	return {
 		item,

@@ -62,6 +62,7 @@ async function loadServiceDetail(
 	setErrorMessage: (value: string | undefined) => void,
 	setSummary: (value: SwarmServiceSummary) => void
 ) {
+	const { cacheSessionIdentity } = useClientManager.getState();
 	let freshName = initialName;
 	try {
 		const result = await current.swarm.service({ serviceId: serviceID, envID: environmentID });
@@ -76,7 +77,7 @@ async function loadServiceDetail(
 			.listServices({ envID: environmentID, search: freshName, limit: 50 })
 			.catch(() => undefined);
 		const match = response?.data.find((service) => service.id === serviceID);
-		if (match) {
+		if (match && cacheSessionIdentity === useClientManager.getState().cacheSessionIdentity) {
 			setSummary(match);
 			screenCache.set(swarmKeys.service(environmentID, serviceID), match);
 		}

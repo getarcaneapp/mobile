@@ -178,6 +178,7 @@ export function useImageDetail(environmentID: EnvironmentID, imageID: string) {
 						client.rest.environmentPath(environmentID, `images/${imageID}`),
 						environmentID
 					);
+					if (cached.sessionIdentity !== useClientManager.getState().cacheSessionIdentity) return;
 					imageCache.setDetails(environmentID, loaded, imageID);
 					setDetails(loaded);
 				} catch {}

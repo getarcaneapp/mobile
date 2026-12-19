@@ -19,6 +19,7 @@ import {
 	SecureStoreTokenStore
 } from '@/core/auth/token-store';
 import { friendlyErrorMessage, isCancellation, shouldRefreshNetworkSession } from '@/core/errors';
+import { clearNavigationCaches } from '@/core/navigation-cache';
 import { ResponseCache } from '@/core/networking/response-cache';
 import {
 	boundedData,
@@ -309,6 +310,7 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 	const mirrorToAppGroup = () => {};
 
 	const setCacheSessionIdentity = (identity = newSessionIdentity()) => {
+		clearNavigationCaches();
 		set({ cacheSessionIdentity: identity });
 		mirrorToAppGroup();
 	};

@@ -1,3 +1,4 @@
+import { navigationCache } from '@/core/navigation-cache';
 import { useRouter, type Href } from 'expo-router';
 import { useMemo } from 'react';
 import { useTabStackGroup } from '@/features/navigation/tab-stack-group';
@@ -11,9 +12,9 @@ import type { VolumeWorkspaceOperation } from '@/sdk/models/volume/VolumeWorkspa
 
 const key = (environmentID: EnvironmentID, name: string) => `${environmentID}/${name}`;
 
-const volumes = new Map<string, Volume>();
-const fileEntries = new Map<string, FileEntry>();
-const workspaceFiles = new Map<string, ProjectFile>();
+const volumes = navigationCache<Volume>();
+const fileEntries = navigationCache<FileEntry>();
+const workspaceFiles = navigationCache<ProjectFile>();
 
 export const volumeCache = {
 	setVolume: (environmentID: EnvironmentID, volume: Volume) =>

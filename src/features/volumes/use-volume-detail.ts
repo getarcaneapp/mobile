@@ -72,14 +72,14 @@ export function useVolumeDetail(environmentID: EnvironmentID, name: string) {
 	const can = usePermissionCheck();
 
 	useEffect(() => {
-		if (volumeCache.volume(environmentID, name)) return;
-		const client = useClientManager.getState().client;
+		const { client, cacheSessionIdentity } = useClientManager.getState();
 		if (!client) return;
 		let cancelled = false;
 		void client.volumes
 			.inspect({ envID: environmentID, name })
 			.then((value) => {
-				if (cancelled) return;
+				if (cancelled || cacheSessionIdentity !== useClientManager.getState().cacheSessionIdentity)
+					return;
 				volumeCache.setVolume(environmentID, value);
 				setVolume(value);
 			})

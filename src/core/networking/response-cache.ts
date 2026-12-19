@@ -1,3 +1,4 @@
+import { clearNavigationCaches } from '@/core/navigation-cache';
 import { ListSnapshots } from './list-snapshots';
 
 export type CacheKey = {
@@ -60,6 +61,7 @@ class ResponseCacheImpl {
 	}
 
 	invalidateAll() {
+		clearNavigationCaches();
 		this.invalidate(() => true);
 	}
 

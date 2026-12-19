@@ -1,3 +1,4 @@
+import { navigationCache } from '@/core/navigation-cache';
 import { useRouter, type Href } from 'expo-router';
 import { useMemo } from 'react';
 import { useTabStackGroup } from '@/features/navigation/tab-stack-group';
@@ -10,8 +11,8 @@ import type { ImageSummary } from '@/sdk/models/image/ImageSummary';
 
 const imageKey = (environmentID: EnvironmentID, id: string) => `${environmentID}/${id}`;
 
-const summaries = new Map<string, ImageSummary>();
-const details = new Map<string, ImageDetailSummary>();
+const summaries = navigationCache<ImageSummary>();
+const details = navigationCache<ImageDetailSummary>();
 
 export const imageCache = {
 	setSummary: (environmentID: EnvironmentID, summary: ImageSummary) =>

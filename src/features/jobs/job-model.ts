@@ -1,3 +1,4 @@
+import { navigationCache } from '@/core/navigation-cache';
 import * as Clipboard from 'expo-clipboard';
 import { localizedStandardCompare } from '@/core/list-sort-order';
 import * as Haptics from 'expo-haptics';
@@ -149,7 +150,7 @@ export function copyJobSchedule(job: JobStatus) {
 	showToast(Toasts.copied('Schedule copied'));
 }
 
-const jobCache = new Map<string, JobItem>();
+const jobCache = navigationCache<JobItem>();
 const cacheKey = (environmentID: EnvironmentID, jobID: string) => `${environmentID}/${jobID}`;
 
 export const jobItemCache = {

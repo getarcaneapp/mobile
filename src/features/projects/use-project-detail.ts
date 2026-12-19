@@ -208,7 +208,7 @@ export function useProjectDetail(
 	});
 
 	const loadProject = useCallback(async () => {
-		const client = useClientManager.getState().client;
+		const { client, cacheSessionIdentity } = useClientManager.getState();
 		if (!client) return;
 		if (latest.current.refreshedProject === undefined) setIsLoading(true);
 		await withCleanup(
@@ -219,7 +219,7 @@ export function useProjectDetail(
 						maximumBytes: RemoteDataLimits.maximumInspectBytes,
 						decode: ProjectDetails.decode
 					});
-					projectCache.set(environmentID, result);
+					if (cacheSessionIdentity !== useClientManager.getState().cacheSessionIdentity) return;
 					setRefreshedProject(result);
 					setErrorMessage(undefined);
 				} catch (error) {

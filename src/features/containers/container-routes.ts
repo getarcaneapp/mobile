@@ -1,3 +1,4 @@
+import { navigationCache } from '@/core/navigation-cache';
 import { useRouter, type Href } from 'expo-router';
 import { useMemo } from 'react';
 import { useTabStackGroup } from '@/features/navigation/tab-stack-group';
@@ -10,8 +11,8 @@ import { attachRouteParams, type AttachSupport } from './terminal-mode';
 
 const containerKey = (environmentID: EnvironmentID, id: string) => `${environmentID}/${id}`;
 
-const summaries = new Map<string, ContainerSummary>();
-const details = new Map<string, ContainerDetails>();
+const summaries = navigationCache<ContainerSummary>();
+const details = navigationCache<ContainerDetails>();
 
 export const containerCache = {
 	setSummary: (environmentID: EnvironmentID, summary: ContainerSummary) =>

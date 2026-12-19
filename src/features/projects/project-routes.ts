@@ -1,3 +1,4 @@
+import { navigationCache } from '@/core/navigation-cache';
 import { useRouter, type Href } from 'expo-router';
 import { useMemo } from 'react';
 import { useTabStackGroup } from '@/features/navigation/tab-stack-group';
@@ -20,7 +21,7 @@ import {
 export { routePayloads };
 
 const projectKey = (environmentID: EnvironmentID, id: string) => `${environmentID}/${id}`;
-const projects = new Map<string, ProjectDetails>();
+const projects = navigationCache<ProjectDetails>();
 
 export const projectCache = {
 	set: (environmentID: EnvironmentID, project: ProjectDetails) =>

@@ -1,3 +1,4 @@
+import { navigationCache } from '@/core/navigation-cache';
 import { useRouter, type Href } from 'expo-router';
 import { useMemo } from 'react';
 import { useTabStackGroup } from '@/features/navigation/tab-stack-group';
@@ -15,7 +16,7 @@ function query(params: Params) {
 		: `?${entries.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
 }
 
-const values = new Map<string, unknown>();
+const values = navigationCache<unknown>();
 
 export const screenCache = {
 	set<T>(key: string, value: T) {

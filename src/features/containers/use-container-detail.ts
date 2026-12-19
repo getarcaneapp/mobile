@@ -196,7 +196,7 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 		}
 		setLoadError(undefined);
 		const requestedID = containerRef.current.id;
-		const generation = useClientManager.getState().clientGeneration;
+		const { clientGeneration, cacheSessionIdentity } = useClientManager.getState();
 		setIsLoading(true);
 		const result = await withCleanup(
 			() => loadContainerDetails(client, environmentID, requestedID, nameRef.current),
@@ -207,7 +207,8 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 		if (
 			request !== loadRequest.current ||
 			requestedID !== containerRef.current.id ||
-			generation !== useClientManager.getState().clientGeneration
+			clientGeneration !== useClientManager.getState().clientGeneration ||
+			cacheSessionIdentity !== useClientManager.getState().cacheSessionIdentity
 		)
 			return;
 		if (removing.current || !mounted.current) return;
