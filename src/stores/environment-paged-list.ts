@@ -276,7 +276,6 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 		const request = ++this.generation;
 		const cacheKey = options.cacheKey;
 		this.hold(cacheKey?.key);
-		const cacheToken = cacheKey ? ListSnapshots.token(cacheKey.resource) : '';
 		const key = cacheKey?.key ?? options.localKey;
 		const keepsContent = key !== undefined && key === this.contentKey;
 		this.contentKey = key;
@@ -295,38 +294,38 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 			environments.length > 1 ? environments : environments.map(({ id }) => ({ id }));
 		this.cursors = new Map();
 		this.sources = singleEnvironmentSources(labelled);
-		this.update({
-			environments,
-			isLoadingMore: false,
-			...(!keepsContent ? { items: [], failedEnvironments: [], isLoading: true } : {}),
-			errorMessage: undefined,
-			loadMoreError: undefined
-		});
-
-		const sources = options.aggregates
-			? await environmentSources(useClientManager.getState().client, labelled)
-			: this.sources;
-		if (request !== this.generation) return;
-		this.sources = sources;
-		if (sources.length === 0 && options.unavailableMessage !== undefined) {
-			this.reloading = 0;
-			this.loaded = undefined;
-			this.update({ isLoading: false, errorMessage: options.unavailableMessage });
-			return;
-		}
-		const previousOf = (source: Source) =>
-			source.environments.flatMap((environment) => previousItems.get(environment.id) ?? []);
-
-		const requests = sources.map((source) => {
-			const loaded = options.preservingLoadedRange
-				? (previousCursors?.get(source.key)?.nextStart ?? 0)
-				: 0;
-			return { source, start: 0, limit: Math.max(this.pageSize, loaded) };
-		});
-		const arrived = new Map<string, EnvironmentItem<Value>[]>();
-		const failures: EnvironmentLoadFailure[] = [];
-		let resolvedCount = 0;
+		const load = cacheKey ? ListSnapshots.begin(cacheKey.key, cacheKey.resource) : undefined;
 		try {
+			this.update({
+				environments,
+				isLoadingMore: false,
+				...(!keepsContent ? { items: [], failedEnvironments: [], isLoading: true } : {}),
+				errorMessage: undefined,
+				loadMoreError: undefined
+			});
+
+			const sources = options.aggregates
+				? await environmentSources(useClientManager.getState().client, labelled)
+				: this.sources;
+			if (request !== this.generation) return;
+			this.sources = sources;
+			if (sources.length === 0 && options.unavailableMessage !== undefined) {
+				this.loaded = undefined;
+				this.update({ isLoading: false, errorMessage: options.unavailableMessage });
+				return;
+			}
+			const previousOf = (source: Source) =>
+				source.environments.flatMap((environment) => previousItems.get(environment.id) ?? []);
+
+			const requests = sources.map((source) => {
+				const loaded = options.preservingLoadedRange
+					? (previousCursors?.get(source.key)?.nextStart ?? 0)
+					: 0;
+				return { source, start: 0, limit: Math.max(this.pageSize, loaded) };
+			});
+			const arrived = new Map<string, EnvironmentItem<Value>[]>();
+			const failures: EnvironmentLoadFailure[] = [];
+			let resolvedCount = 0;
 			await progressiveFanOut(
 				requests,
 				(job) => fetchPage(job.source, job.start, job.limit, fetch),
@@ -385,24 +384,25 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 					});
 				}
 			);
+			if (request !== this.generation || !load) return;
+			if (
+				cancelled ||
+				requests.length === 0 ||
+				resolvedCount !== requests.length ||
+				this.state.errorMessage !== undefined
+			) {
+				this.loaded = undefined;
+				return;
+			}
+			const stamp = ListSnapshots.store(load, this.cached());
+			this.loaded = stamp === undefined ? undefined : { key: load.key, stamp };
 		} finally {
+			if (load) ListSnapshots.finish(load);
 			if (request === this.generation) {
 				this.reloading = 0;
 				this.update({ isLoading: false });
 			}
 		}
-		if (request !== this.generation || !cacheKey) return;
-		if (
-			cancelled ||
-			requests.length === 0 ||
-			resolvedCount !== requests.length ||
-			this.state.errorMessage !== undefined
-		) {
-			this.loaded = undefined;
-			return;
-		}
-		const stamp = ListSnapshots.store(cacheKey.key, cacheKey.resource, this.cached(), cacheToken);
-		this.loaded = stamp === undefined ? undefined : { key: cacheKey.key, stamp };
 	}
 
 	async loadMore(): Promise<void> {

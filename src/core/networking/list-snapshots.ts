@@ -1,17 +1,23 @@
 export const listSnapshotMaxAgeMs = 5 * 60_000;
 const maximumEntries = 32;
 
+type Load = { key: string; resource: string };
 type Entry = { resource: string; value: unknown; storedAt: number; stamp: number };
 
 class ListSnapshotsImpl {
 	private entries = new Map<string, Entry>();
-	private globalEpoch = 0;
-	private resourceEpochs = new Map<string, number>();
+	private pending = new Map<string, Load>();
 	private nextStamp = 0;
 	private holders = new Map<string, number>();
 
-	token(resource: string): string {
-		return `${this.globalEpoch}:${this.resourceEpochs.get(resource) ?? 0}`;
+	begin(key: string, resource: string): Load {
+		const load = { key, resource };
+		this.pending.set(key, load);
+		return load;
+	}
+
+	finish(load: Load): boolean {
+		return this.pending.get(load.key) === load && this.pending.delete(load.key);
 	}
 
 	fresh<T>(key: string, now = Date.now()): T | undefined {
@@ -27,14 +33,9 @@ class ListSnapshotsImpl {
 		return entry ? now - entry.storedAt : undefined;
 	}
 
-	store(
-		key: string,
-		resource: string,
-		value: unknown,
-		token: string,
-		now = Date.now()
-	): number | undefined {
-		if (token !== this.token(resource)) return undefined;
+	store(load: Load, value: unknown, now = Date.now()): number | undefined {
+		if (!this.finish(load)) return undefined;
+		const { key, resource } = load;
 		for (const [existing, entry] of this.entries) {
 			const age = now - entry.storedAt;
 			if (age < 0 || age >= listSnapshotMaxAgeMs) this.entries.delete(existing);
@@ -52,7 +53,7 @@ class ListSnapshotsImpl {
 
 	replace(key: string, value: unknown, stamp: number, now = Date.now()): boolean {
 		const entry = this.live(key, now);
-		if (!entry || entry.stamp !== stamp) return false;
+		if (!entry || entry.stamp !== stamp || this.pending.has(key)) return false;
 		entry.value = value;
 		return true;
 	}
@@ -74,14 +75,16 @@ class ListSnapshotsImpl {
 	}
 
 	clearResource(resource: string) {
-		this.resourceEpochs.set(resource, (this.resourceEpochs.get(resource) ?? 0) + 1);
+		for (const [key, load] of this.pending) {
+			if (load.resource === resource) this.pending.delete(key);
+		}
 		for (const [key, entry] of this.entries) {
 			if (entry.resource === resource) this.entries.delete(key);
 		}
 	}
 
 	clear() {
-		this.globalEpoch += 1;
+		this.pending.clear();
 		this.entries.clear();
 	}
 

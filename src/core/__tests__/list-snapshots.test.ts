@@ -7,41 +7,34 @@ describe('ListSnapshots', () => {
 	beforeEach(() => ListSnapshots.clear());
 
 	it('returns a snapshot only while it is fresh', () => {
-		const token = ListSnapshots.token('containers');
-		expect(ListSnapshots.store('a', 'containers', [1], token, 1000)).toBeTypeOf('number');
+		const token = ListSnapshots.begin('a', 'containers');
+		expect(ListSnapshots.store(token, [1], 1000)).toBeTypeOf('number');
 		expect(ListSnapshots.fresh('a', 1000 + listSnapshotMaxAgeMs - 1)).toEqual([1]);
 		expect(ListSnapshots.fresh('a', 1000 + listSnapshotMaxAgeMs)).toBeUndefined();
 		expect(ListSnapshots.fresh('a', 1001)).toBeUndefined();
 	});
 
 	it('drops snapshots of a changed resource and rejects loads that started before', () => {
-		const containers = ListSnapshots.token('containers');
-		const images = ListSnapshots.token('images');
-		ListSnapshots.store('c', 'containers', 'old', containers, 1000);
-		ListSnapshots.store('i', 'images', 'kept', images, 1000);
+		ListSnapshots.store(ListSnapshots.begin('c', 'containers'), 'old', 1000);
+		ListSnapshots.store(ListSnapshots.begin('i', 'images'), 'kept', 1000);
+		const containers = ListSnapshots.begin('c', 'containers');
 		ListSnapshots.clearResource('containers');
 		expect(ListSnapshots.fresh('c', 1001)).toBeUndefined();
 		expect(ListSnapshots.fresh('i', 1001)).toBe('kept');
-		expect(ListSnapshots.store('c', 'containers', 'stale', containers, 1002)).toBeUndefined();
+		expect(ListSnapshots.store(containers, 'stale', 1002)).toBeUndefined();
 		expect(ListSnapshots.fresh('c', 1003)).toBeUndefined();
 	});
 
 	it('clears everything when the response cache is invalidated', () => {
-		const token = ListSnapshots.token('images');
-		ListSnapshots.store('i', 'images', 'value', token, 1000);
+		ListSnapshots.store(ListSnapshots.begin('i', 'images'), 'value', 1000);
+		const token = ListSnapshots.begin('i', 'images');
 		ResponseCache.invalidateAll();
 		expect(ListSnapshots.fresh('i', 1001)).toBeUndefined();
-		expect(ListSnapshots.store('i', 'images', 'stale', token, 1002)).toBeUndefined();
+		expect(ListSnapshots.store(token, 'stale', 1002)).toBeUndefined();
 	});
 
 	it('replaces a fresh snapshot without extending its lifetime', () => {
-		const stamp = ListSnapshots.store(
-			'a',
-			'volumes',
-			'first',
-			ListSnapshots.token('volumes'),
-			1000
-		);
+		const stamp = ListSnapshots.store(ListSnapshots.begin('a', 'volumes'), 'first', 1000);
 		expect(stamp).toBeDefined();
 		expect(ListSnapshots.replace('a', 'second', stamp ?? 0, 5000)).toBe(true);
 		expect(ListSnapshots.fresh('a', 5001)).toBe('second');
@@ -51,13 +44,22 @@ describe('ListSnapshots', () => {
 	});
 
 	it('refuses to replace a snapshot someone else stored since', () => {
-		const token = ListSnapshots.token('networks');
-		const older = ListSnapshots.store('n', 'networks', 'older', token, 1000) ?? 0;
-		const newer = ListSnapshots.store('n', 'networks', 'newer', token, 2000) ?? 0;
+		const older = ListSnapshots.store(ListSnapshots.begin('n', 'networks'), 'older', 1000) ?? 0;
+		const newer = ListSnapshots.store(ListSnapshots.begin('n', 'networks'), 'newer', 2000) ?? 0;
 		expect(ListSnapshots.replace('n', 'stale', older, 3000)).toBe(false);
 		expect(ListSnapshots.fresh('n', 3001)).toBe('newer');
 		expect(ListSnapshots.replace('n', 'edited', newer, 3000)).toBe(true);
 		expect(ListSnapshots.fresh('n', 3001)).toBe('edited');
+	});
+
+	it('tracks only pending loads independently per key', () => {
+		const first = ListSnapshots.begin('a', 'images');
+		const other = ListSnapshots.begin('b', 'images');
+		const latest = ListSnapshots.begin('a', 'images');
+		expect(ListSnapshots.store(first, 'old')).toBeUndefined();
+		expect(ListSnapshots.store(other, 'other')).toBeDefined();
+		expect(ListSnapshots.store(latest, 'new')).toBeDefined();
+		expect(ListSnapshots.finish(latest)).toBe(false);
 	});
 
 	it('counts holders per key', () => {

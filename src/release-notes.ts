@@ -22,7 +22,10 @@ export const releaseNotes: ReleaseNote[] = [
 		],
 		fixed: [
 			{ text: 'Stale resource details after switching accounts or servers.', appliesTo: 'both' },
-			{ text: 'Resource lists showing results from a previous filter.', appliesTo: 'both' }
+			{
+				text: 'Resource lists showing older results after filtering or refreshing.',
+				appliesTo: 'both'
+			}
 		]
 	},
 	{

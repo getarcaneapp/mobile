@@ -113,6 +113,7 @@ export function startListPrefetch(): () => void {
 				.listEnvironments(environmentID, allEnvironments, { refresh: false });
 			if (
 				useClientManager.getState().client !== client ||
+				ListSnapshots.isHeld(cacheKey.key) ||
 				target.key(environmentID, allEnvironments).key !== cacheKey.key
 			)
 				return;

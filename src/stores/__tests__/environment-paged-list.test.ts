@@ -167,6 +167,30 @@ describe('EnvironmentPagedList snapshots', () => {
 		expect(seeded.getSnapshot().items.map((item) => item.id)).toEqual(['b']);
 	});
 
+	it.each([
+		{ outcome: 'succeeded', fetch: fetchOf(['new']), expected: ['new'] },
+		{ outcome: 'failed', fetch: failing, expected: [] }
+	])('ignores a late prefetch after a mounted reload $outcome', async ({ fetch, expected }) => {
+		const cacheKey = listCacheKey('images', 'env', false);
+		let release = () => {};
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const prefetch = new EnvironmentPagedList<Item>().reload(
+			environments,
+			async () => {
+				await gate;
+				return { items: [{ id: 'old' }], pagination: pagination(1) };
+			},
+			{ cacheKey }
+		);
+		await new EnvironmentPagedList<Item>().reload(environments, fetch, { cacheKey });
+		release();
+		await prefetch;
+		const seeded = new EnvironmentPagedList<Item>(50, cacheKey);
+		expect(seeded.getSnapshot().items.map((item) => item.id)).toEqual(expected);
+	});
+
 	it('does not overwrite a newer snapshot from another list', async () => {
 		const cacheKey = listCacheKey('containers', 'env', false);
 		const mounted = new EnvironmentPagedList<Item>();
