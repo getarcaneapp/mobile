@@ -533,6 +533,23 @@ describe('terminal output', () => {
 		);
 	});
 
+	test('trims long lines by code point and keeps earlier snapshots intact', () => {
+		const buffer = new TerminalOutputBuffer(2, 4);
+		buffer.append('😀ab\ud83d');
+		buffer.append('\ude00');
+		const previous = buffer.lineSnapshot();
+		buffer.append('x');
+		assert.deepEqual(buffer.lineSnapshot(), [{ id: 0, text: 'ab😀x' }]);
+		assert.deepEqual(previous, [{ id: 0, text: '😀ab😀' }]);
+		buffer.append('\n😀\n12');
+		assert.equal(buffer.snapshot().fullText, '😀\n12');
+		buffer.append('34');
+		assert.equal(buffer.snapshot().fullText, '1234');
+		buffer.clear();
+		buffer.append('a\n😀b');
+		assert.equal(buffer.snapshot().fullText, 'a\n😀b');
+	});
+
 	test('processor and follow behavior', () => {
 		const processor = new TerminalOutputProcessor();
 		assert.equal(processor.append(bytes('$ ls\r\nfile\u001b[6n')), 1);

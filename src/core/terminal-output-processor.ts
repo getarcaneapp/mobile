@@ -172,6 +172,7 @@ export class TerminalOutputFollowBehavior {
 
 export class TerminalOutputBuffer {
 	private lines: TerminalOutputLine[] = [];
+	private lineLengths: number[] = [];
 	private nextID = 0;
 	private characterCount = 0;
 	private pendingCarriageReturn = false;
@@ -185,10 +186,16 @@ export class TerminalOutputBuffer {
 
 	append(text: string) {
 		let start = 0;
+		let length = 0;
 		for (let index = 0; index <= text.length; index++) {
 			const character = text[index];
-			if (character !== undefined && character !== '\r' && character !== '\n') continue;
-			if (index > start) this.appendText(text.slice(start, index));
+			if (character !== undefined && character !== '\r' && character !== '\n') {
+				length += 1;
+				if (text.codePointAt(index)! > 0xffff) index += 1;
+				continue;
+			}
+			if (index > start) this.appendText(text.slice(start, index), length);
+			length = 0;
 			start = index + 1;
 			if (character === undefined) break;
 			if (this.pendingCarriageReturn) {
@@ -204,6 +211,7 @@ export class TerminalOutputBuffer {
 
 	clear() {
 		this.lines = [];
+		this.lineLengths = [];
 		this.nextID = 0;
 		this.characterCount = 0;
 		this.pendingCarriageReturn = false;
@@ -217,50 +225,58 @@ export class TerminalOutputBuffer {
 		return [...this.lines];
 	}
 
-	private appendText(text: string) {
+	private appendText(text: string, length: number) {
 		if (this.pendingCarriageReturn) {
 			this.appendNewline();
 			this.pendingCarriageReturn = false;
 		}
-		this.ensureCurrentLine();
-		const last = this.lines[this.lines.length - 1]!;
-		this.lines[this.lines.length - 1] = { id: last.id, text: last.text + text };
-		this.characterCount += Array.from(text).length;
+		if (!this.lines.length) this.addLine();
+		const index = this.lines.length - 1;
+		const last = this.lines[index]!;
+		const combined = last.text + text;
+		const first = text.charCodeAt(0);
+		if (first >= 0xdc00 && first <= 0xdfff && combined.codePointAt(last.text.length - 1)! > 0xffff)
+			length -= 1;
+		this.lines[index] = { id: last.id, text: combined };
+		this.lineLengths[index] = this.lineLengths[index]! + length;
+		this.characterCount += length;
 	}
 
-	private ensureCurrentLine() {
-		if (this.lines.length > 0) return;
+	private addLine() {
 		this.lines.push({ id: this.nextID, text: '' });
+		this.lineLengths.push(0);
 		this.nextID += 1;
 	}
 
 	private appendNewline() {
-		this.ensureCurrentLine();
-		this.lines.push({ id: this.nextID, text: '' });
-		this.nextID += 1;
+		if (!this.lines.length) this.addLine();
+		this.addLine();
 	}
 
 	private trimToLimits() {
-		let drop = Math.max(0, this.lines.length - this.maxLines);
-		for (let index = 0; index < drop; index++) {
-			this.characterCount -= Array.from(this.lines[index]!.text).length;
-		}
-		let total = this.characterCount + Math.max(0, this.lines.length - drop - 1);
-		while (this.lines.length - drop > 1 && total > this.maxCharacters) {
-			const dropped = Array.from(this.lines[drop]!.text).length;
-			this.characterCount -= dropped;
-			total -= dropped + 1;
+		let drop = 0;
+		let remaining = this.lines.length;
+		while (
+			remaining > 1 &&
+			(remaining > this.maxLines || this.characterCount + remaining - 1 > this.maxCharacters)
+		) {
+			this.characterCount -= this.lineLengths[drop]!;
 			drop += 1;
+			remaining -= 1;
 		}
-		if (drop > 0) this.lines.splice(0, drop);
+		if (drop > 0) {
+			this.lines.splice(0, drop);
+			this.lineLengths.splice(0, drop);
+		}
 		const first = this.lines[0];
-		if (total > this.maxCharacters && first) {
-			const characters = Array.from(first.text);
-			this.characterCount -= characters.length - this.maxCharacters;
-			this.lines[0] = {
-				id: first.id,
-				text: characters.slice(characters.length - this.maxCharacters).join('')
-			};
+		if (first && this.characterCount > this.maxCharacters) {
+			let start = 0;
+			while (this.characterCount > this.maxCharacters) {
+				start += first.text.codePointAt(start)! > 0xffff ? 2 : 1;
+				this.characterCount -= 1;
+			}
+			this.lines[0] = { id: first.id, text: first.text.slice(start) };
+			this.lineLengths[0] = this.characterCount;
 		}
 	}
 }
