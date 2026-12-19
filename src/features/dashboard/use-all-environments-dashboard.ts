@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
+import { sleep } from '@/core/sleep';
 import { EnvironmentID } from '@/sdk/client/environment';
 import type { ContainerResourceSort } from '@/sdk/models/container/ContainerSummary';
 import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
@@ -100,7 +101,7 @@ export function useAllEnvironmentsDashboard(
 					const current = useClientManager.getState().client;
 					if (current)
 						await useBusiestContainersStore.getState().refresh(current, ids, controller.signal);
-					await new Promise((resolve) => setTimeout(resolve, busiestRefreshIntervalMs));
+					await sleep(busiestRefreshIntervalMs, controller.signal);
 				}
 			};
 			void poll();

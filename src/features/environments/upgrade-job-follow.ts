@@ -1,3 +1,4 @@
+import { sleep } from '@/core/sleep';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import { EnvironmentUpdateJob } from '@/sdk/models/system/Upgrade';
 
@@ -14,19 +15,6 @@ export type UpgradeJobFollowHandlers = {
 	onReconnecting: (job: EnvironmentUpdateJob) => void;
 	onLost: (job: EnvironmentUpdateJob) => void;
 };
-
-const wait = (ms: number, signal: AbortSignal) =>
-	new Promise<void>((resolve) => {
-		const timer = setTimeout(resolve, ms);
-		signal.addEventListener(
-			'abort',
-			() => {
-				clearTimeout(timer);
-				resolve();
-			},
-			{ once: true }
-		);
-	});
 
 function updatedAt(job: EnvironmentUpdateJob): number {
 	return Date.parse(job.updatedAt ?? '') || 0;
@@ -55,7 +43,7 @@ async function streamJobs(
 		} catch {
 			if (signal.aborted) return;
 		}
-		await wait(streamRetryDelayMs, signal);
+		await sleep(streamRetryDelayMs, signal);
 	}
 }
 
@@ -67,7 +55,7 @@ async function pollJobs(
 ): Promise<void> {
 	let failures = 0;
 	while (!signal.aborted) {
-		await wait(pollIntervalMs, signal);
+		await sleep(pollIntervalMs, signal);
 		if (signal.aborted) return;
 		try {
 			const job = await client.system.updateAllStatus({ envID: managerEnvironmentID });

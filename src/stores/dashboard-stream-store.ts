@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
 import { environmentSources } from '@/core/networking/environment-sources';
+import { sleep } from '@/core/sleep';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import { isArcaneError } from '@/sdk/errors/ArcaneError';
 import {
@@ -56,19 +57,6 @@ type DashboardStreamState = {
 	reconcile: (environments: Environment[]) => void;
 	refresh: (environmentIDs?: string[]) => Promise<void>;
 };
-
-const sleep = (seconds: number, signal: AbortSignal) =>
-	new Promise<void>((resolve) => {
-		const timer = setTimeout(resolve, seconds * 1000);
-		signal.addEventListener(
-			'abort',
-			() => {
-				clearTimeout(timer);
-				resolve();
-			},
-			{ once: true }
-		);
-	});
 
 export const useDashboardStreamStore = create<DashboardStreamState>((set, get) => {
 	let client: ArcaneClient | undefined;
@@ -201,7 +189,7 @@ export const useDashboardStreamStore = create<DashboardStreamState>((set, get) =
 		});
 		await get().refresh();
 		while (!signal.aborted && forGeneration === generation) {
-			await sleep(dashboardPeriodicRefreshMs / 1000, signal);
+			await sleep(dashboardPeriodicRefreshMs, signal);
 			if (signal.aborted || forGeneration !== generation) break;
 			await get().refresh();
 		}
@@ -262,7 +250,7 @@ export const useDashboardStreamStore = create<DashboardStreamState>((set, get) =
 				const next = nextReconnect(attempt);
 				attempt = next.attempt;
 				if (next.exhausted) set({ streamFailed: true });
-				await sleep(next.delay, signal);
+				await sleep(next.delay * 1000, signal);
 			}
 		} finally {
 			if (forGeneration === generation && streamTask === controller) {

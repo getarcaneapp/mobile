@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
+import { sleep } from '@/core/sleep';
 import { storage } from '@/core/storage';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import { isArcaneError } from '@/sdk/errors/ArcaneError';
@@ -41,19 +42,6 @@ type SystemStatsHistoryState = {
 	applyStreamLimit: () => void;
 	reconnect: () => void;
 };
-
-const sleep = (ms: number, signal: AbortSignal) =>
-	new Promise<void>((resolve) => {
-		const timer = setTimeout(resolve, ms);
-		signal.addEventListener(
-			'abort',
-			() => {
-				clearTimeout(timer);
-				resolve();
-			},
-			{ once: true }
-		);
-	});
 
 export const useSystemStatsHistoryStore = create<SystemStatsHistoryState>((set, get) => {
 	let client: ArcaneClient | undefined;

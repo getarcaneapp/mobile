@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 're
 
 import { hasPermission, usePermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
+import { sleep } from '@/core/sleep';
 import { withCleanup } from '@/core/with-cleanup';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { isArcaneError } from '@/sdk/errors/ArcaneError';
@@ -21,15 +22,6 @@ const targetsPageSize = 30;
 
 const localizedDescription = (error: unknown) =>
 	error instanceof Error ? error.message : String(error);
-
-const sleep = (ms: number, signal: AbortSignal) =>
-	new Promise<void>((resolve, reject) => {
-		const timer = setTimeout(resolve, ms);
-		signal.addEventListener('abort', () => {
-			clearTimeout(timer);
-			reject(new Error('Aborted'));
-		});
-	});
 
 type PatchTargetsLive = {
 	scope: string;

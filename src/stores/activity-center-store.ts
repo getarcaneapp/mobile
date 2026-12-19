@@ -2,6 +2,7 @@ import { createStore, useStore, type StoreApi } from 'zustand';
 import { deepEqual } from '@/core/deep-equal';
 
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
+import { sleep } from '@/core/sleep';
 import {
 	PaginationLoader,
 	ProgressivePaginationState,
@@ -187,23 +188,6 @@ function insertMessage(message: ActivityMessage, messages: ActivityMessage[]): A
 	}
 	return capMessages([...messages.slice(0, low), message, ...messages.slice(low)]);
 }
-
-const sleep = (seconds: number, signal: AbortSignal) =>
-	new Promise<void>((resolve) => {
-		if (signal.aborted) {
-			resolve();
-			return;
-		}
-		const timer = setTimeout(() => {
-			signal.removeEventListener('abort', onAbort);
-			resolve();
-		}, seconds * 1000);
-		const onAbort = () => {
-			clearTimeout(timer);
-			resolve();
-		};
-		signal.addEventListener('abort', onAbort, { once: true });
-	});
 
 export function createActivityCenterStore(): ActivityCenterStore {
 	return createStore<ActivityCenterState>((set, get) => {
@@ -481,7 +465,7 @@ export function createActivityCenterStore(): ActivityCenterStore {
 						delay = Math.min(2 ** attempt, maxReconnectDelaySeconds);
 						attempt += 1;
 					}
-					await sleep(delay, signal);
+					await sleep(delay * 1000, signal);
 				}
 			} finally {
 				if (generation === streamGeneration) {

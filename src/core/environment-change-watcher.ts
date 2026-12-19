@@ -2,6 +2,7 @@ import { AppState } from 'react-native';
 
 import { isCancellation } from '@/core/errors';
 import { ResponseCache } from '@/core/networking/response-cache';
+import { sleep } from '@/core/sleep';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentChanges } from '@/sdk/models/event/EnvironmentChanges';
 import { useClientManager } from '@/stores/client-manager';
@@ -116,19 +117,6 @@ function createInvalidator() {
 	};
 }
 
-const wait = (ms: number, signal: AbortSignal) =>
-	new Promise<void>((resolve) => {
-		const timer = setTimeout(resolve, ms);
-		signal.addEventListener(
-			'abort',
-			() => {
-				clearTimeout(timer);
-				resolve();
-			},
-			{ once: true }
-		);
-	});
-
 async function watchChanges(
 	client: ArcaneClient,
 	signal: AbortSignal,
@@ -148,7 +136,7 @@ async function watchChanges(
 		}
 		if (Date.now() - connectedAt > 10_000) attempt = 0;
 		attempt += 1;
-		await wait(Math.min(maxReconnectDelayMs, 1000 * 2 ** Math.min(attempt, 5)), signal);
+		await sleep(Math.min(maxReconnectDelayMs, 1000 * 2 ** Math.min(attempt, 5)), signal);
 	}
 }
 

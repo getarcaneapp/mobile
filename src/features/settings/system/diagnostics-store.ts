@@ -2,6 +2,7 @@ import { createStore, type StoreApi } from 'zustand';
 
 import { deepEqual } from '@/core/deep-equal';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
+import { sleep } from '@/core/sleep';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import { EnvironmentID } from '@/sdk/client/environment';
 import type {
@@ -37,19 +38,6 @@ export type DiagnosticsState = {
 export type DiagnosticsStore = StoreApi<DiagnosticsState>;
 
 const logFlushMs = 250;
-
-const wait = (ms: number, signal: AbortSignal) =>
-	new Promise<void>((resolve) => {
-		const timer = setTimeout(resolve, ms);
-		signal.addEventListener(
-			'abort',
-			() => {
-				clearTimeout(timer);
-				resolve();
-			},
-			{ once: true }
-		);
-	});
 
 async function consume<Element>(
 	stream: AsyncIterable<Element>,
@@ -90,7 +78,7 @@ async function followStream<Element>(
 			attempt = 0;
 		const next = nextReconnect(attempt);
 		attempt = next.attempt;
-		await wait(next.delay * 1000, signal);
+		await sleep(next.delay * 1000, signal);
 	}
 }
 

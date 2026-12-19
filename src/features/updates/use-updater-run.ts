@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 
+import { sleep } from '@/core/sleep';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import type { UpdaterResult, UpdaterStatus } from '@/sdk/models/updater/Updater';
@@ -22,23 +23,6 @@ export type UpdaterRunPhase =
 	| { kind: 'running' }
 	| { kind: 'completed'; result: UpdaterResult }
 	| { kind: 'failed'; message: string };
-
-const sleep = (ms: number, signal: AbortSignal) =>
-	new Promise<void>((resolve) => {
-		if (signal.aborted) {
-			resolve();
-			return;
-		}
-		const onAbort = () => {
-			clearTimeout(timer);
-			resolve();
-		};
-		const timer = setTimeout(() => {
-			signal.removeEventListener('abort', onAbort);
-			resolve();
-		}, ms);
-		signal.addEventListener('abort', onAbort, { once: true });
-	});
 
 function plural(count: number, noun: string) {
 	return `${count} ${noun}${count === 1 ? '' : 's'}`;
