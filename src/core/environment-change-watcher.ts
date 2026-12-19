@@ -54,8 +54,8 @@ function createInvalidator() {
 	const flush = () => {
 		timer = undefined;
 		const now = Date.now();
-		const mutations = useResourceMutationStore.getState();
-		let reloadsEnvironments = false;
+		const changes = new Map<ResourceKind, Set<string | undefined>>();
+		const resets = new Set<string>();
 		for (const [key, at] of pending) {
 			if (at > now) continue;
 			pending.delete(key);
@@ -63,14 +63,17 @@ function createInvalidator() {
 			const separator = key.indexOf('\u001f');
 			const environmentID = key.slice(0, separator);
 			const kind = key.slice(separator + 1);
-			if (kind === 'all') ResponseCache.invalidateEnvironment(environmentID);
+			if (kind === 'all') resets.add(environmentID);
 			for (const resource of resourcesFor(kind)) {
-				if (resource === 'environments') reloadsEnvironments = true;
-				mutations.markChanged(resource, resource === 'environments' ? undefined : environmentID);
+				const ids = changes.get(resource) ?? new Set<string | undefined>();
+				ids.add(resource === 'environments' ? undefined : environmentID);
+				changes.set(resource, ids);
 			}
 		}
+		if (resets.size) ResponseCache.invalidate(({ envID }) => resets.has(envID));
+		useResourceMutationStore.getState().markChangedBatch(changes);
 		const environments = useEnvironmentsStore.getState();
-		if (reloadsEnvironments && environments.hasLoaded)
+		if (changes.has('environments') && environments.hasLoaded)
 			void environments.load({ refresh: true, loadsEnvironmentDetails: false });
 		schedule();
 	};
@@ -80,32 +83,27 @@ function createInvalidator() {
 		timer = setTimeout(flush, Math.max(0, Math.min(...pending.values()) - Date.now()));
 	};
 
-	const queue = (environmentID: string, kinds: string[]) => {
-		const now = Date.now();
-		for (const kind of kinds) {
-			const key = `${environmentID}\u001f${kind}`;
-			if (pending.has(key)) continue;
-			pending.set(key, Math.max(now + batchDelayMs, (lastRun.get(key) ?? 0) + minimumGapMs));
-		}
-		schedule();
-	};
-
 	return {
 		apply(changes: EnvironmentChanges[]) {
+			const due = Date.now() + batchDelayMs;
 			for (const change of changes) {
 				const known = revisions.get(change.environmentID);
 				revisions.set(change.environmentID, change);
 				if (!seeded) continue;
-				if (known && known.epoch !== change.epoch) {
-					queue(change.environmentID, ['all']);
-					continue;
+				const kinds =
+					known && known.epoch !== change.epoch
+						? ['all']
+						: Object.keys(change.kinds).filter(
+								(kind) => (change.kinds[kind] ?? 0) > (known?.kinds[kind] ?? 0)
+							);
+				for (const kind of kinds) {
+					const key = `${change.environmentID}\u001f${kind}`;
+					if (pending.has(key)) continue;
+					pending.set(key, Math.max(due, (lastRun.get(key) ?? 0) + minimumGapMs));
 				}
-				const rose = Object.keys(change.kinds).filter(
-					(kind) => (change.kinds[kind] ?? 0) > (known?.kinds[kind] ?? 0)
-				);
-				if (rose.length > 0) queue(change.environmentID, rose);
 			}
 			seeded = true;
+			schedule();
 		},
 		reset() {
 			if (timer !== undefined) clearTimeout(timer);
