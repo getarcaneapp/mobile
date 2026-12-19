@@ -39,14 +39,6 @@ export function mergedEventHistory(current: Event[], incoming: Event[], limit: n
 		.slice(0, limit);
 }
 
-function sameEvents(a: Event[], b: Event[]) {
-	if (a.length !== b.length) return false;
-	return a.every((event, index) => {
-		const other = b[index];
-		return other !== undefined && (event === other || deepEqual(event, other));
-	});
-}
-
 function sameCounts(a: EventSeverityCounts | undefined, b: EventSeverityCounts | undefined) {
 	if (!a || !b) return a === b;
 	return (
@@ -284,12 +276,14 @@ export class EventsStore {
 				return;
 			}
 			const patch: Partial<EventsSnapshot> = {};
-			const merged = mergedEventHistory(
-				events,
-				response.data,
-				Math.max(EventsStore.pageSize, events.length)
-			);
-			if (!sameEvents(merged, events)) patch.events = merged;
+			if (!response.data.every((event, index) => deepEqual(event, events[index]))) {
+				const merged = mergedEventHistory(
+					events,
+					response.data,
+					Math.max(EventsStore.pageSize, events.length)
+				);
+				if (!deepEqual(merged, events)) patch.events = merged;
+			}
 			if (response.pagination.totalItems >= 0) {
 				const nextHasMore = this.pagination.nextStart < response.pagination.totalItems;
 				if (nextHasMore !== hasMore) patch.hasMore = nextHasMore;
