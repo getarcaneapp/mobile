@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
+import { StatsText } from '@/features/containers/container-stats-frame';
 import { ArcaneError } from '@/sdk/errors/ArcaneError';
 import type { HostMetricPoint } from '@/sdk/models/metrics/Metrics';
 
@@ -34,7 +35,23 @@ const point = (overrides: Partial<HostMetricPoint> = {}): HostMetricPoint => ({
 describe('host metrics logic', () => {
 	it('summarizes series', () => {
 		expect(seriesSummary([])).toBe(undefined);
+		expect(seriesSummary([NaN, Infinity])).toBeUndefined();
+		expect(seriesSummary([-2, NaN, -4, Infinity])).toEqual({ latest: -4, average: -3, peak: -2 });
 		expect(seriesSummary([10, 30, 20])).toEqual({ latest: 20, average: 20, peak: 30 });
+	});
+
+	it('only reads CPU and memory samples for the environment summary', () => {
+		const sample = {
+			...point(),
+			get diskPercent(): number {
+				throw new Error('Unexpected disk chart');
+			}
+		};
+		const charts = hostMetricCharts([sample], 'summary');
+		expect(charts.map((chart) => [chart.id, chart.latest])).toEqual([
+			['cpu', '10.0%'],
+			['memory', '40.0%']
+		]);
 	});
 
 	it('builds host charts and adds temperature only when reported', () => {
@@ -80,6 +97,8 @@ describe('host metrics logic', () => {
 			(chart) => chart.id === 'network'
 		);
 		expect(network?.series[0]?.values).toEqual([2000, 0]);
+		expect(network?.latest).toBe(`↓ ${StatsText.rate(0)}  ↑ ${StatsText.rate(0)}`);
+		expect(network?.summary).toBe(`In Avg ${StatsText.rate(1000)} · Peak ${StatsText.rate(2000)}`);
 	});
 
 	it('formats temperatures and their levels', () => {
@@ -126,7 +145,8 @@ describe('host metrics logic', () => {
 
 	it('knows when a history has anything to show', () => {
 		expect(hasHistory(undefined)).toBe(false);
-		expect(hasHistory({ enabled: false, points: [] })).toBe(false);
-		expect(hasHistory({ enabled: true, points: [] })).toBe(true);
+		expect(hasHistory({ enabled: false, pointCount: 0 })).toBe(false);
+		expect(hasHistory({ enabled: true, pointCount: 0 })).toBe(true);
+		expect(hasHistory({ enabled: false, pointCount: 1 })).toBe(true);
 	});
 });

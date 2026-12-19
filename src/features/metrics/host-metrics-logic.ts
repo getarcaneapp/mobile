@@ -100,30 +100,31 @@ export type MetricsChart = {
 	filled: boolean;
 };
 
-const finiteValues = (values: readonly number[]) => values.filter((v) => Number.isFinite(v));
-
 export function seriesSummary(
 	values: readonly number[]
 ): { latest: number; average: number; peak: number } | undefined {
-	const usable = finiteValues(values);
-	const latest = usable[usable.length - 1];
-	if (latest === undefined) return undefined;
-	const total = usable.reduce((sum, value) => sum + value, 0);
-	return { latest, average: total / usable.length, peak: Math.max(...usable) };
+	let latest: number | undefined;
+	let total = 0;
+	let count = 0;
+	let peak = -Infinity;
+	for (const value of values) {
+		if (!Number.isFinite(value)) continue;
+		latest = value;
+		total += value;
+		count += 1;
+		peak = Math.max(peak, value);
+	}
+	return latest === undefined ? undefined : { latest, average: total / count, peak };
 }
 
-const percentText = (value: number) => `${value.toFixed(1)}%`;
 const loadText = (value: number) => value.toFixed(2);
-const rateText = (value: number) => StatsText.rate(value);
 
-function summaryText(values: readonly number[], format: (value: number) => string): string {
-	const summary = seriesSummary(values);
-	return summary ? `Avg ${format(summary.average)} · Peak ${format(summary.peak)}` : '';
-}
-
-function latestText(values: readonly number[], format: (value: number) => string): string {
-	const summary = seriesSummary(values);
-	return summary ? format(summary.latest) : '—';
+function seriesText(values: readonly number[], format: (value: number) => string) {
+	const stats = seriesSummary(values);
+	return {
+		latest: stats ? format(stats.latest) : '—',
+		summary: stats ? `Avg ${format(stats.average)} · Peak ${format(stats.peak)}` : ''
+	};
 }
 
 function percentChart(
@@ -139,8 +140,7 @@ function percentChart(
 		systemImage,
 		unit: 'percent',
 		series: [{ name: title, tint, values }],
-		latest: latestText(values, percentText),
-		summary: summaryText(values, percentText),
+		...seriesText(values, StatsText.percent),
 		filled: true
 	};
 }
@@ -155,26 +155,27 @@ function temperatureChart(points: readonly HostMetricPoint[]): MetricsChart | un
 		{ name: 'Memory', tint: 'purple', pick: (p) => p.memoryTemperature },
 		{ name: 'Disk', tint: 'teal', pick: (p) => p.diskTemperature }
 	];
+	let peak = -Infinity;
 	const series = candidates.flatMap((candidate): MetricsChartSeries[] => {
 		if (!points.some((point) => candidate.pick(point) !== undefined)) return [];
 		let last = 0;
 		const values = points.map((point) => {
 			const value = candidate.pick(point);
 			if (value !== undefined) last = value;
-			return value ?? last;
+			if (Number.isFinite(last)) peak = Math.max(peak, last);
+			return last;
 		});
 		return [{ name: candidate.name, tint: candidate.tint, values }];
 	});
 	const first = series[0];
 	if (!first) return undefined;
-	const peak = Math.max(...series.flatMap((s) => finiteValues(s.values)));
 	return {
 		id: 'temperature',
 		title: 'Temperature',
 		systemImage: 'thermometer.medium',
 		unit: 'celsius',
 		series,
-		latest: latestText(first.values, formatTemperature),
+		latest: formatTemperature(first.values.findLast(Number.isFinite)),
 		summary: `Peak ${formatTemperature(peak)}`,
 		filled: false
 	};
@@ -189,6 +190,7 @@ function rateChart(
 	rx: number[],
 	tx: number[]
 ): MetricsChart {
+	const received = seriesText(rx, (value) => StatsText.rate(value));
 	return {
 		id,
 		title,
@@ -198,8 +200,8 @@ function rateChart(
 			{ name: first, tint: 'green', values: rx },
 			{ name: second, tint: 'orange', values: tx }
 		],
-		latest: `↓ ${latestText(rx, rateText)}  ↑ ${latestText(tx, rateText)}`,
-		summary: summaryText(rx, rateText) ? `${first} ${summaryText(rx, rateText)}` : '',
+		latest: `↓ ${received.latest}  ↑ ${StatsText.rate(tx.findLast(Number.isFinite))}`,
+		summary: received.summary ? `${first} ${received.summary}` : '',
 		filled: false
 	};
 }
@@ -220,8 +222,7 @@ export function projectMetricCharts(points: readonly ResourceMetricPoint[]): Met
 			systemImage: 'memorychip',
 			unit: 'bytes',
 			series: [{ name: 'Memory', tint: 'purple', values: memory }],
-			latest: latestText(memory, StatsText.memory),
-			summary: summaryText(memory, StatsText.memory),
+			...seriesText(memory, StatsText.memory),
 			filled: true
 		}
 	];
@@ -262,18 +263,24 @@ export function projectMetricCharts(points: readonly ResourceMetricPoint[]): Met
 	return charts;
 }
 
-export function hostMetricCharts(points: readonly HostMetricPoint[]): MetricsChart[] {
+export type HostMetricsView = 'summary' | 'detail';
+
+export function hostMetricCharts(
+	points: readonly HostMetricPoint[],
+	view: HostMetricsView = 'detail'
+): MetricsChart[] {
 	const cpu = points.map((p) => p.cpuPercent);
 	const memory = points.map((p) => p.memoryPercent);
+	const charts = [
+		percentChart('cpu', 'CPU', 'cpu', 'blue', cpu),
+		percentChart('memory', 'Memory', 'memorychip', 'purple', memory)
+	];
+	if (view === 'summary') return charts;
 	const disk = points.map((p) => p.diskPercent);
 	const rx = points.map((p) => p.networkRxBytesPerSecond ?? 0);
 	const tx = points.map((p) => p.networkTxBytesPerSecond ?? 0);
 	const load1 = points.map((p) => p.loadAverage1);
-	const charts: MetricsChart[] = [
-		percentChart('cpu', 'CPU', 'cpu', 'blue', cpu),
-		percentChart('memory', 'Memory', 'memorychip', 'purple', memory),
-		percentChart('disk', 'Disk', 'internaldrive', 'teal', disk)
-	];
+	charts.push(percentChart('disk', 'Disk', 'internaldrive', 'teal', disk));
 	const temperature = temperatureChart(points);
 	if (temperature) charts.push(temperature);
 	charts.push(rateChart('network', 'Network', 'network', 'In', 'Out', rx, tx), {
@@ -286,8 +293,7 @@ export function hostMetricCharts(points: readonly HostMetricPoint[]): MetricsCha
 			{ name: '5m', tint: 'blue', values: points.map((p) => p.loadAverage5) },
 			{ name: '15m', tint: 'orange', values: points.map((p) => p.loadAverage15) }
 		],
-		latest: latestText(load1, loadText),
-		summary: summaryText(load1, loadText),
+		...seriesText(load1, loadText),
 		filled: false
 	});
 	return charts;
@@ -304,6 +310,6 @@ export function diskRows(disks: readonly HostDiskUsage[] | undefined): DiskRow[]
 	}));
 }
 
-export function hasHistory(history: { enabled: boolean; points: readonly unknown[] } | undefined) {
-	return history !== undefined && (history.enabled || history.points.length > 0);
+export function hasHistory(history: { enabled: boolean; pointCount: number } | undefined) {
+	return history !== undefined && (history.enabled || history.pointCount > 0);
 }
