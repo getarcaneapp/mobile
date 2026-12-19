@@ -7,6 +7,7 @@ import type { ResourceSearchResult } from '@/sdk/models/search/ResourceSearch';
 import type { User } from '@/sdk/models/user/User';
 
 import {
+	initialSections,
 	localSections,
 	recentItems,
 	rememberResult,
@@ -32,6 +33,24 @@ describe('search destination', () => {
 });
 
 describe('local search', () => {
+	it('offers accessible shortcuts without repeating recently opened pages', () => {
+		const tabs = available(['containers', 'networks']);
+		const start = initialSections([], tabs);
+		expect(start.map((section) => section.id)).toEqual(['shortcuts']);
+		const shortcuts = start[0]!.items;
+		expect(shortcuts.map((item) => item.target)).toEqual([
+			{ kind: 'page', tab: 'containers' },
+			{ kind: 'page', tab: 'networks' },
+			{ kind: 'route', route: { path: 'app-settings', params: {} } }
+		]);
+		const recent = [shortcuts[0]!];
+		expect(initialSections(recent, tabs).map((section) => section.items)).toEqual([
+			recent,
+			shortcuts.slice(1)
+		]);
+		expect(initialSections(shortcuts, tabs).map((section) => section.id)).toEqual(['recent']);
+	});
+
 	it('matches settings by keyword and hides inaccessible server settings', () => {
 		expect(localSections(' THEME ', [], available([]), false)[0]?.items[0]?.target).toEqual({
 			kind: 'route',

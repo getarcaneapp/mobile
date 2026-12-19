@@ -14,6 +14,7 @@ import { useClientManager } from '@/stores/client-manager';
 import { environmentDisplayName, useEnvironmentsStore } from '@/stores/environments-store';
 
 import {
+	initialSections,
 	localSections,
 	recentItems,
 	rememberResult,
@@ -143,14 +144,12 @@ export function useGlobalSearch() {
 	}, [response, environments, available]);
 
 	const sections = useMemo((): SearchSection[] => {
-		if (!trimmed) {
-			return recent.length ? [{ id: 'recent', title: 'Recently Opened', items: recent }] : [];
-		}
+		if (!trimmed) return initialSections(recent, available);
 		return [
 			...localSections(trimmed, searchResults, visibleTabs, hasServerSettings),
 			...resourceSections
 		];
-	}, [trimmed, recent, searchResults, visibleTabs, hasServerSettings, resourceSections]);
+	}, [trimmed, recent, available, searchResults, visibleTabs, hasServerSettings, resourceSections]);
 
 	const failedEnvironmentNames = useMemo(() => {
 		const names = new Map(environments.map((e) => [e.id, environmentDisplayName(e)]));
@@ -180,14 +179,13 @@ export function useGlobalSearch() {
 	return {
 		query,
 		setQuery,
-		isSearching: trimmed !== '',
+		showNoResults:
+			trimmed !== '' && !sections.length && !isLoading && current?.errorMessage === undefined,
 		isLoading,
 		sections,
 		errorMessage: current?.errorMessage,
 		failedEnvironmentNames,
-		placeholder: searchesResources
-			? 'Search pages, settings and resources'
-			: 'Search pages and settings',
+		placeholder: searchesResources ? 'Pages, settings, resources' : 'Pages and settings',
 		open,
 		dismiss
 	};

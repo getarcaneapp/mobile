@@ -17,7 +17,9 @@ import {
 	listStyle,
 	shapes
 } from '@expo/ui/swift-ui/modifiers';
-import { Stack } from 'expo-router';
+import { Stack, useNavigation, type NativeStackNavigationProp } from 'expo-router';
+import { useEffect, useRef } from 'react';
+import type { SearchBarCommands } from 'react-native-screens';
 
 import { iconColor } from '@/core/app-tab';
 import { AppToolbar } from '@/ui/app-toolbar';
@@ -55,7 +57,16 @@ function ResultRow({ item, onPress }: { item: SearchItem; onPress: () => void })
 
 export function SearchScreen() {
 	const model = useGlobalSearch();
-	const hasResults = model.sections.length > 0;
+	const navigation = useNavigation<NativeStackNavigationProp<{ search: undefined }>>();
+	const searchBar = useRef<SearchBarCommands>(null);
+
+	useEffect(
+		() =>
+			navigation.addListener('transitionEnd', ({ data }) => {
+				if (!data.closing) searchBar.current?.focus();
+			}),
+		[navigation]
+	);
 
 	return (
 		<>
@@ -63,8 +74,9 @@ export function SearchScreen() {
 				options={{
 					title: 'Search',
 					headerSearchBarOptions: {
+						ref: searchBar,
 						placeholder: model.placeholder,
-						autoFocus: true,
+						placement: 'stacked',
 						hideWhenScrolling: false,
 						autoCapitalize: 'none',
 						onChangeText: (event) => model.setQuery(event.nativeEvent.text),
@@ -104,9 +116,7 @@ export function SearchScreen() {
 							</Section>
 						) : null}
 					</List>
-					{!model.isSearching && !hasResults ? (
-						<ContentUnavailableView title="Search" systemImage="magnifyingglass" />
-					) : !hasResults && !model.isLoading && model.errorMessage === undefined ? (
+					{model.showNoResults ? (
 						<ContentUnavailableView
 							title={`No Results for “${model.query.trim()}”`}
 							systemImage="magnifyingglass"

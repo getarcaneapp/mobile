@@ -4,6 +4,15 @@ import { serverSettingsTitle, type MoreDestinationGroup } from '@/features/setti
 
 import type { SearchItem, SearchSection } from './search-resources';
 
+const quickPages: AppTab[] = ['containers', 'projects', 'images', 'networks', 'volumes', 'events'];
+
+const appSettings = {
+	title: 'App Settings',
+	path: 'app-settings',
+	symbol: 'gearshape',
+	keywords: 'app lock advanced features notifications cache'
+};
+
 const settings = [
 	{
 		title: 'Profile',
@@ -11,12 +20,7 @@ const settings = [
 		symbol: 'person.crop.circle',
 		keywords: 'account preferences'
 	},
-	{
-		title: 'App Settings',
-		path: 'app-settings',
-		symbol: 'gearshape',
-		keywords: 'app lock advanced features notifications cache'
-	},
+	appSettings,
 	{
 		title: 'Appearance',
 		path: AppSettingsRoutes.appearance,
@@ -33,6 +37,40 @@ const settings = [
 	{ title: serverSettingsTitle, path: 'server-settings', symbol: 'server.rack', keywords: '' }
 ];
 
+function pageItem(tab: AppTab, subtitle?: string): SearchItem {
+	return {
+		id: `page:${tab}`,
+		title: tabTitle[tab],
+		subtitle,
+		symbol: systemImage[tab],
+		tab,
+		target: { kind: 'page', tab }
+	};
+}
+
+function settingItem({ title, path, symbol }: typeof appSettings): SearchItem {
+	return {
+		id: `setting:${path}`,
+		title,
+		symbol,
+		tab: 'settings',
+		target: { kind: 'route', route: { path, params: {} } }
+	};
+}
+
+export function initialSections(
+	recent: SearchItem[],
+	available: ReadonlySet<AppTab>
+): SearchSection[] {
+	const shortcuts = quickPages.filter((tab) => available.has(tab)).map((tab) => pageItem(tab));
+	shortcuts.push(settingItem(appSettings));
+	const items = shortcuts.filter((item) => !recent.some((opened) => opened.id === item.id));
+	return [
+		{ id: 'recent', title: 'Recently Opened', items: recent },
+		{ id: 'shortcuts', title: 'Quick Access', items }
+	].filter((section) => section.items.length > 0);
+}
+
 export function localSections(
 	query: string,
 	groups: MoreDestinationGroup[],
@@ -42,14 +80,7 @@ export function localSections(
 	const term = query.trim().toLocaleLowerCase();
 	if (!term) return [];
 	const pages = groups.flatMap((group) =>
-		group.tabs.map((tab): SearchItem => ({
-			id: `page:${tab}`,
-			title: tabTitle[tab],
-			subtitle: visibleTabs.has(tab) ? 'Tab' : group.title,
-			symbol: systemImage[tab],
-			tab,
-			target: { kind: 'page', tab }
-		}))
+		group.tabs.map((tab) => pageItem(tab, visibleTabs.has(tab) ? 'Tab' : group.title))
 	);
 	const matches = settings
 		.filter(
@@ -57,13 +88,7 @@ export function localSections(
 				(item.path !== 'server-settings' || hasServerSettings) &&
 				`${item.title} ${item.keywords}`.toLocaleLowerCase().includes(term)
 		)
-		.map(({ title, path, symbol }): SearchItem => ({
-			id: `setting:${path}`,
-			title,
-			symbol,
-			tab: 'settings',
-			target: { kind: 'route', route: { path, params: {} } }
-		}));
+		.map(settingItem);
 	return [
 		{ id: 'pages', title: 'Pages', items: pages },
 		{ id: 'settings', title: 'Settings', items: matches }

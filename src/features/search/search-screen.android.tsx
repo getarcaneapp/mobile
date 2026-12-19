@@ -39,7 +39,6 @@ function FailedFooter({ names }: { names: string[] }) {
 
 export function SearchScreen() {
 	const model = useGlobalSearch();
-	const empty = model.sections.length === 0;
 
 	return (
 		<>
@@ -55,11 +54,7 @@ export function SearchScreen() {
 					}
 				}}
 			/>
-			{!model.isSearching && empty ? (
-				<View style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}>
-					<UnavailableView title="Search" systemImage="magnifyingglass" />
-				</View>
-			) : empty && !model.isLoading && model.errorMessage === undefined ? (
+			{model.showNoResults ? (
 				<View style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}>
 					<UnavailableView
 						title={`No results for “${model.query.trim()}”`}
