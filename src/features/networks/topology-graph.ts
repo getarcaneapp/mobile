@@ -31,43 +31,43 @@ function nodeSort(left: TopologyNode, right: TopologyNode) {
 	return lessThan(left.id, right.id);
 }
 
-function connectionsFor(
-	node: TopologyNode,
-	edges: TopologyEdge[],
-	nodeByID: Map<string, TopologyNode>
-): TopologyConnection[] {
-	const matching = edges.filter((edge) =>
-		node.type === 'network' ? edge.source === node.id : edge.target === node.id
-	);
-	const result: TopologyConnection[] = [];
-	matching.forEach((edge, index) => {
-		const otherID = node.type === 'network' ? edge.target : edge.source;
-		const otherNode = nodeByID.get(otherID);
-		if (!otherNode) return;
-		result.push({
-			id: `${edge.id}#${index}`,
+function indexTopology(topology: NetworkTopology, selected?: TopologyNode) {
+	const nodes = new Map<string, TopologyNode>();
+	for (const node of topology.nodes) if (!nodes.has(node.id)) nodes.set(node.id, node);
+	const connectionsByNode = new Map<string, TopologyConnection[]>();
+	function connect(node: TopologyNode, otherNode: TopologyNode, edge: TopologyEdge) {
+		if (selected && (node.id !== selected.id || node.type !== selected.type)) return;
+		let connections = connectionsByNode.get(node.id);
+		if (!connections) {
+			connections = [];
+			connectionsByNode.set(node.id, connections);
+		}
+		connections.push({
+			id: `${edge.id}#${connections.length}`,
 			otherNode,
 			ipv4Address: edge.ipv4Address,
 			ipv6Address: edge.ipv6Address
 		});
-	});
-	return result.sort((a, b) => {
-		const comparison = localizedStandardCompare(a.otherNode.name, b.otherNode.name);
-		if (comparison !== 0) return comparison;
-		return lessThan(a.id, b.id);
-	});
-}
+	}
 
-function validEdgesFor(topology: NetworkTopology, nodeByID: Map<string, TopologyNode>) {
 	const seen = new Set<string>();
-	return topology.edges.filter((edge) => {
-		if (seen.has(edge.id)) return false;
+	for (const edge of topology.edges) {
+		if (seen.has(edge.id)) continue;
 		seen.add(edge.id);
-		return (
-			nodeByID.get(edge.source)?.type === 'network' &&
-			nodeByID.get(edge.target)?.type === 'container'
-		);
-	});
+		const network = nodes.get(edge.source);
+		const container = nodes.get(edge.target);
+		if (network?.type !== 'network' || container?.type !== 'container') continue;
+		connect(network, container, edge);
+		connect(container, network, edge);
+	}
+	for (const connections of connectionsByNode.values()) {
+		connections.sort((a, b) => {
+			const comparison = localizedStandardCompare(a.otherNode.name, b.otherNode.name);
+			if (comparison !== 0) return comparison;
+			return lessThan(a.id, b.id);
+		});
+	}
+	return { nodes, connectionsByNode };
 }
 
 export type Frame = { x: number; y: number; width: number; height: number };
@@ -92,21 +92,11 @@ export type TopologyGraphLayout = {
 };
 
 export function makeTopologyLayout(topology: NetworkTopology): TopologyGraphLayout {
-	const uniqueNodes: TopologyNode[] = [];
-	const resolvedNodes = new Map<string, TopologyNode>();
-	for (const node of topology.nodes) {
-		if (resolvedNodes.has(node.id)) continue;
-		uniqueNodes.push(node);
-		resolvedNodes.set(node.id, node);
-	}
+	const { nodes, connectionsByNode } = indexTopology(topology);
+	const uniqueNodes = [...nodes.values()];
 	const networks = uniqueNodes.filter((n) => n.type === 'network').sort(nodeSort);
 	const containers = uniqueNodes.filter((n) => n.type === 'container').sort(nodeSort);
 	const networkOrder = new Map(networks.map((n, i) => [n.id, i]));
-	const validEdges = validEdgesFor(topology, resolvedNodes);
-
-	const connectionsByNode = new Map<string, TopologyConnection[]>();
-	for (const node of uniqueNodes)
-		connectionsByNode.set(node.id, connectionsFor(node, validEdges, resolvedNodes));
 
 	const primaryNetwork = new Map<string, string>();
 	const isolated: TopologyNode[] = [];
@@ -193,10 +183,7 @@ export function topologyConnections(
 	node: TopologyNode,
 	topology: NetworkTopology
 ): TopologyConnection[] {
-	const nodeByID = new Map<string, TopologyNode>();
-	for (const candidate of topology.nodes)
-		if (!nodeByID.has(candidate.id)) nodeByID.set(candidate.id, candidate);
-	return connectionsFor(node, validEdgesFor(topology, nodeByID), nodeByID);
+	return indexTopology(topology, node).connectionsByNode.get(node.id) ?? [];
 }
 
 export const TopologyScale = { minimum: 0.35, maximum: 1.75 };

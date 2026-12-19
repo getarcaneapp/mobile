@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'vite-plus/test';
 
 import type { NetworkTopology } from '../../../sdk/models/network/Topology';
-import { makeTopologyLayout } from '../topology-graph';
+import { makeTopologyLayout, topologyConnections } from '../topology-graph';
 
 const topology: NetworkTopology = {
 	nodes: [
@@ -37,6 +37,30 @@ describe('topology layout', () => {
 			layout.placements.find((p) => p.kind === 'link')?.connections.map((c) => c.ipv4Address),
 			['10.1.0.2']
 		);
+	});
+
+	it('numbers valid edges per endpoint before sorting layout and sheet connections', () => {
+		const graph = {
+			nodes: topology.nodes,
+			edges: [
+				{ id: 'invalid', source: 'missing', target: 'c1' },
+				{ id: 'invalid', source: 'n2', target: 'c1' },
+				topology.edges[1]!,
+				...topology.edges
+			]
+		};
+		const { placements } = makeTopologyLayout(graph);
+		for (const [key, ids] of [
+			['n2', ['e3#1', 'e2#0']],
+			['n1>c1', ['e1#1', 'e2#0']]
+		] as const) {
+			const placement = placements.find((p) => p.key === key)!;
+			assert.deepEqual(
+				placement.connections.map((c) => c.id),
+				ids
+			);
+			assert.deepEqual(topologyConnections(placement.node, graph), placement.connections);
+		}
 	});
 
 	it('keeps every card inside the content width without overlap', () => {
