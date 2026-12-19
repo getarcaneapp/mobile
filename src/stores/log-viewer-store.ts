@@ -100,28 +100,23 @@ export const LogViewerFormatting = {
 export interface LogLinePresentation {
 	severity: LogViewerSeverity;
 	levelLabel?: string;
-	displayTimestamp?: string;
 }
 
 export function logLinePresentation(line: LogLine): LogLinePresentation {
 	const level = LogViewerFormatting.parsedLevel(line);
 	return {
 		severity: LogViewerFormatting.severity(level),
-		levelLabel: LogViewerFormatting.levelLabel(level),
-		displayTimestamp: line.timestamp
-			? LogViewerFormatting.displayTimestamp(line.timestamp)
-			: undefined
+		levelLabel: LogViewerFormatting.levelLabel(level)
 	};
 }
 
 export function logLineAccessibilityText(
 	line: LogLine,
 	presentation: LogLinePresentation,
-	showTimestamps: boolean
+	displayTimestamp: string | undefined
 ) {
 	const components: string[] = [];
-	if (showTimestamps && presentation.displayTimestamp)
-		components.push(presentation.displayTimestamp);
+	if (displayTimestamp) components.push(displayTimestamp);
 	const service = line.service?.trim();
 	if (service) components.push(`Service ${service}`);
 	if (presentation.levelLabel) components.push(presentation.levelLabel);

@@ -63,10 +63,12 @@ const LogLineRow = memo(function LogLineRow({
 	onCopyLine: (text: string) => void;
 }) {
 	const { line, presentation } = entry;
+	const displayTimestamp =
+		showTimestamps && line.timestamp
+			? LogViewerFormatting.displayTimestamp(line.timestamp)
+			: undefined;
 	const hasMetadata =
-		(showTimestamps && presentation.displayTimestamp !== undefined) ||
-		!!line.service ||
-		presentation.levelLabel !== undefined;
+		displayTimestamp !== undefined || !!line.service || presentation.levelLabel !== undefined;
 	const message = (
 		<Text
 			style={[
@@ -83,13 +85,13 @@ const LogLineRow = memo(function LogLineRow({
 		<LongPressMenu
 			onPress={() => onInspect(entry)}
 			items={[{ id: 'copy', title: 'Copy Line', onPress: () => onCopyLine(line.text) }]}
-			accessibilityLabel={logLineAccessibilityText(line, presentation, showTimestamps)}
+			accessibilityLabel={logLineAccessibilityText(line, presentation, displayTimestamp)}
 			style={[styles.row, entry.id % 2 === 0 ? styles.striped : null]}
 		>
 			{wide ? (
 				<View style={{ flexDirection: 'row', gap: 10, alignItems: 'baseline' }}>
 					{showTimestamps ? (
-						<Text style={[styles.meta, { width: 82 }]}>{presentation.displayTimestamp ?? ''}</Text>
+						<Text style={[styles.meta, { width: 82 }]}>{displayTimestamp ?? ''}</Text>
 					) : null}
 					<Text numberOfLines={1} style={[styles.meta, { width: 110 }]}>
 						{line.service ?? ''}
@@ -103,9 +105,7 @@ const LogLineRow = memo(function LogLineRow({
 				<View style={{ gap: 3 }}>
 					{hasMetadata ? (
 						<View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-							{showTimestamps && presentation.displayTimestamp ? (
-								<Text style={styles.meta}>{presentation.displayTimestamp}</Text>
-							) : null}
+							{displayTimestamp ? <Text style={styles.meta}>{displayTimestamp}</Text> : null}
 							{line.service ? (
 								<View style={{ flexDirection: 'row', gap: 3, alignItems: 'center' }}>
 									<Icon name="shippingbox" size={10} color={colors.secondaryLabel} />

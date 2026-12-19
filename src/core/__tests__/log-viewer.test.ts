@@ -1,6 +1,31 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 
-import { adjacentLogLine, LogViewerStore } from '@/stores/log-viewer-store';
+import {
+	adjacentLogLine,
+	logLineAccessibilityText,
+	LogViewerFormatting,
+	LogViewerStore
+} from '@/stores/log-viewer-store';
+
+it('keeps timestamps raw until a visible row needs one for display and accessibility', () => {
+	const store = new LogViewerStore(() => undefined);
+	const timestamp = '2026-01-01T12:34:56.123456Z';
+	const format = vi.spyOn(LogViewerFormatting, 'displayTimestamp');
+	try {
+		store.receive([{ timestamp, text: 'ready' }]);
+		store.setFilter('ready', 'all');
+		const { line, presentation } = store.getSnapshot().matches[0]!;
+		expect(line.timestamp).toBe(timestamp);
+		expect(store.exportText(true)).toBe(`[${timestamp}] ready`);
+		expect(logLineAccessibilityText(line, presentation, undefined)).toBe('ready');
+		expect(format).not.toHaveBeenCalled();
+		const displayed = LogViewerFormatting.displayTimestamp(timestamp);
+		expect(logLineAccessibilityText(line, presentation, displayed)).toBe(`${displayed}, ready`);
+		expect(format).toHaveBeenCalledOnce();
+	} finally {
+		format.mockRestore();
+	}
+});
 
 describe('log search', () => {
 	it('combines text and service searches with parsed severity without changing exports', () => {

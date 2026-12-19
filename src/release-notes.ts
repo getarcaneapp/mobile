@@ -21,7 +21,7 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Activity progress fills the toast behind the text.', appliesTo: 'both' }
 		],
 		fixed: [
-			{ text: 'Terminal lag on long lines of output.', appliesTo: 'both' },
+			{ text: 'Lag in busy log streams and long lines of terminal output.', appliesTo: 'both' },
 			{ text: 'Slow opening of large Compose files and network topologies.', appliesTo: 'both' },
 			{ text: 'Stale resource details after switching accounts or servers.', appliesTo: 'both' },
 			{
