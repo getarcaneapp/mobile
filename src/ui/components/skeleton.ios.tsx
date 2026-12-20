@@ -46,7 +46,8 @@ function SkeletonFill({
 }) {
 	const shimmerActive = use(SkeletonShimmerContext);
 	const isDark = useIsDark();
-	const [measured, setMeasured] = useState(0);
+	const [layoutWidth, setLayoutWidth] = useState(0);
+	const measured = width ?? layoutWidth;
 	const [swept, setSwept] = useState(false);
 	const fill = withOpacity(skeletonBase[isDark ? 'dark' : 'light'], skeletonAlpha(fillOpacity));
 	const band = Math.max(measured * 0.45, 28);
@@ -59,7 +60,9 @@ function SkeletonFill({
 				width !== undefined
 					? frame({ width, height })
 					: frame({ maxWidth: Infinity, minHeight: height, maxHeight: height }),
-				onGeometryChange((size) => setMeasured(size.width)),
+				...(width === undefined && shimmerActive
+					? [onGeometryChange((size) => setLayoutWidth(size.width))]
+					: []),
 				clipShape(shape, cornerRadius)
 			]}
 		>

@@ -164,7 +164,7 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 		items: [],
 		revision: 0,
 		environments: [],
-		isLoading: false,
+		isLoading: true,
 		isLoadingMore: false,
 		errorMessage: undefined,
 		loadMoreError: undefined,

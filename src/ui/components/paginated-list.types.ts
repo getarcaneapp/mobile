@@ -14,10 +14,12 @@ export type PaginatedListFooterProps = {
 	onLoadMore: () => void;
 };
 
+export const placeholderWidths = [124, 92, 148, 108, 136, 84];
+
 export type ResourceListContainerProps = {
 	isLoading: boolean;
-	isEmpty: boolean;
-	errorMessage?: string;
+	label: string;
+	compact?: boolean;
 	children: ReactNode;
 };
 

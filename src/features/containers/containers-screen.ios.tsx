@@ -1,12 +1,11 @@
 import { Host } from '@/ui/host';
 import { ActiveFilters, NoResourceResults } from '@/ui/components/active-filters';
 import { UnavailableView } from '@/ui/components/unavailable-view';
-import { Button, ContextMenu, HStack, List, SwipeActions, VStack } from '@expo/ui/swift-ui';
+import { Button, ContextMenu, HStack, List, SwipeActions } from '@expo/ui/swift-ui';
 import {
 	buttonStyle,
 	contentShape,
 	environment,
-	frame,
 	listStyle,
 	refreshable,
 	shapes,
@@ -17,10 +16,9 @@ import type { SFSymbol } from 'sf-symbols-typescript';
 
 import { systemColors } from '@/theme/colors';
 import { useIsDark } from '@/ui/components/accessibility';
-import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { EnvironmentLoadFailuresSection } from '@/ui/components/environment-label';
 import { DestructiveLabel, ResourceCountLabel } from '@/ui/components/labels';
-import { PaginatedListFooter } from '@/ui/components/paginated-list';
+import { PaginatedListFooter, ResourceListContainer } from '@/ui/components/paginated-list';
 import { RowPreviewCard } from '@/ui/components/row-preview-card';
 import { StableSectionedList } from '@/ui/components/stable-sectioned-list';
 import { DisclosureChevron } from '@/ui/settings-row';
@@ -226,13 +224,7 @@ export function ContainersScreen(props: ContainersListProps) {
 	const visibleCount = sectionItemCount(model.sections);
 	const isFiltered = visibleCount < containers.length;
 	let content;
-	if (snapshot.isLoading && containers.length === 0) {
-		content = (
-			<VStack modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity })]}>
-				<ArcaneLoadingViewSwiftUI label="Loading…" />
-			</VStack>
-		);
-	} else if (snapshot.errorMessage !== undefined && containers.length === 0) {
+	if (snapshot.errorMessage !== undefined && containers.length === 0) {
 		content = (
 			<UnavailableView
 				actions={[{ title: 'Retry', onPress: () => void model.loadContainers() }]}
@@ -320,7 +312,14 @@ export function ContainersScreen(props: ContainersListProps) {
 				}}
 			/>
 			<ContainersToolbar model={model} />
-			<Host style={{ flex: 1 }}>{content}</Host>
+			<Host style={{ flex: 1 }}>
+				<ResourceListContainer
+					isLoading={snapshot.isLoading && containers.length === 0}
+					label="Loading containers…"
+				>
+					{content}
+				</ResourceListContainer>
+			</Host>
 		</>
 	);
 }

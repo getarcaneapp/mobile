@@ -33,7 +33,7 @@ import type { SFSymbol } from 'sf-symbols-typescript';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { useAccentColor } from '@/theme/accent';
 import { systemColors } from '@/theme/colors';
-import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
+import { ResourceListContainer } from '@/ui/components/paginated-list';
 import { FormSecureField, FormTextField } from '@/ui/components/form-fields';
 
 import { LinkRow } from '@/features/containers/container-sections';
@@ -305,18 +305,16 @@ export function SwarmScreen({
 				actions={[{ title: 'Try Again', onPress: () => void hub.load() }]}
 			/>
 		);
-	} else {
-		content = (
-			<VStack modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity })]}>
-				<ArcaneLoadingViewSwiftUI label="Loading…" />
-			</VStack>
-		);
 	}
 
 	return (
 		<>
 			<Stack.Screen options={{ title: 'Swarm' }} />
-			<Host style={{ flex: 1 }}>{content}</Host>
+			<Host style={{ flex: 1 }}>
+				<ResourceListContainer isLoading={content === undefined} label="Loading Swarm…" compact>
+					{content}
+				</ResourceListContainer>
+			</Host>
 		</>
 	);
 }

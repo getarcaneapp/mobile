@@ -20,7 +20,6 @@ import {
 	disabled,
 	font,
 	foregroundStyle,
-	frame,
 	lineLimit,
 	listStyle,
 	padding,
@@ -35,9 +34,8 @@ import { AppToolbar } from '@/ui/app-toolbar';
 import type { Event } from '@/sdk/models/event/Event';
 import { useAccentColor } from '@/theme/accent';
 import { systemColors } from '@/theme/colors';
-import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { DestructiveLabel, ResourceCountSectionHeader } from '@/ui/components/labels';
-import { PaginatedListFooter } from '@/ui/components/paginated-list';
+import { PaginatedListFooter, ResourceListContainer } from '@/ui/components/paginated-list';
 import { RowIcon } from '@/ui/components/row-icon';
 import { stableItemKey } from '@/ui/components/stable-sectioned-list.types';
 import { DisclosureChevron } from '@/ui/settings-row';
@@ -173,13 +171,7 @@ export function EventsScreen() {
 	const icon = useToolbarIcons([liveIcon, filterIcon]);
 
 	let content;
-	if (snapshot.isLoading && snapshot.events.length === 0) {
-		content = (
-			<VStack modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity })]}>
-				<ArcaneLoadingViewSwiftUI label="Loading events…" />
-			</VStack>
-		);
-	} else if (snapshot.errorMessage !== undefined && snapshot.events.length === 0) {
+	if (snapshot.errorMessage !== undefined && snapshot.events.length === 0) {
 		content = (
 			<UnavailableView
 				title="Couldn't Load Events"
@@ -285,7 +277,14 @@ export function EventsScreen() {
 					onPress={model.toggleLive}
 				/>
 			</AppToolbar>
-			<Host style={{ flex: 1 }}>{content}</Host>
+			<Host style={{ flex: 1 }}>
+				<ResourceListContainer
+					isLoading={snapshot.isLoading && snapshot.events.length === 0}
+					label="Loading events…"
+				>
+					{content}
+				</ResourceListContainer>
+			</Host>
 		</>
 	);
 }

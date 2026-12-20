@@ -71,7 +71,7 @@ export class EventsStore {
 	private state: EventsSnapshot = {
 		events: [],
 		supportsSeverityCounts: true,
-		isLoading: false,
+		isLoading: true,
 		isLoadingMore: false,
 		deletingEventIDs: new Set(),
 		hasMore: false,
@@ -117,11 +117,11 @@ export class EventsStore {
 	}
 
 	configure(client: ArcaneClient | undefined) {
-		if (client === this.client) return;
+		if (client === this.client) return false;
 		this.client = client;
 		this.resetPagination();
 		this.set({
-			isLoading: false,
+			isLoading: client !== undefined,
 			isLoadingMore: false,
 			events: [],
 			severityCounts: undefined,
@@ -132,6 +132,7 @@ export class EventsStore {
 			errorMessage: undefined,
 			loadMoreError: undefined
 		});
+		return true;
 	}
 
 	setSearchText(searchText: string) {

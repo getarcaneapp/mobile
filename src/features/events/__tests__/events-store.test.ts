@@ -37,6 +37,21 @@ it('polls an unchanged first page without visiting older events or losing pagina
 	expect(listPaginated).toHaveBeenLastCalledWith(expect.objectContaining({ start: 2 }));
 });
 
+it('starts in the loading state for each new client but not a returning tab', async () => {
+	const client = {
+		events: { listPaginated: async () => ({ data: [], pagination: { totalItems: 0 } }) }
+	} as unknown as ArcaneClient;
+	const store = new EventsStore();
+	expect(store.getSnapshot().isLoading).toBe(true);
+	expect(store.configure(client)).toBe(true);
+	expect(store.getSnapshot().isLoading).toBe(true);
+	await store.reload();
+	expect(store.configure(client)).toBe(false);
+	expect(store.getSnapshot().isLoading).toBe(false);
+	expect(store.configure({ events: client.events } as ArcaneClient)).toBe(true);
+	expect(store.getSnapshot().isLoading).toBe(true);
+});
+
 it('clears a failed initial load on an unchanged empty poll', async () => {
 	const listPaginated = vi
 		.fn()

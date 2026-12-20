@@ -17,7 +17,14 @@ export type LiveActivityContentState = {
 
 export type SpotlightItem = { id: string; title: string; subtitle: string; kind: string };
 
-type ArcaneWidgetBridgeEvents = { onLink: (event: { url: string }) => void };
+export type LiveActivityToken =
+	| { kind: 'start'; pushToken: string }
+	| { kind: 'activity'; channelId: string; activityId: string; pushToken?: string };
+
+type ArcaneWidgetBridgeEvents = {
+	onLink: (event: { url: string }) => void;
+	onActivityToken: (event: LiveActivityToken) => void;
+};
 
 declare class ArcaneWidgetBridgeNativeModule extends NativeModule<ArcaneWidgetBridgeEvents> {
 	writeSnapshot(json: string, reload: boolean): Promise<boolean>;
@@ -36,7 +43,8 @@ declare class ArcaneWidgetBridgeNativeModule extends NativeModule<ArcaneWidgetBr
 		state: LiveActivityContentState | null,
 		lingerSeconds: number
 	): Promise<void>;
-	endAllActivities(): Promise<void>;
+	endLocalActivities(): Promise<void>;
+	endUnpairedActivities(channelIds: string[]): Promise<void>;
 }
 
 const native = requireOptionalNativeModule<ArcaneWidgetBridgeNativeModule>('ArcaneWidgetBridge');
@@ -86,7 +94,16 @@ export const ArcaneWidgetBridge = {
 		if (native) await native.endActivity(id, state ?? null, lingerSeconds);
 	},
 
-	endAllActivities: async (): Promise<void> => {
-		if (native) await native.endAllActivities();
+	endLocalActivities: async (): Promise<void> => {
+		if (native) await native.endLocalActivities();
+	},
+
+	endUnpairedActivities: async (channelIds: string[]): Promise<void> => {
+		if (native) await native.endUnpairedActivities(channelIds);
+	},
+
+	addActivityTokenListener: (listener: (token: LiveActivityToken) => void) => {
+		const subscription = native?.addListener('onActivityToken', listener);
+		return () => subscription?.remove();
 	}
 };

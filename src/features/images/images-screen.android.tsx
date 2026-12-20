@@ -7,7 +7,6 @@ import { useEnvironmentRowColor } from '@/features/containers/hooks';
 import { LongPressMenu } from '@/features/containers/long-press-menu';
 import { withCleanup } from '@/core/with-cleanup';
 import { colors, systemColors } from '@/theme/colors';
-import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import {
 	EnvironmentActionButton,
 	EnvironmentLoadFailuresSection
@@ -15,7 +14,7 @@ import {
 import { ResourceCountLabel } from '@/ui/components/labels';
 import { m3 } from '@/ui/components/material-colors';
 import { ActiveFilters } from '@/ui/components/active-filters';
-import { PaginatedListFooter } from '@/ui/components/paginated-list';
+import { PaginatedListFooter, ResourceListContainer } from '@/ui/components/paginated-list';
 import { VirtualizedSectionedList } from '@/ui/components/virtualized-sectioned-list';
 import { Icon } from '@/ui/Icon';
 
@@ -123,13 +122,7 @@ export function ImagesScreen(props: ImagesListProps) {
 	const visibleCount = sectionItemCount(model.sections);
 	const isFiltered = visibleCount < images.length;
 	let content;
-	if (snapshot.isLoading && images.length === 0) {
-		content = (
-			<View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-				<ArcaneLoadingView label="Loading…" />
-			</View>
-		);
-	} else if (snapshot.errorMessage !== undefined && images.length === 0) {
+	if (snapshot.errorMessage !== undefined && images.length === 0) {
 		content = (
 			<CenteredMessage
 				icon="exclamationmark.triangle"
@@ -249,7 +242,12 @@ export function ImagesScreen(props: ImagesListProps) {
 			/>
 			<ImagesToolbar model={model} />
 			<ActiveFilters filters={model.activeFilters} />
-			{list}
+			<ResourceListContainer
+				isLoading={snapshot.isLoading && images.length === 0}
+				label="Loading images…"
+			>
+				{list}
+			</ResourceListContainer>
 		</>
 	);
 }

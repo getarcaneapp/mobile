@@ -42,6 +42,7 @@ public class ArcaneWidgetBridgeModule: Module {
     private static let maximumSharedFileBytes = 1_024 * 1_024
     private static let spotlightDomain = "com.getarcaneapp.ios.mobile.items"
     private var linkObserver: NSObjectProtocol?
+    private var tokenObserver: Task<Void, Never>?
 
     public func definition() -> ModuleDefinition {
         Name("ArcaneWidgetBridge")
@@ -66,9 +67,27 @@ public class ArcaneWidgetBridgeModule: Module {
             return true
         }
 
-        Events("onLink")
+        Events("onLink", "onActivityToken")
 
-        OnStartObserving {
+        OnStartObserving("onActivityToken") {
+            self.tokenObserver = Task { [weak self] in
+                await LiveActivityTokens.observe { [weak self] event in
+                    guard !Task.isCancelled else { return }
+                    self?.sendEvent("onActivityToken", event)
+                }
+            }
+        }
+
+        OnStopObserving("onActivityToken") {
+            self.tokenObserver?.cancel()
+            self.tokenObserver = nil
+        }
+
+        OnDestroy {
+            self.tokenObserver?.cancel()
+        }
+
+        OnStartObserving("onLink") {
             self.linkObserver = NotificationCenter.default.addObserver(
                 forName: ArcanePendingLink.notification, object: nil, queue: .main
             ) { [weak self] _ in
@@ -77,7 +96,7 @@ public class ArcaneWidgetBridgeModule: Module {
             }
         }
 
-        OnStopObserving {
+        OnStopObserving("onLink") {
             if let observer = self.linkObserver { NotificationCenter.default.removeObserver(observer) }
             self.linkObserver = nil
         }
@@ -164,8 +183,15 @@ public class ArcaneWidgetBridgeModule: Module {
             await activity.end(content ?? activity.content, dismissalPolicy: policy)
         }
 
-        AsyncFunction("endAllActivities") { () in
+        AsyncFunction("endLocalActivities") { () in
+            for activity in Activity<DeployActivityAttributes>.activities where activity.attributes.channelId == nil {
+                await activity.end(activity.content, dismissalPolicy: .immediate)
+            }
+        }
+
+        AsyncFunction("endUnpairedActivities") { (channelIds: [String]) in
             for activity in Activity<DeployActivityAttributes>.activities {
+                guard let channelId = activity.attributes.channelId, !channelIds.contains(channelId) else { continue }
                 await activity.end(activity.content, dismissalPolicy: .immediate)
             }
         }

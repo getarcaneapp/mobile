@@ -146,13 +146,13 @@ export const LiveActivities = {
 		end(entry, undefined, 0);
 	},
 
-	endAll() {
+	endLocal() {
 		if (!isSupported()) return;
 		if (current) {
 			clearPending(current);
 			if (current.heartbeat) clearInterval(current.heartbeat);
 		}
 		current = undefined;
-		void ArcaneWidgetBridge.endAllActivities().catch(() => {});
+		void ArcaneWidgetBridge.endLocalActivities().catch(() => {});
 	}
 };

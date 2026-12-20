@@ -1,4 +1,4 @@
-import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import {
 	Pressable,
 	type PressableProps,
@@ -7,6 +7,10 @@ import {
 	type LayoutChangeEvent
 } from 'react-native';
 import Animated, {
+	FadeIn,
+	FadeOut,
+	LayoutAnimationConfig,
+	ReduceMotion,
 	interpolate,
 	useAnimatedScrollHandler,
 	useAnimatedStyle,
@@ -173,49 +177,26 @@ export function LoadingCrossfadeView({
 	children: ReactNode;
 	style?: StyleProp<ViewStyle>;
 }) {
-	const reduceMotion = useReduceMotion();
-	const progress = useSharedValue(showSkeleton ? 0 : 1);
-	const [rendered, setRendered] = useState({ skeleton: showSkeleton, content: !showSkeleton });
-	const first = useRef(true);
-
-	useEffect(() => {
-		if (first.current) {
-			first.current = false;
-			return;
-		}
-		const target = showSkeleton ? 0 : 1;
-		setRendered({ skeleton: true, content: true });
-		if (!animatesTransition || reduceMotion) {
-			progress.set(target);
-			setRendered({ skeleton: showSkeleton, content: !showSkeleton });
-			return;
-		}
-		progress.set(animateTo(Motion.state, target));
-		const timer = setTimeout(
-			() => setRendered({ skeleton: showSkeleton, content: !showSkeleton }),
-			Motion.state.duration
-		);
-		return () => clearTimeout(timer);
-	}, [showSkeleton, animatesTransition, reduceMotion, progress]);
-
-	const skeletonStyle = useAnimatedStyle(() => ({ opacity: 1 - progress.value }));
-	const contentStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
-
 	if (!animatesTransition) return <>{showSkeleton ? skeleton : children}</>;
 	return (
-		<Animated.View style={[{ flex: 1 }, style]}>
-			{rendered.content ? (
-				<Animated.View style={[{ flex: 1 }, contentStyle]}>{children}</Animated.View>
-			) : null}
-			{rendered.skeleton ? (
-				<Animated.View
-					pointerEvents={showSkeleton ? 'auto' : 'none'}
-					style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, skeletonStyle]}
-				>
-					{skeleton}
-				</Animated.View>
-			) : null}
-		</Animated.View>
+		<LayoutAnimationConfig skipEntering>
+			<Animated.View
+				key={showSkeleton ? 'skeleton' : 'content'}
+				style={[{ flex: 1 }, style]}
+				entering={
+					showSkeleton
+						? undefined
+						: FadeIn.duration(Motion.state.duration).reduceMotion(ReduceMotion.System)
+				}
+				exiting={
+					showSkeleton
+						? FadeOut.duration(Motion.earlyFade.duration).reduceMotion(ReduceMotion.System)
+						: undefined
+				}
+			>
+				{showSkeleton ? skeleton : children}
+			</Animated.View>
+		</LayoutAnimationConfig>
 	);
 }
 

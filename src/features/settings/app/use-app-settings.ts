@@ -116,7 +116,13 @@ export function useAppSettings() {
 	const supportsMobilePush = useClientManager((s) => s.supportsMobilePush);
 	const clientGeneration = useClientManager((s) => s.clientGeneration);
 	const origin = useClientManager((s) => s.serverOrigin());
-	const push = usePushNotificationCoordinator();
+	const pushSupported = usePushNotificationCoordinator((s) => s.isSupported);
+	const pushEnabled = usePushNotificationCoordinator((s) => s.isEnabled(origin));
+	const pushBusy = usePushNotificationCoordinator((s) => s.isBusy);
+	const serverPushEnabled = usePushNotificationCoordinator((s) => s.serverStatus?.enabled);
+	const pushDenied = usePushNotificationCoordinator((s) => s.isAuthorizationDenied());
+	const firebaseReady = usePushNotificationCoordinator((s) => s.firebaseReady);
+	const liveActivityIssue = usePushNotificationCoordinator((s) => s.liveActivityIssue);
 	const navigation = useSettingsNavigation();
 
 	const refreshCacheSize = useCallback(() => setCacheSizeBytes(cacheDiskBytes()), []);
@@ -139,22 +145,33 @@ export function useAppSettings() {
 	};
 
 	const activityToastScope = ActivityToastScope.from(activityToastScopeRawValue);
-	const showsPushToggle = supportsMobilePush && push.isSupported;
-	const pushAvailable = push.serverStatus?.enabled === true && !push.isAuthorizationDenied();
-	const pushEnabled = push.isEnabled(origin);
-	const showsFirebaseRow = push.isSupported && ArcaneFirebase.isLinked;
-	const setPushEnabled = (enabled: boolean) => void (enabled ? push.enable() : push.disable());
+	const showsPushToggle = supportsMobilePush && pushSupported;
+	const pushAvailable = serverPushEnabled === true && !pushDenied;
+	const showsFirebaseRow = pushSupported && ArcaneFirebase.isLinked;
+	const setPushEnabled = (enabled: boolean) => {
+		const push = usePushNotificationCoordinator.getState();
+		void (enabled ? push.enable() : push.disable());
+	};
 
 	const notificationsFooter = (() => {
 		const scope = ActivityToastScope.subtitle(activityToastScope);
 		const toasts = `Toasts show ${scope.charAt(0).toLowerCase() + scope.slice(1)}.`;
 		if (!showsPushToggle) return toasts;
-		if (!push.firebaseReady) return toasts + ' Enter your Firebase settings to turn on push.';
-		if (push.serverStatus?.enabled !== true)
-			return toasts + ' Push is turned off on your Arcane server.';
-		if (push.isAuthorizationDenied())
-			return toasts + ` Notifications are off in ${systemNotificationSettingsName}.`;
-		return toasts;
+		if (!firebaseReady) return toasts + ' Enter your Firebase settings to turn on push.';
+		if (liveActivityIssue === 'cleanup')
+			return 'Couldn’t stop remote Live Activities. Reopen Arcane when you’re online to retry.';
+		if (serverPushEnabled === false) return toasts + ' Push is turned off on your Arcane server.';
+		if (pushDenied) return toasts + ` Notifications are off in ${systemNotificationSettingsName}.`;
+		if (Platform.OS !== 'ios') return toasts;
+		if (activityToastScope !== 'all')
+			return 'Choose All Activities and turn on push to see automated and system work on the Lock Screen.';
+		if (!pushEnabled)
+			return 'Turn on Push Notifications to see server activity on the Lock Screen.';
+		if (liveActivityIssue === 'disabled')
+			return 'Turn on Live Activities for Arcane in iOS Settings.';
+		if (liveActivityIssue === 'registration')
+			return 'Couldn’t connect Live Activities to the push relay. Regular notifications are unaffected.';
+		return 'Server activity can appear on the Lock Screen even when Arcane is closed.';
 	})();
 
 	const cacheSizeText = cacheSizeBytes > 0 ? formatFileBytes(cacheSizeBytes) : 'Empty';
@@ -208,9 +225,9 @@ export function useAppSettings() {
 		showsPushToggle,
 		pushEnabled,
 		setPushEnabled,
-		pushToggleDisabled: push.isBusy || !pushAvailable || (!pushEnabled && !push.firebaseReady),
+		pushToggleDisabled: pushBusy || (!pushEnabled && (!pushAvailable || !firebaseReady)),
 		showsFirebaseRow,
-		firebaseReady: push.firebaseReady,
+		firebaseReady,
 		openFirebaseSettings: () => navigation.push(AppSettingsRoutes.firebase),
 		notificationsFooter,
 		cacheSizeText,

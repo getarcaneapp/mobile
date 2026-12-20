@@ -1,11 +1,10 @@
 import { Host } from '@/ui/host';
 import { ActiveFilters, NoResourceResults } from '@/ui/components/active-filters';
 import { UnavailableView } from '@/ui/components/unavailable-view';
-import { Button, ContextMenu, HStack, List, Spacer, SwipeActions, VStack } from '@expo/ui/swift-ui';
+import { Button, ContextMenu, HStack, List, Spacer, SwipeActions } from '@expo/ui/swift-ui';
 import {
 	buttonStyle,
 	environment,
-	frame,
 	listStyle,
 	refreshable,
 	tint,
@@ -16,13 +15,12 @@ import { Stack } from 'expo-router';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import { systemColors } from '@/theme/colors';
-import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import {
 	EnvironmentActionButton,
 	EnvironmentLoadFailuresSection
 } from '@/ui/components/environment-label';
 import { DestructiveLabel, ResourceCountLabel } from '@/ui/components/labels';
-import { PaginatedListFooter } from '@/ui/components/paginated-list';
+import { PaginatedListFooter, ResourceListContainer } from '@/ui/components/paginated-list';
 import { RowPreviewCard } from '@/ui/components/row-preview-card';
 import { StableSectionedList } from '@/ui/components/stable-sectioned-list';
 import { DisclosureChevron } from '@/ui/settings-row';
@@ -124,13 +122,7 @@ export function VolumesScreen(props: VolumesListProps) {
 	const visibleCount = sectionItemCount(model.sections);
 	const isFiltered = visibleCount < volumes.length;
 	let content;
-	if (snapshot.isLoading && volumes.length === 0) {
-		content = (
-			<VStack modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity })]}>
-				<ArcaneLoadingViewSwiftUI label="Loading…" />
-			</VStack>
-		);
-	} else if (snapshot.errorMessage !== undefined && volumes.length === 0) {
+	if (snapshot.errorMessage !== undefined && volumes.length === 0) {
 		content = (
 			<UnavailableView
 				title="Couldn't Load Volumes"
@@ -228,7 +220,15 @@ export function VolumesScreen(props: VolumesListProps) {
 				}}
 			/>
 			<VolumesToolbar model={model} />
-			<Host style={{ flex: 1 }}>{content}</Host>
+			<Host style={{ flex: 1 }}>
+				<ResourceListContainer
+					isLoading={snapshot.isLoading && volumes.length === 0}
+					label="Loading volumes…"
+					compact
+				>
+					{content}
+				</ResourceListContainer>
+			</Host>
 		</>
 	);
 }

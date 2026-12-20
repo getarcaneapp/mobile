@@ -94,11 +94,11 @@ function refresh() {
 
 export function startWidgetPublisher(): () => void {
 	if (Platform.OS !== 'ios' || !ArcaneWidgetBridge.isLinked) return () => {};
-	LiveActivities.endAll();
+	LiveActivities.endLocal();
 	const unsubscribers = [
 		useClientManager.subscribe((state, previous) => {
 			if (state.authState !== previous.authState && state.authState !== 'authenticated')
-				LiveActivities.endAll();
+				LiveActivities.endLocal();
 			if (
 				(previous.authState === 'authenticated' && state.authState === 'login') ||
 				(state.serverURL !== previous.serverURL && state.authState !== 'authenticated')

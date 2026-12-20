@@ -5,7 +5,6 @@ import { RefreshControl, ScrollView, View } from 'react-native';
 import { withCleanup } from '@/core/with-cleanup';
 import { colors, systemColors } from '@/theme/colors';
 import { maintenanceActionInfo } from '@/ui/components/all-environments-maintenance';
-import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import {
 	EnvironmentActionButton,
 	EnvironmentLoadFailuresSection
@@ -13,7 +12,7 @@ import {
 import { environmentActionIsMenu, environmentTitle } from '@/ui/components/environment-label.types';
 import { ResourceCountLabel } from '@/ui/components/labels';
 import { ActiveFilters } from '@/ui/components/active-filters';
-import { PaginatedListFooter } from '@/ui/components/paginated-list';
+import { PaginatedListFooter, ResourceListContainer } from '@/ui/components/paginated-list';
 import { VirtualizedSectionedList } from '@/ui/components/virtualized-sectioned-list';
 import { MaterialListGroup } from '@/ui/material/list';
 
@@ -196,13 +195,7 @@ export function ProjectsScreen(props: ProjectsListProps) {
 	const visibleCount = sectionItemCount(model.sections);
 	const isFiltered = visibleCount < projects.length;
 	let content;
-	if (snapshot.isLoading && projects.length === 0) {
-		content = (
-			<View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-				<ArcaneLoadingView label="Loading…" />
-			</View>
-		);
-	} else if (snapshot.errorMessage !== undefined && projects.length === 0) {
+	if (snapshot.errorMessage !== undefined && projects.length === 0) {
 		content = (
 			<CenteredMessage
 				icon="exclamationmark.triangle"
@@ -321,7 +314,13 @@ export function ProjectsScreen(props: ProjectsListProps) {
 			/>
 			<ProjectsToolbar model={model} />
 			<ActiveFilters filters={model.activeFilters} />
-			{list}
+			<ResourceListContainer
+				isLoading={snapshot.isLoading && projects.length === 0}
+				label="Loading projects…"
+				compact
+			>
+				{list}
+			</ResourceListContainer>
 		</>
 	);
 }

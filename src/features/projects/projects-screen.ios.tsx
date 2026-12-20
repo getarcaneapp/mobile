@@ -1,10 +1,9 @@
 import { Host } from '@/ui/host';
 import { ActiveFilters, NoResourceResults } from '@/ui/components/active-filters';
 import { UnavailableView } from '@/ui/components/unavailable-view';
-import { Button, ContextMenu, HStack, List, SwipeActions, VStack } from '@expo/ui/swift-ui';
+import { Button, ContextMenu, HStack, List, SwipeActions } from '@expo/ui/swift-ui';
 import {
 	buttonStyle,
-	frame,
 	listStyle,
 	refreshable,
 	tint,
@@ -18,7 +17,6 @@ import type { SFSymbol } from 'sf-symbols-typescript';
 import { useAccentColor } from '@/theme/accent';
 import { systemColors } from '@/theme/colors';
 import { useIsDark } from '@/ui/components/accessibility';
-import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import {
 	EnvironmentActionButton,
 	EnvironmentLoadFailuresSection
@@ -26,7 +24,7 @@ import {
 import { environmentActionIsMenu, environmentTitle } from '@/ui/components/environment-label.types';
 import { DestructiveLabel, ResourceCountLabel } from '@/ui/components/labels';
 import { maintenanceActionInfo } from '@/ui/components/all-environments-maintenance';
-import { PaginatedListFooter } from '@/ui/components/paginated-list';
+import { PaginatedListFooter, ResourceListContainer } from '@/ui/components/paginated-list';
 import { RowPreviewCard } from '@/ui/components/row-preview-card';
 import type { PreviewDetail } from '@/ui/components/row-preview-card.types';
 import { StableSectionedList } from '@/ui/components/stable-sectioned-list';
@@ -244,13 +242,7 @@ export function ProjectsScreen(props: ProjectsListProps) {
 	const visibleCount = sectionItemCount(model.sections);
 	const isFiltered = visibleCount < projects.length;
 	let content;
-	if (snapshot.isLoading && projects.length === 0) {
-		content = (
-			<VStack modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity })]}>
-				<ArcaneLoadingViewSwiftUI label="Loading…" />
-			</VStack>
-		);
-	} else if (snapshot.errorMessage !== undefined && projects.length === 0) {
+	if (snapshot.errorMessage !== undefined && projects.length === 0) {
 		content = (
 			<UnavailableView
 				title="Couldn't Load Projects"
@@ -337,7 +329,15 @@ export function ProjectsScreen(props: ProjectsListProps) {
 				}}
 			/>
 			<ProjectsToolbar model={model} />
-			<Host style={{ flex: 1 }}>{content}</Host>
+			<Host style={{ flex: 1 }}>
+				<ResourceListContainer
+					isLoading={snapshot.isLoading && projects.length === 0}
+					label="Loading projects…"
+					compact
+				>
+					{content}
+				</ResourceListContainer>
+			</Host>
 		</>
 	);
 }

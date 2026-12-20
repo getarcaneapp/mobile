@@ -4,7 +4,6 @@ import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 
 import { withCleanup } from '@/core/with-cleanup';
 import { colors, systemColors } from '@/theme/colors';
-import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import {
 	EnvironmentActionButton,
 	EnvironmentLoadFailuresSection
@@ -12,7 +11,7 @@ import {
 import { ResourceCountLabel } from '@/ui/components/labels';
 import { m3 } from '@/ui/components/material-colors';
 import { ActiveFilters } from '@/ui/components/active-filters';
-import { PaginatedListFooter } from '@/ui/components/paginated-list';
+import { PaginatedListFooter, ResourceListContainer } from '@/ui/components/paginated-list';
 import { VirtualizedSectionedList } from '@/ui/components/virtualized-sectioned-list';
 import { Icon } from '@/ui/Icon';
 
@@ -130,13 +129,7 @@ export function VolumesScreen(props: VolumesListProps) {
 	const visibleCount = sectionItemCount(model.sections);
 	const isFiltered = visibleCount < volumes.length;
 	let content;
-	if (snapshot.isLoading && volumes.length === 0) {
-		content = (
-			<View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-				<ArcaneLoadingView label="Loading…" />
-			</View>
-		);
-	} else if (snapshot.errorMessage !== undefined && volumes.length === 0) {
+	if (snapshot.errorMessage !== undefined && volumes.length === 0) {
 		content = (
 			<CenteredMessage
 				icon="exclamationmark.triangle"
@@ -244,7 +237,13 @@ export function VolumesScreen(props: VolumesListProps) {
 			/>
 			<VolumesToolbar model={model} />
 			<ActiveFilters filters={model.activeFilters} />
-			{list}
+			<ResourceListContainer
+				isLoading={snapshot.isLoading && volumes.length === 0}
+				label="Loading volumes…"
+				compact
+			>
+				{list}
+			</ResourceListContainer>
 		</>
 	);
 }

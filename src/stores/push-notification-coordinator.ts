@@ -2,10 +2,13 @@ import * as Application from 'expo-application';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { create } from 'zustand';
 
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
+import { createLiveActivityRelay, type LiveActivityIssue } from '@/core/live-activity-relay';
+import { storage } from '@/core/storage';
+import { ActivityToastScope } from '@/features/settings/app/activity-toast-scope';
 import {
 	androidPushChannelID,
 	installationRequestBody,
@@ -23,6 +26,7 @@ import { onSessionEnd, useClientManager } from '@/stores/client-manager';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { ArcaneFirebase } from '../../modules/arcane-firebase';
+import { ArcaneWidgetBridge } from '../../modules/arcane-widget-bridge';
 
 export type PushAuthorizationStatus =
 	| 'notDetermined'
@@ -154,7 +158,7 @@ async function relayData(
 	creds: PushCredentials,
 	method: string,
 	path: string,
-	body: Record<string, string>,
+	body: Record<string, string | boolean>,
 	authorized: boolean
 ): Promise<string> {
 	let url: string;
@@ -206,7 +210,7 @@ async function relayRequest<T>(
 	creds: PushCredentials,
 	method: string,
 	path: string,
-	body: Record<string, string>,
+	body: Record<string, string | boolean>,
 	authorized: boolean
 ): Promise<T> {
 	return JSON.parse(await relayData(creds, method, path, body, authorized)) as T;
@@ -216,7 +220,7 @@ async function relayRequestVoid(
 	creds: PushCredentials,
 	method: string,
 	path: string,
-	body: Record<string, string>
+	body: Record<string, string | boolean>
 ) {
 	await relayData(creds, method, path, body, true);
 }
@@ -232,6 +236,7 @@ function updateRelayToken(creds: PushCredentials) {
 
 type PushNotificationState = {
 	authorizationStatus: PushAuthorizationStatus;
+	liveActivityIssue: LiveActivityIssue;
 	isBusy: boolean;
 	serverStatus: MobilePushStatus | undefined;
 	errorMessage: string | undefined;
@@ -257,7 +262,7 @@ type PushNotificationState = {
 
 let nextOperationID = 0;
 
-export const usePushNotificationCoordinator = create<PushNotificationState>((set, get) => {
+export const usePushNotificationCoordinator = create<PushNotificationState>((set, get, store) => {
 	let operationID = nextOperationID;
 	let latestDeviceToken: string | undefined;
 	const credentialsLoaded = PushKeychain.load().then((credentials) => {
@@ -346,6 +351,7 @@ export const usePushNotificationCoordinator = create<PushNotificationState>((set
 
 	return {
 		authorizationStatus: 'notDetermined',
+		liveActivityIssue: undefined,
 		isBusy: false,
 		serverStatus: undefined,
 		errorMessage: undefined,
@@ -359,18 +365,67 @@ export const usePushNotificationCoordinator = create<PushNotificationState>((set
 
 		observeDeviceToken: () => {
 			if (!get().isSupported) return () => {};
-			void get().registerIfAuthorized();
+			const permissions = get().refreshAuthorizationStatus();
+			void permissions.then(get().registerIfAuthorized).catch(() => {});
 			const subscription = Notifications.addPushTokenListener((token) => {
 				if (typeof token.data === 'string') void get().didRegister(token.data);
 			});
-			return () => subscription.remove();
+			if (pushPlatform !== 'apns' || !ArcaneWidgetBridge.isLinked)
+				return () => subscription.remove();
+
+			const relay = createLiveActivityRelay({
+				listen: ArcaneWidgetBridge.addActivityTokenListener,
+				endUnpairedActivities: ArcaneWidgetBridge.endUnpairedActivities,
+				request: relayRequestVoid,
+				storage,
+				setIssue: (liveActivityIssue) => {
+					if (get().liveActivityIssue !== liveActivityIssue) set({ liveActivityIssue });
+				}
+			});
+			let ready = false;
+			let stopped = false;
+			const sync = () => {
+				if (!ready || stopped) return;
+				relay.sync(
+					get().credentials,
+					ActivityToastScope.from(storage.string(ActivityToastScope.preferenceKey) ?? ''),
+					get().authorizationStatus,
+					ArcaneWidgetBridge.areActivitiesEnabled()
+				);
+			};
+			void Promise.all([credentialsLoaded, permissions.catch(() => {})]).then(() => {
+				ready = true;
+				sync();
+			});
+			const unsubscribeScope = storage.subscribe(ActivityToastScope.preferenceKey, sync);
+			const unsubscribeStore = store.subscribe((state, previous) => {
+				if (
+					state.credentials?.bindings !== previous.credentials?.bindings ||
+					state.authorizationStatus !== previous.authorizationStatus
+				)
+					sync();
+			});
+			const appState = AppState.addEventListener('change', (state) => {
+				if (state === 'active') void get().refreshAuthorizationStatus().then(sync, sync);
+			});
+			return () => {
+				stopped = true;
+				subscription.remove();
+				unsubscribeScope();
+				unsubscribeStore();
+				appState.remove();
+				relay.stop();
+			};
 		},
 
 		firebaseDidChange: async () => {
 			latestDeviceToken = undefined;
 			const firebaseReady = isFirebaseReady();
 			set({ firebaseReady, errorMessage: undefined });
-			if (firebaseReady) await get().registerIfAuthorized();
+			if (firebaseReady) {
+				await get().refreshAuthorizationStatus();
+				await get().registerIfAuthorized();
+			}
 		},
 
 		sessionDidChange: () => {
@@ -385,7 +440,6 @@ export const usePushNotificationCoordinator = create<PushNotificationState>((set
 
 		registerIfAuthorized: async () => {
 			if (!get().isSupported) return;
-			await get().refreshAuthorizationStatus();
 			const status = get().authorizationStatus;
 			if (status !== 'authorized' && status !== 'provisional') return;
 			try {

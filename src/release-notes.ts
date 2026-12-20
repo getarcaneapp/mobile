@@ -16,7 +16,17 @@ export type ReleaseNote = {
 export const releaseNotes: ReleaseNote[] = [
 	{
 		version: '0.15.4',
+		new: [
+			{
+				text: 'Remote Live Activities on iOS with All Activities and push enabled.',
+				appliesTo: 'both'
+			}
+		],
 		changed: [
+			{
+				text: 'Smoother loading transitions, list placeholders and animated counts and filters.',
+				appliesTo: 'both'
+			},
 			{ text: 'Global search opens with recent items and page shortcuts.', appliesTo: 'both' },
 			{ text: 'Activity progress fills the toast behind the text.', appliesTo: 'both' }
 		],

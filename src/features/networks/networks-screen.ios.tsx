@@ -17,7 +17,6 @@ import {
 	buttonStyle,
 	font,
 	foregroundStyle,
-	frame,
 	listStyle,
 	refreshable,
 	tint,
@@ -29,14 +28,13 @@ import { AppToolbar } from '@/ui/app-toolbar';
 
 import { useAccentColor } from '@/theme/accent';
 import { systemColors } from '@/theme/colors';
-import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import {
 	EnvironmentActionButton,
 	EnvironmentLabel,
 	EnvironmentLoadFailuresSection
 } from '@/ui/components/environment-label';
 import { DestructiveLabel, ResourceCountSectionHeader } from '@/ui/components/labels';
-import { PaginatedListFooter } from '@/ui/components/paginated-list';
+import { PaginatedListFooter, ResourceListContainer } from '@/ui/components/paginated-list';
 import { RowIcon } from '@/ui/components/row-icon';
 import { RowPreviewCard } from '@/ui/components/row-preview-card';
 import { environmentTitle } from '@/ui/components/environment-label.types';
@@ -233,13 +231,7 @@ export function NetworksScreen(props: NetworksListProps) {
 	const visibleCount = systemNetworks.length + userNetworks.length;
 	const isFiltered = visibleCount < networks.length;
 	let content;
-	if (snapshot.isLoading && networks.length === 0) {
-		content = (
-			<VStack modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity })]}>
-				<ArcaneLoadingViewSwiftUI label="Loading…" />
-			</VStack>
-		);
-	} else if (snapshot.errorMessage !== undefined && networks.length === 0) {
+	if (snapshot.errorMessage !== undefined && networks.length === 0) {
 		content = (
 			<UnavailableView
 				title="Couldn't Load Networks"
@@ -340,7 +332,15 @@ export function NetworksScreen(props: NetworksListProps) {
 				}}
 			/>
 			<NetworksToolbar model={model} />
-			<Host style={{ flex: 1 }}>{content}</Host>
+			<Host style={{ flex: 1 }}>
+				<ResourceListContainer
+					isLoading={snapshot.isLoading && networks.length === 0}
+					label="Loading networks…"
+					compact
+				>
+					{content}
+				</ResourceListContainer>
+			</Host>
 		</>
 	);
 }

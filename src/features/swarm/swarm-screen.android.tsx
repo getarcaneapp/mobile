@@ -4,7 +4,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react
 
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { colors, systemColors } from '@/theme/colors';
-import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
+import { ResourceListContainer } from '@/ui/components/paginated-list';
 import { FormSecureField, FormTextField } from '@/ui/components/form-fields';
 import { m3 } from '@/ui/components/material-colors';
 import { m3Type, monoFamily } from '@/ui/components/type-scale';
@@ -249,25 +249,14 @@ export function SwarmScreen({
 				action={{ title: 'Try Again', onPress: () => void hub.load() }}
 			/>
 		);
-	} else {
-		content = (
-			<View
-				style={{
-					flex: 1,
-					alignItems: 'center',
-					justifyContent: 'center',
-					backgroundColor: colors.systemGroupedBackground
-				}}
-			>
-				<ArcaneLoadingView label="Loading…" />
-			</View>
-		);
 	}
 
 	return (
 		<>
 			<Stack.Screen options={{ title: 'Swarm' }} />
-			{content}
+			<ResourceListContainer isLoading={content === undefined} label="Loading Swarm…" compact>
+				{content}
+			</ResourceListContainer>
 		</>
 	);
 }

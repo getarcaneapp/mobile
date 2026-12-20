@@ -133,22 +133,23 @@ export function useEvents() {
 	const queryTaskKey = `${client ? 'client' : 'none'}|${queryKey}`;
 
 	useEffect(() => {
-		store.configure(client);
+		if (store.configure(client)) loadedQueryKey.current = undefined;
+		if (!client) return;
 		const key = queryKey;
 		if (loadedQueryKey.current === key) {
 			void store.poll();
 			return;
 		}
-		const delay = loadedQueryKey.current !== undefined ? 150 : 0;
-		const timer = setTimeout(() => {
+		const load = () => {
 			loadedQueryKey.current = key;
 			void store.reload(true);
-		}, delay);
+		};
+		if (loadedQueryKey.current === undefined) return load();
+		const timer = setTimeout(load, 150);
 		return () => clearTimeout(timer);
 	}, [store, client, queryKey]);
 
 	useEffect(() => {
-		store.configure(client);
 		void store.loadSeverityCounts();
 	}, [store, client]);
 

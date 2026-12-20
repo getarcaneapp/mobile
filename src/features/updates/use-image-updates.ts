@@ -147,7 +147,6 @@ export function useImageUpdates({
 	const openOperationSheet = useOperationSheet();
 
 	const [buckets, setBuckets] = useState<EnvUpdateBucket[]>([]);
-	const [isLoading, setIsLoading] = useState(false);
 	const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
 	const [environmentLoadError, setEnvironmentLoadError] = useState<string>();
 	const [search, setSearch] = useState('');
@@ -164,11 +163,9 @@ export function useImageUpdates({
 
 	const updatingKeysRef = useRef(updatingKeys);
 	const bucketsRef = useRef(buckets);
-	const loadingRef = useRef({ isLoading, hasLoadedOnce });
 	useLayoutEffect(() => {
 		updatingKeysRef.current = updatingKeys;
 		bucketsRef.current = buckets;
-		loadingRef.current = { isLoading, hasLoadedOnce };
 	});
 	const generation = useRef(0);
 	useEffect(
@@ -221,10 +218,8 @@ export function useImageUpdates({
 		if (!cached || !activeClient) return;
 		const token = ++generation.current;
 		const isCurrent = () => generation.current === token;
-		if (!loadingRef.current.hasLoadedOnce) setIsLoading(true);
 		const finish = () => {
 			if (!isCurrent()) return;
-			setIsLoading(false);
 			setHasLoadedOnce(true);
 		};
 
@@ -289,9 +284,9 @@ export function useImageUpdates({
 	useEffect(() => {
 		if (lastMutationVersion.current === imageMutationVersion) return;
 		lastMutationVersion.current = imageMutationVersion;
-		if (!loadingRef.current.hasLoadedOnce || loadingRef.current.isLoading) return;
+		if (!hasLoadedOnce) return;
 		void loadAll();
-	}, [imageMutationVersion, loadAll]);
+	}, [imageMutationVersion, hasLoadedOnce, loadAll]);
 
 	const updateItemCount = useMemo(
 		() => buckets.reduce((count, bucket) => count + outdatedImages(bucket).length, 0),
@@ -507,7 +502,6 @@ export function useImageUpdates({
 		allEnvironmentsPreview,
 		currentUserID,
 		buckets,
-		isLoading,
 		hasLoadedOnce,
 		environmentLoadError,
 		search,

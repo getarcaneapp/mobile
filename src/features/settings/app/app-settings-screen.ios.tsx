@@ -175,7 +175,7 @@ function NotificationsSection({ model }: { model: AppSettingsModel }) {
 			<Picker<string>
 				label={
 					<SettingsRow
-						title="Activity Toasts"
+						title="Activity Updates"
 						systemImage="bell.badge.fill"
 						color={systemColors.orange}
 					/>

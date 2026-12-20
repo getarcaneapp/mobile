@@ -15,6 +15,7 @@ import type { ImageUpdateResponse } from '@/sdk/models/imageUpdate/ImageUpdate';
 import { environmentDisplayName } from '@/stores/environments-store';
 import { colors, systemColors, withOpacity } from '@/theme/colors';
 import { Radius } from '@/theme/tokens';
+import { ResourceListContainer } from '@/ui/components/paginated-list';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { EnvironmentFilterSection, EnvironmentLabel } from '@/ui/components/environment-label';
 import { groupPosition, GroupedFlashList } from '@/ui/components/grouped-flash-list';
@@ -797,13 +798,7 @@ export function ImageUpdatesView({
 
 	let content: ReactNode;
 	let showsUpdatesList = false;
-	if (!model.hasLoadedOnce && model.isLoading) {
-		content = (
-			<View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-				<ArcaneLoadingView label="Loading updates…" />
-			</View>
-		);
-	} else if (model.environmentLoadError !== undefined && model.buckets.length === 0) {
+	if (model.environmentLoadError !== undefined && model.buckets.length === 0) {
 		content = (
 			<CenteredState
 				icon="exclamationmark.triangle"
@@ -905,19 +900,21 @@ export function ImageUpdatesView({
 					]}
 				/>
 			) : null}
-			{showsUpdatesList ? (
-				<AllEnvironmentsUpdatesList model={model} refreshControl={refreshControl} />
-			) : (
-				<ScrollView
-					contentInsetAdjustmentBehavior="automatic"
-					style={{ backgroundColor: colors.systemGroupedBackground }}
-					contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
-					keyboardShouldPersistTaps="handled"
-					refreshControl={refreshControl}
-				>
-					{content}
-				</ScrollView>
-			)}
+			<ResourceListContainer isLoading={!model.hasLoadedOnce} label="Loading updates…">
+				{showsUpdatesList ? (
+					<AllEnvironmentsUpdatesList model={model} refreshControl={refreshControl} />
+				) : (
+					<ScrollView
+						contentInsetAdjustmentBehavior="automatic"
+						style={{ backgroundColor: colors.systemGroupedBackground }}
+						contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
+						keyboardShouldPersistTaps="handled"
+						refreshControl={refreshControl}
+					>
+						{content}
+					</ScrollView>
+				)}
+			</ResourceListContainer>
 			<MaterialSheet
 				isPresented={model.showsFilters}
 				onDismiss={() => model.setShowsFilters(false)}

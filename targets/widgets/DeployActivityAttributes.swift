@@ -16,4 +16,6 @@ struct DeployActivityAttributes: ActivityAttributes {
     var title: String
     var symbolName: String
     var environmentName: String
+    var channelId: String?
+    var activityId: String?
 }

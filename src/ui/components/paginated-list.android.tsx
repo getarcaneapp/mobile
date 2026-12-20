@@ -2,16 +2,20 @@ import { use, useEffect, useEffectEvent, type ReactElement } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 
 import { colors } from '@/theme/colors';
-import { Icon } from '@/ui/Icon';
 
 import { ArcaneLoadingView } from './arcane-loading-view';
 import { m3 } from './material-colors';
 import {
 	isValidURL,
+	placeholderWidths,
 	LoadsOnEndReachedContext,
 	type PaginatedListFooterProps,
 	type ResourceListContainerProps
 } from './paginated-list.types';
+import { groupPosition } from './grouped-flash-list';
+import { LoadingCrossfadeView } from './motion-views';
+import { SkeletonRect, SkeletonShimmer } from './skeleton';
+import { GroupedRowSurface } from './virtualized-sectioned-list';
 import { m3Type } from './type-scale';
 
 export { ListUX } from './paginated-list.types';
@@ -51,35 +55,60 @@ export function PaginatedListFooter({
 	return <LoadMoreSpinner onLoadMore={onLoadMore} />;
 }
 
+function ListSkeleton({ label, compact }: Pick<ResourceListContainerProps, 'label' | 'compact'>) {
+	const size = compact ? 32 : 40;
+	return (
+		<SkeletonShimmer>
+			<View
+				accessible
+				accessibilityRole="progressbar"
+				accessibilityLabel={label}
+				pointerEvents="none"
+				style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}
+			>
+				<View style={{ paddingHorizontal: 16, paddingTop: 24, paddingBottom: 12 }}>
+					<SkeletonRect width={72} height={10} />
+				</View>
+				{placeholderWidths.map((width, index) => (
+					<GroupedRowSurface key={width} {...groupPosition(index, placeholderWidths.length)}>
+						<View
+							style={{
+								flexDirection: 'row',
+								alignItems: 'center',
+								paddingHorizontal: 16,
+								paddingVertical: 12,
+								gap: 16
+							}}
+						>
+							<SkeletonRect width={size} height={size} cornerRadius={8} />
+							<View style={{ gap: 7 }}>
+								<SkeletonRect width={width} height={13} />
+								{!compact ? (
+									<SkeletonRect width={width + 28} height={10} fillOpacity={0.12} />
+								) : null}
+							</View>
+						</View>
+					</GroupedRowSurface>
+				))}
+			</View>
+		</SkeletonShimmer>
+	);
+}
+
 export function ResourceListContainer({
 	isLoading,
-	isEmpty,
-	errorMessage,
+	label,
+	compact,
 	children
 }: ResourceListContainerProps) {
-	if (isLoading && isEmpty) {
-		return (
-			<View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-				<ArcaneLoadingView label="Loading…" />
-			</View>
-		);
-	}
-	if (errorMessage !== undefined && isEmpty) {
-		return (
-			<View
-				style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 8 }}
-			>
-				<Icon name="exclamationmark.triangle" size={40} color={colors.secondaryLabel} />
-				<Text style={[m3Type.titleLarge, { color: colors.label, textAlign: 'center' }]}>
-					Couldn't Load
-				</Text>
-				<Text style={[m3Type.bodyMedium, { color: colors.secondaryLabel, textAlign: 'center' }]}>
-					{errorMessage}
-				</Text>
-			</View>
-		);
-	}
-	return <>{children}</>;
+	return (
+		<LoadingCrossfadeView
+			showSkeleton={isLoading}
+			skeleton={<ListSkeleton label={label} compact={compact} />}
+		>
+			{children}
+		</LoadingCrossfadeView>
+	);
 }
 
 export function SafeExternalLink({

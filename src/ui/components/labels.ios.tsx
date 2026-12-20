@@ -30,11 +30,14 @@ import { symbolRenderingMode } from '../../../modules/arcane-swiftui-extras';
 
 export function ResourceCountLabel(props: ResourceCountProps) {
 	const { text, accessibility } = resourceCountText(props);
+	const reduceMotion = useReduceMotion();
 	return (
 		<Text
 			modifiers={[
 				font({ textStyle: 'subheadline' }),
 				monospacedDigit(),
+				contentTransition(reduceMotion ? 'identity' : 'numericText'),
+				...motionAwareAnimation(Motion.press, hashKey(text), reduceMotion),
 				foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
 				accessibilityElement('ignore'),
 				accessibilityLabel(accessibility)

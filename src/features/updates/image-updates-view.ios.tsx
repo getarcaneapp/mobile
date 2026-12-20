@@ -67,6 +67,7 @@ import { environmentDisplayName } from '@/stores/environments-store';
 import { useAccentColor } from '@/theme/accent';
 import { colors, systemColors, withOpacity } from '@/theme/colors';
 import { Radius } from '@/theme/tokens';
+import { ResourceListContainer } from '@/ui/components/paginated-list';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { EnvironmentFilterSection, EnvironmentLabel } from '@/ui/components/environment-label';
 import { ResourceCountSectionHeader } from '@/ui/components/labels';
@@ -858,13 +859,7 @@ export function ImageUpdatesView({
 	const icon = useToolbarIcons([filterIcon, 'ellipsis.circle', historyAction?.systemImage ?? '']);
 
 	let content: ReactNode;
-	if (!model.hasLoadedOnce && model.isLoading) {
-		content = (
-			<VStack modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity })]}>
-				<ArcaneLoadingViewSwiftUI label="Loading updates…" />
-			</VStack>
-		);
-	} else if (model.environmentLoadError !== undefined && model.buckets.length === 0) {
+	if (model.environmentLoadError !== undefined && model.buckets.length === 0) {
 		content = (
 			<UnavailableView
 				title="Couldn't Load Agents"
@@ -963,7 +958,9 @@ export function ImageUpdatesView({
 			) : null}
 			<Host style={{ flex: 1 }}>
 				<ZStack>
-					{content}
+					<ResourceListContainer isLoading={!model.hasLoadedOnce} label="Loading updates…">
+						{content}
+					</ResourceListContainer>
 					<BottomSheet isPresented={model.showsFilters} onIsPresentedChange={model.setShowsFilters}>
 						<Group
 							modifiers={[

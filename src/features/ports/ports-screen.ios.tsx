@@ -15,7 +15,6 @@ import {
 	buttonStyle,
 	font,
 	foregroundStyle,
-	frame,
 	listStyle,
 	padding,
 	refreshable,
@@ -28,13 +27,12 @@ import { AppToolbar } from '@/ui/app-toolbar';
 import type { PortMapping } from '@/sdk/models/port/PortMapping';
 import { useAccentColor } from '@/theme/accent';
 import { systemColors, withOpacity } from '@/theme/colors';
-import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import {
 	EnvironmentLabel,
 	EnvironmentLoadFailuresSection
 } from '@/ui/components/environment-label';
 import { ResourceCountLabel } from '@/ui/components/labels';
-import { PaginatedListFooter } from '@/ui/components/paginated-list';
+import { PaginatedListFooter, ResourceListContainer } from '@/ui/components/paginated-list';
 import { RowIcon } from '@/ui/components/row-icon';
 import { stableItemKey } from '@/ui/components/stable-sectioned-list.types';
 import { DisclosureChevron } from '@/ui/settings-row';
@@ -153,13 +151,7 @@ export function PortsScreen(props: PortsListProps) {
 	const icon = useToolbarIcons(['arrow.clockwise']);
 
 	let content;
-	if (snapshot.isLoading && ports.length === 0) {
-		content = (
-			<VStack modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity })]}>
-				<ArcaneLoadingViewSwiftUI label="Loading ports…" />
-			</VStack>
-		);
-	} else if (snapshot.errorMessage !== undefined && ports.length === 0) {
+	if (snapshot.errorMessage !== undefined && ports.length === 0) {
 		content = (
 			<ContentUnavailableView
 				title="Couldn't Load Ports"
@@ -252,7 +244,15 @@ export function PortsScreen(props: PortsListProps) {
 					onPress={() => void model.load()}
 				/>
 			</AppToolbar>
-			<Host style={{ flex: 1 }}>{content}</Host>
+			<Host style={{ flex: 1 }}>
+				<ResourceListContainer
+					isLoading={snapshot.isLoading && ports.length === 0}
+					label="Loading ports…"
+					compact
+				>
+					{content}
+				</ResourceListContainer>
+			</Host>
 		</>
 	);
 }

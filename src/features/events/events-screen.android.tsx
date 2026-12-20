@@ -6,7 +6,6 @@ import { titleCasedWords } from '@/core/title-case';
 import type { Event } from '@/sdk/models/event/Event';
 import { colors, systemColors, withOpacity } from '@/theme/colors';
 import { Radius } from '@/theme/tokens';
-import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import {
 	GroupedFlashList,
 	groupPosition,
@@ -14,7 +13,7 @@ import {
 } from '@/ui/components/grouped-flash-list';
 import { ResourceCountLabel } from '@/ui/components/labels';
 import { m3 } from '@/ui/components/material-colors';
-import { PaginatedListFooter } from '@/ui/components/paginated-list';
+import { PaginatedListFooter, ResourceListContainer } from '@/ui/components/paginated-list';
 import { RowIcon } from '@/ui/components/row-icon';
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
@@ -234,13 +233,7 @@ export function EventsScreen() {
 	);
 
 	let content;
-	if (snapshot.isLoading && snapshot.events.length === 0) {
-		content = (
-			<View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-				<ArcaneLoadingView label="Loading events…" />
-			</View>
-		);
-	} else if (snapshot.errorMessage !== undefined && snapshot.events.length === 0) {
+	if (snapshot.errorMessage !== undefined && snapshot.events.length === 0) {
 		content = (
 			<CenteredMessage
 				icon="exclamationmark.triangle"
@@ -337,7 +330,12 @@ export function EventsScreen() {
 					}
 				]}
 			/>
-			{list}
+			<ResourceListContainer
+				isLoading={snapshot.isLoading && snapshot.events.length === 0}
+				label="Loading events…"
+			>
+				{list}
+			</ResourceListContainer>
 		</>
 	);
 }

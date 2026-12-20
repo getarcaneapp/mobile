@@ -4,12 +4,11 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 
 import { withCleanup } from '@/core/with-cleanup';
 import { colors, systemColors } from '@/theme/colors';
-import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { EnvironmentLoadFailuresSection } from '@/ui/components/environment-label';
 import { ResourceCountLabel } from '@/ui/components/labels';
 import { m3 } from '@/ui/components/material-colors';
 import { ActiveFilters } from '@/ui/components/active-filters';
-import { PaginatedListFooter } from '@/ui/components/paginated-list';
+import { PaginatedListFooter, ResourceListContainer } from '@/ui/components/paginated-list';
 import { VirtualizedSectionedList } from '@/ui/components/virtualized-sectioned-list';
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
@@ -191,13 +190,7 @@ export function ContainersScreen(props: ContainersListProps) {
 	const visibleCount = sectionItemCount(model.sections);
 	const isFiltered = visibleCount < containers.length;
 	let content;
-	if (snapshot.isLoading && containers.length === 0) {
-		content = (
-			<View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-				<ArcaneLoadingView label="Loading…" />
-			</View>
-		);
-	} else if (snapshot.errorMessage !== undefined && containers.length === 0) {
+	if (snapshot.errorMessage !== undefined && containers.length === 0) {
 		content = (
 			<EmptyState
 				icon="exclamationmark.triangle"
@@ -295,7 +288,12 @@ export function ContainersScreen(props: ContainersListProps) {
 			/>
 			<ContainersToolbar model={model} />
 			<ActiveFilters filters={model.activeFilters} />
-			{list}
+			<ResourceListContainer
+				isLoading={snapshot.isLoading && containers.length === 0}
+				label="Loading containers…"
+			>
+				{list}
+			</ResourceListContainer>
 		</>
 	);
 }

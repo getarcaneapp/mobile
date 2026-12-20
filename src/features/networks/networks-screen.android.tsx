@@ -4,7 +4,6 @@ import { RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { withCleanup } from '@/core/with-cleanup';
 import { colors, systemColors } from '@/theme/colors';
-import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import {
 	EnvironmentLabel,
 	EnvironmentLoadFailuresSection
@@ -17,7 +16,7 @@ import {
 } from '@/ui/components/grouped-flash-list';
 import { ResourceCountLabel } from '@/ui/components/labels';
 import { ActiveFilters } from '@/ui/components/active-filters';
-import { PaginatedListFooter } from '@/ui/components/paginated-list';
+import { PaginatedListFooter, ResourceListContainer } from '@/ui/components/paginated-list';
 import { RowIcon } from '@/ui/components/row-icon';
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
@@ -248,13 +247,7 @@ export function NetworksScreen(props: NetworksListProps) {
 		/>
 	);
 	let content;
-	if (snapshot.isLoading && networks.length === 0) {
-		content = (
-			<View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-				<ArcaneLoadingView label="Loading…" />
-			</View>
-		);
-	} else if (snapshot.errorMessage !== undefined && networks.length === 0) {
+	if (snapshot.errorMessage !== undefined && networks.length === 0) {
 		content = (
 			<CenteredMessage
 				icon="exclamationmark.triangle"
@@ -370,7 +363,13 @@ export function NetworksScreen(props: NetworksListProps) {
 			/>
 			<NetworksToolbar model={model} />
 			<ActiveFilters filters={model.activeFilters} />
-			{list}
+			<ResourceListContainer
+				isLoading={snapshot.isLoading && networks.length === 0}
+				label="Loading networks…"
+				compact
+			>
+				{list}
+			</ResourceListContainer>
 		</>
 	);
 }

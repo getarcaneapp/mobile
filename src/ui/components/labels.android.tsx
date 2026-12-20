@@ -1,6 +1,8 @@
 import { Text, View } from 'react-native';
+import Animated, { FadeIn, LayoutAnimationConfig, ReduceMotion } from 'react-native-reanimated';
 
 import { colors } from '@/theme/colors';
+import { Motion } from '@/theme/tokens';
 import { Icon } from '@/ui/Icon';
 
 import {
@@ -17,12 +19,19 @@ import { m3Type } from './type-scale';
 export function ResourceCountLabel(props: ResourceCountProps) {
 	const { text, accessibility } = resourceCountText(props);
 	return (
-		<Text
-			accessibilityLabel={accessibility}
-			style={[m3Type.labelMedium, { color: colors.secondaryLabel, fontVariant: ['tabular-nums'] }]}
-		>
-			{text}
-		</Text>
+		<LayoutAnimationConfig skipEntering>
+			<Animated.Text
+				key={text}
+				entering={FadeIn.duration(Motion.earlyFade.duration).reduceMotion(ReduceMotion.System)}
+				accessibilityLabel={accessibility}
+				style={[
+					m3Type.labelMedium,
+					{ color: colors.secondaryLabel, fontVariant: ['tabular-nums'] }
+				]}
+			>
+				{text}
+			</Animated.Text>
+		</LayoutAnimationConfig>
 	);
 }
 

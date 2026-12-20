@@ -4,7 +4,6 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 
 import type { PortMapping } from '@/sdk/models/port/PortMapping';
 import { colors, systemColors, withOpacity } from '@/theme/colors';
-import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import {
 	GroupedFlashList,
 	groupPosition,
@@ -15,7 +14,7 @@ import {
 	EnvironmentLoadFailuresSection
 } from '@/ui/components/environment-label';
 import { ResourceCountLabel } from '@/ui/components/labels';
-import { PaginatedListFooter } from '@/ui/components/paginated-list';
+import { PaginatedListFooter, ResourceListContainer } from '@/ui/components/paginated-list';
 import { RowIcon } from '@/ui/components/row-icon';
 import { m3Type, monoFamily } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
@@ -158,13 +157,7 @@ export function PortsScreen(props: PortsListProps) {
 	const [refreshing, setRefreshing] = useState(false);
 
 	let content;
-	if (snapshot.isLoading && ports.length === 0) {
-		content = (
-			<View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-				<ArcaneLoadingView label="Loading ports…" />
-			</View>
-		);
-	} else if (snapshot.errorMessage !== undefined && ports.length === 0) {
+	if (snapshot.errorMessage !== undefined && ports.length === 0) {
 		content = (
 			<CenteredMessage
 				icon="exclamationmark.triangle"
@@ -276,7 +269,13 @@ export function PortsScreen(props: PortsListProps) {
 					}
 				]}
 			/>
-			{list}
+			<ResourceListContainer
+				isLoading={snapshot.isLoading && ports.length === 0}
+				label="Loading ports…"
+				compact
+			>
+				{list}
+			</ResourceListContainer>
 		</>
 	);
 }

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { useAccentColor } from '@/theme/accent';
 import { colors } from '@/theme/colors';
+import { Motion } from '@/theme/tokens';
 
 import { useReduceMotion } from './accessibility';
 import { ArcaneLogoTrace, useTraceClock } from './arcane-logo-trace';
@@ -30,7 +32,7 @@ export function ArcaneLoadingView({ label, variant = 'regular' }: ArcaneLoadingV
 	const appeared = useLoadingAppearance(variant);
 	const accent = useAccentColor();
 	const reduceMotion = useReduceMotion();
-	const time = useTraceClock('shared', 0, !reduceMotion);
+	const time = useTraceClock('shared', 0, appeared && !reduceMotion);
 	const logoWidth = variant === 'regular' ? 56 : 22;
 
 	const caption = label ? (
@@ -48,11 +50,19 @@ export function ArcaneLoadingView({ label, variant = 'regular' }: ArcaneLoadingV
 	) : null;
 
 	return (
-		<View
+		<Animated.View
 			accessible={appeared}
 			accessibilityRole="progressbar"
 			accessibilityLabel={label ?? 'Loading'}
-			style={{ alignItems: 'center', justifyContent: 'center', opacity: appeared ? 1 : 0 }}
+			style={{
+				alignItems: 'center',
+				justifyContent: 'center',
+				opacity: appeared ? 1 : 0,
+				transform: [{ scale: appeared || reduceMotion ? 1 : 0.96 }],
+				transitionProperty: ['opacity', 'transform'],
+				transitionDuration: reduceMotion ? 0 : Motion.state.duration,
+				transitionTimingFunction: 'ease-out'
+			}}
 		>
 			{reduceMotion ? (
 				<View style={{ alignItems: 'center', gap: 8 }}>
@@ -77,6 +87,6 @@ export function ArcaneLoadingView({ label, variant = 'regular' }: ArcaneLoadingV
 					{caption}
 				</View>
 			)}
-		</View>
+		</Animated.View>
 	);
 }

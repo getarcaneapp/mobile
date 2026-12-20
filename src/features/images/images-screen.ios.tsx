@@ -1,11 +1,10 @@
 import { Host } from '@/ui/host';
 import { ActiveFilters, NoResourceResults } from '@/ui/components/active-filters';
 import { UnavailableView } from '@/ui/components/unavailable-view';
-import { Button, ContextMenu, HStack, List, SwipeActions, VStack } from '@expo/ui/swift-ui';
+import { Button, ContextMenu, HStack, List, SwipeActions } from '@expo/ui/swift-ui';
 import {
 	buttonStyle,
 	environment,
-	frame,
 	listStyle,
 	refreshable,
 	tint,
@@ -18,13 +17,12 @@ import { useEnvironmentRowColor } from '@/features/containers/hooks';
 import { useAccentColor } from '@/theme/accent';
 import { systemColors } from '@/theme/colors';
 import { secondaryHex, useIsDark } from '@/ui/components/accessibility';
-import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import {
 	EnvironmentActionButton,
 	EnvironmentLoadFailuresSection
 } from '@/ui/components/environment-label';
 import { DestructiveLabel, ResourceCountLabel } from '@/ui/components/labels';
-import { PaginatedListFooter } from '@/ui/components/paginated-list';
+import { PaginatedListFooter, ResourceListContainer } from '@/ui/components/paginated-list';
 import { RowPreviewCard } from '@/ui/components/row-preview-card';
 import type { PreviewBadge, PreviewDetail } from '@/ui/components/row-preview-card.types';
 import { StableSectionedList } from '@/ui/components/stable-sectioned-list';
@@ -134,13 +132,7 @@ export function ImagesScreen(props: ImagesListProps) {
 	const visibleCount = sectionItemCount(model.sections);
 	const isFiltered = visibleCount < images.length;
 	let content;
-	if (snapshot.isLoading && images.length === 0) {
-		content = (
-			<VStack modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity })]}>
-				<ArcaneLoadingViewSwiftUI label="Loading…" />
-			</VStack>
-		);
-	} else if (snapshot.errorMessage !== undefined && images.length === 0) {
+	if (snapshot.errorMessage !== undefined && images.length === 0) {
 		content = (
 			<UnavailableView
 				title="Error"
@@ -238,7 +230,14 @@ export function ImagesScreen(props: ImagesListProps) {
 				}}
 			/>
 			<ImagesToolbar model={model} />
-			<Host style={{ flex: 1 }}>{content}</Host>
+			<Host style={{ flex: 1 }}>
+				<ResourceListContainer
+					isLoading={snapshot.isLoading && images.length === 0}
+					label="Loading images…"
+				>
+					{content}
+				</ResourceListContainer>
+			</Host>
 		</>
 	);
 }

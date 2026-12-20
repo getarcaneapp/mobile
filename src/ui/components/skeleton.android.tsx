@@ -40,7 +40,8 @@ function SkeletonFill({
 }) {
 	const shimmerActive = use(SkeletonShimmerContext);
 	const isDark = useIsDark();
-	const [measured, setMeasured] = useState(0);
+	const [layoutWidth, setLayoutWidth] = useState(0);
+	const measured = width ?? layoutWidth;
 	const progress = useSharedValue(0);
 	const band = Math.max(measured * 0.45, 28);
 
@@ -62,7 +63,11 @@ function SkeletonFill({
 
 	return (
 		<View
-			onLayout={(event) => setMeasured(event.nativeEvent.layout.width)}
+			onLayout={
+				width === undefined && shimmerActive
+					? (event) => setLayoutWidth(event.nativeEvent.layout.width)
+					: undefined
+			}
 			style={{
 				width,
 				alignSelf: width === undefined ? 'stretch' : undefined,

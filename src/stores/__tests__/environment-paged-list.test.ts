@@ -58,12 +58,19 @@ describe('EnvironmentPagedList snapshots', () => {
 		expect(other.getSnapshot().items).toEqual([]);
 	});
 
-	it('starts empty without a snapshot and after the resource changes', async () => {
+	it('only shows an empty list after the first load, including on cache hits', async () => {
 		const cacheKey = listCacheKey('images', 'env', false);
-		expect(new EnvironmentPagedList<Item>(50, cacheKey).getSnapshot().items).toEqual([]);
-		await new EnvironmentPagedList<Item>().reload(environments, fetchOf(['a']), { cacheKey });
+		const list = new EnvironmentPagedList<Item>(50, cacheKey);
+		expect(list.getSnapshot().isLoading).toBe(true);
+		await list.reload(environments, fetchOf([]), { cacheKey });
+		expect(list.getSnapshot()).toMatchObject({ items: [], isLoading: false });
+		expect(new EnvironmentPagedList<Item>(50, cacheKey).getSnapshot().isLoading).toBe(false);
+		await list.reload(environments, fetchOf(['a']), { cacheKey });
 		ListSnapshots.clearResource('images');
-		expect(new EnvironmentPagedList<Item>(50, cacheKey).getSnapshot().items).toEqual([]);
+		expect(new EnvironmentPagedList<Item>(50, cacheKey).getSnapshot()).toMatchObject({
+			items: [],
+			isLoading: true
+		});
 	});
 
 	it('does not keep a failed load', async () => {
