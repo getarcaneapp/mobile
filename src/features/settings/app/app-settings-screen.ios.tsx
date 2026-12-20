@@ -1,3 +1,5 @@
+import { startLiveActivityTest } from '@/core/live-activity-test';
+import { showToast, Toasts } from '@/ui/toast';
 import { Host } from '@/ui/host';
 import {
 	Button,
@@ -169,6 +171,17 @@ function DashboardSection({ model }: { model: AppSettingsModel }) {
 	);
 }
 
+async function testLiveActivity() {
+	try {
+		await startLiveActivityTest();
+		showToast(Toasts.success('Check your Lock Screen or Dynamic Island.'));
+	} catch (error) {
+		showToast(
+			Toasts.error(error instanceof Error ? error.message : 'Couldn’t start the Live Activity.')
+		);
+	}
+}
+
 function NotificationsSection({ model }: { model: AppSettingsModel }) {
 	return (
 		<Section header={<Text>Notifications</Text>} footer={<Text>{model.notificationsFooter}</Text>}>
@@ -203,6 +216,13 @@ function NotificationsSection({ model }: { model: AppSettingsModel }) {
 					/>
 				</Toggle>
 			) : null}
+			<Button onPress={testLiveActivity}>
+				<SettingsRow
+					title="Test Live Activity"
+					systemImage="waveform.path.ecg"
+					color={systemColors.green}
+				/>
+			</Button>
 		</Section>
 	);
 }

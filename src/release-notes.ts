@@ -18,7 +18,7 @@ export const releaseNotes: ReleaseNote[] = [
 		version: '0.15.4',
 		new: [
 			{
-				text: 'Remote Live Activities on iOS with All Activities and push enabled.',
+				text: 'Remote Live Activities on iOS and a test button in App Settings.',
 				appliesTo: 'both'
 			}
 		],
