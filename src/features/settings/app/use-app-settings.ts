@@ -137,6 +137,17 @@ export function useAppSettings() {
 	const firebaseReady = usePushNotificationCoordinator((s) => s.firebaseReady);
 	const liveActivityIssue = usePushNotificationCoordinator((s) => s.liveActivityIssue);
 	const liveActivitiesEnabled = usePushNotificationCoordinator((s) => s.liveActivitiesEnabled);
+	const liveBinding = usePushNotificationCoordinator((s) => s.binding(origin));
+	const pairingChanged = usePushNotificationCoordinator((s) => {
+		const status = s.serverStatus;
+		const binding = s.binding(origin);
+		return Boolean(
+			binding &&
+			status &&
+			((status.channelId && status.channelId !== binding.channelId) ||
+				status.relayUrl !== s.credentials?.relayURL)
+		);
+	});
 	const liveRegistration = usePushNotificationCoordinator((s) => {
 		const binding = s.binding(origin);
 		return binding ? s.liveActivityRegistrations[binding.recipientId] : undefined;
@@ -174,15 +185,15 @@ export function useAppSettings() {
 		void (enabled ? push.enable() : push.disable());
 	};
 
-	const notificationsFooter = (() => {
-		const scope = ActivityToastScope.subtitle(activityToastScope);
-		const toasts = `Toasts show ${scope.charAt(0).toLowerCase() + scope.slice(1)}.`;
-		if (!showsPushToggle) return toasts;
-		if (!firebaseReady) return toasts + ' Enter your Firebase settings to turn on push.';
-		if (serverPushEnabled === false) return toasts + ' Push is turned off on your Arcane server.';
-		if (pushDenied) return toasts + ` Notifications are off in ${systemNotificationSettingsName}.`;
-		return toasts;
+	const pushFooter = (() => {
+		if (!showsPushToggle) return undefined;
+		if (!firebaseReady) return 'Enter your Firebase settings to turn on push.';
+		if (serverPushEnabled === false) return 'Push is turned off on your Arcane server.';
+		if (pushDenied) return `Notifications are off in ${systemNotificationSettingsName}.`;
+		return undefined;
 	})();
+	const scope = ActivityToastScope.subtitle(activityToastScope);
+	const notificationsFooter = `Toasts show ${scope.charAt(0).toLowerCase() + scope.slice(1)}.${pushFooter ? ' ' + pushFooter : ''}`;
 
 	const liveActivitiesFooter = (() => {
 		if (liveActivityIssue === 'cleanup')
@@ -194,10 +205,12 @@ export function useAppSettings() {
 			return 'Only work started on this device can appear on the Lock Screen.';
 		if (pushDenied || !pushEnabled)
 			return 'Turn on push notifications to show work started on other devices.';
-		if (activityToastScope !== 'all')
-			return 'Choose All Activities under Activity Updates to show work started on other devices.';
+		if (pairingChanged)
+			return 'The server’s push connection changed. Turn Push Notifications off and back on to reconnect.';
+		if (liveRegistration === 'waiting')
+			return 'Waiting for iOS to provide a token for remote activities.';
 		if (liveRegistration === 'failed')
-			return 'The relay didn’t confirm registration. Retry to send the token again.';
+			return 'Open Connection Details to retry registration with the relay.';
 		if (liveActivityIssue === 'registration')
 			return 'Couldn’t connect Live Activities to the push relay. Regular notifications are unaffected.';
 		return undefined;
@@ -259,6 +272,10 @@ export function useAppSettings() {
 		firebaseReady,
 		openFirebaseSettings: () => navigation.push(AppSettingsRoutes.firebase),
 		notificationsFooter,
+		pushFooter,
+		liveChannelRef: liveBinding?.channelId?.slice(-8),
+		liveRecipientRef: liveBinding?.recipientId?.slice(-8),
+		pairingChanged,
 		liveActivitiesFooter,
 		showLiveActivities,
 		setShowLiveActivities,

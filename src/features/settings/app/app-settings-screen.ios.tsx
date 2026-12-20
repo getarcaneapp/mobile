@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { startLiveActivityTest } from '@/core/live-activity-test';
 import { showToast, Toasts } from '@/ui/toast';
 import { Host } from '@/ui/host';
 import {
 	Button,
+	DisclosureGroup,
 	HStack,
 	LabeledContent,
 	Link,
@@ -40,7 +42,6 @@ import { DisclosureChevron, SettingsRow } from '@/ui/settings-row';
 
 import { SettingsExternalRow } from '../shared/settings-external-row';
 import { useSettingsNavigation } from '../shared/settings-routes';
-import { ActivityToastScope } from './activity-toast-scope';
 import { AppSettingsRoutes } from './app-settings-routes';
 import { supportLinks, useAppSettings, type AppSettingsModel } from './use-app-settings';
 
@@ -184,52 +185,37 @@ async function testLiveActivity() {
 	}
 }
 
-const registrationLabels = {
-	waiting: 'Waiting for iOS',
-	registering: 'Registering…',
-	registered: 'Registered',
-	failed: 'Failed'
-};
-
 function NotificationsSection({ model }: { model: AppSettingsModel }) {
+	if (!model.showsPushToggle) return null;
 	return (
-		<Section header={<Text>Notifications</Text>} footer={<Text>{model.notificationsFooter}</Text>}>
-			<Picker<string>
-				label={
-					<SettingsRow
-						title="Activity Updates"
-						systemImage="bell.badge.fill"
-						color={systemColors.orange}
-					/>
-				}
-				selection={model.activityToastScope}
-				onSelectionChange={(value) => model.setActivityToastScope(ActivityToastScope.from(value))}
-				modifiers={[pickerStyle('menu'), tint(colors.secondaryLabel)]}
+		<Section
+			header={<Text>Notifications</Text>}
+			footer={model.pushFooter ? <Text>{model.pushFooter}</Text> : undefined}
+		>
+			<Toggle
+				isOn={model.pushEnabled}
+				onIsOnChange={model.setPushEnabled}
+				modifiers={[disabled(model.pushToggleDisabled)]}
 			>
-				{ActivityToastScope.allCases.map((scope) => (
-					<Text key={scope} modifiers={[tag(scope)]}>
-						{ActivityToastScope.title(scope)}
-					</Text>
-				))}
-			</Picker>
-			{model.showsPushToggle ? (
-				<Toggle
-					isOn={model.pushEnabled}
-					onIsOnChange={model.setPushEnabled}
-					modifiers={[disabled(model.pushToggleDisabled)]}
-				>
-					<SettingsRow
-						title="Push Notifications"
-						systemImage="iphone.radiowaves.left.and.right"
-						color={systemColors.blue}
-					/>
-				</Toggle>
-			) : null}
+				<SettingsRow
+					title="Push Notifications"
+					systemImage="iphone.radiowaves.left.and.right"
+					color={systemColors.blue}
+				/>
+			</Toggle>
 		</Section>
 	);
 }
 
+const registrationLabels = {
+	waiting: 'Waiting for iOS',
+	registering: 'Sending…',
+	registered: 'Accepted by relay',
+	failed: 'Upload failed'
+};
+
 function LiveActivitiesSection({ model }: { model: AppSettingsModel }) {
+	const [expanded, setExpanded] = useState(false);
 	const permission =
 		model.liveActivitiesEnabled === undefined
 			? 'Unavailable'
@@ -243,32 +229,61 @@ function LiveActivitiesSection({ model }: { model: AppSettingsModel }) {
 		>
 			<Toggle isOn={model.showLiveActivities} onIsOnChange={model.setShowLiveActivities}>
 				<SettingsRow
-					title="Show Live Activities"
+					title="Show on Lock Screen"
 					systemImage="waveform.path.ecg"
 					color={systemColors.green}
 				/>
 			</Toggle>
-			{model.showLiveActivities ? (
-				<LabeledContent label="iOS Permission">
-					<Text>{permission}</Text>
-				</LabeledContent>
-			) : null}
-			{model.showLiveActivities && model.showsPushToggle ? (
-				<LabeledContent label="Push-to-Start Token">
-					<Text>
-						{model.liveRegistration ? registrationLabels[model.liveRegistration] : 'Inactive'}
-					</Text>
-				</LabeledContent>
-			) : null}
-			{model.showLiveActivities && model.liveRegistration ? (
-				<Button
-					label="Retry Registration"
-					onPress={model.retryLiveActivityRegistration}
-					modifiers={[disabled(model.retryRegistrationDisabled)]}
-				/>
-			) : null}
 			{model.showLiveActivities && model.liveActivitiesEnabled ? (
-				<Button label="Test Live Activity" onPress={testLiveActivity} />
+				<Button onPress={testLiveActivity}>
+					<SettingsRow
+						title="Test on This Device"
+						systemImage="play.circle.fill"
+						color={systemColors.blue}
+					/>
+				</Button>
+			) : null}
+			{model.showLiveActivities ? (
+				<DisclosureGroup isExpanded={expanded} onIsExpandedChange={setExpanded}>
+					<DisclosureGroup.Label>
+						<SettingsRow
+							title="Connection Details"
+							systemImage="info.circle.fill"
+							color={systemColors.gray}
+						/>
+					</DisclosureGroup.Label>
+					<LabeledContent label="iOS Permission">
+						<Text>{permission}</Text>
+					</LabeledContent>
+					{model.showsPushToggle ? (
+						<LabeledContent label="Push-to-Start Token">
+							<Text>
+								{model.pairingChanged
+									? 'Pairing changed'
+									: model.liveRegistration
+										? registrationLabels[model.liveRegistration]
+										: 'Inactive'}
+							</Text>
+						</LabeledContent>
+					) : null}
+					{model.liveChannelRef ? (
+						<LabeledContent label="Channel">
+							<Text modifiers={[monospacedDigit()]}>{model.liveChannelRef}</Text>
+						</LabeledContent>
+					) : null}
+					{model.liveRecipientRef ? (
+						<LabeledContent label="Recipient">
+							<Text modifiers={[monospacedDigit()]}>{model.liveRecipientRef}</Text>
+						</LabeledContent>
+					) : null}
+					{model.liveRegistration && !model.pairingChanged ? (
+						<Button
+							label="Retry Registration"
+							onPress={model.retryLiveActivityRegistration}
+							modifiers={[disabled(model.retryRegistrationDisabled)]}
+						/>
+					) : null}
+				</DisclosureGroup>
 			) : null}
 		</Section>
 	);

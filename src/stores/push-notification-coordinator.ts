@@ -12,7 +12,6 @@ import {
 	type LiveActivityRegistrations
 } from '@/core/live-activity-relay';
 import { Keys, storage } from '@/core/storage';
-import { ActivityToastScope } from '@/features/settings/app/activity-toast-scope';
 import {
 	androidPushChannelID,
 	installationRequestBody,
@@ -204,6 +203,8 @@ async function relayData(
 				throw PushError.relayPlatformUnsupported();
 			throw PushError.relay(response.status, message);
 		}
+		if (path.endsWith('/live-activity-tokens') && response.status !== 204)
+			throw PushError.relay(response.status, 'Expected confirmation from the Live Activity relay.');
 		return text;
 	} finally {
 		clearTimeout(timer);
@@ -408,7 +409,6 @@ export const usePushNotificationCoordinator = create<PushNotificationState>((set
 				if (get().liveActivitiesEnabled !== enabled) set({ liveActivitiesEnabled: enabled });
 				relay.sync(
 					get().credentials,
-					ActivityToastScope.from(storage.string(ActivityToastScope.preferenceKey) ?? ''),
 					get().authorizationStatus,
 					enabled && storage.bool(Keys.showLiveActivities) !== false
 				);
@@ -418,7 +418,6 @@ export const usePushNotificationCoordinator = create<PushNotificationState>((set
 				sync();
 			});
 			const unsubscribeLiveActivities = storage.subscribe(Keys.showLiveActivities, sync);
-			const unsubscribeScope = storage.subscribe(ActivityToastScope.preferenceKey, sync);
 			const unsubscribeStore = store.subscribe((state, previous) => {
 				if (
 					state.credentials?.bindings !== previous.credentials?.bindings ||
@@ -433,7 +432,6 @@ export const usePushNotificationCoordinator = create<PushNotificationState>((set
 				stopped = true;
 				subscription.remove();
 				unsubscribeLiveActivities();
-				unsubscribeScope();
 				unsubscribeStore();
 				appState.remove();
 				relay.stop();

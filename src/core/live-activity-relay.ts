@@ -1,4 +1,3 @@
-import type { ActivityToastScope } from '@/features/settings/app/activity-toast-scope';
 import type {
 	PushAuthorizationStatus,
 	PushCredentials
@@ -34,6 +33,7 @@ export function createLiveActivityRelay(relay: Relay) {
 	const writes = new Map<string, Promise<void>>();
 	let unsubscribe: (() => void) | undefined;
 	let generation = 0;
+	let observedAt = 0;
 	let retryRegistration: ((recipientId: string) => void) | undefined;
 	let activeBindings: PushCredentials['bindings'] | undefined;
 
@@ -47,15 +47,13 @@ export function createLiveActivityRelay(relay: Relay) {
 
 	function sync(
 		creds: PushCredentials | undefined,
-		scope: ActivityToastScope,
 		authorization: PushAuthorizationStatus,
 		enabled: boolean
 	) {
 		const bindings = Object.values(creds?.bindings ?? {});
-		const optedIn =
-			scope === 'all' && (authorization === 'authorized' || authorization === 'provisional');
-		const active = optedIn && enabled && bindings.length > 0;
-		if (active && activeBindings === creds?.bindings) return;
+		const authorized = authorization === 'authorized' || authorization === 'provisional';
+		const active = authorized && enabled && bindings.length > 0;
+		if (active && activeBindings === creds?.bindings && Date.now() - observedAt < 60_000) return;
 		stop();
 		const current = generation;
 		let registrations: LiveActivityRegistrations = {};
@@ -123,6 +121,7 @@ export function createLiveActivityRelay(relay: Relay) {
 			return;
 		}
 		activeBindings = creds.bindings;
+		observedAt = Date.now();
 		const onToken = (event: LiveActivityToken) => {
 			if (current !== generation) return;
 			if (event.kind === 'start' && !event.pushToken) return;
