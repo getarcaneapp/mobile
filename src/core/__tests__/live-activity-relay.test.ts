@@ -27,18 +27,20 @@ function setup() {
 	const listen = vi.fn((_callback: (event: LiveActivityToken) => void) => stop);
 	const endUnpairedActivities = vi.fn(async (_channels: string[]) => {});
 	const setIssue = vi.fn();
+	const setRegistrations = vi.fn();
 	const relay = createLiveActivityRelay({
 		listen,
 		endUnpairedActivities,
 		request,
 		setIssue,
+		setRegistrations,
 		storage: {
 			bool: (key) => markers.has(key),
 			set: (key) => markers.add(key),
 			remove: (key) => markers.delete(key)
 		}
 	});
-	return { relay, request, listen, stop, endUnpairedActivities, setIssue };
+	return { relay, request, listen, stop, endUnpairedActivities, setIssue, setRegistrations };
 }
 
 describe('Live Activity relay', () => {
@@ -76,6 +78,74 @@ describe('Live Activity relay', () => {
 		]);
 	});
 
+	it('confirms each start token only after acceptance and retries the selected pairing', async () => {
+		const { relay, listen, request, setRegistrations } = setup();
+		relay.sync(creds, 'all', 'authorized', true);
+		assert.deepEqual(setRegistrations.mock.lastCall, [{ r1: 'waiting', r2: 'waiting' }]);
+		const token = { kind: 'start', pushToken: 'current' } as const;
+		request.mockRejectedValueOnce(new Error('offline'));
+		listen.mock.calls[0]![0](token);
+		assert.deepEqual(setRegistrations.mock.lastCall, [{ r1: 'registering', r2: 'registering' }]);
+		await flush();
+		assert.deepEqual(setRegistrations.mock.lastCall, [{ r1: 'failed', r2: 'registered' }]);
+		relay.retry('r1');
+		assert.deepEqual(setRegistrations.mock.lastCall, [{ r1: 'waiting', r2: 'registered' }]);
+		listen.mock.calls[1]![0](token);
+		await flush();
+		assert.deepEqual(setRegistrations.mock.lastCall, [{ r1: 'registered', r2: 'registered' }]);
+		relay.retry('r2');
+		listen.mock.calls[2]![0](token);
+		await flush();
+		assert.deepEqual(request.mock.calls.slice(2), [
+			[creds, 'PUT', path, { recipientId: 'r1', pushToken: 'current' }],
+			[creds, 'PUT', path, { recipientId: 'r2', pushToken: 'current' }]
+		]);
+	});
+
+	it('ignores activity updates and stale start responses after opting out', async () => {
+		const { relay, listen, request, setRegistrations } = setup();
+		relay.sync(creds, 'all', 'authorized', true);
+		const send = listen.mock.calls[0]![0];
+		send({ ...activity, pushToken: 'update' });
+		await flush();
+		assert.deepEqual(setRegistrations.mock.lastCall, [{ r1: 'waiting', r2: 'waiting' }]);
+		const pending = Promise.withResolvers<void>();
+		request.mockImplementationOnce(() => pending.promise);
+		send({ kind: 'start', pushToken: 'first' });
+		await flush();
+		relay.sync(creds, 'userInitiated', 'authorized', true);
+		relay.retry('r1');
+		pending.resolve();
+		await flush();
+		assert.equal(listen.mock.calls.length, 1);
+		assert.deepEqual(setRegistrations.mock.lastCall, [{}]);
+	});
+
+	it('keeps waiting without a token and ignores completion for a superseded token', async () => {
+		const { relay, listen, request, setRegistrations } = setup();
+		relay.sync({ ...creds, bindings: { one: creds.bindings.one } }, 'all', 'authorized', true);
+		relay.retry('r1');
+		const send = listen.mock.calls[1]![0];
+		send({ kind: 'start', pushToken: '' });
+		await flush();
+		assert.equal(request.mock.calls.length, 0);
+		assert.deepEqual(setRegistrations.mock.lastCall, [{ r1: 'waiting' }]);
+		const old = Promise.withResolvers<void>();
+		const current = Promise.withResolvers<void>();
+		request.mockImplementationOnce(() => old.promise).mockImplementationOnce(() => current.promise);
+		send({ kind: 'start', pushToken: 'old' });
+		await flush();
+		relay.retry('r1');
+		assert.equal(listen.mock.calls.length, 2);
+		send({ kind: 'start', pushToken: 'new' });
+		old.resolve();
+		await flush();
+		assert.deepEqual(setRegistrations.mock.lastCall, [{ r1: 'registering' }]);
+		current.resolve();
+		await flush();
+		assert.deepEqual(setRegistrations.mock.lastCall, [{ r1: 'registered' }]);
+	});
+
 	it('keeps the observer on foreground and removes unpaired channels', async () => {
 		const { relay, listen, stop, request, endUnpairedActivities } = setup();
 		relay.sync(creds, 'all', 'authorized', true);
@@ -88,6 +158,24 @@ describe('Live Activity relay', () => {
 		listen.mock.calls[1]![0]({ ...activity, pushToken: 'unpaired' });
 		await flush();
 		assert.equal(request.mock.calls.length, 0);
+	});
+
+	it('clears registered tokens when Live Activities are disabled while push stays authorized', async () => {
+		const { relay, listen, request, endUnpairedActivities, setRegistrations } = setup();
+		relay.sync(creds, 'all', 'authorized', true);
+		listen.mock.calls[0]![0]({ kind: 'start', pushToken: 'token' });
+		await flush();
+		relay.sync(creds, 'all', 'authorized', false);
+		await flush();
+		assert.deepEqual(endUnpairedActivities.mock.lastCall, [[]]);
+		assert.deepEqual(setRegistrations.mock.lastCall, [{}]);
+		assert.deepEqual(request.mock.calls.slice(2), [
+			[creds, 'DELETE', path, { recipientId: 'r1', all: true }],
+			[creds, 'DELETE', path, { recipientId: 'r2', all: true }]
+		]);
+		relay.sync(creds, 'all', 'authorized', true);
+		assert.equal(listen.mock.calls.length, 2);
+		assert.deepEqual(setRegistrations.mock.lastCall, [{ r1: 'waiting', r2: 'waiting' }]);
 	});
 
 	it('stops immediately, orders cleanup after an in-flight write and retries failed opt-out', async () => {

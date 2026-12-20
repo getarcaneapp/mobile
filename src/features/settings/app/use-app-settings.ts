@@ -8,6 +8,8 @@ import { useAdvancedFeatures } from '@/core/advanced-features';
 import { AppLockGrace, biometryTitle } from '@/core/app-lock/app-lock-policy';
 import { AppLock, useAppLock } from '@/core/app-lock/app-lock-store';
 import { AvatarDiskCache } from '@/core/auth/avatar-disk-cache';
+import { LiveActivities } from '@/core/live-activities';
+import { cancelLiveActivityTest } from '@/core/live-activity-test';
 import { formatFileBytes } from '@/core/networking/remote-data-limits';
 import { ResponseCache } from '@/core/networking/response-cache';
 import { defaults, Keys, storage, useStoredBool, useStoredString } from '@/core/storage';
@@ -106,6 +108,17 @@ export function useAppSettings() {
 	const biometry = useAppLock((s) => s.biometry);
 	const [advancedFeatures, setAdvancedFeatures] = useAdvancedFeatures();
 	const [liveStatsLimit, storeLiveStatsLimit] = useLiveStatsLimit();
+	const [showLiveActivities, storeShowLiveActivities] = useStoredBool(
+		Keys.showLiveActivities,
+		true
+	);
+	const setShowLiveActivities = (enabled: boolean) => {
+		storeShowLiveActivities(enabled);
+		if (!enabled) {
+			cancelLiveActivityTest();
+			LiveActivities.endLocal();
+		}
+	};
 	const [activityToastScopeRawValue, setActivityToastScopeRawValue] = useStoredString(
 		ActivityToastScope.preferenceKey,
 		ActivityToastScope.defaultValue
@@ -123,6 +136,14 @@ export function useAppSettings() {
 	const pushDenied = usePushNotificationCoordinator((s) => s.isAuthorizationDenied());
 	const firebaseReady = usePushNotificationCoordinator((s) => s.firebaseReady);
 	const liveActivityIssue = usePushNotificationCoordinator((s) => s.liveActivityIssue);
+	const liveActivitiesEnabled = usePushNotificationCoordinator((s) => s.liveActivitiesEnabled);
+	const liveRegistration = usePushNotificationCoordinator((s) => {
+		const binding = s.binding(origin);
+		return binding ? s.liveActivityRegistrations[binding.recipientId] : undefined;
+	});
+	const retryLiveActivityRegistration = usePushNotificationCoordinator(
+		(s) => s.retryLiveActivityRegistration
+	);
 	const navigation = useSettingsNavigation();
 
 	const refreshCacheSize = useCallback(() => setCacheSizeBytes(cacheDiskBytes()), []);
@@ -158,20 +179,28 @@ export function useAppSettings() {
 		const toasts = `Toasts show ${scope.charAt(0).toLowerCase() + scope.slice(1)}.`;
 		if (!showsPushToggle) return toasts;
 		if (!firebaseReady) return toasts + ' Enter your Firebase settings to turn on push.';
-		if (liveActivityIssue === 'cleanup')
-			return 'Couldn’t stop remote Live Activities. Reopen Arcane when you’re online to retry.';
 		if (serverPushEnabled === false) return toasts + ' Push is turned off on your Arcane server.';
 		if (pushDenied) return toasts + ` Notifications are off in ${systemNotificationSettingsName}.`;
-		if (Platform.OS !== 'ios') return toasts;
+		return toasts;
+	})();
+
+	const liveActivitiesFooter = (() => {
+		if (liveActivityIssue === 'cleanup')
+			return 'Couldn’t stop remote Live Activities. Reopen Arcane when you’re online to retry.';
+		if (!showLiveActivities) return undefined;
+		if (liveActivitiesEnabled === false)
+			return 'Allow Live Activities in iOS Settings → Apps → Arcane.';
+		if (!showsPushToggle || serverPushEnabled === false)
+			return 'Only work started on this device can appear on the Lock Screen.';
+		if (pushDenied || !pushEnabled)
+			return 'Turn on push notifications to show work started on other devices.';
 		if (activityToastScope !== 'all')
-			return 'Choose All Activities and turn on push to see automated and system work on the Lock Screen.';
-		if (!pushEnabled)
-			return 'Turn on Push Notifications to see server activity on the Lock Screen.';
-		if (liveActivityIssue === 'disabled')
-			return 'Turn on Live Activities for Arcane in iOS Settings.';
+			return 'Choose All Activities under Activity Updates to show work started on other devices.';
+		if (liveRegistration === 'failed')
+			return 'The relay didn’t confirm registration. Retry to send the token again.';
 		if (liveActivityIssue === 'registration')
 			return 'Couldn’t connect Live Activities to the push relay. Regular notifications are unaffected.';
-		return 'Server activity can appear on the Lock Screen even when Arcane is closed.';
+		return undefined;
 	})();
 
 	const cacheSizeText = cacheSizeBytes > 0 ? formatFileBytes(cacheSizeBytes) : 'Empty';
@@ -230,6 +259,13 @@ export function useAppSettings() {
 		firebaseReady,
 		openFirebaseSettings: () => navigation.push(AppSettingsRoutes.firebase),
 		notificationsFooter,
+		liveActivitiesFooter,
+		showLiveActivities,
+		setShowLiveActivities,
+		liveActivitiesEnabled,
+		liveRegistration,
+		retryLiveActivityRegistration,
+		retryRegistrationDisabled: pushBusy || !liveRegistration || liveRegistration === 'registering',
 		cacheSizeText,
 		clearCache: () => setPendingDestructive('clearCache'),
 		appVersionString,

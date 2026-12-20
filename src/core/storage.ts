@@ -95,6 +95,7 @@ export const Keys = {
 	accentColorHex: 'accentColorHex',
 	colorScheme: 'arcane.colorScheme',
 	launchAnimationEnabled: 'arcane.launchAnimationEnabled',
+	showLiveActivities: 'arcane.showLiveActivities',
 	rememberLastTab: 'arcane.rememberLastTab',
 	lastSelectedTabID: 'arcane.lastSelectedTabID',
 	showTabLabels: 'arcane.showTabLabels',

@@ -4,6 +4,7 @@ import { Host } from '@/ui/host';
 import {
 	Button,
 	HStack,
+	LabeledContent,
 	Link,
 	List,
 	Picker,
@@ -55,6 +56,7 @@ export function AppSettingsScreen() {
 					<AdvancedSection model={model} />
 					<DashboardSection model={model} />
 					<NotificationsSection model={model} />
+					<LiveActivitiesSection model={model} />
 					<SupportSection />
 					<StorageSection model={model} />
 				</List>
@@ -173,14 +175,21 @@ function DashboardSection({ model }: { model: AppSettingsModel }) {
 
 async function testLiveActivity() {
 	try {
-		await startLiveActivityTest();
-		showToast(Toasts.success('Check your Lock Screen or Dynamic Island.'));
+		if (await startLiveActivityTest())
+			showToast(Toasts.success('Go to the Home Screen or lock your phone within 30 seconds.'));
 	} catch (error) {
 		showToast(
 			Toasts.error(error instanceof Error ? error.message : 'Couldn’t start the Live Activity.')
 		);
 	}
 }
+
+const registrationLabels = {
+	waiting: 'Waiting for iOS',
+	registering: 'Registering…',
+	registered: 'Registered',
+	failed: 'Failed'
+};
 
 function NotificationsSection({ model }: { model: AppSettingsModel }) {
 	return (
@@ -216,13 +225,51 @@ function NotificationsSection({ model }: { model: AppSettingsModel }) {
 					/>
 				</Toggle>
 			) : null}
-			<Button onPress={testLiveActivity}>
+		</Section>
+	);
+}
+
+function LiveActivitiesSection({ model }: { model: AppSettingsModel }) {
+	const permission =
+		model.liveActivitiesEnabled === undefined
+			? 'Unavailable'
+			: model.liveActivitiesEnabled
+				? 'Allowed'
+				: 'Disabled';
+	return (
+		<Section
+			header={<Text>Live Activities</Text>}
+			footer={model.liveActivitiesFooter ? <Text>{model.liveActivitiesFooter}</Text> : undefined}
+		>
+			<Toggle isOn={model.showLiveActivities} onIsOnChange={model.setShowLiveActivities}>
 				<SettingsRow
-					title="Test Live Activity"
+					title="Show Live Activities"
 					systemImage="waveform.path.ecg"
 					color={systemColors.green}
 				/>
-			</Button>
+			</Toggle>
+			{model.showLiveActivities ? (
+				<LabeledContent label="iOS Permission">
+					<Text>{permission}</Text>
+				</LabeledContent>
+			) : null}
+			{model.showLiveActivities && model.showsPushToggle ? (
+				<LabeledContent label="Push-to-Start Token">
+					<Text>
+						{model.liveRegistration ? registrationLabels[model.liveRegistration] : 'Inactive'}
+					</Text>
+				</LabeledContent>
+			) : null}
+			{model.showLiveActivities && model.liveRegistration ? (
+				<Button
+					label="Retry Registration"
+					onPress={model.retryLiveActivityRegistration}
+					modifiers={[disabled(model.retryRegistrationDisabled)]}
+				/>
+			) : null}
+			{model.showLiveActivities && model.liveActivitiesEnabled ? (
+				<Button label="Test Live Activity" onPress={testLiveActivity} />
+			) : null}
 		</Section>
 	);
 }

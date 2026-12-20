@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { Keys, storage } from '@/core/storage';
 
 import {
 	ArcaneWidgetBridge,
@@ -86,7 +87,7 @@ function end(entry: Entry, state: LiveActivityContentState | undefined, linger: 
 
 export const LiveActivities = {
 	start(key: string, attributes: LiveActivityAttributes, initial: LiveActivityProgress) {
-		if (!isSupported()) return;
+		if (!isSupported() || storage.bool(Keys.showLiveActivities) === false) return;
 		if (current) end(current, undefined, 0);
 		const state: LiveActivityContentState = {
 			phase: initial.phase,
@@ -148,11 +149,7 @@ export const LiveActivities = {
 
 	endLocal() {
 		if (!isSupported()) return;
-		if (current) {
-			clearPending(current);
-			if (current.heartbeat) clearInterval(current.heartbeat);
-		}
-		current = undefined;
+		if (current) end(current, undefined, 0);
 		void ArcaneWidgetBridge.endLocalActivities().catch(() => {});
 	}
 };

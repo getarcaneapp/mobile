@@ -6,8 +6,12 @@ import { AppState, Platform } from 'react-native';
 import { create } from 'zustand';
 
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
-import { createLiveActivityRelay, type LiveActivityIssue } from '@/core/live-activity-relay';
-import { storage } from '@/core/storage';
+import {
+	createLiveActivityRelay,
+	type LiveActivityIssue,
+	type LiveActivityRegistrations
+} from '@/core/live-activity-relay';
+import { Keys, storage } from '@/core/storage';
 import { ActivityToastScope } from '@/features/settings/app/activity-toast-scope';
 import {
 	androidPushChannelID,
@@ -237,6 +241,9 @@ function updateRelayToken(creds: PushCredentials) {
 type PushNotificationState = {
 	authorizationStatus: PushAuthorizationStatus;
 	liveActivityIssue: LiveActivityIssue;
+	liveActivitiesEnabled: boolean | undefined;
+	liveActivityRegistrations: LiveActivityRegistrations;
+	retryLiveActivityRegistration: () => void;
 	isBusy: boolean;
 	serverStatus: MobilePushStatus | undefined;
 	errorMessage: string | undefined;
@@ -264,6 +271,7 @@ let nextOperationID = 0;
 
 export const usePushNotificationCoordinator = create<PushNotificationState>((set, get, store) => {
 	let operationID = nextOperationID;
+	let liveRelay: ReturnType<typeof createLiveActivityRelay> | undefined;
 	let latestDeviceToken: string | undefined;
 	const credentialsLoaded = PushKeychain.load().then((credentials) => {
 		if (get().credentials === undefined) set({ credentials });
@@ -352,6 +360,14 @@ export const usePushNotificationCoordinator = create<PushNotificationState>((set
 	return {
 		authorizationStatus: 'notDetermined',
 		liveActivityIssue: undefined,
+		liveActivitiesEnabled: undefined,
+		liveActivityRegistrations: {},
+		retryLiveActivityRegistration: () => {
+			const binding = get().binding(useClientManager.getState().serverOrigin());
+			if (!binding || !liveRelay || !get().liveActivityRegistrations[binding.recipientId]) return;
+			liveRelay.retry(binding.recipientId);
+			showToast(Toasts.info('Checking for a Live Activity token…'));
+		},
 		isBusy: false,
 		serverStatus: undefined,
 		errorMessage: undefined,
@@ -375,6 +391,7 @@ export const usePushNotificationCoordinator = create<PushNotificationState>((set
 
 			const relay = createLiveActivityRelay({
 				listen: ArcaneWidgetBridge.addActivityTokenListener,
+				setRegistrations: (liveActivityRegistrations) => set({ liveActivityRegistrations }),
 				endUnpairedActivities: ArcaneWidgetBridge.endUnpairedActivities,
 				request: relayRequestVoid,
 				storage,
@@ -382,21 +399,25 @@ export const usePushNotificationCoordinator = create<PushNotificationState>((set
 					if (get().liveActivityIssue !== liveActivityIssue) set({ liveActivityIssue });
 				}
 			});
+			liveRelay = relay;
 			let ready = false;
 			let stopped = false;
 			const sync = () => {
 				if (!ready || stopped) return;
+				const enabled = ArcaneWidgetBridge.areActivitiesEnabled();
+				if (get().liveActivitiesEnabled !== enabled) set({ liveActivitiesEnabled: enabled });
 				relay.sync(
 					get().credentials,
 					ActivityToastScope.from(storage.string(ActivityToastScope.preferenceKey) ?? ''),
 					get().authorizationStatus,
-					ArcaneWidgetBridge.areActivitiesEnabled()
+					enabled && storage.bool(Keys.showLiveActivities) !== false
 				);
 			};
 			void Promise.all([credentialsLoaded, permissions.catch(() => {})]).then(() => {
 				ready = true;
 				sync();
 			});
+			const unsubscribeLiveActivities = storage.subscribe(Keys.showLiveActivities, sync);
 			const unsubscribeScope = storage.subscribe(ActivityToastScope.preferenceKey, sync);
 			const unsubscribeStore = store.subscribe((state, previous) => {
 				if (
@@ -411,10 +432,12 @@ export const usePushNotificationCoordinator = create<PushNotificationState>((set
 			return () => {
 				stopped = true;
 				subscription.remove();
+				unsubscribeLiveActivities();
 				unsubscribeScope();
 				unsubscribeStore();
 				appState.remove();
 				relay.stop();
+				if (liveRelay === relay) liveRelay = undefined;
 			};
 		},
 

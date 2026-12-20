@@ -5,9 +5,15 @@ import type {
 } from '@/stores/push-notification-coordinator';
 import type { LiveActivityToken } from '../../modules/arcane-widget-bridge';
 
-export type LiveActivityIssue = 'disabled' | 'registration' | 'cleanup' | undefined;
+export type LiveActivityIssue = 'registration' | 'cleanup' | undefined;
+
+export type LiveActivityRegistrations = Record<
+	string,
+	'waiting' | 'registering' | 'registered' | 'failed'
+>;
 
 type Relay = {
+	setRegistrations: (registrations: LiveActivityRegistrations) => void;
 	listen: (listener: (event: LiveActivityToken) => void) => () => void;
 	endUnpairedActivities: (channelIds: string[]) => Promise<void>;
 	request: (
@@ -28,10 +34,12 @@ export function createLiveActivityRelay(relay: Relay) {
 	const writes = new Map<string, Promise<void>>();
 	let unsubscribe: (() => void) | undefined;
 	let generation = 0;
+	let retryRegistration: ((recipientId: string) => void) | undefined;
 	let activeBindings: PushCredentials['bindings'] | undefined;
 
 	function stop() {
 		generation++;
+		retryRegistration = undefined;
 		unsubscribe?.();
 		unsubscribe = undefined;
 		activeBindings = undefined;
@@ -50,7 +58,17 @@ export function createLiveActivityRelay(relay: Relay) {
 		if (active && activeBindings === creds?.bindings) return;
 		stop();
 		const current = generation;
-		relay.setIssue(optedIn && !enabled ? 'disabled' : undefined);
+		let registrations: LiveActivityRegistrations = {};
+		if (active) {
+			for (const binding of bindings) registrations[binding.recipientId] = 'waiting';
+		}
+		relay.setRegistrations(registrations);
+		const report = (recipientId: string, status: LiveActivityRegistrations[string]) => {
+			if (current !== generation || registrations[recipientId] === status) return;
+			registrations = { ...registrations, [recipientId]: status };
+			relay.setRegistrations(registrations);
+		};
+		relay.setIssue(undefined);
 		void relay
 			.endUnpairedActivities(active ? bindings.map((b) => b.channelId) : [])
 			.catch(() => {});
@@ -65,6 +83,7 @@ export function createLiveActivityRelay(relay: Relay) {
 			if (event?.pushToken && sent.get(key) === event.pushToken) return;
 			if (event?.pushToken) sent.set(key, event.pushToken);
 			else sent.delete(key);
+			if (event?.kind === 'start') report(recipientId, 'registering');
 			const pending = (writes.get(recipientId) ?? Promise.resolve()).then(async () => {
 				if (current !== generation) return;
 				try {
@@ -81,11 +100,15 @@ export function createLiveActivityRelay(relay: Relay) {
 						body.pushToken = event.pushToken;
 					}
 					await relay.request(creds, event.pushToken ? 'PUT' : 'DELETE', path, body);
+					if (event.kind === 'start' && sent.get(key) === event.pushToken)
+						report(recipientId, 'registered');
 				} catch {
+					if (sent.get(key) !== event?.pushToken) return;
 					sent.delete(key);
 					if (current === generation) {
 						activeBindings = undefined;
-						relay.setIssue(event ? 'registration' : 'cleanup');
+						if (event?.kind === 'start') report(recipientId, 'failed');
+						else relay.setIssue(event ? 'registration' : 'cleanup');
 					}
 				}
 			});
@@ -100,15 +123,28 @@ export function createLiveActivityRelay(relay: Relay) {
 			return;
 		}
 		activeBindings = creds.bindings;
-		unsubscribe = relay.listen((event) => {
+		const onToken = (event: LiveActivityToken) => {
 			if (current !== generation) return;
+			if (event.kind === 'start' && !event.pushToken) return;
 			if (event.kind === 'activity' && !/^[A-Za-z0-9_.:-]{1,128}$/.test(event.activityId)) return;
 			for (const binding of bindings) {
 				if (event.kind === 'start' || event.channelId === binding.channelId)
 					write(binding.recipientId, event);
 			}
-		});
+		};
+		unsubscribe = relay.listen(onToken);
+		retryRegistration = (recipientId) => {
+			if (
+				!bindings.some((binding) => binding.recipientId === recipientId) ||
+				registrations[recipientId] === 'registering'
+			)
+				return;
+			sent.delete(`${recipientId}/`);
+			report(recipientId, 'waiting');
+			unsubscribe?.();
+			unsubscribe = relay.listen(onToken);
+		};
 	}
 
-	return { sync, stop };
+	return { sync, stop, retry: (recipientId: string) => retryRegistration?.(recipientId) };
 }
