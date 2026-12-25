@@ -15,6 +15,47 @@ export type ReleaseNote = {
 
 export const releaseNotes: ReleaseNote[] = [
 	{
+		version: '0.16.0',
+		changed: [
+			{ text: 'Container and project shortcuts require an unlocked iPhone.', appliesTo: 'both' }
+		],
+		fixed: [
+			{
+				text: 'Lost connections, copied server links and IPv6 addresses not handled.',
+				appliesTo: 'both'
+			},
+			{ text: 'Blank screen after signing in or starting the demo.', appliesTo: 'both' },
+			{ text: 'Saved sign-ins lost while the device was locked.', appliesTo: 'both' },
+			{ text: 'Changing custom headers signing you out.', appliesTo: 'both' },
+			{ text: 'Saving authentication settings overwriting the OIDC secret.', appliesTo: 'v2' },
+			{ text: 'Adding members to a group removing the existing ones.', appliesTo: 'v3' },
+			{ text: 'API key, registry and account edits not saving correctly.', appliesTo: 'both' },
+			{ text: 'Slack and Google Chat asking for saved credentials again.', appliesTo: 'both' },
+			{ text: 'Webhooks and notifications saving to the wrong environment.', appliesTo: 'both' },
+			{ text: 'Forms closing the screen behind them while saving.', appliesTo: 'both' },
+			{
+				text: 'Project file edits lost or blank after a failed load, reload or save.',
+				appliesTo: 'both'
+			},
+			{ text: 'Logs repeating lines or dropping when returning to the app.', appliesTo: 'both' },
+			{ text: 'Offline agents delaying or blanking dashboard counts.', appliesTo: 'both' },
+			{ text: 'Swarm, Podman and job lists blanking on every refresh.', appliesTo: 'both' },
+			{ text: 'App not reopening on Android after changing Firebase settings.', appliesTo: 'both' },
+			{
+				text: 'App Lock leaving the keyboard and hidden content reachable on iOS.',
+				appliesTo: 'both'
+			},
+			{
+				text: 'Widgets asking to reconnect and stale Live Activities looking active.',
+				appliesTo: 'both'
+			},
+			{
+				text: 'Assorted TalkBack, VoiceOver, Reduce Motion and tap target issues.',
+				appliesTo: 'both'
+			}
+		]
+	},
+	{
 		version: '0.15.4',
 		new: [
 			{
@@ -31,10 +72,6 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Activity progress fills the toast behind the text.', appliesTo: 'both' }
 		],
 		fixed: [
-			{
-				text: 'Lost connections, copied server links and IPv6 addresses not handled.',
-				appliesTo: 'both'
-			},
 			{ text: 'Lag in busy log streams and long lines of terminal output.', appliesTo: 'both' },
 			{ text: 'Slow opening of large Compose files and network topologies.', appliesTo: 'both' },
 			{ text: 'Slow image and volume details with many containers.', appliesTo: 'both' },
