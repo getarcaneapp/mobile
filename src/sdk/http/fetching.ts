@@ -29,28 +29,44 @@ export type FetchLike = (input: string, init?: FetchInitLike) => Promise<FetchRe
 
 export const DEFAULT_REQUEST_TIMEOUT_MS = 60_000;
 
-const nativeFailures: readonly (readonly [RegExp, string])[] = [
-	[/sockettimeoutexception|^timeout$/i, 'The request timed out.'],
-	[
-		/sslhandshakeexception|sslpeerunverifiedexception|certpathvalidatorexception|trust anchor/i,
-		"The server's certificate is not trusted."
-	],
-	[/failed to connect to|connection refused|econnrefused/i, 'Could not connect to the server.'],
-	[
-		/connection reset|connection abort|unexpected end of stream/i,
-		'The network connection was lost.'
-	]
+const nativeFailures = [
+	{ phrases: ['sockettimeoutexception'], message: 'The request timed out.' },
+	{
+		phrases: [
+			'sslhandshakeexception',
+			'sslpeerunverifiedexception',
+			'certpathvalidatorexception',
+			'trust anchor'
+		],
+		message: "The server's certificate is not trusted."
+	},
+	{
+		phrases: ['failed to connect to', 'connection refused', 'econnrefused'],
+		message: 'Could not connect to the server.'
+	},
+	{
+		phrases: ['connection reset', 'connection abort', 'unexpected end of stream'],
+		message: 'The network connection was lost.'
+	}
 ];
 
+const fetchPrefix = 'fetch failed: ';
+
+function withoutExceptionName(cause: string): string {
+	const separator = cause.indexOf(': ');
+	const name = cause.slice(0, Math.max(separator, 0));
+	return name.endsWith('Exception') && !name.includes(' ') ? cause.slice(separator + 2) : cause;
+}
+
 function networkErrorMessage(message: string): string {
-	const known = nativeFailures.find(([pattern]) => pattern.test(message));
-	if (known) return known[1];
-	const cause =
-		message
-			.replace(/^fetch failed: /, '')
-			.split('Caused by: ')
-			.pop() ?? message;
-	return cause.replace(/^(?:[\w$]+\.)+[\w$]+: /, '').trim();
+	const lower = message.toLowerCase();
+	if (lower === 'timeout') return 'The request timed out.';
+	const known = nativeFailures.find(({ phrases }) =>
+		phrases.some((phrase) => lower.includes(phrase))
+	);
+	if (known) return known.message;
+	const text = message.startsWith(fetchPrefix) ? message.slice(fetchPrefix.length) : message;
+	return withoutExceptionName(text.split('Caused by: ').at(-1) ?? text).trim();
 }
 
 export function networkError(error: unknown): unknown {
