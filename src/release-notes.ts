@@ -32,11 +32,7 @@ export const releaseNotes: ReleaseNote[] = [
 		],
 		fixed: [
 			{
-				text: 'Lost connections, timeouts and untrusted certificates not recognized.',
-				appliesTo: 'both'
-			},
-			{
-				text: 'Server addresses copied from a browser or typed as IPv6 failing.',
+				text: 'Lost connections, copied server links and IPv6 addresses not handled.',
 				appliesTo: 'both'
 			},
 			{ text: 'Lag in busy log streams and long lines of terminal output.', appliesTo: 'both' },
