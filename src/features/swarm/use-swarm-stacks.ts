@@ -252,7 +252,7 @@ export function useSwarmStackEditor() {
 	const [withRegistryAuth, setWithRegistryAuth] = useState(false);
 	const [resolveImage, setResolveImage] = useState('always');
 	const [redeploy, setRedeploy] = useState(true);
-	const [isLoaded, setIsLoaded] = useState(false);
+	const [isLoaded, setIsLoaded] = useState(stackName === undefined);
 	const [isSaving, setIsSaving] = useState(false);
 	const [isValidating, setIsValidating] = useState(false);
 	const [validation, setValidation] = useState<SwarmStackRenderConfigResponse>();
@@ -275,10 +275,7 @@ export function useSwarmStackEditor() {
 	};
 
 	const load = useCallback(async () => {
-		if (stackName === undefined) {
-			setIsLoaded(true);
-			return;
-		}
+		if (stackName === undefined) return;
 		const client = useClientManager.getState().client;
 		if (!client) return;
 		setErrorMessage(undefined);
