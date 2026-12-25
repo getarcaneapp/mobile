@@ -38,7 +38,9 @@ export const releaseNotes: ReleaseNote[] = [
 			{
 				text: 'Resource lists showing older results after filtering or refreshing.',
 				appliesTo: 'both'
-			}
+			},
+			{ text: 'Saving authentication settings overwriting the OIDC secret.', appliesTo: 'v2' },
+			{ text: 'Editing API keys, registries and accounts losing changes.', appliesTo: 'both' }
 		]
 	},
 	{

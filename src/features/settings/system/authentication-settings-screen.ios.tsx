@@ -167,7 +167,7 @@ export function AuthenticationDestination() {
 						<FormSecureField
 							title="Client Secret"
 							disabled={oidcEnvForced}
-							placeholder="OIDC client secret"
+							placeholder={model.oidcSecretPlaceholder}
 							text={form.oidcClientSecret}
 							onChangeText={(text) => update('oidcClientSecret', text)}
 						/>

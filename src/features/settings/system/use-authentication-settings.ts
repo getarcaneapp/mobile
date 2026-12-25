@@ -89,7 +89,7 @@ const initialForm: AuthenticationForm = {
 	oidcProviderLogoUrl: ''
 };
 
-function formFromSettings(dict: Record<string, string>): AuthenticationForm {
+export function formFromSettings(dict: Record<string, string>): AuthenticationForm {
 	const isTrue = (key: string) => dict[key]?.toLowerCase() === 'true';
 	const notFalse = (key: string) => dict[key]?.toLowerCase() !== 'false';
 	return {
@@ -106,7 +106,7 @@ function formFromSettings(dict: Record<string, string>): AuthenticationForm {
 		oidcProviderName: dict.oidcProviderName ?? '',
 		oidcIssuerUrl: dict.oidcIssuerUrl ?? '',
 		oidcClientId: dict.oidcClientId ?? '',
-		oidcClientSecret: dict.oidcClientSecret ?? '',
+		oidcClientSecret: '',
 		oidcScopes: dict.oidcScopes ?? 'openid email profile',
 		oidcGroupsClaim: dict.oidcGroupsClaim ?? '',
 		oidcSkipTlsVerify: isTrue('oidcSkipTlsVerify'),
@@ -127,7 +127,12 @@ const sameForm = (lhs: AuthenticationForm, rhs: AuthenticationForm) =>
 async function fetchAuthenticationForm(
 	client: ArcaneClient,
 	environmentID: EnvironmentID
-): Promise<{ form: AuthenticationForm; oidcLocked: boolean; ldap: LdapAvailability }> {
+): Promise<{
+	form: AuthenticationForm;
+	hasStoredOidcSecret: boolean;
+	oidcLocked: boolean;
+	ldap: LdapAvailability;
+}> {
 	const dtos =
 		(await client.apiGeneration()) === 'v3'
 			? await client.settings.getGlobalSettings({ scope: 'authentication' })
@@ -136,7 +141,12 @@ async function fetchAuthenticationForm(
 	for (const dto of dtos) dict[dto.key] = dto.value;
 	const oidcLocked = PublicSetting.isLocked(dtos.find((dto) => dto.key === 'oidcEnabled'));
 	const ldap: LdapAvailability = { supported: dict.ldapEnabled !== undefined };
-	return { form: formFromSettings(dict), oidcLocked, ldap };
+	return {
+		form: formFromSettings(dict),
+		hasStoredOidcSecret: (dict.oidcClientSecret ?? '') !== '',
+		oidcLocked,
+		ldap
+	};
 }
 
 async function writeAuthenticationSettings(
@@ -177,7 +187,7 @@ export function authenticationSettingsBody(
 					authPasswordRequireSymbol: String(current.authPasswordRequireSymbol)
 				}
 			: { authPasswordPolicy: current.authPasswordPolicy }),
-		authSessionTimeout: current.authSessionTimeout,
+		authSessionTimeout: current.authSessionTimeout.trim(),
 		oidcEnabled: String(current.oidcEnabled),
 		oidcMergeAccounts: String(current.oidcMergeAccounts),
 		oidcSkipTlsVerify: String(current.oidcSkipTlsVerify),
@@ -194,9 +204,9 @@ export function authenticationSettingsBody(
 }
 
 async function loadAuthenticationState(client: ArcaneClient, environmentID: EnvironmentID) {
-	const { form, oidcLocked, ldap } = await fetchAuthenticationForm(client, environmentID);
+	const { oidcLocked, ...loaded } = await fetchAuthenticationForm(client, environmentID);
 	const status = await client.auth.oidcStatus().catch(() => undefined);
-	return { form, ldap, oidcEnvForced: oidcLocked || status?.envForced === true };
+	return { ...loaded, oidcEnvForced: oidcLocked || status?.envForced === true };
 }
 
 async function persistAuthenticationSettings(
@@ -221,6 +231,7 @@ export function useAuthenticationSettings() {
 	const [isSaving, setIsSaving] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [oidcEnvForced, setOidcEnvForced] = useState(false);
+	const [hasStoredOidcSecret, setHasStoredOidcSecret] = useState(false);
 	const [ldap, setLdap] = useState<LdapAvailability>(ldapUnavailable);
 	const nav = useSettingsNavigation();
 
@@ -249,6 +260,7 @@ export function useAuthenticationSettings() {
 					const loaded = await loadAuthenticationState(client, activeEnvironmentID);
 					setForm(loaded.form);
 					setOidcEnvForced(loaded.oidcEnvForced);
+					setHasStoredOidcSecret(loaded.hasStoredOidcSecret);
 					setLdap(loaded.ldap);
 					setOriginalState(loaded.form);
 				} catch (error) {
@@ -290,7 +302,13 @@ export function useAuthenticationSettings() {
 			async () => {
 				try {
 					await persistAuthenticationSettings(client, activeEnvironmentID, body, cached);
-					setOriginalState(current);
+					setOriginalState({ ...current, oidcClientSecret: '' });
+					setForm((latest) =>
+						latest.oidcClientSecret === current.oidcClientSecret
+							? { ...latest, oidcClientSecret: '' }
+							: latest
+					);
+					if (body.oidcClientSecret !== undefined) setHasStoredOidcSecret(true);
 					showToast(Toasts.success('Authentication settings saved'));
 				} catch (error) {
 					const message = friendlyErrorMessage(error);
@@ -309,6 +327,7 @@ export function useAuthenticationSettings() {
 		isSaving,
 		errorMessage,
 		oidcEnvForced,
+		oidcSecretPlaceholder: hasStoredOidcSecret ? 'Keep current value' : 'OIDC client secret',
 		ldapSupported: ldap.supported,
 		openLdap: () => nav.push('settings/system/ldap'),
 		hasChanges,

@@ -76,10 +76,13 @@ export function useCreateUser() {
 							assignments: [{ roleId: selectedRoleId }]
 						});
 					} catch (error) {
-						setErrorMessage(
-							`User created, but the role could not be assigned: ${friendlyErrorMessage(error)}`
+						showToast(
+							Toasts.error(
+								`User created, but the role could not be assigned: ${friendlyErrorMessage(error)}`
+							)
 						);
 						if (payload) await payload.onSuccess();
+						nav.back();
 						return;
 					}
 					showToast(Toasts.success('User created'));

@@ -8,6 +8,7 @@ import { useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useSettingsNavigation } from '../shared/settings-routes';
+import { updateCurrentUser } from './update-current-user';
 
 export type PendingSignOut = 'signOut' | 'signOutAndChangeServer';
 
@@ -42,8 +43,8 @@ export function useProfile() {
 		currentPassword !== '' &&
 		newPassword.length >= minimumPasswordLength &&
 		newPassword === confirmPassword;
-	const canSave = profileChanged || (wantsPasswordChange && passwordValid);
 	const hasChanges = profileChanged || wantsPasswordChange;
+	const canSave = hasChanges && (!wantsPasswordChange || passwordValid);
 
 	useEffect(() => {
 		if (hasSeededFields || !user) return;
@@ -83,7 +84,7 @@ export function useProfile() {
 							id: currentUser.id,
 							body: { displayName: displayName.trim(), email: email.trim() }
 						});
-						useClientManager.setState({ currentUser: updated });
+						if (!updateCurrentUser(updated)) return;
 						savedSomething = true;
 					}
 					if (changesPassword) {
