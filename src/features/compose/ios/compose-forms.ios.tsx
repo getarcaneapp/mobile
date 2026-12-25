@@ -40,7 +40,6 @@ import {
 	addingStringValue,
 	attachmentNames,
 	attempt,
-	booleanFieldState,
 	collectionItems,
 	collectionNativeFallback,
 	decodedItem,
@@ -48,13 +47,11 @@ import {
 	entryWrapper,
 	fieldNames,
 	mappingNativeFallback,
+	occurrenceKeys,
 	rawFromWrapper,
 	removingAttachments,
 	removingItems,
 	savingCollectionEntry,
-	scalarFieldState,
-	settingBoolean,
-	settingScalar,
 	stringListNeedsNativeFields,
 	validName,
 	type EntrySelection
@@ -64,16 +61,15 @@ import {
 	makeSessionID,
 	useComposeBinding,
 	useComposeSessionHost,
-	withTransform,
-	type ComposeBindingRef
+	withTransform
 } from '../compose-session';
 import { ComposeDocument } from '../model/compose-document';
 import { ComposeEntryDraft, type ComposeEntryKind } from '../model/compose-entry-draft';
 import { composeErrorMessage } from '../model/compose-errors';
-import type { ComposeFieldOptions } from '../model/compose-field-options';
 import { keyPath, type ComposeFieldPathComponent } from '../model/compose-native-field';
-import { ComposeNavigationStack } from './compose-destination-view.ios';
+import { ComposeBooleanField, ComposeNameSheet, ComposeScalarField } from './compose-fields.ios';
 import { ComposeNativeFieldsForm, ComposeAddFieldsSheet } from './compose-native-fields.ios';
+import { ComposeNavigationStack } from './compose-navigation.ios';
 import { ComposeResourcePicker } from './compose-resources.ios';
 import {
 	DeletableSection,
@@ -149,199 +145,6 @@ function DeleteItems({ readOnly, onDelete }: { readOnly: boolean; onDelete: () =
 	);
 }
 
-export function ComposeValuePicker({
-	title,
-	options,
-	value,
-	onChange
-}: {
-	title: string;
-	options: ComposeFieldOptions;
-	value: string;
-	onChange: (value: string) => void;
-}) {
-	const [custom, setCustom] = useState(false);
-	const isOther = value !== '' && !options.values.includes(value);
-	const selection = custom || isOther ? '__custom__' : value;
-	return (
-		<>
-			<MenuPicker
-				label={title}
-				selection={selection}
-				onSelectionChange={(next: string) => {
-					const isCustom = next === '__custom__';
-					setCustom(isCustom);
-					if (!isCustom) onChange(next);
-					else if (options.values.includes(value)) onChange('');
-				}}
-			>
-				<Text modifiers={[tag('')]}>Choose…</Text>
-				{options.values.map((option) => (
-					<Text key={option} modifiers={[tag(option)]}>
-						{options.label(option)}
-					</Text>
-				))}
-				{options.allowsCustom ? (
-					<Text modifiers={[tag('__custom__')]}>Custom value…</Text>
-				) : isOther ? (
-					<Text modifiers={[tag('__custom__')]}>{value}</Text>
-				) : null}
-			</MenuPicker>
-			{options.allowsCustom && (custom || isOther) ? (
-				<BoundField placeholder="Custom value or ${VARIABLE}" value={value} onChange={onChange} />
-			) : null}
-		</>
-	);
-}
-
-export function ComposeScalarField({
-	bindingRef,
-	path,
-	title,
-	readOnly,
-	integer = false
-}: {
-	bindingRef: ComposeBindingRef;
-	path: string[];
-	title: string;
-	readOnly: boolean;
-	integer?: boolean;
-}) {
-	const binding = useComposeBinding(bindingRef);
-	const [error, setError] = useState<string>();
-	const state = scalarFieldState(binding.text, path);
-	if (!state.editable) return <ValueRow title={title} value="Unavailable" />;
-	const set = (value: string) => {
-		if (readOnly) return;
-		try {
-			binding.setText(settingScalar(binding.text, path, value, integer));
-			setError(undefined);
-		} catch (caught) {
-			setError(composeErrorMessage(caught));
-		}
-	};
-	return (
-		<>
-			{state.options.values.length === 0 ? (
-				<TrailingField title={title} value={state.value} onChange={set} disabled={readOnly} />
-			) : (
-				<VStack modifiers={[disabled(readOnly)]}>
-					<ComposeValuePicker
-						title={title}
-						options={state.options}
-						value={state.value}
-						onChange={set}
-					/>
-				</VStack>
-			)}
-			<ErrorText error={error} caption />
-		</>
-	);
-}
-
-export function ComposeBooleanField({
-	bindingRef,
-	path,
-	title,
-	readOnly,
-	defaultValue = false
-}: {
-	bindingRef: ComposeBindingRef;
-	path: string[];
-	title: string;
-	readOnly: boolean;
-	defaultValue?: boolean;
-}) {
-	const binding = useComposeBinding(bindingRef);
-	const [error, setError] = useState<string>();
-	const state = booleanFieldState(binding.text, path, defaultValue);
-	return (
-		<>
-			{state.editable ? (
-				<Toggle
-					label={title}
-					isOn={state.isOn}
-					onIsOnChange={(enabled) => {
-						if (readOnly) return;
-						try {
-							binding.setText(settingBoolean(binding.text, path, enabled));
-							setError(undefined);
-						} catch (caught) {
-							setError(composeErrorMessage(caught));
-						}
-					}}
-					modifiers={[disabled(readOnly)]}
-				/>
-			) : (
-				<ValueRow title={title} value="Unavailable" />
-			)}
-			<ErrorText error={error} />
-		</>
-	);
-}
-
-export function ComposeNameSheet({
-	isPresented,
-	onDismiss,
-	title,
-	placeholder,
-	save
-}: {
-	isPresented: boolean;
-	onDismiss: () => void;
-	title: string;
-	placeholder: string;
-	save: (name: string) => string | undefined;
-}) {
-	return (
-		<Sheet isPresented={isPresented} onDismiss={onDismiss}>
-			<NameSheetContent title={title} placeholder={placeholder} save={save} dismiss={onDismiss} />
-		</Sheet>
-	);
-}
-
-function NameSheetContent({
-	title,
-	placeholder,
-	save,
-	dismiss
-}: {
-	title: string;
-	placeholder: string;
-	save: (name: string) => string | undefined;
-	dismiss: () => void;
-}) {
-	const toolbarSymbol = useAppAccentToolbarSymbol();
-	const [name, setName] = useState('');
-	const [error, setError] = useState<string>();
-	return (
-		<NavigationStack>
-			<Toolbar>
-				<Form modifiers={[...sheetGlassModifiers(), navigationTitle(title), ...plainTextInput]}>
-					<BoundField placeholder={placeholder} value={name} onChange={setName} />
-					<ErrorText error={error} />
-				</Form>
-				<Toolbar.Content>
-					<ToolbarItem placement="cancellationAction">
-						<Button label="Cancel" onPress={dismiss} modifiers={toolbarSymbol} />
-					</ToolbarItem>
-					<ToolbarItem placement="confirmationAction">
-						<Button
-							label="Add"
-							onPress={() => {
-								const result = save(name);
-								setError(result);
-								if (result === undefined) dismiss();
-							}}
-							modifiers={[disabled(!validName(name)), ...toolbarSymbol]}
-						/>
-					</ToolbarItem>
-				</Toolbar.Content>
-			</Toolbar>
-		</NavigationStack>
-	);
-}
-
 export function ComposeMappingForm({
 	destination
 }: {
@@ -357,12 +160,7 @@ export function ComposeMappingForm({
 	if (mappingNativeFallback(document, path)) {
 		return (
 			<ComposeNativeFieldsForm
-				destination={
-					nativeFieldsDestination(bindingRef, path, title, readOnly) as Extract<
-						ComposeDestination,
-						{ screen: 'nativeFields' }
-					>
-				}
+				destination={nativeFieldsDestination(bindingRef, path, title, readOnly)}
 			/>
 		);
 	}
@@ -400,11 +198,9 @@ export function ComposeMappingForm({
 		});
 
 	const editable = document?.isEditable(path) ?? false;
-	const keys = document && editable ? document.keys(path) : [];
-	const sections = keys.map((key) => {
-		const plainValue =
-			document!.scalar([...path, key]) !== undefined ||
-			document!.rawValue([...path, key]) === undefined;
+	const sections = (document && editable ? document.keys(path) : []).map((key) => {
+		const scalar = document?.scalar([...path, key]);
+		const plainValue = scalar !== undefined || document?.rawValue([...path, key]) === undefined;
 		const shown = revealed.has(key) || title === 'Labels' || !sensitive;
 		return (
 			<DeletableSection
@@ -419,7 +215,7 @@ export function ComposeMappingForm({
 					<HStack modifiers={[disabled(readOnly), privacySensitive(true)]}>
 						<BoundField
 							placeholder="Value"
-							value={document!.scalar([...path, key]) ?? ''}
+							value={scalar ?? ''}
 							onChange={(value) =>
 								change((current) => current.setting(ComposeDocument.quoted(value), [...path, key]))
 							}
@@ -446,7 +242,7 @@ export function ComposeMappingForm({
 				{document && editable ? (
 					<>
 						{sections}
-						{keys.length === 0 ? (
+						{sections.length === 0 ? (
 							<ContentUnavailableView
 								title={'No ' + title.toLowerCase()}
 								systemImage="list.bullet"
@@ -484,12 +280,7 @@ export function ComposeCollectionForm({
 	if (collectionNativeFallback(document, path)) {
 		return (
 			<ComposeNativeFieldsForm
-				destination={
-					nativeFieldsDestination(bindingRef, path, title, readOnly) as Extract<
-						ComposeDestination,
-						{ screen: 'nativeFields' }
-					>
-				}
+				destination={nativeFieldsDestination(bindingRef, path, title, readOnly)}
 			/>
 		);
 	}
@@ -506,8 +297,9 @@ export function ComposeCollectionForm({
 	const select = (index: number | undefined, raw: string) =>
 		setEditing({ id: nextInstanceKey('entry'), index, raw });
 
+	const itemKeys = occurrenceKeys(items ?? []);
 	const rows = (items ?? []).map((item, index) => (
-		<ContextMenu key={`${index}-${item}`}>
+		<ContextMenu key={itemKeys[index]}>
 			<ContextMenu.Trigger>
 				<Button onPress={() => select(index, item)} modifiers={[disabled(readOnly)]}>
 					<HStack>
@@ -842,16 +634,14 @@ function ComposeEntrySheet({
 					<ComposeNavigationStack>
 						<Toolbar>
 							<ComposeNativeFieldsForm
-								destination={
-									nativeFieldsDestination(
-										{ session: wrapperSession },
-										['entry'],
-										'Entry settings',
-										false,
-										[],
-										schemaPath
-									) as Extract<ComposeDestination, { screen: 'nativeFields' }>
-								}
+								destination={nativeFieldsDestination(
+									{ session: wrapperSession },
+									['entry'],
+									'Entry settings',
+									false,
+									[],
+									schemaPath
+								)}
 							/>
 							<Toolbar.Content>
 								<ToolbarItem placement="confirmationAction">
@@ -907,12 +697,7 @@ export function ComposeStringListForm({
 	if (stringListNeedsNativeFields(document, path)) {
 		return (
 			<ComposeNativeFieldsForm
-				destination={
-					nativeFieldsDestination(bindingRef, path, title, readOnly) as Extract<
-						ComposeDestination,
-						{ screen: 'nativeFields' }
-					>
-				}
+				destination={nativeFieldsDestination(bindingRef, path, title, readOnly)}
 			/>
 		);
 	}
@@ -1173,9 +958,10 @@ export function ComposeNetworkAttachmentsForm({
 		return result.error;
 	};
 
+	const nameKeys = occurrenceKeys(names ?? []);
 	const rows = (names ?? []).map((key, index) => (
 		<ComposeLink
-			key={`${index}-${key}`}
+			key={nameKeys[index]}
 			destination={{
 				screen: 'networkAttachment',
 				binding: attachmentRef,

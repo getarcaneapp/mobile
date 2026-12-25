@@ -44,7 +44,7 @@ import { ComposeDocument } from '../model/compose-document';
 import type { ComposeEntryKind } from '../model/compose-entry-draft';
 import { composeErrorMessage } from '../model/compose-errors';
 import { keyPath } from '../model/compose-native-field';
-import { ComposeBooleanField, ComposeScalarField } from './compose-forms.ios';
+import { ComposeBooleanField, ComposeScalarField } from './compose-fields.ios';
 import { ComposeAddFieldsSheet } from './compose-native-fields.ios';
 import {
 	RowsForEach,
@@ -445,7 +445,7 @@ export function ComposeResourcePicker({
 		if (!canList) return;
 		const timer = setTimeout(loadTask(), 200);
 		return () => clearTimeout(timer);
-	}, [queryKey]);
+	}, [queryKey, canList]);
 
 	return (
 		<NavigationStack>

@@ -72,17 +72,15 @@ export class EnvDocument {
 				continue;
 			}
 			if (trimmed === '' || trimmed.startsWith('#')) continue;
-			const match = assignmentPattern.exec(line);
-			if (!match) {
+			const [, name, value] = assignmentPattern.exec(line) ?? [];
+			if (name === undefined || value === undefined) {
 				unsupported += 1;
 				continue;
 			}
-			const name = match[1]!;
 			assignmentNames.push(name);
-			const value = match[2]!;
 			let decoded: string;
-			if (value.startsWith("'") || value.startsWith('"')) {
-				const quote = value[0]!;
+			const quote = ['"', "'"].find((candidate) => value.startsWith(candidate));
+			if (quote !== undefined) {
 				if (!EnvDocument.hasClosingQuote(value.slice(1), quote)) {
 					unsupported += 1;
 					multilineQuote = quote;

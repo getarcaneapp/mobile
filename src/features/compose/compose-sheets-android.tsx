@@ -224,7 +224,8 @@ function formatName(draft: ComposeSettingDraft, kind: ComposeNativeKind) {
 			return 'Text or variable';
 		case 'null':
 			return 'No value';
-		default:
+		case 'number':
+		case 'unsupported':
 			return nativeKindTitle[kind];
 	}
 }

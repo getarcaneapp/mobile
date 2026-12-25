@@ -5,6 +5,8 @@ import { usePermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
 import { imagesChanged } from '@/features/images/image-actions';
+import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
+import type { UpdateSettings } from '@/sdk/models/settings/Settings';
 import { Permission } from '@/sdk/models/role/Permission';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { useClientManager } from '@/stores/client-manager';
@@ -21,8 +23,22 @@ import {
 	manualBuildDefaults,
 	manualBuildRequest,
 	manualBuildTargetName,
+	savedBuildSettings,
 	type BuildSettingsFormState
 } from './build-settings';
+
+async function saveSettings(
+	client: ArcaneClient,
+	environmentID: EnvironmentID,
+	body: UpdateSettings
+): Promise<string | undefined> {
+	try {
+		await client.settings.updateSettings({ envID: environmentID, body });
+		return undefined;
+	} catch (error) {
+		return friendlyErrorMessage(error);
+	}
+}
 
 export function useBuildEnvironment(environmentID?: EnvironmentID) {
 	const { envID } = useLocalSearchParams<{ envID?: string }>();
@@ -92,27 +108,17 @@ export function useBuildSettings(environmentID: EnvironmentID) {
 		}
 		setIsSaving(true);
 		setErrorMessage(undefined);
-		await withCleanup(
-			async () => {
-				try {
-					await client.settings.updateSettings({ envID: environmentID, body });
-					const saved =
-						form.buildProvider === 'depot'
-							? form
-							: {
-									...form,
-									depotProjectId: original.depotProjectId,
-									depotToken: original.depotToken
-								};
-					setOriginal(saved);
-					setForm(saved);
-					showToast(Toasts.success('Build settings saved'));
-				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
-				}
-			},
+		const failure = await withCleanup(
+			() => saveSettings(client, environmentID, body),
 			() => setIsSaving(false)
 		);
+		if (failure !== undefined) {
+			setErrorMessage(failure);
+			return;
+		}
+		setOriginal(savedBuildSettings(form, original));
+		setForm((current) => savedBuildSettings(current, original));
+		showToast(Toasts.success('Build settings saved'));
 	};
 
 	const build = () => {
