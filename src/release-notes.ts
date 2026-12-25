@@ -35,7 +35,11 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Slow opening of large Compose files and network topologies.', appliesTo: 'both' },
 			{ text: 'Slow image and volume details with many containers.', appliesTo: 'both' },
 			{
-				text: 'Container logs repeating lines or dropping when returning to the app.',
+				text: 'Logs repeating lines or dropping when returning to the app.',
+				appliesTo: 'both'
+			},
+			{
+				text: 'Closing a form while it saves also closing the screen behind it.',
 				appliesTo: 'both'
 			},
 			{ text: 'Stale resource details after switching accounts or servers.', appliesTo: 'both' },
