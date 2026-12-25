@@ -33,10 +33,6 @@ export const releaseNotes: ReleaseNote[] = [
 		fixed: [
 			{ text: 'Lag in busy log streams and long lines of terminal output.', appliesTo: 'both' },
 			{ text: 'Slow opening of large Compose files and network topologies.', appliesTo: 'both' },
-			{
-				text: 'Project file edits lost or blank after a failed load, reload or save.',
-				appliesTo: 'both'
-			},
 			{ text: 'Slow image and volume details with many containers.', appliesTo: 'both' },
 			{ text: 'Stale resource details after switching accounts or servers.', appliesTo: 'both' },
 			{
