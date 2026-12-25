@@ -62,12 +62,14 @@ async function write(items: ShortcutCatalogItem[]) {
 		token: items.length > 0 ? shortcutToken() : '',
 		items
 	};
-	await Promise.allSettled([
+	const results = await Promise.allSettled([
 		ArcaneWidgetBridge.writeSharedFile(shortcutCatalogFileName, JSON.stringify(catalog)),
 		items.length > 0
 			? ArcaneWidgetBridge.indexSpotlight(spotlightItems(items))
 			: ArcaneWidgetBridge.clearSpotlight()
 	]);
+	if (writtenKey === key && results.some((result) => result.status === 'rejected'))
+		writtenKey = undefined;
 }
 
 async function refresh(force: boolean) {

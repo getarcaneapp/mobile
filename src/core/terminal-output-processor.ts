@@ -24,7 +24,8 @@ export class TerminalFrameDecoder {
 		let dsrReplyCount = 0;
 		const limit = Math.min(data.length, RemoteDataLimits.maximumTerminalFrameBytes);
 		for (let index = 0; index < limit; index++) {
-			const byte = data[index]!;
+			const byte = data[index];
+			if (byte === undefined) break;
 			const state = this.escapeState;
 			switch (state.kind) {
 				case 'text':
@@ -170,6 +171,11 @@ export class TerminalOutputFollowBehavior {
 	}
 }
 
+function isSurrogatePair(text: string, index: number): boolean {
+	const point = text.codePointAt(index);
+	return point !== undefined && point > 0xffff;
+}
+
 export class TerminalOutputBuffer {
 	private lines: TerminalOutputLine[] = [];
 	private lineLengths: number[] = [];
@@ -191,7 +197,7 @@ export class TerminalOutputBuffer {
 			const character = text[index];
 			if (character !== undefined && character !== '\r' && character !== '\n') {
 				length += 1;
-				if (text.codePointAt(index)! > 0xffff) index += 1;
+				if (isSurrogatePair(text, index)) index += 1;
 				continue;
 			}
 			if (index > start) this.appendText(text.slice(start, index), length);
@@ -230,22 +236,23 @@ export class TerminalOutputBuffer {
 			this.appendNewline();
 			this.pendingCarriageReturn = false;
 		}
-		if (!this.lines.length) this.addLine();
+		const last = this.lines.at(-1) ?? this.addLine();
 		const index = this.lines.length - 1;
-		const last = this.lines[index]!;
 		const combined = last.text + text;
 		const first = text.charCodeAt(0);
-		if (first >= 0xdc00 && first <= 0xdfff && combined.codePointAt(last.text.length - 1)! > 0xffff)
+		if (first >= 0xdc00 && first <= 0xdfff && isSurrogatePair(combined, last.text.length - 1))
 			length -= 1;
 		this.lines[index] = { id: last.id, text: combined };
-		this.lineLengths[index] = this.lineLengths[index]! + length;
+		this.lineLengths[index] = (this.lineLengths[index] ?? 0) + length;
 		this.characterCount += length;
 	}
 
-	private addLine() {
-		this.lines.push({ id: this.nextID, text: '' });
+	private addLine(): TerminalOutputLine {
+		const line = { id: this.nextID, text: '' };
+		this.lines.push(line);
 		this.lineLengths.push(0);
 		this.nextID += 1;
+		return line;
 	}
 
 	private appendNewline() {
@@ -260,7 +267,7 @@ export class TerminalOutputBuffer {
 			remaining > 1 &&
 			(remaining > this.maxLines || this.characterCount + remaining - 1 > this.maxCharacters)
 		) {
-			this.characterCount -= this.lineLengths[drop]!;
+			this.characterCount -= this.lineLengths[drop] ?? 0;
 			drop += 1;
 			remaining -= 1;
 		}
@@ -272,7 +279,7 @@ export class TerminalOutputBuffer {
 		if (first && this.characterCount > this.maxCharacters) {
 			let start = 0;
 			while (this.characterCount > this.maxCharacters) {
-				start += first.text.codePointAt(start)! > 0xffff ? 2 : 1;
+				start += isSurrogatePair(first.text, start) ? 2 : 1;
 				this.characterCount -= 1;
 			}
 			this.lines[0] = { id: first.id, text: first.text.slice(start) };

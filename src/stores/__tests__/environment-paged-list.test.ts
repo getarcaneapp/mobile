@@ -273,3 +273,30 @@ describe('EnvironmentPagedList snapshots', () => {
 		expect(ListSnapshots.fresh(cacheKey.key)).toBeUndefined();
 	});
 });
+
+it('keeps a page loaded while other agents are still reloading', async () => {
+	let finishSlow: () => void = () => {};
+	const slow = new Promise<void>((resolve) => (finishSlow = resolve));
+	const fetch: EnvironmentFetch<Item> = async (envID, start) => {
+		if (envID === 'slow') await slow;
+		const ids = envID === 'slow' ? ['s'] : [start === 0 ? 'f1' : 'f2'];
+		return {
+			items: ids.map((id) => ({ id })),
+			pagination: { ...pagination(envID === 'slow' ? 1 : 2), itemsPerPage: 1 }
+		};
+	};
+	const list = new EnvironmentPagedList<Item>(1);
+	const reload = list.reload(
+		[
+			{ id: 'fast', name: 'Fast' },
+			{ id: 'slow', name: 'Slow' }
+		],
+		fetch
+	);
+	await vi.waitFor(() => expect(list.getSnapshot().hasMore).toBe(true));
+	await list.loadMore();
+	finishSlow();
+	await reload;
+	expect(list.getSnapshot().items.map((item) => item.id)).toEqual(['fast/f1', 'fast/f2', 'slow/s']);
+	expect(list.getSnapshot().hasMore).toBe(false);
+});

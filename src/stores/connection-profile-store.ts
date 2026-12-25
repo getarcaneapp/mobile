@@ -108,13 +108,18 @@ const credentialPersistence = {
 		return `${credentialService}.${profileID}`;
 	},
 	profileIDs: () => idSet(credentialIndexKey),
-	load(profileID: string): ConnectionCredentialRecord | undefined {
-		const raw = SecureStore.getItem(this.key(profileID), credentialOptions);
-		if (raw === null) return undefined;
+	read(profileID: string): string | undefined {
+		return SecureStore.getItem(this.key(profileID), credentialOptions) ?? undefined;
+	},
+	decode(raw: string, profileID: string): ConnectionCredentialRecord {
 		const record = ConnectionCredentialRecord.decode(JSON.parse(raw));
 		if (record.profileID !== profileID)
 			throw new ConnectionCredentialValidationError('persistenceFailed');
 		return record;
+	},
+	load(profileID: string): ConnectionCredentialRecord | undefined {
+		const raw = this.read(profileID);
+		return raw === undefined ? undefined : this.decode(raw, profileID);
 	},
 	save(record: ConnectionCredentialRecord) {
 		SecureStore.setItem(this.key(record.profileID), JSON.stringify(record), credentialOptions);
@@ -331,9 +336,17 @@ export const useConnectionProfileStore = create<ConnectionProfileStoreState>((se
 		const valid = new Set<string>();
 		for (const profile of get().profiles) {
 			if (!stored.has(profile.id)) continue;
+			let raw: string | undefined;
+			try {
+				raw = credentialPersistence.read(profile.id);
+			} catch (error) {
+				log('sign-in read failed', error);
+				valid.add(profile.id);
+				continue;
+			}
 			let record: ConnectionCredentialRecord | undefined;
 			try {
-				record = credentialPersistence.load(profile.id);
+				record = raw === undefined ? undefined : credentialPersistence.decode(raw, profile.id);
 			} catch {
 				record = undefined;
 			}
@@ -376,7 +389,13 @@ export const useConnectionProfileStore = create<ConnectionProfileStoreState>((se
 				local = undefined;
 			}
 			if (cloudIDs.has(profile.id)) {
-				const remote = await secret.cloud.load(profile.id).catch(() => undefined);
+				let remote: Secret | undefined;
+				try {
+					remote = await secret.cloud.load(profile.id);
+				} catch (error) {
+					log('cloud read failed', error);
+					continue;
+				}
 				if (!remote || !secret.isValid(remote, profile)) {
 					await secret.cloud.delete(profile.id);
 					if (local) secret.deleteLocal(profile.id);
@@ -543,6 +562,7 @@ export const useConnectionProfileStore = create<ConnectionProfileStoreState>((se
 
 		savedCredential: (profile) => {
 			const remove = (id: string) => {
+				if (!get().credentialProfileIDs.has(id)) return;
 				const next = new Set(get().credentialProfileIDs);
 				next.delete(id);
 				set({ credentialProfileIDs: next });

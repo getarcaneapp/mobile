@@ -160,6 +160,21 @@ function calculateGroupedItems(filteredActivities: readonly Activity[]): Activit
 	return items.sort((a, b) => ActivityCenterItem.sortTime(b) - ActivityCenterItem.sortTime(a));
 }
 
+function reusingItems(
+	previous: readonly ActivityCenterItem[],
+	next: readonly ActivityCenterItem[]
+): ActivityCenterItem[] {
+	const byID = new Map(previous.map((item) => [ActivityCenterItem.id(item), item]));
+	return next.map((item) => {
+		const old = byID.get(ActivityCenterItem.id(item));
+		return old && deepEqual(old, item) ? old : item;
+	});
+}
+
+function sameItems(a: readonly ActivityCenterItem[], b: readonly ActivityCenterItem[]): boolean {
+	return a.length === b.length && a.every((item, index) => item === b[index]);
+}
+
 function containsSearch(value: string | undefined, search: string): boolean {
 	return value !== undefined && value.toLocaleLowerCase().includes(search.toLocaleLowerCase());
 }
@@ -225,15 +240,18 @@ export function createActivityCenterStore(): ActivityCenterStore {
 
 		const recomputeGroupedItems = () => {
 			const filtered = filteredActivities();
-			const items = calculateGroupedItems(filtered);
+			const state = get();
+			const items = reusingItems(
+				[...state.runningItems, ...state.historyItems],
+				calculateGroupedItems(filtered)
+			);
 			const running = items.filter(ActivityCenterItem.isActive);
 			const history = items.filter((item) => !ActivityCenterItem.isActive(item));
-			const state = get();
 			const next: Partial<ActivityCenterState> = {};
 			if (filtered.length !== state.filteredActivityCount)
 				next.filteredActivityCount = filtered.length;
-			if (!deepEqual(running, state.runningItems)) next.runningItems = running;
-			if (!deepEqual(history, state.historyItems)) next.historyItems = history;
+			if (!sameItems(running, state.runningItems)) next.runningItems = running;
+			if (!sameItems(history, state.historyItems)) next.historyItems = history;
 			if (Object.keys(next).length > 0) set(next);
 		};
 
@@ -423,6 +441,7 @@ export function createActivityCenterStore(): ActivityCenterStore {
 					setStreamWarning('environmentFailure');
 					return;
 				}
+				case 'heartbeat':
 				default:
 					return;
 			}
@@ -539,6 +558,7 @@ export function createActivityCenterStore(): ActivityCenterStore {
 				client = next;
 				if (!changed) return;
 				clientTransportIdentity = nextIdentity;
+				resolvedCatalog = undefined;
 				get().stopStream();
 				if (pendingRebuild !== undefined) clearTimeout(pendingRebuild);
 				pendingRebuild = undefined;

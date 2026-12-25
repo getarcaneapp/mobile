@@ -8,6 +8,33 @@ export type BusiestRankings = Readonly<
 	Record<string, Readonly<Record<string, ContainerSummary[]>>>
 >;
 
+export type BusiestSnapshot = { updatedAt: number; rankings: BusiestRankings };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isRankings(value: unknown): value is BusiestRankings {
+	return (
+		isRecord(value) &&
+		Object.values(value).every(
+			(byEnvironment) =>
+				isRecord(byEnvironment) &&
+				Object.values(byEnvironment).every(
+					(containers) =>
+						Array.isArray(containers) &&
+						containers.every((container) => isRecord(container) && typeof container.id === 'string')
+				)
+		)
+	);
+}
+
+export function decodeBusiestSnapshot(raw: unknown): BusiestSnapshot | undefined {
+	if (!isRecord(raw) || typeof raw.updatedAt !== 'number' || !isRankings(raw.rankings))
+		return undefined;
+	return { updatedAt: raw.updatedAt, rankings: raw.rankings };
+}
+
 export type BusiestEntry = {
 	environmentID: string;
 	container: ContainerSummary;

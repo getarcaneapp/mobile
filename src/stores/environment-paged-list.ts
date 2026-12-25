@@ -175,6 +175,7 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 	};
 	private sources: Source[] = [];
 	private cursors = new Map<string, ProgressivePaginationState>();
+	private arrived: Map<string, EnvironmentItem<Value>[]> | undefined;
 	private generation = 0;
 	private listeners = new Set<() => void>();
 	private loaded: { key: string; stamp: number } | undefined;
@@ -324,6 +325,7 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 				return { source, start: 0, limit: Math.max(this.pageSize, loaded) };
 			});
 			const arrived = new Map<string, EnvironmentItem<Value>[]>();
+			this.arrived = arrived;
 			const failures: EnvironmentLoadFailure[] = [];
 			let resolvedCount = 0;
 			await progressiveFanOut(
@@ -400,6 +402,7 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 			if (load) ListSnapshots.finish(load);
 			if (request === this.generation) {
 				this.reloading = 0;
+				this.arrived = undefined;
 				this.update({ isLoading: false });
 			}
 		}
@@ -433,7 +436,10 @@ export class EnvironmentPagedList<Value extends Identifiable> {
 						generation: current.generation
 					});
 					if (cursor) this.cursors.set(result.source.key, cursor);
-					incoming.push(...sourcePage(result.source, page).items);
+					const { items } = sourcePage(result.source, page);
+					incoming.push(...items);
+					const key = result.source.key;
+					this.arrived?.set(key, [...(this.arrived.get(key) ?? []), ...items]);
 				} else {
 					if (isCancellation(result.outcome.error)) continue;
 					failures.push(friendlyErrorMessage(result.outcome.error));

@@ -13,6 +13,7 @@ import { flattenJobs, mergeRiskOverviews } from '@/features/dashboard/dashboard-
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { Activity } from '@/sdk/models/activity/Activity';
 import type { VulnerabilityRiskOverview } from '@/sdk/types/VulnerabilityRiskOverview';
+import { useClientManager } from '@/stores/client-manager';
 
 export type OverviewSectionStatus = 'idle' | 'loading' | 'ready' | 'failed';
 
@@ -208,3 +209,10 @@ export const useDashboardOverviewStore = create<DashboardOverviewState>((set, ge
 		]);
 	}
 }));
+
+useClientManager.subscribe((state) => {
+	if (loadedClient === undefined || state.client === loadedClient) return;
+	loadedClient = undefined;
+	generation += 1;
+	useDashboardOverviewStore.setState(initial);
+});
