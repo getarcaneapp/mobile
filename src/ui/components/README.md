@@ -31,6 +31,7 @@ Ports of the reference app's shared SwiftUI components. **SwiftUI-tree** = retur
 - `EnvironmentSwitcherToolbarButton` — `environment-switcher-button.tsx` — Standalone (`Stack.Toolbar`) — Views/Components/EnvironmentContextBar.swift
 - `EnvironmentContextPicker` — `environment-context.{ios,android}.tsx` — Standalone (sheet content) — Views/Components/EnvironmentContextBar.swift
 - `EnvironmentLabel`, `EnvironmentFilterSection`, `EnvironmentLoadFailuresSection`, `EnvironmentActionButton` — `environment-label.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Components/EnvironmentLabel.swift
+- `DemoBanner` — `demo-banner.{ios,android}.tsx` — Standalone (`placement="accessory"`: iOS tab bar accessory) — Views/Components/DemoBanner.swift
 - `InstallStreamSheet` — `install-stream-sheet.{ios,android}.tsx` — Standalone (sheet content) — Views/Components/InstallStreamSheet.swift
 
 ## Rows, labels, badges

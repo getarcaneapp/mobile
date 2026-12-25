@@ -2,13 +2,16 @@ import { useRootNavigationState, useSegments } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useEffect, useRef } from 'react';
 import { Keyboard, Platform, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { pinnableTabs, systemImage, tabBarTitle } from '@/core/app-tab';
 import { Keys, storage, useStoredBool } from '@/core/storage';
+import { ActiveDemoBanner } from '@/features/navigation/active-demo-banner';
 import { LargeScreenNavigation } from '@/features/navigation/large-screen-navigation';
 import { useNavigationLayout } from '@/features/navigation/use-navigation-layout';
 import { useVisibleTabs } from '@/features/navigation/use-visible-tabs';
 import { useAutomaticWhatsNewPresentation } from '@/features/whats-new/automatic-whats-new';
+import { useClientManager } from '@/stores/client-manager';
 import { useAccentColor } from '@/theme/accent';
 import { materialSymbol } from '@/ui/symbols';
 
@@ -37,6 +40,8 @@ export default function TabsLayout() {
 	const [showTabLabels] = useStoredBool(Keys.showTabLabels, false);
 	const { visible } = useVisibleTabs();
 	const layout = useNavigationLayout();
+	const insets = useSafeAreaInsets();
+	const showsDemo = useClientManager((s) => s.isDemoActive) && Platform.OS === 'ios';
 
 	return (
 		<View style={{ flex: 1, flexDirection: 'row' }}>
@@ -49,6 +54,11 @@ export default function TabsLayout() {
 					minimizeBehavior="onScrollDown"
 					labelVisibilityMode={showTabLabels ? 'labeled' : 'unlabeled'}
 				>
+					{showsDemo && layout === 'tabBar' ? (
+						<NativeTabs.BottomAccessory>
+							<ActiveDemoBanner placement="accessory" />
+						</NativeTabs.BottomAccessory>
+					) : null}
 					{[...visible, ...pinnableTabs.filter((tab) => !visible.includes(tab))].map((tab) => {
 						return (
 							<NativeTabs.Trigger
@@ -72,6 +82,11 @@ export default function TabsLayout() {
 						<NativeTabs.Trigger.Icon sf="square.grid.2x2.fill" md="more_horiz" />
 					</NativeTabs.Trigger>
 				</NativeTabs>
+				{showsDemo && layout !== 'tabBar' ? (
+					<View style={{ paddingBottom: insets.bottom }}>
+						<ActiveDemoBanner />
+					</View>
+				) : null}
 			</View>
 		</View>
 	);
