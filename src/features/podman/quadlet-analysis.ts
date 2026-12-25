@@ -1,3 +1,5 @@
+import { validName } from '@/features/compose/model/compose-text';
+
 export type QuadletDiagnosticSeverity = 'error' | 'warning';
 
 export interface QuadletDiagnostic {
@@ -48,7 +50,14 @@ const restartValues = [
 	'on-abort',
 	'on-watchdog'
 ];
+const booleanValues = new Set(['true', 'false', 'yes', 'no', '1', '0', 'on', 'off']);
 const portPattern = /^(?:(?:\[[^\]]+\]|[\d.]+):)?(?:[\d-]*:)?\d+(?:-\d+)?(?:\/(?:tcp|udp|sctp))?$/;
+
+function sectionHeader(text: string): string | undefined {
+	if (!text.startsWith('[') || !text.endsWith(']')) return undefined;
+	const name = text.slice(1, -1);
+	return name === '' || name.includes(']') ? undefined : name;
+}
 
 const sectionName = (type: string) => type.charAt(0).toUpperCase() + type.slice(1);
 
@@ -78,11 +87,11 @@ export function analyzeQuadlet(source: string, type: string): QuadletDiagnostic[
 		const from = offset + raw.indexOf(text);
 		const to = from + text.length;
 		offset += raw.length + 1;
-		if (!text || /^[#;]/.test(text)) return;
+		if (!text || text.startsWith('#') || text.startsWith(';')) return;
 		const continued = continuation;
 		continuation = text.endsWith('\\');
 		if (continued) return;
-		const header = /^\[([^\]]+)\]$/.exec(text)?.[1];
+		const header = sectionHeader(text);
 		if (header !== undefined) {
 			section = header;
 			if (section === expected) main = { line, from };
@@ -96,9 +105,9 @@ export function analyzeQuadlet(source: string, type: string): QuadletDiagnostic[
 				});
 			return;
 		}
-		const assignment = /^([\w.-]+)\s*=\s*(.*)$/.exec(text);
-		const key = assignment?.[1];
-		if (!section || !key) {
+		const equals = text.indexOf('=');
+		const key = text.slice(0, Math.max(equals, 0)).trimEnd();
+		if (!section || !validName(key)) {
 			diagnostics.push({
 				line,
 				from,
@@ -108,7 +117,7 @@ export function analyzeQuadlet(source: string, type: string): QuadletDiagnostic[
 			});
 			return;
 		}
-		const value = assignment?.[2] ?? '';
+		const value = text.slice(equals + 1).trimStart();
 		if (section === expected || generic.includes(section)) {
 			if (value) settings.add(key);
 			else settings.delete(key);
@@ -128,9 +137,9 @@ export function analyzeQuadlet(source: string, type: string): QuadletDiagnostic[
 				});
 			return;
 		}
-		if (!value || continuation || /[%$"']/.test(value)) return;
+		if (!value || continuation || ['%', '$', '"', "'"].some((mark) => value.includes(mark))) return;
 		const valueRange = { line, from: to - value.length, to };
-		if (flags.has(key) && !/^(?:true|false|yes|no|1|0|on|off)$/i.test(value))
+		if (flags.has(key) && !booleanValues.has(value.toLowerCase()))
 			diagnostics.push({
 				...valueRange,
 				severity: 'error',

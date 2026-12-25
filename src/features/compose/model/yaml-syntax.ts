@@ -1,4 +1,4 @@
-import { parseAllDocuments, Parser, type CST } from 'yaml';
+import { parseAllDocuments, Parser, Schema, type CST } from 'yaml';
 
 export type SyntaxNodeType =
 	| 'stream'
@@ -139,18 +139,18 @@ const isSourceToken = (token: unknown): token is SourceToken =>
 	typeof (token as SourceToken).source === 'string' &&
 	!('items' in token);
 
+const coreTags = new Schema({ schema: 'core' }).tags;
+const scalarKinds = new Map<string, SyntaxNodeType>([
+	['tag:yaml.org,2002:null', 'null_scalar'],
+	['tag:yaml.org,2002:bool', 'boolean_scalar'],
+	['tag:yaml.org,2002:int', 'integer_scalar'],
+	['tag:yaml.org,2002:float', 'float_scalar']
+]);
+
 function plainScalarKind(text: string): SyntaxNodeType {
 	if (text.includes('\n')) return 'string_scalar';
-	if (/^(null|Null|NULL|~)$/.test(text)) return 'null_scalar';
-	if (/^(true|True|TRUE|false|False|FALSE)$/.test(text)) return 'boolean_scalar';
-	if (/^([-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+)$/.test(text)) return 'integer_scalar';
-	if (
-		/^([-+]?(\.[0-9]+|[0-9]+(\.[0-9]*)?)([eE][-+]?[0-9]+)?|[-+]?\.(inf|Inf|INF)|\.(nan|NaN|NAN))$/.test(
-			text
-		)
-	)
-		return 'float_scalar';
-	return 'string_scalar';
+	const match = coreTags.find((candidate) => candidate.test?.test(text));
+	return scalarKinds.get(match?.tag ?? '') ?? 'string_scalar';
 }
 
 class Builder {
@@ -252,7 +252,8 @@ class Builder {
 		while (cursor < bodyEnd) {
 			let lineEnd = this.source.indexOf('\n', cursor);
 			if (lineEnd === -1 || lineEnd > bodyEnd) lineEnd = bodyEnd;
-			const line = this.source.slice(cursor, lineEnd).replace(/\r$/, '');
+			const text = this.source.slice(cursor, lineEnd);
+			const line = text.endsWith('\r') ? text.slice(0, -1) : text;
 			if (line.trim() !== '') end = cursor + line.length;
 			cursor = lineEnd + 1;
 		}

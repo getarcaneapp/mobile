@@ -20,6 +20,7 @@ import {
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 
+import { countLeading } from '@/features/compose/model/compose-text';
 import { lineColumnToOffset } from '@/features/compose/model/yaml-syntax';
 import { colors } from '@/theme/colors';
 import { Radius } from '@/theme/tokens';
@@ -146,7 +147,7 @@ function autoIndent(
 	if (next.slice(0, insertAt) !== previous.slice(0, insertAt)) return undefined;
 	const lineStart = previous.lastIndexOf('\n', insertAt - 1) + 1;
 	const line = previous.slice(lineStart, insertAt);
-	const indent = /^ */.exec(line)?.[0] ?? '';
+	const indent = line.slice(0, countLeading(line, ' '));
 	const trimmed = line.trim();
 	const extra =
 		trimmed.endsWith(':') ||
@@ -259,7 +260,7 @@ export function CodeEditor({
 		const { start } = selectionRef.current;
 		const lineStart = text.lastIndexOf('\n', start - 1) + 1;
 		const lineText = text.slice(lineStart, start);
-		const indent = /^ */.exec(lineText)?.[0] ?? '';
+		const indent = lineText.slice(0, countLeading(lineText, ' '));
 		replaceSelection(lineText.trim() === '' ? '- ' : `\n${indent}- `);
 	};
 

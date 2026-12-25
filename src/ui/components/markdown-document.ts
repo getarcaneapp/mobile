@@ -39,6 +39,8 @@ const quotePattern = /^ {0,3}>\s?(.*)$/;
 const setextPattern = /^ {0,3}(=+|-+)\s*$/;
 const tableDelimiterPattern = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 const taskPattern = /^\[([ xX])\]\s+(.*)$/;
+const whitespace = (character: string) => character.trim() === '';
+const alphanumerics = new Set('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789');
 const markdownExtensions = new Set(['md', 'markdown', 'mdown', 'mkd', 'mkdn']);
 
 export function isMarkdownPath(path: string): boolean {
@@ -56,6 +58,8 @@ function indentWidth(value: string): number {
 	}
 	return width;
 }
+
+const isOrdered = (marker = '') => marker.length > 1;
 
 function isBlank(line: string): boolean {
 	return line.trim() === '';
@@ -110,15 +114,16 @@ function joinParagraph(lines: string[]): string {
 	return lines
 		.map((line, index) => {
 			const isLast = index === lines.length - 1;
-			const hardBreak = !isLast && (/ {2,}$/.test(line) || line.endsWith('\\'));
-			const content = line.trim().replace(/\\$/, '');
+			const hardBreak = !isLast && (line.endsWith('  ') || line.endsWith('\\'));
+			const trimmed = line.trim();
+			const content = trimmed.endsWith('\\') ? trimmed.slice(0, -1) : trimmed;
 			return hardBreak ? `${content}\n` : isLast ? content : `${content} `;
 		})
 		.join('');
 }
 
 export function parseMarkdown(source: string): MarkdownBlock[] {
-	const lines = source.replace(/\r\n?/g, '\n').split('\n');
+	const lines = source.replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n');
 	const blocks: MarkdownBlock[] = [];
 	let index = 0;
 	while (index < lines.length) {
@@ -199,7 +204,7 @@ export function parseMarkdown(source: string): MarkdownBlock[] {
 
 		const listMatch = listPattern.exec(line);
 		if (listMatch) {
-			const ordered = /\d/.test(listMatch[2] ?? '');
+			const ordered = isOrdered(listMatch[2]);
 			const baseIndent = indentWidth(line);
 			const items: MarkdownListItem[] = [];
 			const indents: number[] = [];
@@ -209,7 +214,7 @@ export function parseMarkdown(source: string): MarkdownBlock[] {
 				if (match) {
 					const indent = indentWidth(current);
 					if (indent < baseIndent) break;
-					if (indent === baseIndent && /\d/.test(match[2] ?? '') !== ordered) break;
+					if (indent === baseIndent && isOrdered(match[2]) !== ordered) break;
 					while (indents.length > 0 && indent < (indents[indents.length - 1] ?? 0)) indents.pop();
 					if (indents.length === 0 || indent > (indents[indents.length - 1] ?? 0))
 						indents.push(indent);
@@ -253,7 +258,8 @@ export function parseMarkdown(source: string): MarkdownBlock[] {
 			while (index < lines.length) {
 				const current = lines[index] ?? '';
 				if (!isBlank(current) && indentWidth(current) < 4) break;
-				body.push(current.replace(/^( {4}|\t)/, ''));
+				const indent = ['    ', '\t'].find((candidate) => current.startsWith(candidate)) ?? '';
+				body.push(current.slice(indent.length));
 				index += 1;
 			}
 			while (body.length > 0 && isBlank(body[body.length - 1] ?? '')) body.pop();
@@ -290,6 +296,12 @@ function stripHTML(text: string): string {
 
 const escapable = new Set('\\`*_{}[]()#+-.!|~<>'.split(''));
 
+function backtickRun(text: string, start: number): string {
+	let end = start;
+	while (text[end] === '`') end += 1;
+	return text.slice(start, end);
+}
+
 function findClosing(text: string, from: number, delimiter: string): number {
 	let index = from;
 	while (index < text.length) {
@@ -299,17 +311,17 @@ function findClosing(text: string, from: number, delimiter: string): number {
 			continue;
 		}
 		if (character === '`') {
-			const run = /^`+/.exec(text.slice(index))?.[0] ?? '`';
+			const run = backtickRun(text, index);
 			const end = text.indexOf(run, index + run.length);
 			index = end < 0 ? index + run.length : end + run.length;
 			continue;
 		}
-		if (text.startsWith(delimiter, index) && !/\s/.test(text[index - 1] ?? ' ')) {
+		if (text.startsWith(delimiter, index) && !whitespace(text[index - 1] ?? ' ')) {
 			if (delimiter.length === 1 && text[index + 1] === delimiter) {
 				index += 2;
 				continue;
 			}
-			if (delimiter === '_' && /[A-Za-z0-9]/.test(text[index + 1] ?? '')) {
+			if (delimiter === '_' && alphanumerics.has(text[index + 1] ?? '')) {
 				index += 1;
 				continue;
 			}
@@ -345,9 +357,11 @@ function parseLinkTarget(text: string, open: number): { url: string; end: number
 			depth -= 1;
 			if (depth === 0) {
 				const inner = text.slice(open + 1, index).trim();
+				let end = 0;
+				while (end < inner.length && !whitespace(inner.charAt(end))) end += 1;
 				const url = inner.startsWith('<')
 					? inner.slice(1, inner.indexOf('>') < 0 ? undefined : inner.indexOf('>'))
-					: (inner.split(/\s+/)[0] ?? '');
+					: inner.slice(0, end);
 				return { url, end: index + 1 };
 			}
 		}
@@ -392,7 +406,7 @@ function parseInto(text: string, style: InlineStyle, runs: MarkdownInlineRun[]) 
 		}
 
 		if (character === '`') {
-			const run = /^`+/.exec(rest)?.[0] ?? '`';
+			const run = backtickRun(text, index);
 			const end = text.indexOf(run, index + run.length);
 			if (end > 0) {
 				flush();
@@ -440,9 +454,10 @@ function parseInto(text: string, style: InlineStyle, runs: MarkdownInlineRun[]) 
 				index += autolink[0].length;
 				continue;
 			}
-			if (/^<br\s*\/?>/i.test(rest)) {
+			const lineBreak = /^<br\s*\/?>/i.exec(rest);
+			if (lineBreak) {
 				buffer += '\n';
-				index += /^<br\s*\/?>/i.exec(rest)?.[0].length ?? 1;
+				index += lineBreak[0].length;
 				continue;
 			}
 			const tag = /^(?:<\/?[A-Za-z][^<>]*>|<!--[\s\S]*?-->)/.exec(rest);
@@ -460,8 +475,8 @@ function parseInto(text: string, style: InlineStyle, runs: MarkdownInlineRun[]) 
 					? character
 					: undefined;
 		if (delimiter !== undefined) {
-			const opensWord = !/\s/.test(text[index + delimiter.length] ?? ' ');
-			const intraword = delimiter[0] === '_' && /[A-Za-z0-9]/.test(text[index - 1] ?? '');
+			const opensWord = !whitespace(text[index + delimiter.length] ?? ' ');
+			const intraword = delimiter[0] === '_' && alphanumerics.has(text[index - 1] ?? '');
 			const close =
 				opensWord && !intraword ? findClosing(text, index + delimiter.length, delimiter) : -1;
 			if (close >= index + delimiter.length) {
@@ -507,21 +522,27 @@ function escapeMarkdown(text: string): string {
 }
 
 function codeSpan(text: string): string {
-	const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
-	const fence = '`'.repeat(longest + 1);
+	let fence = '`';
+	while (text.includes(fence)) fence += '`';
 	const padded = text.startsWith('`') || text.endsWith('`') ? ` ${text} ` : text;
 	return `${fence}${padded}${fence}`;
 }
 
 function wrap(text: string, delimiter: string): string {
-	const leading = /^\s*/.exec(text)?.[0] ?? '';
-	const trailing = /\s*$/.exec(text)?.[0] ?? '';
-	const core = text.slice(leading.length, text.length - trailing.length);
-	return core === '' ? text : `${leading}${delimiter}${core}${delimiter}${trailing}`;
+	const core = text.trim();
+	if (core === '') return text;
+	const start = text.indexOf(core);
+	const end = start + core.length;
+	return `${text.slice(0, start)}${delimiter}${core}${delimiter}${text.slice(end)}`;
 }
 
 function linkDestination(url: string): string {
-	return url.replace(/[\s()<>]/g, (character) => encodeURIComponent(character));
+	let destination = '';
+	for (const character of url) {
+		const unsafe = whitespace(character) || character === '<' || character === '>';
+		destination += unsafe ? encodeURIComponent(character) : character;
+	}
+	return destination;
 }
 
 export function inlineMarkdownSource(text: string): string {
@@ -531,7 +552,8 @@ export function inlineMarkdownSource(text: string): string {
 			if (run.strike) value = wrap(value, '~~');
 			if (run.italic) value = wrap(value, '*');
 			if (run.bold) value = wrap(value, '**');
-			if (run.link && /^(https?|mailto):/i.test(run.link))
+			const link = run.link?.toLowerCase() ?? '';
+			if (run.link && ['http:', 'https:', 'mailto:'].some((scheme) => link.startsWith(scheme)))
 				value = `[${value}](${linkDestination(run.link)})`;
 			return value;
 		})

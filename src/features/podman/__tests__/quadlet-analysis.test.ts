@@ -84,4 +84,11 @@ describe('analyzeQuadlet', () => {
 			[]
 		);
 	});
+
+	it('reports lines that are neither a header nor a directive', () => {
+		for (const line of ['[]', '[a]b]', 'a b=1', '=x', 'word'])
+			assert.deepEqual(messages(`[Container]\nImage=x\n${line}\n`), [
+				'Expected a section header or a Key=value directive.'
+			]);
+	});
 });

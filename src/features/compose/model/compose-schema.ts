@@ -69,7 +69,7 @@ export const ComposeSchema = (() => {
 		if (!reference.startsWith('#/')) return undefined;
 		let value: SchemaValue | undefined = root;
 		for (const token of reference.slice(2).split('/')) {
-			const key = token.replace(/~1/g, '/').replace(/~0/g, '~');
+			const key = token.replaceAll('~1', '/').replaceAll('~0', '~');
 			const next: SchemaValue | undefined = object(value)[key];
 			if (next === undefined) return undefined;
 			value = next;

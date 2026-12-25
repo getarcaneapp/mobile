@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vite-plus/test';
 
-import { labelValueText, parseWellKnownLabels, traefikHostLinks } from '@/core/well-known-labels';
+import {
+	labelValueText,
+	parseWellKnownLabels,
+	safeHttpUrl,
+	traefikHostLinks
+} from '@/core/well-known-labels';
 
 describe('well-known labels', () => {
 	it('groups known prefixes and leaves the rest as other labels', () => {
@@ -90,5 +95,38 @@ describe('well-known labels', () => {
 		assert.deepEqual(traefikHostLinks('HostSNI(`db.example.com`)', 'tcp', false), [
 			{ label: 'db.example.com' }
 		]);
+	});
+
+	it('reads mixed case resource keys and leaves incomplete ones as plain fields', () => {
+		const [traefik, ofelia] = parseWellKnownLabels({
+			'Traefik.HTTP.Routers.web.tls.options': 'x',
+			'traefik.http.routers.web.': 'x',
+			'traefik.http.routers': 'x',
+			'traefik.icmp.routers.web.rule': 'x',
+			'Ofelia.Job-Exec.a.b.schedule': '@daily',
+			'ofelia.job-exec.schedule': 'x'
+		}).groups;
+		assert.deepEqual(
+			traefik?.resources.map((resource) => resource.id),
+			['routers:http:web']
+		);
+		assert.equal(traefik?.fields.length, 3);
+		assert.deepEqual(
+			ofelia?.resources.map((resource) => resource.name),
+			['a.b']
+		);
+		assert.equal(ofelia?.fields.length, 1);
+	});
+
+	it('links only complete http URLs and formats only full timestamps', () => {
+		assert.equal(safeHttpUrl(' HTTPS://a.b/c '), 'HTTPS://a.b/c');
+		for (const value of ['https://', 'https:///x', 'http://?q', 'http://a b', 'ftp://a'])
+			assert.equal(safeHttpUrl(value), undefined);
+		const kind = (value: string) =>
+			parseWellKnownLabels({ 'org.opencontainers.image.created': value }).groups[0]?.fields[0]
+				?.value.kind;
+		assert.equal(kind('2026-01-01T00:00:00+02:00'), 'datetime');
+		assert.equal(kind('2026-01-01'), 'code');
+		assert.equal(kind('2026-13-01T00:00:00Z'), 'code');
 	});
 });

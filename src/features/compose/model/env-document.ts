@@ -1,4 +1,5 @@
 import { ComposeFormError } from './compose-errors';
+import { countLeading, validVariableName, withoutTrailing } from './compose-text';
 
 type Range = { location: number; length: number };
 export type EnvEntry = { line: number; name: string; value: string; range: Range };
@@ -27,6 +28,15 @@ const sameEntry = (a: EnvEntry, b: EnvEntry) =>
 	a.range.location === b.range.location &&
 	a.range.length === b.range.length &&
 	a.value === b.value;
+
+function assignedName(line: string): string | undefined {
+	const equals = line.indexOf('=');
+	if (equals === -1) return undefined;
+	const left = line.slice(0, equals).trim();
+	const unprefixed = left.startsWith('export') ? left.slice('export'.length) : left;
+	const name = unprefixed.trimStart();
+	return name === unprefixed ? left : name;
+}
 
 export class EnvDocument {
 	readonly source: string;
@@ -60,8 +70,8 @@ export class EnvDocument {
 		while (offset < source.length) {
 			const range = lineRange(source, { location: offset, length: 0 });
 			const raw = source.slice(range.location, range.location + range.length);
-			const line = raw.replace(/^[\r\n]+|[\r\n]+$/g, '');
-			const trimmed = line.replace(/^[ \t]+|[ \t]+$/g, '');
+			const line = withoutTrailing(raw, '\r\n');
+			const trimmed = line.slice(countLeading(line, ' \t'));
 			const lineOffset = offset;
 			offset = range.location + range.length;
 			const currentLine = lineNumber;
@@ -142,7 +152,7 @@ export class EnvDocument {
 				value.includes('\\') ||
 				value.includes("'") ||
 				value.includes('"') ||
-				value !== value.replace(/^[ \t]+|[ \t]+$/g, '')
+				[' ', '\t'].some((blank) => value.startsWith(blank) || value.endsWith(blank))
 			) {
 				throw ComposeFormError.invalid('Edit quoted or escaped values in the text editor.');
 			}
@@ -156,10 +166,9 @@ export class EnvDocument {
 	}
 
 	adding(name: string): string {
-		if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
-			throw ComposeFormError.invalid('Enter a valid variable name.');
-		if (new RegExp('^\\s*(?:export\\s+)?' + name + '\\s*=', 'm').test(this.source))
-			throw ComposeFormError.duplicate;
+		if (!validVariableName(name)) throw ComposeFormError.invalid('Enter a valid variable name.');
+		const lines = this.source.replaceAll('\r', '\n').split('\n');
+		if (lines.some((line) => assignedName(line) === name)) throw ComposeFormError.duplicate;
 		const ending = this.source.includes('\r\n') ? '\r\n' : '\n';
 		return (
 			this.source +

@@ -175,10 +175,16 @@ const catalog: Entry[] = (() => {
 })();
 
 export function capitalized(value: string): string {
-	return value.replace(
-		/[^\s]+/g,
-		(word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
-	);
+	let result = '';
+	let start = 0;
+	for (let end = 0; end <= value.length; end += 1) {
+		const separator = value.charAt(end);
+		if (separator.trim() !== '') continue;
+		const word = value.slice(start, end);
+		result += word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() + separator;
+		start = end + 1;
+	}
+	return result;
 }
 
 export class ComposeFieldOptions {
@@ -264,7 +270,7 @@ export class ComposeFieldOptions {
 			case 'service_completed_successfully':
 				return 'Service finishes successfully';
 			default:
-				return capitalized(value.replace(/_/g, ' ').replace(/-/g, ' '));
+				return capitalized(value.replaceAll('_', ' ').replaceAll('-', ' '));
 		}
 	}
 }
