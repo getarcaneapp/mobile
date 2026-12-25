@@ -4,8 +4,6 @@ import { countLeading, validVariableName, withoutTrailing } from './compose-text
 type Range = { location: number; length: number };
 export type EnvEntry = { line: number; name: string; value: string; range: Range };
 
-const assignmentPattern = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/;
-
 function lineRange(source: string, range: Range): Range {
 	let start = range.location;
 	while (start > 0 && source[start - 1] !== '\n' && source[start - 1] !== '\r') start -= 1;
@@ -82,11 +80,12 @@ export class EnvDocument {
 				continue;
 			}
 			if (trimmed === '' || trimmed.startsWith('#')) continue;
-			const [, name, value] = assignmentPattern.exec(line) ?? [];
-			if (name === undefined || value === undefined) {
+			const name = assignedName(line);
+			if (name === undefined || !validVariableName(name)) {
 				unsupported += 1;
 				continue;
 			}
+			const value = line.slice(line.indexOf('=') + 1).trimStart();
 			assignmentNames.push(name);
 			let decoded: string;
 			const quote = ['"', "'"].find((candidate) => value.startsWith(candidate));

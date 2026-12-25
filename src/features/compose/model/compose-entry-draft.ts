@@ -1,9 +1,8 @@
 import { ComposeDocument } from './compose-document';
 import { ComposeDocumentError, ComposeFormError } from './compose-errors';
+import { swiftInt } from './compose-text';
 
 export type ComposeEntryKind = 'port' | 'mount' | 'keyValue' | 'network';
-
-const swiftInt = (value: string) => (/^[+-]?[0-9]+$/.test(value) ? Number(value) : undefined);
 
 const isPort = (port: number | undefined): port is number =>
 	port !== undefined && port >= 1 && port <= 65535;

@@ -244,7 +244,7 @@ class Builder {
 		const start = header?.offset ?? token.offset;
 		const newline = props.find((prop) => prop.type === 'newline');
 		let headerEnd = newline ? newline.offset : start + (header?.source.length ?? 0);
-		while (headerEnd > start && /[ \t\r]/.test(this.source.charAt(headerEnd - 1))) headerEnd -= 1;
+		while (headerEnd > start && ' \t\r'.includes(this.source.charAt(headerEnd - 1))) headerEnd -= 1;
 		const bodyStart = newline ? newline.offset + newline.source.length : headerEnd;
 		let end = headerEnd;
 		let cursor = bodyStart;
