@@ -34,6 +34,10 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Lag in busy log streams and long lines of terminal output.', appliesTo: 'both' },
 			{ text: 'Slow opening of large Compose files and network topologies.', appliesTo: 'both' },
 			{ text: 'Slow image and volume details with many containers.', appliesTo: 'both' },
+			{
+				text: 'Container logs repeating lines or dropping when returning to the app.',
+				appliesTo: 'both'
+			},
 			{ text: 'Stale resource details after switching accounts or servers.', appliesTo: 'both' },
 			{
 				text: 'Resource lists showing older results after filtering or refreshing.',

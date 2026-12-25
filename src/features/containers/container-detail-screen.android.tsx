@@ -304,12 +304,14 @@ export function ContainerDetailScreen() {
 					{model.selectedTab === 'overview' ? <OverviewTab model={model} /> : null}
 					{model.selectedTab === 'stats' ? (
 						<ContainerStatsView
+							key={model.container.id}
 							environmentID={model.environmentID}
 							containerID={model.container.id}
 						/>
 					) : null}
 					{model.selectedTab === 'logs' ? (
 						<EmbeddedContainerLogs
+							key={model.container.id}
 							environmentID={model.environmentID}
 							containerID={model.container.id}
 							title={model.displayedName}
@@ -318,6 +320,7 @@ export function ContainerDetailScreen() {
 					) : null}
 					{model.selectedTab === 'processes' ? (
 						<ContainerProcessesView
+							key={model.container.id}
 							environmentID={model.environmentID}
 							containerID={model.container.id}
 						/>

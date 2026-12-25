@@ -1,5 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 
 import { boundedContainerLogs } from '@/core/networking/bounded-streams';
 import { useStoredBool } from '@/core/storage';
@@ -8,7 +9,8 @@ import { useClientManager } from '@/stores/client-manager';
 import {
 	LogViewerFormatting,
 	LogViewerPreferences,
-	LogViewerStore
+	LogViewerStore,
+	type LogStreamFactory
 } from '@/stores/log-viewer-store';
 import { ListUX } from '@/ui/components/paginated-list.types';
 import { showToast, Toasts } from '@/ui/toast';
@@ -16,11 +18,14 @@ import { showToast, Toasts } from '@/ui/toast';
 import { useDebounced } from './hooks';
 
 import { routePayloads } from './container-routes';
+import { withoutReplayedLines } from './log-replay';
 import { shareTextFile } from './share-file';
 import { pluralCount } from '@/core/plural';
 
+const replayedTail = 100;
+
 export function containerLogStore(environmentID: EnvironmentID, containerID: string) {
-	return new LogViewerStore((signal) => {
+	const makeStream: LogStreamFactory = (signal) => {
 		const client = useClientManager.getState().client;
 		return client
 			? boundedContainerLogs(
@@ -29,7 +34,24 @@ export function containerLogStore(environmentID: EnvironmentID, containerID: str
 					signal
 				)
 			: undefined;
-	});
+	};
+	return new LogViewerStore(withoutReplayedLines(makeStream, replayedTail));
+}
+
+export function usePausesLogsInBackground(store: LogViewerStore) {
+	useEffect(() => {
+		let paused = false;
+		const subscription = AppState.addEventListener('change', (state) => {
+			if (state === 'background' && store.isRunning) {
+				paused = true;
+				store.stop();
+			} else if (state === 'active' && paused) {
+				paused = false;
+				store.start();
+			}
+		});
+		return () => subscription.remove();
+	}, [store]);
 }
 
 export function useLogStore(make: () => LogViewerStore, storeToken?: string) {
