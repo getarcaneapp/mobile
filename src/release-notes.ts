@@ -27,15 +27,15 @@ export const releaseNotes: ReleaseNote[] = [
 				text: 'Smoother loading transitions, list placeholders and animated counts and filters.',
 				appliesTo: 'both'
 			},
+			{
+				text: 'Dashboard counts, Swarm, Podman and job lists stay visible on refresh.',
+				appliesTo: 'both'
+			},
 			{ text: 'Global search opens with recent items and page shortcuts.', appliesTo: 'both' },
 			{ text: 'Activity progress fills the toast behind the text.', appliesTo: 'both' }
 		],
 		fixed: [
 			{ text: 'Lag in busy log streams and long lines of terminal output.', appliesTo: 'both' },
-			{
-				text: 'Dashboard counts, Swarm, Podman and job lists blanking on refresh.',
-				appliesTo: 'both'
-			},
 			{ text: 'Slow opening of large Compose files and network topologies.', appliesTo: 'both' },
 			{ text: 'Slow image and volume details with many containers.', appliesTo: 'both' },
 			{ text: 'Stale resource details after switching accounts or servers.', appliesTo: 'both' },
