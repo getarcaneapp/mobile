@@ -120,7 +120,7 @@ export function GroupMembersScreen() {
 				title="No Members"
 				systemImage="person.2"
 				description="Members receive every role assigned to this group."
-				actions={model.canManage ? [{ title: 'Add Members', onPress: model.openAdd }] : []}
+				actions={model.canAdd ? [{ title: 'Add Members', onPress: model.openAdd }] : []}
 			/>
 		);
 	} else {
@@ -163,6 +163,7 @@ export function GroupMembersScreen() {
 									id: 'add',
 									icon: 'plus',
 									label: 'Add Members',
+									disabled: !model.canAdd,
 									onPress: model.openAdd
 								}
 							]

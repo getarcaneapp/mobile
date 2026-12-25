@@ -143,7 +143,7 @@ function CreateAPIKeyScreenContent() {
 						<DatePickerRow
 							title="Expiration Date"
 							value={model.expiresAt}
-							minimumDate={new Date()}
+							minimumDate={model.minimumExpiresAt}
 							onChange={model.setExpiresAt}
 						/>
 					) : null}
