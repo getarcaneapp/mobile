@@ -84,8 +84,8 @@ function UpdateRow({
 				<Pressable
 					onPress={recheck}
 					accessibilityRole="button"
-					accessibilityLabel="Recheck"
-					hitSlop={8}
+					accessibilityLabel={`Recheck ${refName}`}
+					hitSlop={14}
 					android_ripple={{ color: colors.separator as string, borderless: true }}
 				>
 					<Icon name="arrow.clockwise" size={20} color={m3.primary} />

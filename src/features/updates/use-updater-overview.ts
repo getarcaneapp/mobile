@@ -19,17 +19,18 @@ export function useUpdaterOverview(environmentID: EnvironmentID) {
 	const client = useClientManager((s) => s.client);
 	const isV3 = useClientManager((s) => s.apiGeneration === 'v3');
 	const [days, setDays] = useState<OverviewRange>(30);
-	const [overview, setOverview] = useState<UpdaterOverview>();
+	const [loaded, setLoaded] = useState<{
+		client: ArcaneClient;
+		environmentID: EnvironmentID;
+		overview: UpdaterOverview | undefined;
+	}>();
 	const [revision, setRevision] = useState(0);
 
 	useEffect(() => {
-		if (!client || !isV3) {
-			setOverview(undefined);
-			return;
-		}
+		if (!client || !isV3) return;
 		let cancelled = false;
-		void fetchOverview(client, environmentID, days).then((loaded) => {
-			if (!cancelled) setOverview(loaded);
+		void fetchOverview(client, environmentID, days).then((overview) => {
+			if (!cancelled) setLoaded({ client, environmentID, overview });
 		});
 		return () => {
 			cancelled = true;
@@ -37,6 +38,11 @@ export function useUpdaterOverview(environmentID: EnvironmentID) {
 	}, [client, isV3, environmentID, days, revision]);
 
 	const reload = useCallback(() => setRevision((value) => value + 1), []);
+
+	const overview =
+		isV3 && loaded?.client === client && loaded?.environmentID === environmentID
+			? loaded.overview
+			: undefined;
 
 	return { overview, days, setDays, reload };
 }

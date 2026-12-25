@@ -13,6 +13,7 @@ import {
 } from '@expo/ui/swift-ui';
 import { Image } from '@/ui/components/swiftui-image';
 import {
+	accessibilityLabel,
 	buttonStyle,
 	controlSize,
 	disabled,
@@ -119,7 +120,10 @@ function UpdateRow({
 			{isChecking ? (
 				<ProgressView modifiers={[scaleEffect(0.8)]} />
 			) : (
-				<Button onPress={recheck} modifiers={[buttonStyle('borderless')]}>
+				<Button
+					onPress={recheck}
+					modifiers={[buttonStyle('borderless'), accessibilityLabel(`Recheck ${refName}`)]}
+				>
 					<Image systemName="arrow.clockwise" />
 				</Button>
 			)}
