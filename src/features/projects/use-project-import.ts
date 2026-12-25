@@ -1,6 +1,6 @@
 import { File } from 'expo-file-system';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 
 import { usePermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
@@ -16,6 +16,7 @@ import { useResourceMutationStore } from '@/stores/resource-mutation-store';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { isProjectArchiveName, projectNameFromArchive } from './project-backup-model';
+import { useDismissScreen } from './use-dismiss-screen';
 
 async function readRange(file: File, offset: number, count: number): Promise<Uint8Array> {
 	const handle = file.open();
@@ -97,7 +98,7 @@ async function importArchive(
 export type ProjectImportPhase = 'idle' | 'uploading' | 'importing';
 
 export function useProjectImport() {
-	const router = useRouter();
+	const dismiss = useDismissScreen();
 	const { envID = '0' } = useLocalSearchParams<{ envID?: string }>();
 	const client = useClientManager((s) => s.client);
 	const canStart = usePermission('projects:deploy', envID);
@@ -107,19 +108,11 @@ export function useProjectImport() {
 	const [phase, setPhase] = useState<ProjectImportPhase>('idle');
 	const [progress, setProgress] = useState<UploadProgress>();
 	const [errorMessage, setErrorMessage] = useState<string>();
-	const [controller, setController] = useState<AbortController>();
+	const controllerRef = useRef<AbortController | undefined>(undefined);
 
-	useEffect(() => {
-		const next = new AbortController();
-		setController(next);
-		return () => next.abort();
-	}, []);
+	useEffect(() => () => controllerRef.current?.abort(), []);
 
 	const working = phase !== 'idle';
-
-	const dismiss = () => {
-		if (router.canGoBack()) router.back();
-	};
 
 	const pick = async () => {
 		if (working) return;
@@ -140,9 +133,11 @@ export function useProjectImport() {
 	};
 
 	const submit = async () => {
-		if (!client || !controller || !file || working || name.trim() === '') return;
+		if (!client || !file || working || name.trim() === '') return;
 		setErrorMessage(undefined);
 		setProgress(undefined);
+		const controller = new AbortController();
+		controllerRef.current = controller;
 		setPhase('uploading');
 		const outcome = await withCleanup(
 			() =>
@@ -190,7 +185,7 @@ export function useProjectImport() {
 					? 'Creating project…'
 					: undefined,
 		errorMessage,
-		canSubmit: !working && file !== undefined && name.trim() !== '' && controller !== undefined,
+		canSubmit: !working && file !== undefined && name.trim() !== '',
 		pick: () => void pick(),
 		submit: () => void submit(),
 		cancel: dismiss

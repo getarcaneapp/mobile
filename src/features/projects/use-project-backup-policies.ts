@@ -1,5 +1,5 @@
 import { randomUUID } from 'expo-crypto';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useEffectEvent, useState } from 'react';
 
 import { usePermission } from '@/core/auth/permissions';
@@ -14,6 +14,7 @@ import { showToast, Toasts } from '@/ui/toast';
 
 import { ProjectBackupPolicyDraft } from './project-backup-model';
 import { useProjectBackupVersions } from './project-backup-routes';
+import { useDismissScreen } from './use-dismiss-screen';
 
 type Loaded = {
 	key: string;
@@ -74,7 +75,7 @@ async function savePolicies(
 }
 
 export function useProjectBackupPolicies() {
-	const router = useRouter();
+	const dismiss = useDismissScreen();
 	const { id = '', envID = '0' } = useLocalSearchParams<{ id?: string; envID?: string }>();
 	const client = useClientManager((s) => s.client);
 	const generation = useClientManager((s) => s.clientGeneration);
@@ -85,14 +86,19 @@ export function useProjectBackupPolicies() {
 	const [busy, setBusy] = useState(false);
 	const [saveError, setSaveError] = useState<string>();
 
-	const load = useEffectEvent(async () => {
+	const load = useEffectEvent(async (isCancelled: () => boolean) => {
 		if (!client) return;
 		const result = await loadPolicyEditor(client, envID, id, canListDestinations);
+		if (isCancelled()) return;
 		setLoaded({ key, ...result });
 	});
 
 	useEffect(() => {
-		void load();
+		let cancelled = false;
+		void load(() => cancelled);
+		return () => {
+			cancelled = true;
+		};
 	}, [key]);
 
 	const current = loaded?.key === key ? loaded : undefined;
@@ -117,7 +123,7 @@ export function useProjectBackupPolicies() {
 		if (error === undefined) {
 			showToast(Toasts.success('Backup schedules saved'));
 			useProjectBackupVersions.getState().bump(envID, id);
-			if (router.canGoBack()) router.back();
+			dismiss();
 		} else if (error !== '') {
 			setSaveError(error);
 		}
