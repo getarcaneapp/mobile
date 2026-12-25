@@ -1145,7 +1145,7 @@ export function useProjectFilesWorkspace() {
 	};
 
 	const openFileDialog = (dialog: ProjectFileDialog) => {
-		if (fileTreeRevision === undefined) {
+		if (fileTreeRevision === undefined || filesLoading) {
 			showToast(Toasts.error("Project files haven't loaded yet."));
 			return;
 		}
@@ -1409,6 +1409,7 @@ export function useProjectFilesWorkspace() {
 			const entry = entryFor(path);
 			return (
 				!canEdit ||
+				filesLoading ||
 				managedFileContents[path] === undefined ||
 				(entry !== undefined && isProtectedEntry(entry))
 			);
@@ -1450,7 +1451,10 @@ export function useProjectFilesWorkspace() {
 			openFileDialog({ kind: 'rename', path: entry.relativePath, currentName: entry.name }),
 		move: (entry: ManagedProjectFileEntry) =>
 			openFileDialog({ kind: 'move', path: entry.relativePath }),
-		requestDelete: setPendingDelete,
+		requestDelete: (entry: ManagedProjectFileEntry) => {
+			if (filesLoading) showToast(Toasts.error("Project files haven't loaded yet."));
+			else setPendingDelete(entry);
+		},
 		resolveVariables: () =>
 			nav.openRenderCompose(envID, {
 				initialCompose: composeContent,

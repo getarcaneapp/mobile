@@ -101,22 +101,33 @@ export function useProjectGitBackup({ project, environmentID }: ProjectGitBackup
 	const canList = check('gitops:list');
 	const version = useResourceVersion('projects', environmentID);
 	const [revision, setRevision] = useState(0);
-	const [data, setData] = useState<Data>();
+	const generation = useClientManager((s) => s.clientGeneration);
+	const key = JSON.stringify([
+		generation,
+		environmentID,
+		id,
+		gitOpsManagedBy,
+		gitOpsSyncMode,
+		v3,
+		version,
+		revision
+	]);
+	const [loaded, setLoaded] = useState<{ key: string; permitted: typeof permitted; data: Data }>();
+	const data = loaded?.key === key && loaded.permitted === permitted ? loaded.data : undefined;
 	const [busy, setBusy] = useState(false);
 	const refresh = () => setRevision((n) => n + 1);
 	const changed = () => useResourceMutationStore.getState().markChanged('projects', environmentID);
 	useEffect(() => {
 		if (!gitops || !canList || !title) return;
 		let active = true;
-		setData(undefined);
 		void load(gitops, environmentID, { id, gitOpsManagedBy, gitOpsSyncMode }, v3, (permission) =>
 			permitted(permission, environmentID)
 		).then(
 			(result) => {
-				if (active) setData(result);
+				if (active) setLoaded({ key, permitted, data: result });
 			},
 			(error) => {
-				if (active) setData({ error: friendlyErrorMessage(error) });
+				if (active) setLoaded({ key, permitted, data: { error: friendlyErrorMessage(error) } });
 			}
 		);
 		return () => {
@@ -132,8 +143,7 @@ export function useProjectGitBackup({ project, environmentID }: ProjectGitBackup
 		permitted,
 		canList,
 		title,
-		version,
-		revision
+		key
 	]);
 
 	const sections: StableListSection<string, Row>[] = [];

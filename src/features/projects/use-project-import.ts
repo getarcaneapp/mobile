@@ -1,6 +1,6 @@
 import { File } from 'expo-file-system';
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { usePermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
@@ -108,13 +108,9 @@ export function useProjectImport() {
 	const [phase, setPhase] = useState<ProjectImportPhase>('idle');
 	const [progress, setProgress] = useState<UploadProgress>();
 	const [errorMessage, setErrorMessage] = useState<string>();
-	const [controller, setController] = useState<AbortController>();
+	const controllerRef = useRef<AbortController | undefined>(undefined);
 
-	useEffect(() => {
-		const next = new AbortController();
-		setController(next);
-		return () => next.abort();
-	}, []);
+	useEffect(() => () => controllerRef.current?.abort(), []);
 
 	const working = phase !== 'idle';
 
@@ -137,9 +133,11 @@ export function useProjectImport() {
 	};
 
 	const submit = async () => {
-		if (!client || !controller || !file || working || name.trim() === '') return;
+		if (!client || !file || working || name.trim() === '') return;
 		setErrorMessage(undefined);
 		setProgress(undefined);
+		const controller = new AbortController();
+		controllerRef.current = controller;
 		setPhase('uploading');
 		const outcome = await withCleanup(
 			() =>
@@ -187,7 +185,7 @@ export function useProjectImport() {
 					? 'Creating project…'
 					: undefined,
 		errorMessage,
-		canSubmit: !working && file !== undefined && name.trim() !== '' && controller !== undefined,
+		canSubmit: !working && file !== undefined && name.trim() !== '',
 		pick: () => void pick(),
 		submit: () => void submit(),
 		cancel: dismiss

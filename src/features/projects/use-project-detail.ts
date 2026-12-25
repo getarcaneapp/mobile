@@ -36,7 +36,7 @@ import { containerDisplayName, containerIsRunning } from '@/features/containers/
 import { useContainerNavigation } from '@/features/containers/container-routes';
 import { useActivityNavigation } from '@/features/activities/activity-routes';
 import { Activity } from '@/sdk/models/activity/Activity';
-import { useOnChange } from '@/features/containers/hooks';
+import { useIsScreenFocused, useOnChange } from '@/features/containers/hooks';
 
 import {
 	ProjectFileWorkspaceHelpers,
@@ -294,7 +294,6 @@ export function useProjectDetail(
 			void loadProjectFiles();
 		}, [loadProject, loadProjectFiles])
 	);
-	const containerVersion = useResourceVersion('containers', environmentID);
 	useFocusEffect(
 		useCallback(() => {
 			if (selectedSection !== 'services') return;
@@ -302,8 +301,12 @@ export function useProjectDetail(
 			return () => {
 				servicesGeneration.current += 1;
 			};
-		}, [selectedSection, loadServices, containerVersion])
+		}, [selectedSection, loadServices])
 	);
+	const isFocused = useIsScreenFocused();
+	useOnChange(useResourceVersion('containers', environmentID), () => {
+		if (isFocused && selectedSection === 'services') void loadServices();
+	});
 	useOnChange(useResourceVersion('projects', environmentID), () => void reloadAll());
 
 	const fileBrowserEntries: ManagedProjectFileEntry[] = useMemo(
