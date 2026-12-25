@@ -34,11 +34,7 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Lag in busy log streams and long lines of terminal output.', appliesTo: 'both' },
 			{ text: 'Slow opening of large Compose files and network topologies.', appliesTo: 'both' },
 			{
-				text: 'Project edits and drafts lost after a failed load, reload or save.',
-				appliesTo: 'both'
-			},
-			{
-				text: 'Blank file editor after saving and no way back to the file list on Android.',
+				text: 'Project file edits lost or blank after a failed load, reload or save.',
 				appliesTo: 'both'
 			},
 			{ text: 'Slow image and volume details with many containers.', appliesTo: 'both' },
