@@ -36,51 +36,54 @@ export function useDismissOnContextChange(onDismiss: () => void) {
 	}, [generation, activeEnvironmentID]);
 }
 
+type ImageSearchOutcome = { key: string; results: ImageSearchResult[]; error?: string };
+
 export function usePullImage(environmentID: EnvironmentID) {
 	const router = useRouter();
 	const openOperationSheet = useOperationSheet();
 	const [imageName, setImageName] = useState('');
 	const [searchTerm, setSearchTerm] = useState('');
-	const [searchResults, setSearchResults] = useState<ImageSearchResult[]>([]);
-	const [searching, setSearching] = useState(false);
-	const [searchError, setSearchError] = useState<string>();
+	const [outcome, setOutcome] = useState<ImageSearchOutcome>();
+	const hasClient = useClientManager((s) => s.client !== undefined);
 	const serverURL = useClientManager((s) => s.serverURL);
 	const generation = useClientManager((s) => s.clientGeneration);
 	const dismiss = () => router.back();
 	useDismissOnContextChange(dismiss);
 
+	const term = searchTerm.trim();
+	const searchKey = `${serverURL}|${generation}|${environmentID}|${term}`;
+	const current = term !== '' && outcome?.key === searchKey ? outcome : undefined;
+
 	useEffect(() => {
-		setSearchResults([]);
-		setSearchError(undefined);
-		const term = searchTerm.trim();
 		const client = useClientManager.getState().client;
 		if (term === '' || !client) return;
 		let cancelled = false;
-		setSearching(true);
 		const timer = setTimeout(() => {
 			void client.images
 				.search({ envID: environmentID, term })
 				.then((results) => {
-					if (!cancelled) setSearchResults(results);
+					if (!cancelled) setOutcome({ key: searchKey, results });
 				})
 				.catch((error: unknown) => {
-					if (cancelled || isCancellation(error)) return;
-					setSearchError(
-						isArcaneError(error, 'notFound')
+					if (cancelled) return;
+					if (isCancellation(error)) {
+						setOutcome({ key: searchKey, results: [] });
+						return;
+					}
+					setOutcome({
+						key: searchKey,
+						results: [],
+						error: isArcaneError(error, 'notFound')
 							? 'Image search is not available on this server.'
 							: errorText(error)
-					);
-				})
-				.finally(() => {
-					if (!cancelled) setSearching(false);
+					});
 				});
 		}, 350);
 		return () => {
 			cancelled = true;
 			clearTimeout(timer);
-			setSearching(false);
 		};
-	}, [serverURL, generation, environmentID, searchTerm]);
+	}, [searchKey, environmentID, term]);
 
 	const startPull = () => {
 		const reference = imageName.trim();
@@ -105,9 +108,9 @@ export function usePullImage(environmentID: EnvironmentID) {
 		setImageName,
 		searchTerm,
 		setSearchTerm,
-		searchResults,
-		searching,
-		searchError,
+		searchResults: current?.results ?? [],
+		searching: hasClient && term !== '' && current === undefined,
+		searchError: current?.error,
 		canPull: imageName.trim() !== '',
 		startPull,
 		cancel: dismiss

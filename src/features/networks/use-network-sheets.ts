@@ -133,7 +133,7 @@ export function useConnectNetworkContainer(args: {
 	const [payload] = useState(() => routePayloads.get<ConnectSheetPayload>(token));
 	useEffect(() => () => routePayloads.delete(token), [token]);
 	const [containers, setContainers] = useState<ContainerSummary[]>([]);
-	const [isLoading, setIsLoading] = useState(false);
+	const [isLoading, setIsLoading] = useState(() => cachedClient() !== undefined);
 	const [selectedID, setSelectedID] = useState<string>();
 	const [aliases, setAliases] = useState('');
 	const [ipv4, setIPv4] = useState('');
@@ -145,7 +145,6 @@ export function useConnectNetworkContainer(args: {
 		const cached = cachedClient();
 		if (!client || !cached) return;
 		let cancelled = false;
-		setIsLoading(true);
 		void cached
 			.getAllPages<ContainerSummary>(
 				client.rest.environmentPath(environmentID, 'containers'),

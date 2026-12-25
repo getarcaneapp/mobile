@@ -99,9 +99,10 @@ export function useContainerConfiguration() {
 	const [draft, setDraft] = useState<ContainerConfigurationDraft>(emptyDraft);
 	const [original, setOriginal] = useState<ContainerConfigurationDraft>(emptyDraft);
 	const [config, setConfig] = useState<ContainerEditConfig>();
-	const [loading, setLoading] = useState(true);
+	const [hadClient] = useState(() => useClientManager.getState().client !== undefined);
+	const [loading, setLoading] = useState(hadClient && containerID !== undefined);
 	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState<string>();
+	const [error, setError] = useState(hadClient ? undefined : 'Connect to a server to continue.');
 	const [review, setReview] = useState(false);
 	const generation = useClientManager((s) => s.clientGeneration);
 	const activeEnvironmentID = useClientManager((s) => s.activeEnvironmentID);
@@ -142,18 +143,8 @@ export function useContainerConfiguration() {
 	useEffect(() => {
 		const requestGeneration = useClientManager.getState().clientGeneration;
 		loadedGeneration.current = requestGeneration;
-		setLoading(true);
-		setError(undefined);
 		const client = useClientManager.getState().client;
-		if (!client) {
-			setLoading(false);
-			setError('Connect to a server to continue.');
-			return;
-		}
-		if (containerID === undefined) {
-			setLoading(false);
-			return;
-		}
+		if (!client || containerID === undefined) return;
 		const controller = new AbortController();
 		client
 			.withSignal(controller.signal)
