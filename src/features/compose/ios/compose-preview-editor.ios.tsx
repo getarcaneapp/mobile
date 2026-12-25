@@ -65,7 +65,7 @@ import {
 import { ComposeDocument } from '../model/compose-document';
 import { composeErrorMessage } from '../model/compose-errors';
 import { EnvDocument, type EnvEntry } from '../model/env-document';
-import { ComposeNameSheet } from './compose-forms.ios';
+import { ComposeNameSheet } from './compose-fields.ios';
 import { ComposeAddFieldsSheet } from './compose-native-fields.ios';
 import {
 	DeletableSection,
@@ -177,6 +177,7 @@ export function ComposePreviewEditorView({
 	const yaml = advanced && mode === 'yaml';
 	const document = yaml ? undefined : ComposeDocument.tryParse(binding.text);
 	const errorDetail = yaml || document ? undefined : parseErrorDetail(binding.text);
+	const errorLocation = errorDetail?.location;
 
 	useEffect(() => {
 		if (!sessionJump || sessionJump.token === lastSessionTokenRef.current || !advanced) return;
@@ -250,12 +251,11 @@ export function ComposePreviewEditorView({
 							description={errorDetail?.message}
 							actions={
 								advanced
-									? errorDetail?.location
+									? errorLocation
 										? [
 												{
 													title: 'Go to Error',
-													onPress: () =>
-														jumpToLine(errorDetail.location!.line, errorDetail.location!.column)
+													onPress: () => jumpToLine(errorLocation.line, errorLocation.column)
 												}
 											]
 										: [{ title: 'Edit YAML', onPress: () => setMode('yaml') }]
@@ -363,7 +363,7 @@ function ServiceList({
 							mutate(() =>
 								removingServices(
 									text,
-									indices.map((index) => services[index]!)
+									services.filter((_, index) => indices.includes(index))
 								)
 							)
 						}

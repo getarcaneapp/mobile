@@ -5,6 +5,9 @@ export type ComposeEntryKind = 'port' | 'mount' | 'keyValue' | 'network';
 
 const swiftInt = (value: string) => (/^[+-]?[0-9]+$/.test(value) ? Number(value) : undefined);
 
+const isPort = (port: number | undefined): port is number =>
+	port !== undefined && port >= 1 && port <= 65535;
+
 export class ComposeEntryDraft {
 	source = '';
 	target = '';
@@ -34,30 +37,30 @@ export class ComposeEntryDraft {
 			switch (kind) {
 				case 'port': {
 					if (scalar.includes('${') || scalar.includes('[')) throw ComposeDocumentError.unsupported;
-					const proto = scalar.split('/');
-					if (proto.length > 2) throw ComposeDocumentError.unsupported;
-					if (proto.length === 2) this.option = proto[1]!;
-					const parts = proto[0]!.split(':');
-					if (parts.length < 1 || parts.length > 3) throw ComposeDocumentError.unsupported;
-					this.target = parts[parts.length - 1] ?? '';
-					if (parts.length > 1) this.source = parts[parts.length - 2]!;
-					if (parts.length === 3) this.address = parts[0]!;
+					const [spec, protocol, ...extra] = scalar.split('/');
+					if (spec === undefined || extra.length > 0) throw ComposeDocumentError.unsupported;
+					if (protocol !== undefined) this.option = protocol;
+					const [target, source, address, ...rest] = spec.split(':').reverse();
+					if (target === undefined || rest.length > 0) throw ComposeDocumentError.unsupported;
+					this.target = target;
+					if (source !== undefined) this.source = source;
+					if (address !== undefined) this.address = address;
 					break;
 				}
 				case 'mount': {
 					if (scalar.includes('${') || scalar.includes('\\'))
 						throw ComposeDocumentError.unsupported;
-					const parts = scalar.split(':');
-					if (parts.length < 1 || parts.length > 3) throw ComposeDocumentError.unsupported;
-					if (parts.length === 1) {
-						this.target = parts[0]!;
+					const [first, second, mode, ...extra] = scalar.split(':');
+					if (first === undefined || extra.length > 0) throw ComposeDocumentError.unsupported;
+					if (second === undefined) {
+						this.target = first;
 					} else {
-						this.source = parts[0]!;
-						this.target = parts[1]!;
+						this.source = first;
+						this.target = second;
 					}
-					if (parts.length === 3) {
-						if (parts[2] !== 'ro' && parts[2] !== 'rw') throw ComposeDocumentError.unsupported;
-						this.readOnly = parts[2] === 'ro';
+					if (mode !== undefined) {
+						if (mode !== 'ro' && mode !== 'rw') throw ComposeDocumentError.unsupported;
+						this.readOnly = mode === 'ro';
 					}
 					break;
 				}
@@ -238,11 +241,8 @@ export class ComposeEntryDraft {
 	}
 
 	private validPort(value: string): boolean {
-		const parts = value.split('-');
-		if (parts.length < 1 || parts.length > 2) return false;
-		const numbers = parts.map(swiftInt);
-		if (!numbers.every((number) => number !== undefined && number >= 1 && number <= 65535))
-			return false;
-		return parts.length === 1 || numbers[0]! <= numbers[1]!;
+		const [low, high, ...extra] = value.split('-').map((part) => ({ port: swiftInt(part) }));
+		if (!isPort(low?.port) || extra.length > 0) return false;
+		return high === undefined || (isPort(high.port) && low.port <= high.port);
 	}
 }

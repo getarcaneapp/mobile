@@ -42,7 +42,23 @@ export type ComposeDestination =
 	| (Base & { screen: 'resourceForm'; kind: string; name: string })
 	| (Base & { screen: 'envFile'; schemaPath: ComposeFieldPathComponent[] });
 
+export type NativeFieldsDestination = Extract<ComposeDestination, { screen: 'nativeFields' }>;
+
 const prefix = 'compose:';
+
+function isDestination(value: unknown): value is ComposeDestination {
+	return (
+		typeof value === 'object' &&
+		value !== null &&
+		'screen' in value &&
+		typeof value.screen === 'string' &&
+		'binding' in value &&
+		typeof value.binding === 'object' &&
+		value.binding !== null &&
+		'session' in value.binding &&
+		typeof value.binding.session === 'string'
+	);
+}
 
 export const encodeComposeDestination = (destination: ComposeDestination) =>
 	prefix + JSON.stringify(destination);
@@ -50,7 +66,8 @@ export const isComposeDestination = (value: string) => value.startsWith(prefix);
 export function decodeComposeDestination(value: string): ComposeDestination | undefined {
 	if (!isComposeDestination(value)) return undefined;
 	try {
-		return JSON.parse(value.slice(prefix.length)) as ComposeDestination;
+		const destination: unknown = JSON.parse(value.slice(prefix.length));
+		return isDestination(destination) ? destination : undefined;
 	} catch {
 		return undefined;
 	}
@@ -63,7 +80,7 @@ export function nativeFieldsDestination(
 	readOnly: boolean,
 	excluding: string[] = [],
 	schemaPath?: ComposeFieldPathComponent[]
-): ComposeDestination {
+): NativeFieldsDestination {
 	const fieldPath = path.map((key) => ({ key }));
 	return {
 		screen: 'nativeFields',

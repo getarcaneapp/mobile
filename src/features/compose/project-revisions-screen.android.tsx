@@ -10,14 +10,15 @@ import { useProjectRevisions } from './use-project-revisions';
 
 export function ProjectRevisionsScreen() {
 	const model = useProjectRevisions();
+	const { back } = model;
 	useFocusEffect(
 		useCallback(() => {
 			const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-				model.back();
+				back();
 				return true;
 			});
 			return () => sub.remove();
-		}, [model.back])
+		}, [back])
 	);
 	return (
 		<>

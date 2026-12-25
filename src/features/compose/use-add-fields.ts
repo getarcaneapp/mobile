@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useState } from 'react';
 
 import { ComposeDocument } from './model/compose-document';
 import { composeErrorMessage, ComposeFormError } from './model/compose-errors';
@@ -67,6 +67,15 @@ function applyAddedSetting(
 	}
 }
 
+function newItemDraft(
+	source: string,
+	fieldPath: ComposeFieldPathComponent[],
+	schemaPath: ComposeFieldPathComponent[]
+): ComposeSettingDraft {
+	const index = ComposeDocument.tryParse(source)?.nativeFields(fieldPath).length ?? 0;
+	return prepareFields(makeSettingDraft('Item', [...schemaPath, { index }], true));
+}
+
 export function useAddFields(
 	text: string,
 	setText: (text: string) => void,
@@ -88,7 +97,6 @@ export function useAddFields(
 	const [newServiceName, setNewServiceName] = useState('');
 	const [selectionIsProject, setSelectionIsProject] = useState(false);
 	const [search, setSearch] = useState('');
-	const [draft, setDraft] = useState<ComposeSettingDraft>();
 	const [needsName, setNeedsName] = useState(false);
 	const [error, setError] = useState<string>();
 
@@ -103,6 +111,9 @@ export function useAddFields(
 			: servicePath
 		: fieldPath;
 	const isList = !includesProjectSettings && document?.nativeField(fieldPath).kind === 'sequence';
+	const [draft, setDraft] = useState(() =>
+		isList ? newItemDraft(text, fieldPath, schemaPath) : undefined
+	);
 
 	const suggestions = (
 		path: ComposeFieldPathComponent[],
@@ -138,26 +149,13 @@ export function useAddFields(
 			}
 		}
 		setSelectionIsProject(project);
-		setNeedsName(field === undefined && !isList);
+		setNeedsName(field === undefined);
 		const base = includesProjectSettings ? (project ? [] : servicePath) : schemaPath;
-		const itemIndex = ComposeDocument.tryParse(text)?.nativeFields(fieldPath).length ?? 0;
-		const path: ComposeFieldPathComponent[] = [
-			...base,
-			isList ? { index: itemIndex } : { key: field?.name ?? 'custom-setting' }
-		];
-		const pending = prepareFields(
-			makeSettingDraft(isList ? 'Item' : (field?.name ?? ''), path, true)
-		);
+		const path: ComposeFieldPathComponent[] = [...base, { key: field?.name ?? 'custom-setting' }];
+		const pending = prepareFields(makeSettingDraft(field?.name ?? '', path, true));
 		setError(undefined);
 		setDraft(pending);
 	};
-
-	const selectInitialItem = useEffectEvent(() => {
-		if (isList && draft === undefined) select(ComposeSchema.value([...schemaPath, { index: 0 }]));
-	});
-	useEffect(() => {
-		selectInitialItem();
-	}, []);
 
 	const add = (pending: ComposeSettingDraft): string | undefined =>
 		applyAddedSetting(pending, {
