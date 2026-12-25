@@ -37,10 +37,6 @@ export const isWholeNumber = (value: string) =>
 export const parseWholeNumber = (value: string) =>
 	isWholeNumber(value) ? Number(value) : undefined;
 
-export const isResourceName = (value: string) =>
-	isAsciiAlphanumeric(value.charAt(0)) &&
-	consistsOf(value, (character) => isAsciiAlphanumeric(character) || '_.-'.includes(character));
-
 export const withoutPrefix = (value: string, prefix: string) =>
 	value.startsWith(prefix) ? value.slice(prefix.length) : value;
 
