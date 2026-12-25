@@ -128,8 +128,14 @@ export function useCreateWebhook() {
 	);
 	const [isLoading, setIsLoading] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string>();
-	const [{ containers, projects, syncs }, setTargets] = useState(noTargets);
-	const [loadingTargets, setLoadingTargets] = useState(false);
+	const [loaded, setLoaded] = useState<{ key: string; targets: LoadedTargets }>();
+
+	const canListContainers = canList('container');
+	const canListProjects = canList('project');
+	const canListSyncs = canList('gitops');
+	const targetsKey = [canListContainers, canListProjects, canListSyncs].join();
+	const loadingTargets = loaded?.key !== targetsKey;
+	const { containers, projects, syncs } = loadingTargets ? noTargets : loaded.targets;
 
 	const isEditing = existing !== undefined;
 	const multiTarget = (payload?.supportsTargets ?? false) && isMultiTargetType(targetType);
@@ -147,27 +153,21 @@ export function useCreateWebhook() {
 		setSelectedIDs([]);
 	};
 
-	const canListContainers = canList('container');
-	const canListProjects = canList('project');
-	const canListSyncs = canList('gitops');
 	useEffect(() => {
 		const client = useClientManager.getState().client;
 		if (!client) return;
 		let cancelled = false;
-		setLoadingTargets(true);
 		void loadTargets(client, envID, {
 			containers: canListContainers,
 			projects: canListProjects,
 			syncs: canListSyncs
-		}).then((loaded) => {
-			if (cancelled) return;
-			setTargets(loaded);
-			setLoadingTargets(false);
+		}).then((targets) => {
+			if (!cancelled) setLoaded({ key: targetsKey, targets });
 		});
 		return () => {
 			cancelled = true;
 		};
-	}, [envID, canListContainers, canListProjects, canListSyncs]);
+	}, [envID, targetsKey, canListContainers, canListProjects, canListSyncs]);
 
 	const save = async () => {
 		const client = useClientManager.getState().client;

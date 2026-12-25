@@ -6,6 +6,7 @@ import {
 	NotificationSettings,
 	type NotificationProvider
 } from '@/sdk/models/notification/Notification';
+import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { useClientManager } from '@/stores/client-manager';
 import { useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
@@ -29,7 +30,15 @@ export function useNotificationSettings() {
 	const supportsPost26Features = useClientManager((s) => s.supportsPost26MobileFeatures);
 	const navigation = useSettingsNavigation();
 
-	const [configuredProviders, setConfiguredProviders] = useState<NotificationSettings[]>([]);
+	const [loaded, setLoaded] = useState<{
+		client: ArcaneClient;
+		environmentID: EnvironmentID;
+		providers: NotificationSettings[];
+	}>();
+	const configuredProviders =
+		loaded && loaded.client === client && loaded.environmentID === activeEnvironmentID
+			? loaded.providers
+			: [];
 	const [isLoading, setIsLoading] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [pendingDeleteProvider, setPendingDeleteProvider] = useState<NotificationProvider>();
@@ -48,8 +57,11 @@ export function useNotificationSettings() {
 		await withCleanup(
 			async () => {
 				try {
-					const loaded = await client.notifications.listSettings({ envID: activeEnvironmentID });
-					if (request === loadRequest.current) setConfiguredProviders(loaded);
+					const providers = await client.notifications.listSettings({
+						envID: activeEnvironmentID
+					});
+					if (request === loadRequest.current)
+						setLoaded({ client, environmentID: activeEnvironmentID, providers });
 				} catch (error) {
 					if (request === loadRequest.current) setErrorMessage(friendlyErrorMessage(error));
 				}
@@ -66,7 +78,6 @@ export function useNotificationSettings() {
 	});
 
 	useEffect(() => {
-		setConfiguredProviders([]);
 		void loadProviders();
 	}, [loadProviders]);
 
