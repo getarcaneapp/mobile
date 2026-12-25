@@ -1,3 +1,4 @@
+import { isAsciiAlphanumeric, trimStartCharacters } from '@/core/text';
 import type { ContainerSummary } from '@/sdk/models/container/ContainerSummary';
 import type { ProjectDetails } from '@/sdk/models/project/Project';
 
@@ -31,9 +32,15 @@ export function imageUsageGroups(containers: readonly ContainerSummary[]): Image
 	);
 }
 
+const isComposeNameCharacter = (character: string) =>
+	isAsciiAlphanumeric(character) || '_-'.includes(character);
+
 function composeName(project: Pick<ProjectDetails, 'name' | 'dirName'>) {
 	const directory = project.dirName?.trim().toLowerCase() ?? '';
-	const normalized = directory.replace(/[^a-z0-9_-]/g, '').replace(/^[_-]+/, '');
+	const normalized = trimStartCharacters(
+		Array.from(directory).filter(isComposeNameCharacter).join(''),
+		'_-'
+	);
 	return (normalized || directory || project.name.trim()).toLowerCase();
 }
 

@@ -1,3 +1,4 @@
+import { escapedPathComponent } from '@/core/networking/server-identity';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { QueryItem } from '@/sdk/client/url';
 
@@ -151,8 +152,8 @@ export const DynamicResource = {
 
 export function prettyKey(raw: string): string {
 	return raw
-		.replace(/_/g, ' ')
-		.replace(/-/g, ' ')
+		.replaceAll('_', ' ')
+		.replaceAll('-', ' ')
 		.split(' ')
 		.filter((word) => word !== '')
 		.map((word) => word.charAt(0).toUpperCase() + word.slice(1))
@@ -247,11 +248,7 @@ export function backendListAction(args: {
 	};
 }
 
-export function escapedPathComponent(value: string): string {
-	return encodeURIComponent(value).replace(/%(2[146-9ABC]|3[ABD]|40)/g, (match) =>
-		decodeURIComponent(match)
-	);
-}
+export { escapedPathComponent };
 
 export function splitPath(path: string): { path: string; query: QueryItem[] } {
 	const index = path.indexOf('?');

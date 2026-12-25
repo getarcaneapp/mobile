@@ -10,7 +10,7 @@ import { PublicSetting } from '@/sdk/models/settings/Settings';
 import { useClientManager } from '@/stores/client-manager';
 import { showToast, Toasts } from '@/ui/toast';
 
-import { swiftInt } from '@/ui/components/settings-form.types';
+import { parseWholeNumber } from '@/core/text';
 
 import { useSettingsNavigation } from '../shared/settings-routes';
 
@@ -19,7 +19,7 @@ export const AuthenticationSettingsValidation = {
 	passwordMinLength: { lowerBound: 8, upperBound: 128 },
 
 	sessionTimeoutError(rawValue: string): string | undefined {
-		const minutes = swiftInt(rawValue.trim());
+		const minutes = parseWholeNumber(rawValue.trim());
 		const { lowerBound, upperBound } = AuthenticationSettingsValidation.sessionTimeoutMinutes;
 		if (minutes === undefined || minutes < lowerBound || minutes > upperBound) {
 			return 'Session Timeout must be a whole number between 15 and 525600 minutes.';
@@ -28,7 +28,7 @@ export const AuthenticationSettingsValidation = {
 	},
 
 	passwordMinLengthError(rawValue: string): string | undefined {
-		const length = swiftInt(rawValue.trim());
+		const length = parseWholeNumber(rawValue.trim());
 		const { lowerBound, upperBound } = AuthenticationSettingsValidation.passwordMinLength;
 		if (length === undefined || length < lowerBound || length > upperBound) {
 			return 'Minimum Length must be a whole number from 8 to 128.';

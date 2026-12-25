@@ -287,7 +287,7 @@ export function useVolumeWorkspaceFile(
 		errorMessage,
 		canEdit,
 		hasChanges,
-		readOnlyReason: content?.readOnlyReason?.replace(/_/g, ' '),
+		readOnlyReason: content?.readOnlyReason?.replaceAll('_', ' '),
 		hasText: content?.content !== undefined || content?.editable === true,
 		downloaded: download !== undefined,
 		canSave: !loading && hasChanges && !draft.conflict,

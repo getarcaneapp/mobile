@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
+import { parseWholeNumber } from '@/core/text';
 import { hasPermission, usePermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
 import { sleep } from '@/core/sleep';
@@ -381,7 +382,7 @@ export function useImagePatch({
 		if (!canPatch || !client) return;
 		const expected = live.current.scope;
 		const trimmedTimeout = timeout.trim();
-		const seconds = /^[+-]?\d+$/.test(trimmedTimeout) ? parseInt(trimmedTimeout, 10) : undefined;
+		const seconds = parseWholeNumber(trimmedTimeout);
 		if (!(trimmedTimeout === '' || (seconds ?? 0) > 0)) {
 			showToast(Toasts.error('Enter a positive timeout in seconds.'));
 			return;

@@ -3,6 +3,7 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { useEffect, useRef } from 'react';
 import { Keyboard, Platform, View } from 'react-native';
 
+import { routeGroupName } from '@/core/paths';
 import { pinnableTabs, systemImage, tabBarTitle } from '@/core/app-tab';
 import { Keys, storage, useStoredBool } from '@/core/storage';
 import { LargeScreenNavigation } from '@/features/navigation/large-screen-navigation';
@@ -18,7 +19,7 @@ function TabsNavigationObserver() {
 	const segments = useSegments() as string[];
 	const selectedGroup = segments[1];
 	useEffect(() => {
-		const id = selectedGroup?.match(/^\((.+)\)$/)?.[1];
+		const id = routeGroupName(selectedGroup);
 		if (id) storage.set(Keys.lastSelectedTabID, id === 'more' ? 'settings' : id);
 	}, [selectedGroup]);
 

@@ -111,5 +111,10 @@ export async function pairPushInstallation<Installation, Result>(
 }
 
 export function isUnsupportedPlatformError(status: number, message: string): boolean {
-	return status === 400 && /^platform ".*" is not supported$/.test(message);
+	const prefix = 'platform "';
+	return (
+		status === 400 &&
+		message.startsWith(prefix) &&
+		message.slice(prefix.length).endsWith('" is not supported')
+	);
 }

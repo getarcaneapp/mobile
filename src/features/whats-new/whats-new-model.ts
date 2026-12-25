@@ -1,6 +1,7 @@
 import * as Application from 'expo-application';
 import { PixelRatio } from 'react-native';
 
+import { isWholeNumber } from '@/core/text';
 import { defaults, storage } from '@/core/storage';
 import {
 	releaseNoteCategories,
@@ -16,7 +17,7 @@ type Version = { major: number; minor: number; patch: number };
 function parseVersion(value: string): Version {
 	const components = value
 		.split('.')
-		.filter((part) => /^[+-]?\d+$/.test(part))
+		.filter(isWholeNumber)
 		.map((part) => Number.parseInt(part, 10));
 	return { major: components[0] ?? 0, minor: components[1] ?? 0, patch: components[2] ?? 0 };
 }

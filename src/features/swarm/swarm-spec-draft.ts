@@ -1,3 +1,4 @@
+import { isDigits, isWhitespace, withoutPrefix } from '@/core/text';
 import type { JSONValue } from '@/sdk/types/json';
 
 import { swarmArray, swarmField, swarmObject, swarmString, type JSONObject } from './swarm-common';
@@ -73,7 +74,9 @@ export function joinArguments(value: JSONValue | undefined): string {
 		.map(swarmString)
 		.filter((v): v is string => v !== undefined)
 		.map((argument) =>
-			/\s/.test(argument) || argument === '' ? `"${argument.replace(/"/g, '\\"')}"` : argument
+			argument === '' || Array.from(argument).some(isWhitespace)
+				? `"${argument.replaceAll('"', '\\"')}"`
+				: argument
 		)
 		.join(' ');
 }
@@ -103,7 +106,7 @@ export function splitArguments(line: string): string[] {
 		if (character === '"' || character === "'") {
 			quote = character;
 			hasToken = true;
-		} else if (/\s/.test(character)) {
+		} else if (isWhitespace(character)) {
 			if (hasToken) {
 				args.push(current);
 				current = '';
@@ -204,7 +207,7 @@ const arrayValue = (strings: string[]): JSONValue | undefined =>
 	strings.length === 0 ? undefined : strings;
 
 function portNumber(value: string): number | undefined {
-	if (!/^\+?\d+$/.test(value)) return undefined;
+	if (!isDigits(withoutPrefix(value, '+'))) return undefined;
 	const parsed = Number(value);
 	return parsed >= 1 && parsed <= 65535 ? parsed : undefined;
 }

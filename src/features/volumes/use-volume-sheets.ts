@@ -7,7 +7,7 @@ import type { EnvironmentID } from '@/sdk/client/environment';
 import { useClientManager } from '@/stores/client-manager';
 import { showToast, Toasts } from '@/ui/toast';
 
-import { resourceNameRegex, VolumeRename, volumesChanged } from './volume-model';
+import { isVolumeName, VolumeRename, volumesChanged } from './volume-model';
 
 export type DriverMode = 'local' | 'custom';
 
@@ -70,7 +70,7 @@ export function useRenameVolume(
 	const [newName, setNewName] = useState(currentName);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string>();
-	const isValid = resourceNameRegex.test(newName);
+	const isValid = isVolumeName(newName);
 	const hasChanged = newName !== currentName;
 
 	const submit = async () => {

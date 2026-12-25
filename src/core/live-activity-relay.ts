@@ -3,6 +3,11 @@ import type {
 	PushCredentials
 } from '@/stores/push-notification-coordinator';
 import type { LiveActivityToken } from '../../modules/arcane-widget-bridge';
+import { consistsOf, isAsciiAlphanumeric } from './text';
+
+const isActivityID = (value: string) =>
+	value.length <= 128 &&
+	consistsOf(value, (character) => isAsciiAlphanumeric(character) || '_.:-'.includes(character));
 
 export type LiveActivityIssue = 'registration' | 'cleanup' | undefined;
 
@@ -125,7 +130,7 @@ export function createLiveActivityRelay(relay: Relay) {
 		const onToken = (event: LiveActivityToken) => {
 			if (current !== generation) return;
 			if (event.kind === 'start' && !event.pushToken) return;
-			if (event.kind === 'activity' && !/^[A-Za-z0-9_.:-]{1,128}$/.test(event.activityId)) return;
+			if (event.kind === 'activity' && !isActivityID(event.activityId)) return;
 			for (const binding of bindings) {
 				if (event.kind === 'start' || event.channelId === binding.channelId)
 					write(binding.recipientId, event);

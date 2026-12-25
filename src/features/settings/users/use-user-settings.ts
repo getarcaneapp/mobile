@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { parseWholeNumber } from '@/core/text';
 import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
 import { EnvironmentID } from '@/sdk/client/environment';
@@ -118,7 +119,7 @@ export function useUserSettings() {
 		let limit = avatarMaxUploadSizeMb;
 		if (supportsAvatarUploadLimit) {
 			const trimmed = avatarMaxUploadSizeMb.trim();
-			const uploadLimit = /^[+-]?\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN;
+			const uploadLimit = parseWholeNumber(trimmed) ?? Number.NaN;
 			if (!Number.isInteger(uploadLimit) || uploadLimit < 1 || uploadLimit > 50) {
 				setErrorMessage('Maximum Upload Size must be between 1 and 50 MB.');
 				return;

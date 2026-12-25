@@ -1,3 +1,4 @@
+import { capitalizedWords } from '@/core/title-case';
 import { friendlyErrorMessage } from '@/core/errors';
 import { ArcaneNotFoundError, ArcaneServerError } from '@/sdk/errors/ArcaneError';
 import type { PodAction } from '@/sdk/models/podman/Pod';
@@ -27,10 +28,7 @@ export function podmanBadgeStatus(state: string | undefined): string {
 export function podmanStateLabel(state: string | undefined): string {
 	const trimmed = (state ?? '').trim();
 	if (trimmed === '') return 'Unknown';
-	return trimmed
-		.replace(/[_-]/g, ' ')
-		.toLowerCase()
-		.replace(/(^|\s)(\S)/g, (_m, space: string, c: string) => space + c.toUpperCase());
+	return capitalizedWords(trimmed.replaceAll('_', ' ').replaceAll('-', ' '));
 }
 
 export type PodmanActionInfo<Action extends string> = {
@@ -133,11 +131,23 @@ export function isRunningPod(state: string | undefined): boolean {
 	return variant === 'running' || variant === 'paused' || variant === 'starting';
 }
 
+const quadletExtensions = [
+	'.container',
+	'.pod',
+	'.kube',
+	'.network',
+	'.volume',
+	'.image',
+	'.build',
+	'.artifact'
+];
+
 export function quadletFileNameError(name: string): string | undefined {
 	const trimmed = name.trim();
 	if (trimmed === '') return undefined;
 	if (trimmed.includes('/')) return 'Use a file name, not a path.';
-	if (!/\.(container|pod|kube|network|volume|image|build|artifact)$/i.test(trimmed))
+	const lower = trimmed.toLowerCase();
+	if (!quadletExtensions.some((extension) => lower.endsWith(extension)))
 		return 'End the name with .container, .pod, .kube, .network, .volume, .image, .build or .artifact.';
 	return undefined;
 }

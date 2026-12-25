@@ -1,3 +1,4 @@
+import { isDigits, nonEmptyLines } from '@/core/text';
 import { formatArcaneDate, parseArcaneDate } from '@/sdk/models/base/date';
 import type {
 	CreateFederatedCredential,
@@ -25,7 +26,7 @@ const characterCount = (value: string) => Array.from(value).length;
 
 function tokenTtl(form: FederatedCredentialForm): number {
 	const trimmed = form.tokenTtlSeconds.trim();
-	return /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN;
+	return isDigits(trimmed) ? Number(trimmed) : Number.NaN;
 }
 
 function isHTTPSURL(value: string): boolean {
@@ -76,7 +77,7 @@ export const FederatedCredentialForm = {
 	},
 
 	audienceValues(form: FederatedCredentialForm): string[] {
-		return form.audiences.split(/\r\n|\r|\n/).filter((line) => line.trim() !== '');
+		return nonEmptyLines(form.audiences).filter((line) => line.trim() !== '');
 	},
 
 	validationMessage(form: FederatedCredentialForm): string | undefined {

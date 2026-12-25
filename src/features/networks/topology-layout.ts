@@ -1,14 +1,10 @@
+import { capitalizedWords } from '@/core/title-case';
 import type { TopologyNode } from '@/sdk/models/network/Topology';
 import { systemColors } from '@/theme/colors';
 
 import type { TopologyConnection } from './topology-graph';
 
 export * from './topology-graph';
-
-const capitalized = (value: string) =>
-	value
-		.toLowerCase()
-		.replace(/(^|\s)(\S)/g, (_m, space: string, c: string) => space + c.toUpperCase());
 
 export function nodeAccent(node: TopologyNode): string | undefined {
 	if (node.type === 'network') return systemColors.teal;
@@ -43,7 +39,7 @@ export function nodeAddressLines(node: TopologyNode, connections: TopologyConnec
 export const networkSummary = (node: TopologyNode) =>
 	[node.metadata.driver, node.metadata.scope]
 		.filter((v): v is string => !!v)
-		.map(capitalized)
+		.map((value) => capitalizedWords(value))
 		.join(' · ');
 
 export const nodeTitle = (node: TopologyNode) => (node.name === '' ? node.id : node.name);
@@ -64,4 +60,4 @@ export function nodeAccessibilityDescription(
 	return parts.join(', ');
 }
 
-export { capitalized as capitalizedWords };
+export { capitalizedWords };

@@ -1,6 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import { useState, useSyncExternalStore } from 'react';
 
+import { capitalizedWords } from '@/core/title-case';
 import { friendlyErrorMessage } from '@/core/errors';
 import { PaginationLoader } from '@/core/networking/pagination-loader';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
@@ -61,11 +62,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export const isUnknownSyncState = (state: VariableSyncState) => !VariableSyncState.isKnown(state);
 
 export function syncStateDisplayName(state: VariableSyncState): string {
-	const value = state
-		.replace(/_/g, ' ')
-		.toLowerCase()
-		.replace(/(^|\s)(\S)/g, (_, space: string, letter: string) => space + letter.toUpperCase());
-	return value === '' ? 'Unknown' : value;
+	return state === '' ? 'Unknown' : capitalizedWords(state.replaceAll('_', ' '));
 }
 
 export class VariablesStore {

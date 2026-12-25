@@ -1,6 +1,7 @@
 import { FlashList } from '@shopify/flash-list';
 import { Linking, ScrollView, Text, View, type TextStyle } from 'react-native';
 
+import { urlScheme } from '@/core/networking/url-scheme';
 import { colors, systemColors, withOpacity } from '@/theme/colors';
 import { m3 } from '@/ui/components/material-colors';
 import { m3Type, monoFamily } from '@/ui/components/type-scale';
@@ -37,7 +38,9 @@ function runStyle(run: MarkdownInlineRun): TextStyle {
 }
 
 function openLink(url: string) {
-	if (/^(https?|mailto):/i.test(url)) void Linking.openURL(url).catch(() => {});
+	const scheme = urlScheme(url);
+	if (scheme === 'http' || scheme === 'https' || scheme === 'mailto')
+		void Linking.openURL(url).catch(() => {});
 }
 
 function InlineText({ text, style }: { text: string; style?: TextStyle | TextStyle[] }) {

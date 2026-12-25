@@ -1,3 +1,5 @@
+import { capitalizedWords } from '@/core/title-case';
+
 export type PickerEnvironment = {
 	id: string;
 	displayName: string;
@@ -72,8 +74,7 @@ export function quickSwitchEnvironments(
 
 export function environmentStatusLabel(status: string): string | undefined {
 	const trimmed = status.trim();
-	if (!trimmed) return undefined;
-	return trimmed.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+	return trimmed ? capitalizedWords(trimmed) : undefined;
 }
 
 export function environmentSubtitle({

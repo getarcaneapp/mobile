@@ -1,3 +1,4 @@
+import { capitalizedWords } from '@/core/title-case';
 import { EnvironmentID } from '@/sdk/client/environment';
 import { localizedStandardCompare } from '@/core/list-sort-order';
 import type {
@@ -88,15 +89,13 @@ export const ActivityStatusFilter = {
 	}
 } as const;
 
-export function capitalizedWords(text: string): string {
-	return text.replace(/\S+/g, (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase());
-}
+export { capitalizedWords };
 
 export function activityDisplayName(raw: string): string {
 	return raw
 		.split('_')
 		.filter((part) => part !== '')
-		.map(capitalizedWords)
+		.map((part) => capitalizedWords(part))
 		.join(' ');
 }
 

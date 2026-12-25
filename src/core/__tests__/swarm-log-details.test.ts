@@ -13,6 +13,12 @@ describe('withoutSwarmLogDetails', () => {
 		);
 	});
 
+	it('keeps indentation, commas and foreign fields in the message', () => {
+		assert.equal(withoutSwarmLogDetails('com.docker.swarm.node.id=a \tat x, y'), '\tat x, y');
+		assert.equal(withoutSwarmLogDetails('com.docker.swarm.node.id=a,foo=b msg'), 'foo=b msg');
+		assert.equal(withoutSwarmLogDetails('com.docker.swarm.node.id=a'), '');
+	});
+
 	it('leaves other lines alone', () => {
 		assert.equal(withoutSwarmLogDetails('plain message'), 'plain message');
 	});

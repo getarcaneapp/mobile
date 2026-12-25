@@ -51,7 +51,7 @@ function actionCount(items: ActionItems | undefined, kind: string): number | und
 }
 
 export function widgetDate(date: Date): string {
-	return date.toISOString().replace(/\.\d{3}Z$/, 'Z');
+	return `${date.toISOString().slice(0, -'.000Z'.length)}Z`;
 }
 
 export function buildWidgetEnvironments(

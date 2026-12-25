@@ -1,4 +1,5 @@
 import { Color } from 'expo-router';
+import { consistsOf, isHexDigit } from '@/core/text';
 import { Appearance, Platform, type ColorValue } from 'react-native';
 
 function pick(ios: ColorValue, android: ColorValue, web: string): ColorValue {
@@ -138,7 +139,9 @@ export type SystemColorName = keyof typeof systemColors;
 
 export function parseHex(hex: string): string | undefined {
 	const cleaned = hex.trim().replace('#', '');
-	return /^[0-9a-fA-F]{6}$/.test(cleaned) ? `#${cleaned.toUpperCase()}` : undefined;
+	return cleaned.length === 6 && consistsOf(cleaned, isHexDigit)
+		? `#${cleaned.toUpperCase()}`
+		: undefined;
 }
 
 export function withOpacity(hex: string, opacity: number): string {
