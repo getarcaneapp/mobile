@@ -235,7 +235,7 @@ function LiveActivitiesSection({ model }: { model: AppSettingsModel }) {
 				/>
 			</Toggle>
 			{model.showLiveActivities && model.liveActivitiesEnabled ? (
-				<Button onPress={testLiveActivity}>
+				<Button onPress={() => void testLiveActivity()}>
 					<SettingsRow
 						title="Test on This Device"
 						systemImage="play.circle.fill"

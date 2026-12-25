@@ -261,6 +261,10 @@ function RefreshedDashboardIllustration({ index }: { index: number }) {
 	);
 }
 
+const refreshedDashboardIllustration = (index: number) => (
+	<RefreshedDashboardIllustration index={index} />
+);
+
 export function RefreshedDashboardIntroductionScreen() {
 	const toggle = useRefreshedDashboardPreviewToggle();
 	return (
@@ -268,7 +272,7 @@ export function RefreshedDashboardIntroductionScreen() {
 			content={refreshedDashboardWalkthrough}
 			isEnabled={toggle.isEnabled}
 			enable={toggle.enable}
-			illustration={(index) => <RefreshedDashboardIllustration index={index} />}
+			illustration={refreshedDashboardIllustration}
 		/>
 	);
 }

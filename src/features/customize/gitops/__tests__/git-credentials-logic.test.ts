@@ -81,9 +81,9 @@ describe('Repository credential assignment', () => {
 			fields.map((field) => field.id),
 			['name', 'credentialId', 'authType']
 		);
-		const type = fields[1]!.type;
-		assert.equal(type.kind, 'choice');
-		if (type.kind !== 'choice') return;
+		const type = fields[1]?.type;
+		assert.equal(type?.kind, 'choice');
+		if (type?.kind !== 'choice') return;
 		assert.deepEqual(type.options, ['', 'c1']);
 		assert.equal(choiceLabel('', type.labels), 'None');
 		assert.equal(choiceLabel('c1', type.labels), 'GitHub · github.com');
