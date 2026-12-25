@@ -1,7 +1,7 @@
 import { Directory, File } from 'expo-file-system';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { usePermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
@@ -114,22 +114,23 @@ export function useProjectExport() {
 	const [phase, setPhase] = useState<ProjectExportPhase>('idle');
 	const [archive, setArchive] = useState<{ file: File; directory: Directory }>();
 	const [errorMessage, setErrorMessage] = useState<string>();
-	const [controller, setController] = useState<AbortController>();
+	const controllerRef = useRef<AbortController | undefined>(undefined);
 
-	useEffect(() => {
-		const next = new AbortController();
-		setController(next);
-		return () => next.abort();
-	}, []);
+	useEffect(() => () => controllerRef.current?.abort(), []);
 
-	const load = useEffectEvent(async () => {
+	const load = useEffectEvent(async (isCancelled: () => boolean) => {
 		if (!client) return;
 		const result = await loadExportOptions(client, envID, id);
+		if (isCancelled()) return;
 		setLoaded({ key, ...result });
 	});
 
 	useEffect(() => {
-		void load();
+		let cancelled = false;
+		void load(() => cancelled);
+		return () => {
+			cancelled = true;
+		};
 	}, [key]);
 
 	useEffect(() => () => removeItem(archive?.directory), [archive]);
@@ -148,8 +149,10 @@ export function useProjectExport() {
 	};
 
 	const start = async () => {
-		if (!client || !controller || !options || working) return;
+		if (!client || !options || working) return;
 		setErrorMessage(undefined);
+		const controller = new AbortController();
+		controllerRef.current = controller;
 		setPhase('exporting');
 		const outcome = await withCleanup(
 			() =>

@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 
 import type { ProjectFile } from '@/sdk/models/project/ProjectFiles';
-import type { VolumeWorkspaceOperation } from '@/sdk/models/volume/VolumeWorkspace';
 import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { groupPosition, GroupedFlashList } from '@/ui/components/grouped-flash-list';
@@ -19,6 +18,7 @@ import {
 	useWorkspaceAction,
 	type VolumeWorkspaceModel
 } from './use-volume-workspace';
+import { workspaceActionParam } from './workspace-action';
 
 function WorkspaceRow({ model, file }: { model: VolumeWorkspaceModel; file: ProjectFile }) {
 	const items: RowMenuItem[] = [];
@@ -174,7 +174,7 @@ export function VolumeWorkspaceActionScreen() {
 	const model = useWorkspaceAction({
 		environmentID: params.envID ?? '0',
 		volumeName: params.name ?? '',
-		action: (params.action ?? 'create_file') as VolumeWorkspaceOperation,
+		action: workspaceActionParam(params.action),
 		relativePath: params.relativePath,
 		directory: params.directory ?? ''
 	});

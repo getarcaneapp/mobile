@@ -87,7 +87,7 @@ struct StatusProvider: AppIntentTimelineProvider {
             snapshot: WidgetSnapshotStore.load(),
             environmentID: configuration.environment?.id
         )
-        return Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(30 * 60)))
+        return Timeline(entries: [entry], policy: .next(for: entry.snapshot))
     }
 }
 
@@ -136,7 +136,7 @@ struct StatusWidgetView: View {
             if entry.snapshot?.serverConfigured == true {
                 configured
             } else {
-                WidgetUnconfiguredView()
+                WidgetUnconfiguredView(hasSnapshot: entry.snapshot != nil)
             }
         }
         .widgetContainerBackground()
@@ -153,8 +153,11 @@ struct StatusWidgetView: View {
                 Text("\(running)")
             }
             .gaugeStyle(.accessoryCircular)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(running) of \(total) containers running")
         case .accessoryInline:
             Text("\(running)/\(total) running")
+                .accessibilityLabel("\(running) of \(total) running")
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
@@ -199,6 +202,7 @@ struct StatusWidgetView: View {
                     WidgetCountChip(
                         count: updates,
                         systemImage: "arrow.triangle.2.circlepath",
+                        label: "\(updates) update\(updates == 1 ? "" : "s") available",
                         tint: .secondary
                     )
                 } else {

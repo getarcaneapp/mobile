@@ -113,7 +113,10 @@ export function useAllEnvironmentsDashboard(
 		const hex = environmentColorHex(environmentColors, serverURL, environment.id);
 		return (
 			(hex && parseHex(hex)) ||
-			systemColors[fallbackEnvironmentColors[index % fallbackEnvironmentColors.length]!]
+			systemColors[
+				fallbackEnvironmentColors[index % fallbackEnvironmentColors.length] ??
+					fallbackEnvironmentColors[0]
+			]
 		);
 	};
 	const indexByID = new Map(environments.map((e, index) => [e.id, index]));

@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useEffectEvent, useState } from 'react';
 
 import { usePermission } from '@/core/auth/permissions';
@@ -23,6 +23,7 @@ import {
 	type VolumeOverrides
 } from './project-backup-model';
 import { useProjectBackupVersions } from './project-backup-routes';
+import { useDismissScreen } from './use-dismiss-screen';
 
 type Loaded = {
 	key: string;
@@ -68,7 +69,7 @@ async function createBackup(
 }
 
 export function useProjectBackupCreate() {
-	const router = useRouter();
+	const dismiss = useDismissScreen();
 	const { id = '', envID = '0' } = useLocalSearchParams<{ id?: string; envID?: string }>();
 	const client = useClientManager((s) => s.client);
 	const generation = useClientManager((s) => s.clientGeneration);
@@ -82,25 +83,26 @@ export function useProjectBackupCreate() {
 	const [busy, setBusy] = useState(false);
 	const [submitError, setSubmitError] = useState<string>();
 
-	const load = useEffectEvent(async () => {
+	const load = useEffectEvent(async (isCancelled: () => boolean) => {
 		if (!client) return;
 		const result = await loadCreateOptions(client, envID, id, canListDestinations);
+		if (isCancelled()) return;
 		setLoaded({ key, ...result });
 		if (result.destinations.length === 1) setS3ID(result.destinations[0]?.id ?? '');
 	});
 
 	useEffect(() => {
-		void load();
+		let cancelled = false;
+		void load(() => cancelled);
+		return () => {
+			cancelled = true;
+		};
 	}, [key]);
 
 	const current = loaded?.key === key ? loaded : undefined;
 	const volumes: ProjectVolume[] = current?.options?.volumes ?? [];
 	const destinations = current?.destinations ?? [];
 	const needsS3 = destination !== 'local';
-
-	const dismiss = () => {
-		if (router.canGoBack()) router.back();
-	};
 
 	const submit = async () => {
 		if (!client || !current?.options || busy) return;

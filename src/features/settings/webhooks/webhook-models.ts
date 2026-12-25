@@ -20,6 +20,10 @@ export const webhookTargetTypes: { value: WebhookTargetType; title: string }[] =
 	{ value: 'gitops', title: 'GitOps' }
 ];
 
+export function webhookTargetType(raw: string | undefined): WebhookTargetType | undefined {
+	return webhookTargetTypes.find((type) => type.value === raw)?.value;
+}
+
 export function actionsForTarget(targetType: WebhookTargetType): WebhookActionType[] {
 	switch (targetType) {
 		case 'container':

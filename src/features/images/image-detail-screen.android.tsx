@@ -13,6 +13,7 @@ import {
 import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
+import { ErrorBanner } from '@/ui/components/error-banner';
 import { UpdateStateBadge } from '@/ui/components/labels';
 import { StatusIcon } from '@/ui/components/resource-status-badge';
 import { ScrollableTabBar } from '@/ui/components/scrollable-tab-bar';
@@ -206,6 +207,11 @@ function OverviewTab({ model }: { model: ImageDetailModel }) {
 					<M3Section>
 						<ImageHeader model={model} />
 					</M3Section>
+					{model.loadError !== undefined ? (
+						<M3Section>
+							<ErrorBanner message={model.loadError} retry={() => void model.refresh()} />
+						</M3Section>
+					) : null}
 					{details ? (
 						<>
 							<M3Section title="Overview">

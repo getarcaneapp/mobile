@@ -1,24 +1,21 @@
 import CoreSpotlight
 import ExpoModulesCore
+import Synchronization
 
 enum ArcanePendingLink {
     static let notification = Notification.Name("ArcanePendingLink")
-    private static let lock = NSLock()
-    private static var pending: String?
+    private static let pending = Synchronization.Mutex<String?>(nil)
 
     static func deliver(_ url: String) {
-        lock.lock()
-        pending = url
-        lock.unlock()
+        pending.withLock { $0 = url }
         NotificationCenter.default.post(name: notification, object: nil)
     }
 
     static func take() -> String? {
-        lock.lock()
-        defer { lock.unlock() }
-        let url = pending
-        pending = nil
-        return url
+        pending.withLock { url in
+            defer { url = nil }
+            return url
+        }
     }
 }
 

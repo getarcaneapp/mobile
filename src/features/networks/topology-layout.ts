@@ -16,6 +16,7 @@ export function nodeAccent(node: TopologyNode): string | undefined {
 		case 'exited':
 		case 'dead':
 			return systemColors.red;
+		case undefined:
 		default:
 			return undefined;
 	}

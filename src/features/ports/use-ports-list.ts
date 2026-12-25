@@ -77,8 +77,9 @@ export function portGroups(ports: PortItem[], query: string): PortGroup[] {
 		groups.set(key, group);
 	}
 	return [...groups.values()]
-		.map((items) => {
-			const first = items[0]!;
+		.flatMap((items) => {
+			const [first] = items;
+			if (!first) return [];
 			return {
 				id:
 					first.environmentName === undefined

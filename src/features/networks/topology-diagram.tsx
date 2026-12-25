@@ -446,6 +446,7 @@ export function TopologyDiagram({
 					onPress={() => fit(viewport, true, !isOverview.current)}
 					accessibilityRole="button"
 					accessibilityLabel="Fit topology to screen"
+					hitSlop={4}
 					style={{ position: 'absolute', right: 12, bottom: 12 }}
 				>
 					<Material

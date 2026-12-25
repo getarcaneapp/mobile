@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
@@ -10,6 +10,8 @@ import { showToast, Toasts } from '@/ui/toast';
 
 import { useOnChange } from '@/features/containers/hooks';
 
+import { latestRun } from './latest-run';
+import { loadHub } from './load-swarm-hub';
 import { optionalTrimmed, swarmChanged, useCan, useSwarmVersion } from './swarm-common';
 
 export function useSwarmHub(environmentID: EnvironmentID) {
@@ -17,36 +19,21 @@ export function useSwarmHub(environmentID: EnvironmentID) {
 	const [isActive, setIsActive] = useState<boolean>();
 	const [info, setInfo] = useState<SwarmInfo>();
 	const [errorMessage, setErrorMessage] = useState<string>();
-	const isLoading = useRef(false);
+	const [beginLoad] = useState(latestRun);
 	const swarmVersion = useSwarmVersion(environmentID);
 
 	const load = useCallback(async () => {
 		const current = useClientManager.getState().client;
-		if (!current || isLoading.current) return;
-		isLoading.current = true;
-		await withCleanup(
-			async () => {
-				const fetched = await current.swarm.info({ envID: environmentID }).catch(() => undefined);
-				if (fetched) {
-					setInfo(fetched);
-					setIsActive(true);
-					setErrorMessage(undefined);
-					return;
-				}
-				try {
-					const status = await current.swarm.status({ envID: environmentID });
-					setIsActive(status.enabled);
-					setInfo(undefined);
-					setErrorMessage(undefined);
-				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
-				}
-			},
-			() => {
-				isLoading.current = false;
-			}
-		);
-	}, [environmentID]);
+		if (!current) return;
+		const isCurrent = beginLoad();
+		const next = await loadHub(current, environmentID);
+		if (!isCurrent()) return;
+		if (next.isActive !== undefined) {
+			setIsActive(next.isActive);
+			setInfo(next.info);
+		}
+		setErrorMessage(next.errorMessage);
+	}, [beginLoad, environmentID]);
 
 	useEffect(() => {
 		void load();

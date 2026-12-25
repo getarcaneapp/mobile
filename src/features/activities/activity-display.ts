@@ -115,6 +115,7 @@ export function activityStatusTint(status: ActivityStatus): ActivityTint {
 			return systemColors.green;
 		case 'failed':
 			return systemColors.red;
+		case 'cancelled':
 		default:
 			return 'secondary';
 	}
@@ -189,6 +190,7 @@ export function messageLevelIcon(level: ActivityMessageLevel): string {
 			return 'exclamationmark.triangle.fill';
 		case 'success':
 			return 'checkmark.circle.fill';
+		case 'info':
 		default:
 			return 'info.circle.fill';
 	}
@@ -202,6 +204,7 @@ export function messageLevelTint(level: ActivityMessageLevel): ActivityTint {
 			return systemColors.orange;
 		case 'success':
 			return systemColors.green;
+		case 'info':
 		default:
 			return 'secondary';
 	}

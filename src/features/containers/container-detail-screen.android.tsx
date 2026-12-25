@@ -20,6 +20,7 @@ import {
 	healthPresentation,
 	hostConfigRows,
 	networkRows,
+	portKey,
 	publishedPortAddress,
 	runtimeRows,
 	sortedPorts
@@ -120,7 +121,7 @@ function OverviewTab({ model }: { model: ContainerDetailModel }) {
 			</M3Section>
 			{model.loadError ? (
 				<M3Section>
-					<ErrorBanner message={model.loadError} retry={model.loadDetails} />
+					<ErrorBanner message={model.loadError} retry={() => void model.loadDetails()} />
 				</M3Section>
 			) : null}
 			{details ? (
@@ -160,10 +161,10 @@ function OverviewTab({ model }: { model: ContainerDetailModel }) {
 					) : null}
 					{details.ports.length > 0 ? (
 						<M3Section title="Ports">
-							{sortedPorts(details.ports).map((port, index) => {
+							{sortedPorts(details.ports).map((port) => {
 								const address = publishedPortAddress(port);
 								return (
-									<View key={index} style={{ flexDirection: 'row', alignItems: 'center' }}>
+									<View key={portKey(port)} style={{ flexDirection: 'row', alignItems: 'center' }}>
 										<View style={{ flex: 1 }}>
 											<ValueRow
 												title={`${port.privatePort}/${port.type}`}
@@ -304,12 +305,14 @@ export function ContainerDetailScreen() {
 					{model.selectedTab === 'overview' ? <OverviewTab model={model} /> : null}
 					{model.selectedTab === 'stats' ? (
 						<ContainerStatsView
+							key={model.container.id}
 							environmentID={model.environmentID}
 							containerID={model.container.id}
 						/>
 					) : null}
 					{model.selectedTab === 'logs' ? (
 						<EmbeddedContainerLogs
+							key={model.container.id}
 							environmentID={model.environmentID}
 							containerID={model.container.id}
 							title={model.displayedName}
@@ -318,6 +321,7 @@ export function ContainerDetailScreen() {
 					) : null}
 					{model.selectedTab === 'processes' ? (
 						<ContainerProcessesView
+							key={model.container.id}
 							environmentID={model.environmentID}
 							containerID={model.container.id}
 						/>

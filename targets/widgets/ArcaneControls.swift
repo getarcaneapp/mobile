@@ -16,6 +16,7 @@ struct ContainerControlConfiguration: ControlConfigurationIntent {
 struct ContainerControlIntent: AppIntent {
     static let title: LocalizedStringResource = "Run Container Action"
     static let isDiscoverable = false
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Container")
     var container: ContainerEntity?
@@ -67,6 +68,7 @@ struct ProjectControlConfiguration: ControlConfigurationIntent {
 struct ProjectControlIntent: AppIntent {
     static let title: LocalizedStringResource = "Run Project Action"
     static let isDiscoverable = false
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Project")
     var project: ProjectEntity?

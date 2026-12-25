@@ -63,9 +63,12 @@ import { MarkdownFileView } from './markdown-file-view';
 import { ProjectFileBrowserRow } from './project-file-row';
 import { useProjectNavigation } from './project-routes';
 import {
+	decodeDestination,
+	encodeDestination,
 	isProtectedEntry,
 	ProjectFileWorkspaceHelpers,
-	sameDestination,
+	nextNavigationPath,
+	pathShowing,
 	type ManagedProjectFileEntry,
 	type ProjectFilesDestination
 } from './project-files-model';
@@ -107,7 +110,7 @@ function DraftRestoreBanner({
 				onPress={onRestore}
 				accessibilityRole="button"
 				android_ripple={{ color: m3.primaryContainer, borderless: true }}
-				style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+				style={{ paddingHorizontal: 8, minHeight: 48, justifyContent: 'center' }}
 			>
 				<Text style={[m3Type.labelMedium, { color: m3.primary }]}>Restore</Text>
 			</Pressable>
@@ -115,7 +118,7 @@ function DraftRestoreBanner({
 				onPress={onDiscard}
 				accessibilityRole="button"
 				android_ripple={{ color: withOpacity(systemColors.red, 0.2), borderless: true }}
-				style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+				style={{ paddingHorizontal: 8, minHeight: 48, justifyContent: 'center' }}
 			>
 				<Text style={[m3Type.labelMedium, { color: systemColors.red }]}>Discard</Text>
 			</Pressable>
@@ -170,13 +173,18 @@ function TextFileEditor({
 							onPress={onGoToError}
 							accessibilityRole="button"
 							android_ripple={{ color: m3.primaryContainer, borderless: true }}
-							style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+							style={{ paddingHorizontal: 8, minHeight: 48, justifyContent: 'center' }}
 						>
 							<Text style={[m3Type.labelMedium, { color: m3.primary }]}>Go to Error</Text>
 						</Pressable>
 					) : null}
 					{onRetry ? (
-						<Pressable onPress={onRetry} accessibilityRole="button">
+						<Pressable
+							onPress={onRetry}
+							accessibilityRole="button"
+							android_ripple={{ color: m3.primaryContainer, borderless: true }}
+							style={{ paddingHorizontal: 8, minHeight: 48, justifyContent: 'center' }}
+						>
 							<Text style={[m3Type.labelMedium, { color: m3.primary }]}>Retry</Text>
 						</Pressable>
 					) : null}
@@ -306,9 +314,19 @@ function EditorNotice({
 							onPress={onGoToError}
 							accessibilityRole="button"
 							android_ripple={{ color: m3.primaryContainer, borderless: true }}
-							style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+							style={{ paddingHorizontal: 8, minHeight: 48, justifyContent: 'center' }}
 						>
 							<Text style={[m3Type.labelMedium, { color: m3.primary }]}>Go to Error</Text>
+						</Pressable>
+					) : null}
+					{model.retryLoad ? (
+						<Pressable
+							onPress={model.retryLoad}
+							accessibilityRole="button"
+							android_ripple={{ color: m3.primaryContainer, borderless: true }}
+							style={{ paddingHorizontal: 8, minHeight: 48, justifyContent: 'center' }}
+						>
+							<Text style={[m3Type.labelMedium, { color: m3.primary }]}>Retry</Text>
 						</Pressable>
 					) : null}
 				</View>
@@ -437,9 +455,10 @@ function ManagedFileEditor({
 	const loadContent = useEffectEvent((target: string) => {
 		void model.loadManagedFileContent(target);
 	});
+	const needsLoad = model.managedFileNeedsLoad(path);
 	useEffect(() => {
-		loadContent(path);
-	}, [path]);
+		if (needsLoad) loadContent(path);
+	}, [path, needsLoad]);
 	if (entry?.isDirectory) return <CenteredMessage icon="folder" title="Folder" message={path} />;
 	const content = model.managedFileContent(path);
 	const jumpTo =
@@ -668,7 +687,7 @@ function FilesStatus({
 					disabled={model.filesLoading}
 					accessibilityRole="button"
 					android_ripple={{ color: m3.primaryContainer, borderless: true }}
-					style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+					style={{ paddingHorizontal: 8, minHeight: 48, justifyContent: 'center' }}
 				>
 					<Text style={[m3Type.labelLarge, { color: m3.primary }]}>Retry</Text>
 				</Pressable>
@@ -819,9 +838,19 @@ function FilesBrowser({
 									onPress={onGoToError}
 									accessibilityRole="button"
 									android_ripple={{ color: m3.primaryContainer, borderless: true }}
-									style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+									style={{ paddingHorizontal: 8, minHeight: 48, justifyContent: 'center' }}
 								>
 									<Text style={[m3Type.labelLarge, { color: m3.primary }]}>Go to Error</Text>
+								</Pressable>
+							) : null}
+							{model.retryLoad ? (
+								<Pressable
+									onPress={model.retryLoad}
+									accessibilityRole="button"
+									android_ripple={{ color: m3.primaryContainer, borderless: true }}
+									style={{ paddingHorizontal: 8, minHeight: 48, justifyContent: 'center' }}
+								>
+									<Text style={[m3Type.labelLarge, { color: m3.primary }]}>Retry</Text>
 								</Pressable>
 							) : null}
 						</View>
@@ -891,6 +920,7 @@ function WorkspaceContent({
 					readOnlyMessage={model.readOnlyReason}
 					isLoading={false}
 					errorMessage={model.errorMessage}
+					onRetry={model.retryLoad}
 					onGoToError={onGoToError}
 					jumpTo={composeJump}
 					draftBanner={composeDraftBanner}
@@ -924,6 +954,7 @@ function WorkspaceContent({
 					readOnlyMessage={model.envReadOnlyReason}
 					isLoading={false}
 					errorMessage={model.errorMessage}
+					onRetry={model.retryLoad}
 					onGoToError={onGoToError}
 					draftBanner={envDraftBanner}
 				/>
@@ -953,20 +984,24 @@ function WorkspaceContent({
 
 export function ProjectFilesScreen() {
 	const model = useProjectFilesWorkspace();
-	const [path, setPath] = useState<ProjectFilesDestination[]>([]);
-	const current = path[path.length - 1] ?? model.selected;
+	const [path, setPath] = useState<string[]>([]);
+	const [rootDestination] = useState(() => model.selected);
+	const rootKey = encodeDestination(rootDestination);
+	const selectedKey = encodeDestination(model.selected);
+	const lastSelectedKey = useRef(rootKey);
+	useEffect(() => {
+		const previous = lastSelectedKey.current;
+		lastSelectedKey.current = selectedKey;
+		setPath((stack) => nextNavigationPath(stack, rootKey, previous, selectedKey));
+	}, [rootKey, selectedKey]);
+	const current = decodeDestination(path.at(-1) ?? rootKey);
 	const isRoot = path.length === 0;
+	const { done } = model;
 	const push = (destination: ProjectFilesDestination) =>
-		setPath((stack) => [...stack, destination]);
+		setPath((stack) => [...stack, encodeDestination(destination)]);
 	const pop = () => setPath((stack) => stack.slice(0, -1));
-	const navigateTo = (destination: ProjectFilesDestination) => {
-		if (sameDestination(current, destination)) return;
-		setPath((stack) => {
-			const existing = stack.findIndex((item) => sameDestination(item, destination));
-			if (existing !== -1) return stack.slice(0, existing + 1);
-			return [...stack, destination];
-		});
-	};
+	const navigateTo = (destination: ProjectFilesDestination) =>
+		setPath((stack) => pathShowing(stack, rootKey, encodeDestination(destination)));
 	const onGoToError =
 		model.validationError?.line !== undefined
 			? () => model.goToValidationError(navigateTo)
@@ -975,12 +1010,12 @@ export function ProjectFilesScreen() {
 	useFocusEffect(
 		useCallback(() => {
 			const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-				if (path.length > 0) pop();
-				else model.done();
+				if (isRoot) done();
+				else setPath((stack) => stack.slice(0, -1));
 				return true;
 			});
 			return () => subscription.remove();
-		}, [path.length, model])
+		}, [isRoot, done])
 	);
 
 	const nav = useProjectNavigation();

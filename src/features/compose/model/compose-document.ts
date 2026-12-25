@@ -26,11 +26,10 @@ const parseCache = {
 	capacity: 16,
 	entries: [] as CacheEntry[],
 	result(source: string) {
-		const index = this.entries.findLastIndex((entry) => entry.source === source);
-		if (index === -1) return undefined;
-		const [entry] = this.entries.splice(index, 1);
-		this.entries.push(entry!);
-		return entry!.result;
+		const entry = this.entries.find((candidate) => candidate.source === source);
+		if (!entry) return undefined;
+		this.entries = [...this.entries.filter((candidate) => candidate !== entry), entry];
+		return entry.result;
 	},
 	store(result: CacheEntry['result'], source: string) {
 		this.entries = this.entries.filter((entry) => entry.source !== source);
@@ -44,7 +43,7 @@ const spaces = (count: number) => ' '.repeat(Math.max(0, count));
 const leadingSpaces = (line: string) => line.length - line.replace(/^ +/, '').length;
 const trimWhitespace = (value: string) => value.replace(/^\s+|\s+$/g, '');
 const typeIs = (node: SyntaxNode | null | undefined, ...types: string[]) =>
-	node != null && types.includes(node.type);
+	node !== null && node !== undefined && types.includes(node.type);
 
 export class ComposeDocument {
 	readonly source: string;
@@ -659,15 +658,14 @@ export class ComposeDocument {
 			explicitIndent !== null ? parentIndent + explicitIndent : (detected ?? emptyIndentation);
 		const content = lines.map((line) => line.slice(Math.min(leadingSpaces(line), indentation)));
 		let value = '';
-		for (let i = 0; i < content.length; i++) {
-			const line = content[i]!;
+		for (const [i, line] of content.entries()) {
 			value += line;
-			if (i + 1 >= content.length) continue;
+			const next = content[i + 1];
+			if (next === undefined) continue;
 			if (style === '|') {
 				value += '\n';
 				continue;
 			}
-			const next = content[i + 1]!;
 			const ordinary = line !== '' && line[0] !== ' ' && line[0] !== '\t';
 			const following = content.slice(i + 1).find((candidate) => candidate !== '');
 			if (ordinary && next !== '' && next[0] !== ' ' && next[0] !== '\t') {

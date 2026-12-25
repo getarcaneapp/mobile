@@ -80,6 +80,10 @@ async function fetchBackupFiles(params: {
 	}
 }
 
+type ListedFiles = { base: string; entries: BackupFileEntry[]; hasMore: boolean };
+
+const noEntries: BackupFileEntry[] = [];
+
 export function useBackupFiles(target: BackupFilesTarget) {
 	const { backupID, environmentID, volumeName, canRestore } = target;
 	const recoveryKey = target.recoveryKey ?? '';
@@ -90,11 +94,10 @@ export function useBackupFiles(target: BackupFilesTarget) {
 
 	const [path, setPath] = useState('');
 	const [search, setSearch] = useState('');
-	const [entries, setEntries] = useState<BackupFileEntry[]>([]);
+	const [listed, setListed] = useState<ListedFiles>();
 	const [selected, setSelected] = useState<Set<string>>(new Set());
 	const [selectAll, setSelectAll] = useState(false);
 	const [legacyBrowser, setLegacyBrowser] = useState(false);
-	const [hasMore, setHasMore] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [loadMoreError, setLoadMoreError] = useState<string>();
@@ -103,11 +106,13 @@ export function useBackupFiles(target: BackupFilesTarget) {
 	const debouncedSearch = useDebounced(search, ListUX.searchDebounce);
 	const listBase = `${clientGeneration}:${path}`;
 	const listIdentity = `${listBase}:${debouncedSearch}`;
+	const shown = listed?.base === listBase ? listed : undefined;
+	const entries = shown?.entries ?? noEntries;
+	const hasMore = shown?.hasMore ?? false;
 	const identityRef = useRef(listIdentity);
 	const baseRef = useRef(listBase);
 	const queryRef = useRef({ path, search: debouncedSearch });
 	const loadedIdentity = useRef('');
-	const loadedBase = useRef('');
 	const loadingIdentity = useRef<string | undefined>(undefined);
 	const requestID = useRef(0);
 	const entriesRef = useRef(entries);
@@ -123,19 +128,15 @@ export function useBackupFiles(target: BackupFilesTarget) {
 			const scope = backupRequestScope(() => alive.current);
 			if (!client) return;
 			const key = identityRef.current;
+			const base = baseRef.current;
 			const { path: currentPath, search: currentSearch } = queryRef.current;
 			if (loadingIdentity.current === key) return;
 			const request = ++requestID.current;
 			loadingIdentity.current = key;
 			let current = entriesRef.current;
 			if (loadedIdentity.current !== key) {
-				if (loadedBase.current !== baseRef.current) {
-					setEntries([]);
-					setHasMore(false);
-				}
 				current = [];
 				loadedIdentity.current = key;
-				loadedBase.current = baseRef.current;
 			}
 			setBusy(true);
 			setErrorMessage(undefined);
@@ -163,15 +164,13 @@ export function useBackupFiles(target: BackupFilesTarget) {
 					switch (outcome.kind) {
 						case 'legacy':
 							entriesRef.current = outcome.entries;
-							setEntries(outcome.entries);
+							setListed({ base, entries: outcome.entries, hasMore: false });
 							setLegacyBrowser(true);
 							setSelectAll(false);
-							setHasMore(false);
 							break;
 						case 'page':
 							entriesRef.current = outcome.entries;
-							setEntries(outcome.entries);
-							setHasMore(outcome.hasMore);
+							setListed({ base, entries: outcome.entries, hasMore: outcome.hasMore });
 							break;
 						case 'error':
 							if (more) setLoadMoreError(outcome.message);
@@ -238,6 +237,8 @@ export function useBackupFiles(target: BackupFilesTarget) {
 		);
 	};
 
+	const isBusy = busy || (shown === undefined && errorMessage === undefined);
+
 	return {
 		canRestore,
 		path,
@@ -253,12 +254,12 @@ export function useBackupFiles(target: BackupFilesTarget) {
 		setSelectAll,
 		legacyBrowser,
 		hasMore,
-		busy,
+		busy: isBusy,
 		errorMessage,
 		loadMoreError,
 		load,
 		loadMore: () => void load(true),
-		restoreDisabled: busy || (!selectAll && selected.size === 0),
+		restoreDisabled: isBusy || (!selectAll && selected.size === 0),
 		confirm,
 		setConfirm,
 		confirmTitle: `Restore files to ${volumeName ?? 'the server projects directory'}?`,

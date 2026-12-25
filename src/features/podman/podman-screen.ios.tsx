@@ -1,4 +1,5 @@
 import { Host } from '@/ui/host';
+import { ErrorBanner } from '@/ui/components/error-banner';
 import { UnavailableView } from '@/ui/components/unavailable-view';
 import { HStack, LabeledContent, List, Section, Text, VStack } from '@expo/ui/swift-ui';
 import { Image } from '@/ui/components/swiftui-image';
@@ -81,6 +82,15 @@ export function PodmanScreen({
 						</Text>
 					) : null}
 				</Section>
+				{hub.errorMessage !== undefined ? (
+					<Section>
+						<ErrorBanner
+							message={hub.errorMessage}
+							severity="warning"
+							retry={() => void hub.load()}
+						/>
+					</Section>
+				) : null}
 				{hub.canPods || hub.canQuadlets || hub.canKube ? (
 					<Section title="Workloads">
 						{hub.canPods ? (

@@ -413,12 +413,12 @@ export function processRow(
 ): ProcessRow {
 	const row: ProcessRow = { id, extras: [] };
 	values.forEach((value, index) => {
-		const title = index < titles.length ? titles[index]!.toUpperCase() : '';
+		const heading = titles[index] ?? '';
+		const title = heading.toUpperCase();
 		if (row.pid === undefined && pidTitles.has(title)) row.pid = value;
 		else if (row.user === undefined && userTitles.has(title)) row.user = value;
 		else if (row.command === undefined && commandTitles.has(title)) row.command = value;
-		else if (value !== '' && value !== '?')
-			row.extras.push({ title: index < titles.length ? titles[index]! : '', value });
+		else if (value !== '' && value !== '?') row.extras.push({ title: heading, value });
 	});
 	return row;
 }

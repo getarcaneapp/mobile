@@ -323,7 +323,9 @@ function ProjectOverview({ model }: { model: ProjectDetailModel }) {
 						<M3Section>
 							<ErrorBanner
 								message={model.errorMessage}
-								retry={model.isLoading || model.servicesLoading ? undefined : model.refresh}
+								retry={
+									model.isLoading || model.servicesLoading ? undefined : () => void model.refresh()
+								}
 							/>
 						</M3Section>
 					) : null}

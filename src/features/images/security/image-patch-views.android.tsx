@@ -13,6 +13,7 @@ import {
 import { withCleanup } from '@/core/with-cleanup';
 import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
+import { GroupedFlashList, groupPosition } from '@/ui/components/grouped-flash-list';
 import { m3 } from '@/ui/components/material-colors';
 import { PaginatedListFooter } from '@/ui/components/paginated-list';
 import { m3Type } from '@/ui/components/type-scale';
@@ -44,10 +45,96 @@ export function ImagePatchTargetsScreen() {
 					}
 				}}
 			/>
-			<ScrollView
-				style={{ backgroundColor: colors.systemGroupedBackground }}
-				contentContainerStyle={{ flexGrow: 1, paddingTop: 12, paddingBottom: 24, gap: 12 }}
-				keyboardShouldPersistTaps="handled"
+			<GroupedFlashList
+				data={model.targets.map((target, index) => ({
+					key: target.imageId,
+					type: 'target',
+					target,
+					grouped: groupPosition(index, model.targets.length)
+				}))}
+				renderEntry={({ target }) => (
+					<Pressable
+						onPress={() => model.openPatch(target)}
+						accessibilityRole="button"
+						android_ripple={{ color: colors.separator as string }}
+						style={{
+							flexDirection: 'row',
+							alignItems: 'center',
+							gap: 12,
+							paddingHorizontal: 16,
+							paddingVertical: 12
+						}}
+					>
+						<View style={{ flex: 1, gap: 2 }}>
+							<Text style={[m3Type.bodyLarge, { color: colors.label }]}>{target.imageRef}</Text>
+							<Text
+								style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}
+							>{`${target.fixableCount} fixable · ${target.totalCount} total`}</Text>
+							{target.localOnly === true ? (
+								<Text style={[m3Type.bodySmall, { color: colors.label }]}>
+									Local image cannot be patched
+								</Text>
+							) : null}
+							{target.lastPatch ? (
+								<Text
+									style={[m3Type.bodySmall, { color: colors.label }]}
+								>{`Last patch: ${target.lastPatch.status}`}</Text>
+							) : null}
+						</View>
+						<Icon name="chevron.right" size={20} color={colors.secondaryLabel} />
+					</Pressable>
+				)}
+				header={
+					<View style={{ paddingVertical: 12, gap: 12 }}>
+						{model.error !== undefined ? (
+							<Text
+								style={[m3Type.bodyMedium, { color: colors.secondaryLabel, paddingHorizontal: 32 }]}
+							>
+								{model.error}
+							</Text>
+						) : null}
+						{model.showsDeployments ? (
+							<MaterialListGroup>
+								<Pressable
+									onPress={model.openDeployments}
+									accessibilityRole="button"
+									android_ripple={{ color: colors.separator as string }}
+									style={{
+										flexDirection: 'row',
+										alignItems: 'center',
+										gap: 12,
+										minHeight: 56,
+										paddingHorizontal: 16
+									}}
+								>
+									<Text style={[m3Type.bodyLarge, { color: colors.label, flex: 1 }]}>
+										Patch Deployments
+									</Text>
+									<Icon name="chevron.right" size={20} color={colors.secondaryLabel} />
+								</Pressable>
+							</MaterialListGroup>
+						) : null}
+					</View>
+				}
+				footer={
+					<>
+						<PaginatedListFooter
+							hasMore={model.hasMore}
+							loadMoreError={model.loadMoreError}
+							onRetry={model.loadMore}
+							onLoadMore={model.loadMore}
+						/>
+						{model.loading ? (
+							<View style={{ alignItems: 'center', padding: 16 }}>
+								<ArcaneLoadingView />
+							</View>
+						) : null}
+						{empty ? <CenteredMessage icon="shield" title="No patch targets" message="" /> : null}
+					</>
+				}
+				onEndReached={
+					model.hasMore && model.loadMoreError === undefined ? model.loadMore : undefined
+				}
 				refreshControl={
 					<RefreshControl
 						refreshing={refreshing}
@@ -55,85 +142,7 @@ export function ImagePatchTargetsScreen() {
 						colors={[systemColors.blue]}
 					/>
 				}
-			>
-				{model.error !== undefined ? (
-					<Text
-						style={[m3Type.bodyMedium, { color: colors.secondaryLabel, paddingHorizontal: 32 }]}
-					>
-						{model.error}
-					</Text>
-				) : null}
-				{model.showsDeployments ? (
-					<MaterialListGroup>
-						<Pressable
-							onPress={model.openDeployments}
-							accessibilityRole="button"
-							android_ripple={{ color: colors.separator as string }}
-							style={{
-								flexDirection: 'row',
-								alignItems: 'center',
-								gap: 12,
-								minHeight: 56,
-								paddingHorizontal: 16
-							}}
-						>
-							<Text style={[m3Type.bodyLarge, { color: colors.label, flex: 1 }]}>
-								Patch Deployments
-							</Text>
-							<Icon name="chevron.right" size={20} color={colors.secondaryLabel} />
-						</Pressable>
-					</MaterialListGroup>
-				) : null}
-				{model.targets.length > 0 || model.hasMore ? (
-					<MaterialListGroup>
-						{model.targets.map((target) => (
-							<Pressable
-								key={target.imageId}
-								onPress={() => model.openPatch(target)}
-								accessibilityRole="button"
-								android_ripple={{ color: colors.separator as string }}
-								style={{
-									flexDirection: 'row',
-									alignItems: 'center',
-									gap: 12,
-									paddingHorizontal: 16,
-									paddingVertical: 12
-								}}
-							>
-								<View style={{ flex: 1, gap: 2 }}>
-									<Text style={[m3Type.bodyLarge, { color: colors.label }]}>{target.imageRef}</Text>
-									<Text
-										style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}
-									>{`${target.fixableCount} fixable · ${target.totalCount} total`}</Text>
-									{target.localOnly === true ? (
-										<Text style={[m3Type.bodySmall, { color: colors.label }]}>
-											Local image cannot be patched
-										</Text>
-									) : null}
-									{target.lastPatch ? (
-										<Text
-											style={[m3Type.bodySmall, { color: colors.label }]}
-										>{`Last patch: ${target.lastPatch.status}`}</Text>
-									) : null}
-								</View>
-								<Icon name="chevron.right" size={20} color={colors.secondaryLabel} />
-							</Pressable>
-						))}
-						<PaginatedListFooter
-							hasMore={model.hasMore}
-							loadMoreError={model.loadMoreError}
-							onRetry={model.loadMore}
-							onLoadMore={model.loadMore}
-						/>
-					</MaterialListGroup>
-				) : null}
-				{model.loading ? (
-					<View style={{ alignItems: 'center', padding: 16 }}>
-						<ArcaneLoadingView />
-					</View>
-				) : null}
-				{empty ? <CenteredMessage icon="shield" title="No patch targets" message="" /> : null}
-			</ScrollView>
+			/>
 		</>
 	);
 }

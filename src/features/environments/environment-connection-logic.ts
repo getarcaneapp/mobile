@@ -73,6 +73,7 @@ export function connectionPresentation({
 				return 'gRPC';
 			case 'websocket':
 				return 'WebSocket';
+			case undefined:
 			default:
 				return 'Edge tunnel';
 		}
@@ -92,6 +93,7 @@ export function connectionPresentation({
 					return 'mTLS';
 				case 'token':
 					return 'Token';
+				case undefined:
 				default:
 					return 'Unknown';
 			}

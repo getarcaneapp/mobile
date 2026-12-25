@@ -691,7 +691,7 @@ function ImageDetailSheet({
 						</Text>
 						<Panel padded={false}>
 							{consumers.map((consumer, index) => (
-								<View key={`${index}`}>
+								<View key={`${consumer.type}:${consumer.id ?? consumer.name}`}>
 									<ConsumerRow
 										model={model}
 										consumer={consumer}

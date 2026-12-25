@@ -179,8 +179,8 @@ export function MountsScreen() {
 			<Stack.Screen options={{ title: 'Mounts', headerLargeTitleEnabled: false }} />
 			<Host style={{ flex: 1 }}>
 				<List modifiers={[listStyle('insetGrouped')]}>
-					{mounts.map((mount, index) => (
-						<Section key={index}>
+					{mounts.map((mount) => (
+						<Section key={mount.destination}>
 							{mountRows(mount).map((row) => (
 								<LabeledContent key={row.title} label={row.title}>
 									<Text

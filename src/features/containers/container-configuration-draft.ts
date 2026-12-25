@@ -233,7 +233,9 @@ function integer(value: string, label: string, allowMinusOne = false): number {
 export const draftsEqual = (a: ContainerConfigurationDraft, b: ContainerConfigurationDraft) =>
 	deepEqual(a, b);
 
-export function createRequest(draft: ContainerConfigurationDraft): ContainerCreate {
+export function createRequest(
+	draft: ContainerConfigurationDraft
+): ContainerCreate & { hostConfig: HostConfigCreate } {
 	if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(draft.name)) {
 		throw new DraftError(
 			'Enter a container name using letters, digits, dots, underscores, or hyphens.'
@@ -316,8 +318,8 @@ export function createRequest(draft: ContainerConfigurationDraft): ContainerCrea
 			};
 			break;
 		}
-		default:
-			health = undefined;
+		case 'inherit':
+			break;
 	}
 
 	const hostConfig: HostConfigCreate = {
@@ -364,7 +366,7 @@ export const memorySwapLabel = (isCreate: boolean) =>
 
 export function newContainerRequest(draft: ContainerConfigurationDraft): ContainerCreate {
 	const request = createRequest(draft);
-	if ((request.hostConfig?.memorySwap ?? 0) < 0) {
+	if ((request.hostConfig.memorySwap ?? 0) < 0) {
 		throw new DraftError(
 			'Memory and swap can only be set to -1 when editing a container. Use 0 or a byte limit.'
 		);
@@ -378,8 +380,8 @@ export function editRequest(
 ): ContainerEdit {
 	const desired = createRequest(draft);
 	const previous = createRequest(original);
-	const host = desired.hostConfig!;
-	const oldHost = previous.hostConfig!;
+	const host = desired.hostConfig;
+	const oldHost = previous.hostConfig;
 	const edit: ContainerEdit = {};
 	const changed = (a: unknown, b: unknown) => !deepEqual(a, b);
 	if (desired.name !== previous.name) edit.name = desired.name;
