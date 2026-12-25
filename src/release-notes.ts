@@ -35,8 +35,6 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Slow opening of large Compose files and network topologies.', appliesTo: 'both' },
 			{ text: 'Slow image and volume details with many containers.', appliesTo: 'both' },
 			{ text: 'Stale resource details after switching accounts or servers.', appliesTo: 'both' },
-			{ text: 'Saved sign-ins lost while the device was locked.', appliesTo: 'both' },
-			{ text: 'Assorted TalkBack, Reduce Motion and tap target issues.', appliesTo: 'both' },
 			{
 				text: 'Resource lists showing older results after filtering or refreshing.',
 				appliesTo: 'both'
