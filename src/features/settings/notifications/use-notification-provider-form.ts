@@ -9,6 +9,7 @@ import { showToast, Toasts } from '@/ui/toast';
 
 import { settingsPayloads, useSettingsNavigation } from '../shared/settings-routes';
 import {
+	hasStoredCredential,
 	NotificationProviderFormState,
 	providerDisplayName,
 	StableHeaderRow,
@@ -59,7 +60,9 @@ export function useNotificationProviderForm() {
 	});
 
 	const hasChanges = !NotificationProviderFormState.equals(state, originalState);
-	const isValid = !state.enabled || NotificationProviderFormState.isValid(state, provider);
+	const storedCredential = hasStoredCredential(existing);
+	const isValid =
+		!state.enabled || NotificationProviderFormState.isValid(state, provider, storedCredential);
 
 	const update = <Key extends keyof NotificationProviderFormState>(
 		key: Key,
@@ -115,7 +118,8 @@ export function useNotificationProviderForm() {
 	const save = async (dismissAfterSave: boolean): Promise<boolean> => {
 		const current = latest.current.state;
 		const currentIsValid =
-			!current.enabled || NotificationProviderFormState.isValid(current, provider);
+			!current.enabled ||
+			NotificationProviderFormState.isValid(current, provider, storedCredential);
 		if (!client || !currentIsValid) return false;
 		setIsSaving(true);
 		setErrorMessage(undefined);

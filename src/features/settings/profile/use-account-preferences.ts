@@ -7,6 +7,8 @@ import { User, type UserPreferences } from '@/sdk/models/user/User';
 import { useClientManager } from '@/stores/client-manager';
 import { showToast, Toasts } from '@/ui/toast';
 
+import { updateCurrentUser } from './update-current-user';
+
 export type IconCatalog = 'selfhst' | 'dashboard-icons';
 
 export const iconCatalogs: { value: IconCatalog; title: string }[] = [
@@ -35,7 +37,7 @@ export function useAccountPreferences() {
 						body: { preferences },
 						decode: User.decode
 					});
-					useClientManager.setState({ currentUser: updated });
+					if (!updateCurrentUser(updated)) return;
 					ResponseCache.invalidateAll();
 					showToast(Toasts.success('Preferences saved'));
 				} catch (error) {
