@@ -51,7 +51,7 @@ import {
 	type ModifierConfig
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { View } from 'react-native';
 
 import type { ConnectionProfile } from '@/core/connection-profiles/connection-profile-sync';
@@ -368,17 +368,17 @@ function HeadersSection({ model }: { model: ConnectionProfileEditorModel }) {
 	);
 }
 
+function focusField(field: TextFieldRef | SecureFieldRef | null) {
+	void field?.focus().catch(() => {});
+}
+
 export function ConnectionProfileEditorScreen() {
 	const toolbarAccent = useAppAccentToolbarSymbol();
 	const model = useConnectionProfileEditor();
-	const nameRef = useRef<TextFieldRef>(null);
-	const serverRef = useRef<TextFieldRef>(null);
-	const usernameRef = useRef<TextFieldRef>(null);
-	const passwordRef = useRef<SecureFieldRef>(null);
-	const focusField = useEffectEvent((field: 'server' | 'username' | 'password') => {
-		const ref = field === 'server' ? serverRef : field === 'username' ? usernameRef : passwordRef;
-		void ref.current?.focus().catch(() => {});
-	});
+	const [nameField, setNameField] = useState<TextFieldRef | null>(null);
+	const [serverField, setServerField] = useState<TextFieldRef | null>(null);
+	const [usernameField, setUsernameField] = useState<TextFieldRef | null>(null);
+	const [passwordField, setPasswordField] = useState<SecureFieldRef | null>(null);
 
 	const { name, serverURL, username, password } = model;
 	const nameText = useNativeState(name);
@@ -398,12 +398,13 @@ export function ConnectionProfileEditorScreen() {
 	}, [name, serverURL, username, password]);
 
 	const initialFocusField = useEffectEvent(() => model.initialFocus);
+	const focusInitially = useEffectEvent((field: 'name' | 'serverURL') =>
+		focusField(field === 'name' ? nameField : serverField)
+	);
 	useEffect(() => {
 		const field = initialFocusField();
 		if (field === undefined) return;
-		const timer = setTimeout(() => {
-			void (field === 'name' ? nameRef : serverRef).current?.focus().catch(() => {});
-		}, 350);
+		const timer = setTimeout(() => focusInitially(field), 350);
 		return () => clearTimeout(timer);
 	}, []);
 
@@ -424,18 +425,18 @@ export function ConnectionProfileEditorScreen() {
 								footer={<Text>{model.copy.serverURLFooter}</Text>}
 							>
 								<TextField
-									ref={nameRef}
+									ref={setNameField}
 									text={nameText}
 									placeholder="Home Server"
 									onTextChange={model.setName}
 									modifiers={[
 										accessibilityLabel('Name'),
 										submitLabel('next'),
-										onSubmit(() => focusField('server'))
+										onSubmit(() => focusField(serverField))
 									]}
 								/>
 								<TextField
-									ref={serverRef}
+									ref={setServerField}
 									text={serverText}
 									placeholder="arcane.example.com"
 									onTextChange={model.setServerURL}
@@ -446,7 +447,7 @@ export function ConnectionProfileEditorScreen() {
 										keyboardType('url'),
 										textContentType('URL'),
 										submitLabel('next'),
-										onSubmit(() => focusField('username'))
+										onSubmit(() => focusField(usernameField))
 									]}
 								/>
 							</Section>
@@ -464,7 +465,7 @@ export function ConnectionProfileEditorScreen() {
 								) : (
 									<>
 										<TextField
-											ref={usernameRef}
+											ref={setUsernameField}
 											text={usernameText}
 											placeholder="Username"
 											onTextChange={model.setUsername}
@@ -473,11 +474,11 @@ export function ConnectionProfileEditorScreen() {
 												autocorrectionDisabled(),
 												textContentType('username'),
 												submitLabel('next'),
-												onSubmit(() => focusField('password'))
+												onSubmit(() => focusField(passwordField))
 											]}
 										/>
 										<SecureField
-											ref={passwordRef}
+											ref={setPasswordField}
 											text={passwordText}
 											placeholder="Password"
 											onTextChange={model.setPassword}
