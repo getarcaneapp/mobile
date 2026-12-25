@@ -28,6 +28,7 @@ export function useJobDetail() {
 	const isRunning = useRunningJobs((s) => (item ? isJobRunning(item, s.ids) : false));
 	const client = useClientManager((s) => s.client);
 	const [revision, setRevision] = useState(0);
+	const [settledRevision, setSettledRevision] = useState<number>();
 	const reload = () => setRevision((current) => current + 1);
 	const isAppActive = useAppIsActive();
 	const isFocused = useIsScreenFocused();
@@ -60,6 +61,9 @@ export function useJobDetail() {
 			})
 			.catch((error: unknown) => {
 				if (!cancelled) setErrorMessage(friendlyErrorMessage(error));
+			})
+			.finally(() => {
+				if (!cancelled) setSettledRevision(revision);
 			});
 		return () => {
 			cancelled = true;
@@ -67,10 +71,10 @@ export function useJobDetail() {
 	}, [client, envID, envName, id, revision]);
 
 	useEffect(() => {
-		if (!polls) return;
+		if (!polls || settledRevision !== revision) return;
 		const timer = setTimeout(() => setRevision((current) => current + 1), activeRunPollMs);
 		return () => clearTimeout(timer);
-	}, [polls, item]);
+	}, [polls, revision, settledRevision]);
 
 	return {
 		item,
