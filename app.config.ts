@@ -5,6 +5,7 @@ import type { ExpoConfig } from 'expo/config';
 import withCloudSync from './modules/arcane-cloud-sync/plugin/with-cloud-sync.ts';
 import withAppIcons from './plugins/with-app-icons.ts';
 import withMaterial3Theme from './plugins/with-material3-theme.ts';
+import withNetworkSecurity from './plugins/with-network-security.ts';
 import withReleaseScheme from './plugins/with-release-scheme.ts';
 
 const MARKETING_VERSION = '0.15.4';
@@ -46,6 +47,8 @@ const config: ExpoConfig = {
 			ITSAppUsesNonExemptEncryption: false,
 			NSSupportsLiveActivities: true,
 			NSAppTransportSecurity: { NSAllowsArbitraryLoads: true },
+			NSLocalNetworkUsageDescription:
+				'Arcane connects to the Arcane servers you add on your local network.',
 			NSFaceIDUsageDescription: 'Arcane uses Face ID to unlock the app and saved credentials.'
 		}
 	},
@@ -111,4 +114,6 @@ const config: ExpoConfig = {
 	}
 };
 
-export default withReleaseScheme(withMaterial3Theme(withAppIcons(withCloudSync(config))));
+export default withReleaseScheme(
+	withNetworkSecurity(withMaterial3Theme(withAppIcons(withCloudSync(config))))
+);
