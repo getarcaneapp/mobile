@@ -223,10 +223,6 @@ export function useLoginModel() {
 	const clearFocus = useEffectEvent(() => focus(null));
 
 	useEffect(() => {
-		if (manager.isStartingDemo) clearFocus();
-	}, [manager.isStartingDemo]);
-
-	useEffect(() => {
 		if (!shouldShowPasswordFields) clearFocus();
 	}, [shouldShowPasswordFields]);
 
@@ -470,7 +466,10 @@ export function useLoginModel() {
 			pendingPasswordCredentialChange.current = undefined;
 			useClientManager.getState().cancelPendingMFA();
 		},
-		startDemo: () => void useClientManager.getState().startDemo(),
+		startDemo: () => {
+			focus(null);
+			void useClientManager.getState().startDemo();
+		},
 		acceptSavedSignIn: () => {
 			if (savedSignInOffer) applySavedSignIn(savedSignInOffer);
 		},

@@ -99,7 +99,8 @@ describe('ProjectsService.create', () => {
 
 		expect(created.id).toBe('p1');
 		expect(requests).toHaveLength(1);
-		const request = requests[0]!;
+		const [request] = requests;
+		if (!request) throw new Error('No request was sent');
 		expect(request.method).toBe('POST');
 		expect(request.url).toBe(`${BASE}/api/environments/0/projects`);
 		expect(request.body).toBeInstanceOf(FormData);

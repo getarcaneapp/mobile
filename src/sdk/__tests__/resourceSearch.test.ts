@@ -98,7 +98,7 @@ describe('SearchService.resources', () => {
 			limit: 8
 		});
 		expect(response.results[0]?.name).toBe('demo');
-		const url = new URL(requests[0]!.url);
+		const url = new URL(requests[0]?.url ?? '');
 		expect(url.pathname).toBe('/api/search');
 		expect(url.searchParams.get('query')).toBe('de mo');
 		expect(url.searchParams.get('environments')).toBe('0,e2');

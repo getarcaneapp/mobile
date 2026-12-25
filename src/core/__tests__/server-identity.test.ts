@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vite-plus/test';
 
+import { webSocketURL } from '@/sdk/client/url';
+
 import {
 	canonicalServerOrigin,
 	escapedPathComponent,
@@ -27,8 +29,50 @@ describe('normalizeServerURLInput (configure(serverURL:))', () => {
 		assert.equal(normalizeServerURLInput('8.8.8.8'), 'https://8.8.8.8');
 		assert.equal(normalizeServerURLInput('https://192.168.1.25'), 'https://192.168.1.25');
 	});
-	it('keeps an explicit http scheme, case-insensitively', () => {
-		assert.equal(normalizeServerURLInput('HTTP://10.0.0.5:3552'), 'HTTP://10.0.0.5:3552');
+	it('lowercases an explicit scheme so WebSocket addresses can be derived', () => {
+		assert.equal(normalizeServerURLInput('HTTP://10.0.0.5:3552'), 'http://10.0.0.5:3552');
+		assert.equal(
+			webSocketURL(normalizeServerURLInput('HTTPS://arcane.example.com') ?? ''),
+			'wss://arcane.example.com'
+		);
+	});
+	it('accepts an address copied from the browser', () => {
+		assert.equal(
+			normalizeServerURLInput('https://arcane.example.com/login?redirect=%2Fcontainers'),
+			'https://arcane.example.com'
+		);
+		assert.equal(normalizeServerURLInput('nas.local:3552/dashboard'), 'http://nas.local:3552');
+		assert.equal(
+			normalizeServerURLInput('https://h.example/arcane/login'),
+			'https://h.example/arcane'
+		);
+	});
+	it('keeps sub-paths and an explicit API path', () => {
+		assert.equal(normalizeServerURLInput('https://h.example/arcane/'), 'https://h.example/arcane/');
+		assert.equal(normalizeServerURLInput('https://h.example/api'), 'https://h.example/api');
+	});
+	it('keeps an international host name as typed so saved sign-ins still match', () => {
+		assert.equal(normalizeServerURLInput('https://müller.example'), 'https://müller.example');
+	});
+	it('ignores a scheme inside the query', () => {
+		assert.equal(
+			normalizeServerURLInput('nas.local:3552/login?redirect=https://h.example'),
+			'http://nas.local:3552'
+		);
+	});
+	it('drops credentials embedded in the address', () => {
+		assert.equal(normalizeServerURLInput('https://user:pw@h.example'), 'https://h.example');
+	});
+	it('brackets a bare IPv6 address', () => {
+		assert.equal(normalizeServerURLInput('fd00::5'), 'http://[fd00::5]');
+	});
+	it('rejects other schemes and impossible ports', () => {
+		assert.equal(normalizeServerURLInput('ftp://h.example'), undefined);
+		assert.equal(normalizeServerURLInput('h.example:99999'), undefined);
+		assert.equal(normalizeServerURLInput('http://fd00::5'), undefined);
+	});
+	it('rejects an IPv6 address with too many groups', () => {
+		assert.equal(normalizeServerURLInput('1:2:3:4:5:6:7:8:9::'), undefined);
 	});
 	it('rejects input without a host or with spaces', () => {
 		assert.equal(normalizeServerURLInput(''), undefined);

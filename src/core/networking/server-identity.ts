@@ -85,20 +85,41 @@ export function isLocalNetworkHost(host: string): boolean {
 	return localHostSuffixes.some((suffix) => lower.endsWith(suffix));
 }
 
+const browserPages = ['/login', '/dashboard'];
+
+function isValidURL(address: string): boolean {
+	try {
+		return new URL(address).port !== '0';
+	} catch {
+		return false;
+	}
+}
+
+function withScheme(address: string): string | undefined {
+	const separator = address.indexOf('://');
+	const prefix = address.slice(0, Math.max(separator, 0));
+	if (separator >= 0 && !prefix.includes('/')) {
+		const scheme = prefix.toLowerCase();
+		if (scheme !== 'http' && scheme !== 'https') return undefined;
+		return `${scheme}${address.slice(separator)}`;
+	}
+	const authority = isIPv6Address(address) ? `[${address}]` : address;
+	const host = parseURL(`https://${authority}`)?.host;
+	return host && isLocalNetworkHost(host) ? `http://${authority}` : `https://${authority}`;
+}
+
 export function normalizeServerURLInput(input: string): string | undefined {
-	const trimmed = input.trim();
-	const lowered = trimmed.toLowerCase();
-	const hasScheme = lowered.startsWith('http://') || lowered.startsWith('https://');
-	const host = hasScheme ? undefined : parseURL(`https://${trimmed}`)?.host;
-	const normalized = hasScheme
-		? trimmed
-		: host && isLocalNetworkHost(host)
-			? `http://${trimmed}`
-			: `https://${trimmed}`;
-	if (/[\s<>"{}|\\^`]/.test(normalized)) return undefined;
-	const parsed = parseURL(normalized);
-	if (!parsed || !parsed.host) return undefined;
-	return normalized;
+	const address = withScheme(input.trim());
+	if (address === undefined || !isValidURL(address)) return undefined;
+	const parsed = parseURL(address);
+	if (!parsed?.host) return undefined;
+	const port = parsed.port === undefined ? '' : `:${parsed.port}`;
+	const origin = `${parsed.scheme}://${parsed.host}${port}`;
+	const path = parsed.path.endsWith('/') ? parsed.path.slice(0, -1) : parsed.path;
+	const page = browserPages.find((candidate) => path.endsWith(candidate));
+	if (page !== undefined) return `${origin}${path.slice(0, -page.length)}`;
+	if (parsed.query !== undefined) return `${origin}${parsed.path}?${parsed.query}`;
+	return path === '' ? origin : `${origin}${parsed.path}`;
 }
 
 export function hostOf(url: string): string | undefined {
@@ -143,12 +164,12 @@ export function ipv6Bytes(value: string): number[] | undefined {
 	const parseGroups = (part: string) => (part === '' ? [] : part.split(':'));
 	const left = parseGroups(halves[0] ?? '');
 	const right = halves.length === 2 ? parseGroups(halves[1] ?? '') : [];
+	if (halves.length === 2 && left.length + right.length > 7) return undefined;
 	const groups =
 		halves.length === 2
 			? [...left, ...Array(8 - left.length - right.length).fill('0'), ...right]
 			: left;
-	if (groups.length !== 8 || (halves.length === 2 && left.length + right.length > 7))
-		return undefined;
+	if (groups.length !== 8) return undefined;
 	const bytes: number[] = [];
 	for (const group of groups) {
 		if (!/^[0-9A-Fa-f]{1,4}$/.test(group)) return undefined;
