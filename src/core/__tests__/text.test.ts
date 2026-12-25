@@ -5,6 +5,7 @@ import {
 	isDigits,
 	isHexDigit,
 	isLetterOrNumber,
+	isResourceName,
 	isWhitespace,
 	nonEmptyLines,
 	parseWholeNumber,
@@ -37,6 +38,12 @@ describe('character checks', () => {
 	it('rejects an empty value and any character that fails', () => {
 		expect(consistsOf('', isHexDigit)).toBe(false);
 		expect(consistsOf('ffG', isHexDigit)).toBe(false);
+	});
+
+	it('validates resource names', () => {
+		for (const value of ['a', 'web-1', '9.x_y']) expect(isResourceName(value)).toBe(true);
+		for (const value of ['', '-web', 'a b', 'é', 'web\n'])
+			expect(isResourceName(value)).toBe(false);
 	});
 });
 
