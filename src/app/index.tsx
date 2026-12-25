@@ -1,5 +1,5 @@
 import type { Href } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { AppTabIDs, type AppTab } from '@/core/app-tab';
@@ -26,6 +26,11 @@ function initialTabHref(): Href {
 	) as Href;
 }
 
+function InitialTabRedirect() {
+	const [href] = useState(initialTabHref);
+	return <RootRedirect href={href} />;
+}
+
 export default function Index() {
 	const authState = useClientManager((s) => s.authState);
 	const showsLaunchSplash = useLaunchSplash((s) => s.isPresented);
@@ -39,7 +44,7 @@ export default function Index() {
 			</View>
 		);
 	}
-	if (authState === 'authenticated') return <RootRedirect href={initialTabHref()} />;
+	if (authState === 'authenticated') return <InitialTabRedirect />;
 	if (authState === 'passwordChange') return <RootRedirect href={'/change-password' as Href} />;
 	return <RootRedirect href="/login" />;
 }
