@@ -80,8 +80,8 @@ export function TileSection({
 					listRowInsets({ top: 0, leading: 0, bottom: 0, trailing: 0 })
 				]}
 			>
-				{tileRows(group.tabs).map((row, rowIndex) => (
-					<Grid.Row key={rowIndex}>
+				{tileRows(group.tabs).map((row) => (
+					<Grid.Row key={row.join()}>
 						{row.map((tab, index) => (
 							<DestinationTile
 								key={tab ?? `empty-${index}`}

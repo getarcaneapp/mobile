@@ -253,7 +253,12 @@ export const NotificationProviderFormState = {
 			case 'gotify':
 				state.priority = '0';
 				break;
-			default:
+			case 'discord':
+			case 'telegram':
+			case 'slack':
+			case 'matrix':
+			case 'googlechat':
+			case 'generic':
 				break;
 		}
 		if (!existing) return state;
@@ -421,12 +426,8 @@ export const NotificationProviderFormState = {
 					smtpPassword: nilIfEmpty(state.password),
 					fromAddress: state.fromAddress,
 					toAddresses: rowValues(state.recipients),
-					tlsMode: (EmailTLSMode.allCases as readonly string[]).includes(state.tlsMode)
-						? (state.tlsMode as EmailTLSMode)
-						: 'starttls',
-					authMode: (EmailAuthMode.allCases as readonly string[]).includes(state.authMode)
-						? (state.authMode as EmailAuthMode)
-						: 'auto',
+					tlsMode: EmailTLSMode.allCases.find((mode) => mode === state.tlsMode) ?? 'starttls',
+					authMode: EmailAuthMode.allCases.find((mode) => mode === state.authMode) ?? 'auto',
 					events
 				});
 			case 'telegram':

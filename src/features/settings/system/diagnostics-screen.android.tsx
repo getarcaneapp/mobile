@@ -1,5 +1,5 @@
 import { Stack } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import {
 	ActivityIndicator,
 	Pressable,
@@ -632,7 +632,7 @@ function DiagnosticsList({
 }: {
 	model: DiagnosticsModel;
 	data: Entry[];
-	header?: ReactNode;
+	header?: ReactElement;
 }) {
 	const [refreshing, setRefreshing] = useState(false);
 	return (
@@ -640,7 +640,7 @@ function DiagnosticsList({
 			data={data}
 			extraData={model.expanded}
 			renderEntry={(entry) => renderEntry(entry, model)}
-			header={header ? <>{header}</> : null}
+			header={header}
 			contentContainerStyle={contentStyle}
 			refreshControl={
 				<RefreshControl

@@ -266,8 +266,8 @@ function FeatureText({ section }: { section: PresentationSection }) {
 		<View style={{ flex: 1, gap: 8 }}>
 			<Text style={[m3Type.titleMedium, { color: colors.label }]}>{section.category.title}</Text>
 			<View style={{ gap: 8 }}>
-				{section.bullets.map((bullet, index) => (
-					<BulletRow key={index} bullet={bullet} />
+				{section.bullets.map((bullet) => (
+					<BulletRow key={bullet.text} bullet={bullet} />
 				))}
 			</View>
 		</View>

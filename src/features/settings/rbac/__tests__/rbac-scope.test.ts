@@ -98,15 +98,17 @@ describe('captions', () => {
 
 	it('names project scopes when the project is known', () => {
 		const names = new Map([[projectNameKey('e1', 'p1'), 'web']]);
-		expect(resourceScopeCaption(assignments[2]!, names)).toBe('Project: web');
-		expect(resourceScopeCaption(assignments[2]!, new Map())).toBe('Project: p1');
+		const captions = assignments.map((assignment) => resourceScopeCaption(assignment, names));
+		const unnamed = assignments.map((assignment) => resourceScopeCaption(assignment, new Map()));
+		expect(captions[2]).toBe('Project: web');
+		expect(unnamed[2]).toBe('Project: p1');
 		expect(
 			resourceScopeCaption(
 				{ environmentId: 'e1', resourceType: 'container', resourceId: 'db' },
 				names
 			)
 		).toBe('Container: db');
-		expect(resourceScopeCaption(assignments[1]!, names)).toBeUndefined();
+		expect(captions[1]).toBeUndefined();
 	});
 
 	it('collects environments that need project names', () => {

@@ -5,8 +5,7 @@ import { capitalized } from '@/ui/components/resource-status';
 import {
 	isJSONObject,
 	type DynamicResource,
-	type JSONObject,
-	type JSONValue
+	type JSONObject
 } from '../dynamic-resources/dynamic-resource';
 
 export type GitOpsSyncMode = 'deploy' | 'backup' | 'bidirectional';
@@ -198,8 +197,8 @@ export const GitOpsSyncDetails = {
 	},
 
 	driftFromValue(value: unknown): GitOpsSyncDrift | undefined {
-		if (!isJSONObject(value as JSONValue | undefined)) return undefined;
-		const r = reader(value as JSONObject);
+		if (!isJSONObject(value)) return undefined;
+		const r = reader(value);
 		return {
 			status: r.string('status') ?? 'unknown',
 			configuration: r.stringArray('configuration'),
@@ -218,6 +217,7 @@ export const GitOpsSyncDetails = {
 				return { status: 'partial', label: 'Runtime Drift' };
 			case 'both':
 				return { status: 'failed', label: 'Configuration & Runtime Drift' };
+			case undefined:
 			default:
 				return { status: '', label: 'Unknown' };
 		}
@@ -338,6 +338,7 @@ export const GitOpsSyncDetails = {
 				return { status: 'failed', label: 'Failed' };
 			case 'pending':
 				return { status: 'starting', label: 'Pending' };
+			case undefined:
 			default:
 				return { status: '', label: 'Not Synced' };
 		}

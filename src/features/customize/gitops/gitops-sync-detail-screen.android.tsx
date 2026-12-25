@@ -424,21 +424,19 @@ export function GitOpsSyncDetailScreen() {
 					</DetailSection>
 				) : null}
 				{isBackup ? (
-					<>
-						<DetailSection
-							title="Backup Paths"
-							systemImage="folder"
-							footer="Compose files are always included."
-						>
-							{sync.backupPaths.length === 0 ? (
-								<Text style={[m3Type.bodyLarge, { color: colors.secondaryLabel, padding: 16 }]}>
-									Compose files only
-								</Text>
-							) : (
-								sync.backupPaths.map((path) => <PathRow key={path} path={path} />)
-							)}
-						</DetailSection>
-					</>
+					<DetailSection
+						title="Backup Paths"
+						systemImage="folder"
+						footer="Compose files are always included."
+					>
+						{sync.backupPaths.length === 0 ? (
+							<Text style={[m3Type.bodyLarge, { color: colors.secondaryLabel, padding: 16 }]}>
+								Compose files only
+							</Text>
+						) : (
+							sync.backupPaths.map((path) => <PathRow key={path} path={path} />)
+						)}
+					</DetailSection>
 				) : (
 					<>
 						<DetailSection title="Last Sync" systemImage="clock.arrow.circlepath">

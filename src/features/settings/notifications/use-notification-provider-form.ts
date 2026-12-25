@@ -3,10 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { withCleanup } from '@/core/with-cleanup';
 import { friendlyErrorMessage } from '@/core/errors';
-import {
-	NotificationTestType,
-	type NotificationProvider
-} from '@/sdk/models/notification/Notification';
+import { NotificationTestType, NotificationProvider } from '@/sdk/models/notification/Notification';
 import { useClientManager } from '@/stores/client-manager';
 import { showToast, Toasts } from '@/ui/toast';
 
@@ -33,7 +30,10 @@ export function useNotificationProviderForm() {
 		settingsPayloads.get<NotificationProviderFormPayload>(params.payload)
 	);
 	useEffect(() => () => settingsPayloads.delete(params.payload), [params.payload]);
-	const provider = (payload?.provider ?? params.provider ?? 'generic') as NotificationProvider;
+	const provider =
+		payload?.provider ??
+		NotificationProvider.allCases.find((known) => known === params.provider) ??
+		'generic';
 	const existing = payload?.existing;
 
 	const client = useClientManager((s) => s.client);

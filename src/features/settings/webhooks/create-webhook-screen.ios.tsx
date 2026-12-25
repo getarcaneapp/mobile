@@ -132,7 +132,7 @@ function TargetPicker({ model }: { model: CreateWebhookModel }) {
 			return <SelectPicker label="Project" model={model} options={model.projectOptions} />;
 		case 'gitops':
 			return <SelectPicker label="GitOps Sync" model={model} options={model.syncOptions} />;
-		default:
+		case 'updater':
 			return null;
 	}
 }
