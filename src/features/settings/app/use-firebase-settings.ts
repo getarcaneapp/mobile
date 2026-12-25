@@ -13,16 +13,16 @@ import { showToast, Toasts } from '@/ui/toast';
 
 import { ArcaneFirebase, type FirebaseApplyResult } from '../../../../modules/arcane-firebase';
 
-async function saveSettings(settings: FirebaseSettings): Promise<string | undefined> {
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+export async function saveSettings(settings: FirebaseSettings): Promise<string | undefined> {
 	const problem = validateFirebaseSettings(settings);
 	if (problem) return problem;
-	let result: FirebaseApplyResult;
 	try {
-		result = await ArcaneFirebase.setOptions(settings);
+		return await finishApply(await ArcaneFirebase.setOptions(settings));
 	} catch (error) {
-		return error instanceof Error ? error.message : String(error);
+		return errorText(error);
 	}
-	return finishApply(result);
 }
 
 async function finishApply(result: FirebaseApplyResult): Promise<string | undefined> {
@@ -37,8 +37,13 @@ async function finishApply(result: FirebaseApplyResult): Promise<string | undefi
 	return undefined;
 }
 
-async function clearSettings() {
-	await finishApply(await ArcaneFirebase.clearOptions());
+export async function clearSettings(): Promise<string | undefined> {
+	try {
+		await finishApply(await ArcaneFirebase.clearOptions());
+		return undefined;
+	} catch (error) {
+		return errorText(error);
+	}
 }
 
 async function readClipboardSettings(): Promise<string | FirebaseSettings> {
@@ -84,8 +89,12 @@ export function useFirebaseSettings() {
 	const clear = () => {
 		setBusy(true);
 		void (async () => {
-			await clearSettings();
+			const problem = await clearSettings();
 			setBusy(false);
+			if (problem !== undefined) {
+				showToast(Toasts.error(problem));
+				return;
+			}
 			setSettings(emptyFirebaseSettings);
 			setSaved(ArcaneFirebase.getOptions());
 			showToast(Toasts.info('Firebase settings removed'));
