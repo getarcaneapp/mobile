@@ -17,6 +17,9 @@ export function sortedPorts(ports: readonly ContainerPort[]): ContainerPort[] {
 	);
 }
 
+export const portKey = (port: ContainerPort) =>
+	`${port.privatePort}/${port.type}|${port.ip ?? ''}|${port.publicPort ?? ''}`;
+
 export function publishedPortAddress(port: ContainerPort): string | undefined {
 	if ((port.publicPort ?? 0) <= 0) return undefined;
 	const host = port.ip || '0.0.0.0';
@@ -157,12 +160,13 @@ export function runtimeRows(details: ContainerDetails, isRunning: boolean) {
 }
 
 export function networkRows(details: ContainerDetails) {
-	return Object.keys(details.networkSettings.networks)
-		.sort()
-		.map((name) => {
-			const endpoint = details.networkSettings.networks[name]!;
-			return { name, ip: endpoint.ipAddress || undefined, mac: endpoint.macAddress || undefined };
-		});
+	return Object.entries(details.networkSettings.networks)
+		.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+		.map(([name, endpoint]) => ({
+			name,
+			ip: endpoint.ipAddress || undefined,
+			mac: endpoint.macAddress || undefined
+		}));
 }
 
 export function mountRows(mount: ContainerMount) {

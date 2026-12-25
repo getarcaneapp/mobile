@@ -52,6 +52,7 @@ struct OpenProjectIntent: AppIntent {
 struct ContainerActionIntent: AppIntent {
     static let title: LocalizedStringResource = "Run Container Action"
     static let description = IntentDescription("Starts, stops or restarts a container.")
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Action", default: .restart)
     var action: ContainerShortcutAction
@@ -71,6 +72,7 @@ struct ContainerActionIntent: AppIntent {
 struct ProjectActionIntent: AppIntent {
     static let title: LocalizedStringResource = "Run Project Action"
     static let description = IntentDescription("Deploys, redeploys, restarts or stops a project.")
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Action", default: .redeploy)
     var action: ProjectShortcutAction

@@ -64,7 +64,7 @@ import {
 	prepareFields,
 	type ComposeSettingDraft
 } from '../model/compose-setting-draft';
-import { ComposeValuePicker } from './compose-forms.ios';
+import { ComposeValuePicker } from './compose-fields.ios';
 import {
 	RowsForEach,
 	MenuPicker,
@@ -158,7 +158,9 @@ export function ComposeNativeFieldsForm({ destination }: { destination: NativeFi
 						modifiers={[disabled(readOnly)]}
 					/>
 				);
-			default: {
+			case 'string':
+			case 'number':
+			case 'null': {
 				const options = new ComposeFieldOptions(childSchemaPath(field));
 				const isEditingThis =
 					simpleEditing !== undefined && pathID(simpleEditing.path) === pathID(field.path);
@@ -699,7 +701,8 @@ function formatName(draft: ComposeSettingDraft, kind: ComposeNativeKind) {
 			return 'Text or variable';
 		case 'null':
 			return 'No value';
-		default:
+		case 'number':
+		case 'unsupported':
 			return nativeKindTitle[kind];
 	}
 }
@@ -743,6 +746,7 @@ function ComposeSettingFields({
 	namedEntry?: boolean;
 }) {
 	const [expanded, setExpanded] = useState(false);
+	const description = descriptionFor(draft);
 	const title = draft.name === '' ? 'Value' : ComposeDisplayText.title(draft.name);
 	const choices = draftSchema(draft)?.kinds ?? editableNativeKinds;
 	const options = new ComposeFieldOptions(draft.schemaPath);
@@ -757,14 +761,14 @@ function ComposeSettingFields({
 
 	const contents = (
 		<>
-			{root && (descriptionFor(draft) ?? '') !== '' ? (
+			{root && description ? (
 				<Text
 					modifiers={[
 						font({ textStyle: 'subheadline' }),
 						foregroundStyle({ type: 'hierarchical', style: 'secondary' })
 					]}
 				>
-					{descriptionFor(draft)!}
+					{description}
 				</Text>
 			) : null}
 			{namedEntry ? (

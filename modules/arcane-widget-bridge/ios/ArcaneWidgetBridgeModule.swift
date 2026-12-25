@@ -33,7 +33,7 @@ struct SpotlightItemRecord: Record {
     @Field var kind: String = ""
 }
 
-public class ArcaneWidgetBridgeModule: Module {
+public class ArcaneWidgetBridgeModule: Module, @unchecked Sendable {
     private static let appGroupIdentifier = "group.com.getarcaneapp.ios.mobile"
     private static let snapshotFileName = "widget-snapshot.json"
     private static let maximumSnapshotBytes = 512 * 1_024
@@ -47,81 +47,33 @@ public class ArcaneWidgetBridgeModule: Module {
     public func definition() -> ModuleDefinition {
         Name("ArcaneWidgetBridge")
 
-        AsyncFunction("writeSnapshot") { (json: String, reload: Bool) -> Bool in
-            guard
-                let directory = FileManager.default.containerURL(
-                    forSecurityApplicationGroupIdentifier: Self.appGroupIdentifier)
-            else { return false }
-            let url = directory.appendingPathComponent(Self.snapshotFileName)
-            let data = Data(json.utf8)
-            guard data.count <= Self.maximumSnapshotBytes else {
-                try? FileManager.default.removeItem(at: url)
-                return false
-            }
-            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-            var values = URLResourceValues()
-            values.isExcludedFromBackup = true
-            var protectedURL = url
-            try? protectedURL.setResourceValues(values)
+        AsyncFunction("writeSnapshot") { (json: String, reload: Bool) in
+            try Self.write(json, to: Self.snapshotFileName, maximumBytes: Self.maximumSnapshotBytes)
             if reload { WidgetCenter.shared.reloadAllTimelines() }
-            return true
         }
 
         Events("onLink", "onActivityToken")
 
-        OnStartObserving("onActivityToken") {
-            self.tokenObserver = Task { [weak self] in
-                await LiveActivityTokens.observe { [weak self] event in
-                    guard !Task.isCancelled else { return }
-                    self?.sendEvent("onActivityToken", event)
-                }
-            }
-        }
+        OnStartObserving("onActivityToken") { self.observeTokens() }
 
-        OnStopObserving("onActivityToken") {
-            self.tokenObserver?.cancel()
-            self.tokenObserver = nil
-        }
+        OnStopObserving("onActivityToken") { self.stopObservingTokens() }
+
+        OnStartObserving("onLink") { self.observeLinks() }
+
+        OnStopObserving("onLink") { self.stopObservingLinks() }
 
         OnDestroy {
-            self.tokenObserver?.cancel()
-        }
-
-        OnStartObserving("onLink") {
-            self.linkObserver = NotificationCenter.default.addObserver(
-                forName: ArcanePendingLink.notification, object: nil, queue: .main
-            ) { [weak self] _ in
-                guard let url = ArcanePendingLink.take() else { return }
-                self?.sendEvent("onLink", ["url": url])
-            }
-        }
-
-        OnStopObserving("onLink") {
-            if let observer = self.linkObserver { NotificationCenter.default.removeObserver(observer) }
-            self.linkObserver = nil
+            self.stopObservingTokens()
+            self.stopObservingLinks()
         }
 
         Function("takePendingLink") { () -> String? in
             ArcanePendingLink.take()
         }
 
-        AsyncFunction("writeSharedFile") { (name: String, json: String) -> Bool in
-            guard Self.sharedFileNames.contains(name),
-                let directory = FileManager.default.containerURL(
-                    forSecurityApplicationGroupIdentifier: Self.appGroupIdentifier)
-            else { return false }
-            let url = directory.appendingPathComponent(name)
-            let data = Data(json.utf8)
-            guard data.count <= Self.maximumSharedFileBytes else {
-                try? FileManager.default.removeItem(at: url)
-                return false
-            }
-            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-            var values = URLResourceValues()
-            values.isExcludedFromBackup = true
-            var protectedURL = url
-            try? protectedURL.setResourceValues(values)
-            return true
+        AsyncFunction("writeSharedFile") { (name: String, json: String) in
+            guard Self.sharedFileNames.contains(name) else { throw UnknownSharedFileException(name) }
+            try Self.write(json, to: name, maximumBytes: Self.maximumSharedFileBytes)
         }
 
         AsyncFunction("indexSpotlight") { (items: [SpotlightItemRecord]) in
@@ -197,7 +149,69 @@ public class ArcaneWidgetBridgeModule: Module {
         }
     }
 
+    private func observeTokens() {
+        stopObservingTokens()
+        tokenObserver = Task { [weak self] in
+            await LiveActivityTokens.observe { [weak self] event in
+                guard !Task.isCancelled else { return }
+                self?.sendEvent("onActivityToken", event)
+            }
+        }
+    }
+
+    private func stopObservingTokens() {
+        tokenObserver?.cancel()
+        tokenObserver = nil
+    }
+
+    private func observeLinks() {
+        stopObservingLinks()
+        linkObserver = NotificationCenter.default.addObserver(
+            forName: ArcanePendingLink.notification, object: nil, queue: .main
+        ) { [weak self] _ in
+            guard let self, let url = ArcanePendingLink.take() else { return }
+            self.sendEvent("onLink", ["url": url])
+        }
+    }
+
+    private func stopObservingLinks() {
+        if let linkObserver { NotificationCenter.default.removeObserver(linkObserver) }
+        linkObserver = nil
+    }
+
+    private static func write(_ json: String, to name: String, maximumBytes: Int) throws {
+        guard
+            let directory = FileManager.default.containerURL(
+                forSecurityApplicationGroupIdentifier: appGroupIdentifier)
+        else { throw AppGroupUnavailableException() }
+        var url = directory.appendingPathComponent(name)
+        let data = Data(json.utf8)
+        guard data.count <= maximumBytes else {
+            try? FileManager.default.removeItem(at: url)
+            throw SharedFileTooLargeException(name)
+        }
+        try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? url.setResourceValues(values)
+    }
+
     private static func activity(id: String) -> Activity<DeployActivityAttributes>? {
         Activity<DeployActivityAttributes>.activities.first { $0.id == id }
     }
+}
+
+private final class AppGroupUnavailableException: Exception, @unchecked Sendable {
+    override var code: String { "ERR_APP_GROUP_UNAVAILABLE" }
+    override var reason: String { "The app group container isn't available in this build" }
+}
+
+private final class SharedFileTooLargeException: GenericException<String>, @unchecked Sendable {
+    override var code: String { "ERR_SHARED_FILE_TOO_LARGE" }
+    override var reason: String { "'\(param)' is over the size limit" }
+}
+
+private final class UnknownSharedFileException: GenericException<String>, @unchecked Sendable {
+    override var code: String { "ERR_UNKNOWN_SHARED_FILE" }
+    override var reason: String { "'\(param)' isn't a shared file" }
 }

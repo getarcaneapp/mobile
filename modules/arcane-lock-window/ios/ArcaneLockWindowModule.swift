@@ -59,15 +59,8 @@ struct LockWindowView: View {
     }
 }
 
-public class ArcaneLockWindowModule: Module {
-    private var window: UIWindow?
-    private var state: LockWindowState?
-    private var enabled = false
-    private var locked = false
-    private var isActive = true
-    private var awaitingResume = false
-    private var interfaceStyle: UIUserInterfaceStyle = .unspecified
-    private var observers: [NSObjectProtocol] = []
+public class ArcaneLockWindowModule: Module, @unchecked Sendable {
+    private let controller = LockWindowController()
 
     public func definition() -> ModuleDefinition {
         Name("ArcaneLockWindow")
@@ -75,56 +68,77 @@ public class ArcaneLockWindowModule: Module {
         Events("onUnlockPress")
 
         OnCreate {
-            DispatchQueue.main.async { self.observeScenes() }
+            DispatchQueue.main.async { self.start() }
         }
 
         OnDestroy {
-            DispatchQueue.main.async {
-                for observer in self.observers { NotificationCenter.default.removeObserver(observer) }
-                self.observers = []
-                self.hide()
-            }
+            let controller = self.controller
+            DispatchQueue.main.async { controller.stop() }
         }
 
         AsyncFunction("resume") { (locked: Bool) in
-            MainActor.assumeIsolated {
-                self.awaitingResume = false
-                self.locked = locked
-                self.render()
-            }
+            MainActor.assumeIsolated { self.controller.resume(locked: locked) }
         }.runOnQueue(.main)
 
         AsyncFunction("update") { (options: LockWindowOptions) in
-            MainActor.assumeIsolated {
-                let state = self.lockState()
-                self.enabled = options.enabled
-                self.locked = options.enabled && options.locked
-                state.showsButton = self.locked && options.canRetry
-                state.buttonTitle = options.buttonTitle
-                state.symbol = options.symbol
-                state.tint = options.tintHex.flatMap(Self.color(hex:))
-                self.interfaceStyle =
-                    switch options.colorScheme {
-                    case "light": .light
-                    case "dark": .dark
-                    default: .unspecified
-                    }
-                self.window?.overrideUserInterfaceStyle = self.interfaceStyle
-                self.render()
-            }
+            MainActor.assumeIsolated { self.controller.update(options) }
         }.runOnQueue(.main)
     }
 
     @MainActor
-    private func lockState() -> LockWindowState {
-        if let state { return state }
-        let state = LockWindowState()
-        state.onUnlock = { [weak self] in self?.sendEvent("onUnlockPress") }
-        self.state = state
-        return state
+    private func start() {
+        controller.start { [weak self] in self?.sendEvent("onUnlockPress") }
+    }
+}
+
+@MainActor
+private final class LockWindowController {
+    private lazy var state = LockWindowState()
+    private var window: UIWindow?
+    private var coveredWindows: [UIWindow] = []
+    private var enabled = false
+    private var locked = false
+    private var isActive = true
+    private var awaitingResume = false
+    private var interfaceStyle: UIUserInterfaceStyle = .unspecified
+    private var observers: [NSObjectProtocol] = []
+
+    nonisolated init() {}
+
+    func start(onUnlock: @escaping () -> Void) {
+        state.onUnlock = onUnlock
+        observeScenes()
     }
 
-    @MainActor
+    func stop() {
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+        observers = []
+        hide()
+    }
+
+    func resume(locked: Bool) {
+        awaitingResume = false
+        self.locked = locked
+        render()
+    }
+
+    func update(_ options: LockWindowOptions) {
+        enabled = options.enabled
+        locked = options.enabled && options.locked
+        state.showsButton = locked && options.canRetry
+        state.buttonTitle = options.buttonTitle
+        state.symbol = options.symbol
+        state.tint = options.tintHex.flatMap(Self.color(hex:))
+        interfaceStyle =
+            switch options.colorScheme {
+            case "light": .light
+            case "dark": .dark
+            default: .unspecified
+            }
+        window?.overrideUserInterfaceStyle = interfaceStyle
+        render()
+    }
+
     private func observeScenes() {
         let center = NotificationCenter.default
         observers.append(
@@ -140,7 +154,7 @@ public class ArcaneLockWindowModule: Module {
                 [weak self] _ in
                 MainActor.assumeIsolated {
                     self?.awaitingResume = true
-                    self?.state?.showsButton = false
+                    self?.state.showsButton = false
                     self?.render()
                 }
             })
@@ -154,19 +168,25 @@ public class ArcaneLockWindowModule: Module {
             })
     }
 
-    @MainActor
     private func render() {
         let covers = enabled && (locked || !isActive || awaitingResume)
         guard covers else {
             hide()
             return
         }
-        show(lockState())
+        show()
+        if locked { dismissKeyboard() }
     }
 
-    @MainActor
-    private func show(_ state: LockWindowState) {
-        if let window, !window.isHidden { return }
+    private func dismissKeyboard() {
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows { window.endEditing(true) }
+        }
+    }
+
+    private func show() {
+        if let scene = window?.windowScene, scene.activationState != .unattached { return }
+        hide()
         guard
             let scene = UIApplication.shared.connectedScenes
                 .compactMap({ $0 as? UIWindowScene })
@@ -178,14 +198,17 @@ public class ArcaneLockWindowModule: Module {
         let controller = UIHostingController(rootView: LockWindowView(state: state))
         controller.view.backgroundColor = .systemBackground
         window.rootViewController = controller
+        coveredWindows = scene.windows.filter { $0 !== window && !$0.accessibilityElementsHidden }
+        for covered in coveredWindows { covered.accessibilityElementsHidden = true }
         window.isHidden = false
         self.window = window
     }
 
-    @MainActor
     private func hide() {
         window?.isHidden = true
         window = nil
+        for covered in coveredWindows { covered.accessibilityElementsHidden = false }
+        coveredWindows = []
     }
 
     private static func color(hex: String) -> Color? {

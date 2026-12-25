@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { hasPermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
+import { useUnmounted } from '@/features/volumes/volume-support';
 import { NetworkInspect, NetworkSummary } from '@/sdk/models/network/Network';
 import { useClientManager } from '@/stores/client-manager';
 import {
@@ -30,6 +31,7 @@ export function useNetworkDetail() {
 	const { id = '', envID = '0' } = useLocalSearchParams<{ id?: string; envID?: string }>();
 	const environmentID = envID;
 	const nav = useTabRouter();
+	const unmounted = useUnmounted();
 	const client = useClientManager((s) => s.client);
 	useClientManager((s) => s.accessGeneration);
 
@@ -125,7 +127,7 @@ export function useNetworkDetail() {
 			if (!(await deleteNetworkRequest(environmentID, id))) return;
 			networksChanged(environmentID);
 			showToast(Toasts.success('Network deleted'));
-			nav.back();
+			if (!unmounted.current) nav.back();
 		} catch (error) {
 			showActionFailed(friendlyErrorMessage(error));
 		}

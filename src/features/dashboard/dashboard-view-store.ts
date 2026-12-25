@@ -68,17 +68,42 @@ export type DashboardViewState = {
 
 const enabled = (environments: readonly Environment[]) => environments.filter((e) => e.enabled);
 
+const isOffline = (environment: Environment) => environment.status.toLowerCase() === 'offline';
+
+async function countEnvironments(
+	environments: readonly Environment[],
+	count: (environmentID: string) => Promise<number | undefined>
+): Promise<{ unavailableEnvironmentIDs: string[]; counts: Record<string, number> }> {
+	const results = await Promise.all(
+		environments.map(async (e) => [e.id, isOffline(e) ? undefined : await count(e.id)] as const)
+	);
+	const counts: Record<string, number> = {};
+	for (const [id, value] of results) if (value !== undefined) counts[id] = value;
+	return {
+		counts,
+		unavailableEnvironmentIDs: environments
+			.filter((e) => counts[e.id] === undefined)
+			.map((e) => e.id)
+	};
+}
+
+const sum = (counts: Record<string, number>) => Object.values(counts).reduce((a, b) => a + b, 0);
+
 export function createDashboardViewStore(isCancelled: () => boolean) {
 	return createStore<DashboardViewState>((set, get) => {
+		let latestLoad = 0;
 		const manager = () => useClientManager.getState();
 		const environmentsStore = () => useEnvironmentsStore.getState();
 
 		const ordered = (envs: readonly Environment[]) =>
 			dashboardEnvironments(envs, manager().activeEnvironmentID, get().visibleEnvironmentCount);
 
-		const loadEnvironmentsCached = async (refresh: boolean): Promise<Environment[] | undefined> => {
+		const loadEnvironmentsCached = async (
+			refresh: boolean,
+			isStale: () => boolean
+		): Promise<Environment[] | undefined> => {
 			await environmentsStore().load({ refresh });
-			if (!environmentsStore().hasLoaded) return undefined;
+			if (isStale() || !environmentsStore().hasLoaded) return undefined;
 			const fresh = environmentsStore().environments;
 			set({
 				hasLoadedEnvironments: true,
@@ -107,52 +132,38 @@ export function createDashboardViewStore(isCancelled: () => boolean) {
 			if (!manager().client)
 				return { total: undefined, unavailableEnvironmentIDs: envs.map((e) => e.id), counts: {} };
 			if (envs.length === 0) return { total: 0, unavailableEnvironmentIDs: [], counts: {} };
-			const results = await Promise.all(
-				envs.map(async (e) => [e.id, await volumeCount(e.id)] as const)
-			);
-			const counts: Record<string, number> = {};
-			for (const [id, count] of results) if (count !== undefined) counts[id] = count;
-			const unavailable = envs.filter((e) => counts[e.id] === undefined).map((e) => e.id);
+			const result = await countEnvironments(envs, volumeCount);
 			return {
-				total:
-					unavailable.length === 0 ? Object.values(counts).reduce((a, b) => a + b, 0) : undefined,
-				unavailableEnvironmentIDs: unavailable,
-				counts
+				...result,
+				total: Object.keys(result.counts).length > 0 ? sum(result.counts) : undefined
 			};
 		};
 
 		const loadImageUpdatesTotal = async (envs: Environment[]): Promise<CountResult> => {
-			const client = manager().client;
+			const { client, currentUser } = manager();
 			if (!client)
 				return { total: undefined, unavailableEnvironmentIDs: envs.map((e) => e.id), counts: {} };
 			if (envs.length === 0) return { total: 0, unavailableEnvironmentIDs: [], counts: {} };
-			const results = await Promise.all(
-				envs.map(async (e) => {
-					const count = await environmentUpdateCount(e.id, client).catch(() => undefined);
-					return [e.id, count] as const;
-				})
+			const result = await countEnvironments(envs, (id) =>
+				environmentUpdateCount(id, client).catch(() => undefined)
 			);
-			const counts: Record<string, number> = {};
-			for (const [id, count] of results) if (count !== undefined) counts[id] = count;
-			useImageUpdateCountStore
-				.getState()
-				.setCounts(counts, manager().client, manager().currentUser?.id);
-			const unavailable = envs.filter((e) => counts[e.id] === undefined).map((e) => e.id);
+			if (manager().client === client)
+				useImageUpdateCountStore.getState().setCounts(result.counts, client, currentUser?.id);
 			return {
-				total:
-					unavailable.length === 0 ? Object.values(counts).reduce((a, b) => a + b, 0) : undefined,
-				unavailableEnvironmentIDs: unavailable,
-				counts
+				...result,
+				total: result.unavailableEnvironmentIDs.length === 0 ? sum(result.counts) : undefined
 			};
 		};
 
 		const loadFailedWork = async (): Promise<Activity[]> => {
 			const client = manager().client;
 			if (!client) return [];
-			const targets = get().allEnvironments.map((e) => {
-				const name = e.name?.trim() ?? '';
-				return { id: e.id, name: name ? name : e.id };
-			});
+			const targets = get()
+				.allEnvironments.filter((e) => !isOffline(e))
+				.map((e) => {
+					const name = e.name?.trim() ?? '';
+					return { id: e.id, name: name ? name : e.id };
+				});
 			if (targets.length === 0) return [];
 			const perEnvironment = await Promise.all(
 				targets.map(async (target) => {
@@ -208,7 +219,10 @@ export function createDashboardViewStore(isCancelled: () => boolean) {
 			},
 
 			loadData: async (refresh = false) => {
-				if (!manager().client) return;
+				const client = manager().client;
+				if (!client) return;
+				const load = ++latestLoad;
+				const isStale = () => isCancelled() || load !== latestLoad || manager().client !== client;
 				set({ needsRefreshOnAppear: false, lastRefreshAt: Date.now() });
 				if (refresh) set((s) => ({ cardRefreshToken: s.cardRefreshToken + 1 }));
 				if (refresh || get().allEnvironments.length === 0)
@@ -227,8 +241,8 @@ export function createDashboardViewStore(isCancelled: () => boolean) {
 				}
 				if (!get().hasLoadedOnce) set({ isLoading: true });
 				try {
-					const envResult = await loadEnvironmentsCached(refresh);
-					if (isCancelled()) return;
+					const envResult = await loadEnvironmentsCached(refresh, isStale);
+					if (isStale()) return;
 					const envs = envResult ?? [];
 					set({
 						...(envResult ? { hasLoadedEnvironments: true } : {}),
@@ -247,7 +261,7 @@ export function createDashboardViewStore(isCancelled: () => boolean) {
 						loadVolumesTotal(enabledEnvironments),
 						loadImageUpdatesTotal(enabledEnvironments)
 					]);
-					if (!isCancelled()) {
+					if (!isStale()) {
 						const receivedCounts =
 							Object.keys(volumes.counts).length > 0 || Object.keys(updates.counts).length > 0;
 						set({
@@ -266,7 +280,7 @@ export function createDashboardViewStore(isCancelled: () => boolean) {
 
 					const clearSequence = useActivityHistoryMutationStore.getState().latestClear?.sequence;
 					let activities = await loadFailedWork();
-					if (!isCancelled()) {
+					if (!isStale()) {
 						const clearEvent = useActivityHistoryMutationStore.getState().latestClear;
 						if (clearEvent && clearEvent.sequence !== clearSequence) {
 							activities = retainingActiveActivities(activities, clearEvent.environmentIDs);
@@ -274,7 +288,8 @@ export function createDashboardViewStore(isCancelled: () => boolean) {
 						set({ failedActivities: activities });
 					}
 				} finally {
-					set({ isLoading: false, ...(isCancelled() ? {} : { hasLoadedOnce: true }) });
+					if (load === latestLoad)
+						set({ isLoading: false, ...(isCancelled() ? {} : { hasLoadedOnce: true }) });
 				}
 			},
 

@@ -18,6 +18,7 @@ import { showToast, Toasts } from '@/ui/toast';
 import { useOnChange } from '@/features/containers/hooks';
 import { screenCache } from '@/features/networks/tab-routes';
 
+import { latestRun } from './latest-run';
 import {
 	capitalized,
 	isScalableMode,
@@ -58,6 +59,7 @@ async function loadServiceDetail(
 	environmentID: EnvironmentID,
 	serviceID: string,
 	initialName: string | undefined,
+	isCurrent: () => boolean,
 	setInspect: (value: SwarmServiceInspect) => void,
 	setErrorMessage: (value: string | undefined) => void,
 	setSummary: (value: SwarmServiceSummary) => void
@@ -66,10 +68,12 @@ async function loadServiceDetail(
 	let freshName = initialName;
 	try {
 		const result = await current.swarm.service({ serviceId: serviceID, envID: environmentID });
+		if (!isCurrent()) return;
 		setInspect(result);
 		setErrorMessage(undefined);
 		freshName = draftFromSpec(result.spec).name || freshName;
 	} catch (error) {
+		if (!isCurrent()) return;
 		setErrorMessage(friendlyErrorMessage(error));
 	}
 	if (freshName) {
@@ -77,7 +81,11 @@ async function loadServiceDetail(
 			.listServices({ envID: environmentID, search: freshName, limit: 50 })
 			.catch(() => undefined);
 		const match = response?.data.find((service) => service.id === serviceID);
-		if (match && cacheSessionIdentity === useClientManager.getState().cacheSessionIdentity) {
+		if (
+			match &&
+			isCurrent() &&
+			cacheSessionIdentity === useClientManager.getState().cacheSessionIdentity
+		) {
 			setSummary(match);
 			screenCache.set(swarmKeys.service(environmentID, serviceID), match);
 		}
@@ -102,7 +110,7 @@ export function useSwarmServiceDetail() {
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [selectedTab, setSelectedTab] = useState<ServiceDetailTab>('overview');
 	const [runningActionID, setRunningActionID] = useState<string>();
-	const isLoading = useRef(false);
+	const [beginLoad] = useState(latestRun);
 
 	const draft = useMemo(() => (inspect ? draftFromSpec(inspect.spec) : undefined), [inspect]);
 	const name = draft?.name ?? summary?.name ?? shortID(serviceID);
@@ -118,25 +126,20 @@ export function useSwarmServiceDetail() {
 
 	const load = useCallback(async () => {
 		const current = useClientManager.getState().client;
-		if (!current || isLoading.current) return;
-		isLoading.current = true;
+		if (!current) return;
+		const isCurrent = beginLoad();
 		const initialName = latestName.current;
-		await withCleanup(
-			() =>
-				loadServiceDetail(
-					current,
-					environmentID,
-					serviceID,
-					initialName,
-					setInspect,
-					setErrorMessage,
-					setSummary
-				),
-			() => {
-				isLoading.current = false;
-			}
+		await loadServiceDetail(
+			current,
+			environmentID,
+			serviceID,
+			initialName,
+			isCurrent,
+			setInspect,
+			setErrorMessage,
+			setSummary
 		);
-	}, [environmentID, serviceID]);
+	}, [beginLoad, environmentID, serviceID]);
 
 	useEffect(() => {
 		void load();
@@ -275,11 +278,7 @@ export function useSwarmServiceDetail() {
 
 	const mode: SwarmServiceMode | undefined =
 		draft?.mode ??
-		(summary
-			? knownModes.includes(summary.mode as SwarmServiceMode)
-				? (summary.mode as SwarmServiceMode)
-				: 'job'
-			: undefined);
+		(summary ? (knownModes.find((known) => known === summary.mode) ?? 'job') : undefined);
 	const nodes = inspect?.nodes ?? summary?.nodes;
 	const versionIndex = inspect ? swarmVersionIndex(inspect.version) : undefined;
 	const created = inspect?.createdAt ?? summary?.createdAt;

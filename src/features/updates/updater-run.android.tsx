@@ -238,7 +238,7 @@ function IdListCard({
 			<CardHeader title={title} icon={icon} tint={tint} />
 			<View>
 				{ids.map((id, index) => (
-					<View key={`${index}`}>
+					<View key={id}>
 						<View
 							style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}
 						>

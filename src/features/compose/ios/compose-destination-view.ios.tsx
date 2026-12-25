@@ -1,7 +1,3 @@
-import { NavigationDestination, NavigationStack } from '@expo/ui/swift-ui';
-import type { ModifierConfig } from '@expo/ui/swift-ui/modifiers';
-import { useState, type ReactNode } from 'react';
-
 import {
 	decodeComposeDestination,
 	isComposeDestination,
@@ -17,6 +13,7 @@ import {
 	ComposeStringListForm
 } from './compose-forms.ios';
 import { ComposeNativeFieldsForm } from './compose-native-fields.ios';
+import { ComposeDestinationRendererContext } from './compose-navigation.ios';
 import { ComposePreviewEditor, EnvPreviewEditor } from './compose-preview-editor.ios';
 import {
 	ComposeResourceDefinitionForm,
@@ -63,27 +60,14 @@ export function ComposeDestinationContent({ destination }: { destination: Compos
 
 export function ComposeDestinationView({ value }: { value: string }) {
 	const destination = decodeComposeDestination(value);
-	return destination ? <ComposeDestinationContent destination={destination} /> : null;
-}
-
-export { isComposeDestination };
-
-export function ComposeNavigationStack({
-	children,
-	modifiers
-}: {
-	children: ReactNode;
-	modifiers?: ModifierConfig[];
-}) {
-	const [path, setPath] = useState<string[]>([]);
+	if (!destination) return null;
 	return (
-		<NavigationStack path={path} onPathChange={setPath} modifiers={modifiers}>
-			{children}
-			{path.map((value) => (
-				<NavigationDestination key={value} value={value}>
-					<ComposeDestinationView value={value} />
-				</NavigationDestination>
-			))}
-		</NavigationStack>
+		<ComposeDestinationRendererContext.Provider value={renderDestination}>
+			<ComposeDestinationContent destination={destination} />
+		</ComposeDestinationRendererContext.Provider>
 	);
 }
+
+const renderDestination = (value: string) => <ComposeDestinationView value={value} />;
+
+export { isComposeDestination };

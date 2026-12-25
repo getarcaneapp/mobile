@@ -444,7 +444,9 @@ function ProjectOverview({ model }: { model: ProjectDetailModel }) {
 				<Section>
 					<ErrorBanner
 						message={model.errorMessage}
-						retry={model.isLoading || model.servicesLoading ? undefined : model.refresh}
+						retry={
+							model.isLoading || model.servicesLoading ? undefined : () => void model.refresh()
+						}
 					/>
 				</Section>
 			) : null}

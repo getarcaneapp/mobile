@@ -128,6 +128,7 @@ export function DashboardPinnedSection({
 										<Pressable
 											onPress={() => void runAction(item)}
 											disabled={runningID !== undefined}
+											hitSlop={4}
 											accessibilityRole="button"
 											accessibilityLabel={`${PinnedItem.actionTitle(item)}: ${title}`}
 											android_ripple={{

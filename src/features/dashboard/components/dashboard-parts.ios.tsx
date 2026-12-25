@@ -408,29 +408,33 @@ export function CountAvailabilityNote({
 }
 
 export function DashboardGreeting({ userName }: { userName: string | undefined }) {
+	const name = greetingFor(userName);
+	return <TypedGreeting key={name} name={name} />;
+}
+
+function TypedGreeting({ name }: { name: string }) {
 	const reduceMotion = useReduceMotion();
 	const isSplashPresented = useLaunchSplash((s) => s.isPresented);
-	const name = greetingFor(userName);
 	const [visibleCount, setVisibleCount] = useState(() =>
 		typedGreetings.has(name) ? name.length : 0
 	);
-	const [faded, setFaded] = useState(false);
+	const [hasFadedIn, setHasFadedIn] = useState(() => typedGreetings.has(name));
+	const faded = reduceMotion && !hasFadedIn;
+	const shownCount = reduceMotion ? name.length : visibleCount;
 
 	useEffect(() => {
 		if (isSplashPresented || !name) return;
-		if (typedGreetings.has(name)) {
-			setVisibleCount(name.length);
-			return;
-		}
-		typedGreetings.add(name);
 		if (reduceMotion) {
-			setFaded(true);
-			setVisibleCount(name.length);
-			const timer = setTimeout(() => setFaded(false), 16);
+			const timer = setTimeout(() => {
+				typedGreetings.add(name);
+				setHasFadedIn(true);
+				setVisibleCount(name.length);
+			}, 16);
 			return () => clearTimeout(timer);
 		}
+		if (typedGreetings.has(name)) return;
+		typedGreetings.add(name);
 		let count = 0;
-		setVisibleCount(0);
 		const timer = setInterval(() => {
 			count += 1;
 			setVisibleCount(count);
@@ -466,7 +470,7 @@ export function DashboardGreeting({ userName }: { userName: string | undefined }
 						...motionAwareAnimation(Motion.reducedFallback, faded, false)
 					]}
 				>
-					{name.slice(0, visibleCount)}
+					{name.slice(0, shownCount)}
 				</Text>
 			</ZStack>
 			<Spacer />

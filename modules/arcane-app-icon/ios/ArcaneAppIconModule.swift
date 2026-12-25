@@ -14,21 +14,23 @@ public class ArcaneAppIconModule: Module {
     }
 
     AsyncFunction("getSupportsAlternateIcons") { () -> Bool in
-      UIApplication.shared.supportsAlternateIcons
+      MainActor.assumeIsolated { UIApplication.shared.supportsAlternateIcons }
     }
     .runOnQueue(.main)
 
     AsyncFunction("getAlternateIconName") { () -> String? in
-      UIApplication.shared.alternateIconName
+      MainActor.assumeIsolated { UIApplication.shared.alternateIconName }
     }
     .runOnQueue(.main)
 
     AsyncFunction("setAlternateIconName") { (name: String?, promise: Promise) in
-      UIApplication.shared.setAlternateIconName(name) { error in
-        if let error {
-          promise.reject("ERR_SET_ALTERNATE_ICON", error.localizedDescription)
-        } else {
-          promise.resolve(nil)
+      MainActor.assumeIsolated {
+        UIApplication.shared.setAlternateIconName(name) { error in
+          if let error {
+            promise.reject("ERR_SET_ALTERNATE_ICON", error.localizedDescription)
+          } else {
+            promise.resolve(nil)
+          }
         }
       }
     }

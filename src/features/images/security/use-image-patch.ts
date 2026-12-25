@@ -76,7 +76,7 @@ async function loadPatchTargets({
 		setHasMore(result.data.length === targetsPageSize);
 	} catch (caught) {
 		if (isCancellation(caught)) return;
-		if (expected !== live.scope) return;
+		if (expected !== live.scope || generation !== live.generation) return;
 		if (isArcaneError(caught, 'notFound'))
 			setError('Image patching is not available on this server.');
 		else if (reset) setError(friendlyErrorMessage(caught));
@@ -93,26 +93,27 @@ async function checkPatchAvailability({
 	client,
 	signal,
 	environmentID,
-	setAvailable,
-	setAvailabilityError
+	setAvailability
 }: {
 	client: ArcaneClient;
 	signal: AbortSignal;
 	environmentID: EnvironmentID;
-	setAvailable: (available: boolean) => void;
-	setAvailabilityError: (error: string | undefined) => void;
+	setAvailability: (availability: { available: boolean; error?: string }) => void;
 }) {
 	try {
 		await client
 			.withSignal(signal)
 			.images.patchTargets({ envID: environmentID, query: { limit: 1 } });
 		if (signal.aborted) return;
-		setAvailable(true);
+		setAvailability({ available: true });
 	} catch (error) {
 		if (signal.aborted || isCancellation(error)) return;
-		if (isArcaneError(error, 'notFound'))
-			setAvailabilityError('Image patching is not available on this server.');
-		else setAvailabilityError(localizedDescription(error));
+		setAvailability({
+			available: false,
+			error: isArcaneError(error, 'notFound')
+				? 'Image patching is not available on this server.'
+				: localizedDescription(error)
+		});
 	}
 }
 
@@ -307,21 +308,24 @@ export function useImagePatch({
 	const [scanID, setScanID] = useState('');
 	const [timeout, setTimeoutText] = useState('');
 	const [ignoreErrors, setIgnoreErrors] = useState(false);
-	const [record, setRecord] = useState<ImagePatchRecord>();
-	const [activity, setActivity] = useState<Activity>();
+	const [patch, setPatch] = useState<{ key: string; record: ImagePatchRecord }>();
+	const [patchActivity, setPatchActivity] = useState<{ key: string; activity: Activity }>();
 	const [submitting, setSubmitting] = useState(false);
-	const [available, setAvailable] = useState(false);
-	const [availabilityError, setAvailabilityError] = useState<string>();
+	const [checked, setChecked] = useState<{ scope: string; available: boolean; error?: string }>();
 	const [refreshToken, setRefreshToken] = useState(0);
 
 	const scope = `${serverURL}|${clientGeneration}|${environmentID}|${imageID}`;
+	const patchKey = `${scope}|${activeEnvironmentID}`;
+	const record = patch?.key === patchKey ? patch.record : undefined;
+	const activity = patchActivity?.key === patchKey ? patchActivity.activity : undefined;
+	const availability = checked?.scope === scope ? checked : undefined;
 	const live = useRef({ scope, patch: undefined as AbortController | undefined });
 	useLayoutEffect(() => {
 		live.current.scope = scope;
 	});
 
 	const hasPatchPermission = usePermission('images:patch', environmentID);
-	const canPatch = available && !localOnly && hasPatchPermission;
+	const canPatch = availability?.available === true && !localOnly && hasPatchPermission;
 
 	const cancelPatch = () => {
 		live.current.patch?.abort();
@@ -337,26 +341,19 @@ export function useImagePatch({
 			return;
 		watched.current = { clientGeneration, activeEnvironmentID };
 		cancelPatch();
-		setRecord(undefined);
-		setActivity(undefined);
 	}, [clientGeneration, activeEnvironmentID]);
 
 	useEffect(() => () => cancelPatch(), []);
 
 	useEffect(() => {
 		const controller = new AbortController();
-		setAvailable(false);
-		setRecord(undefined);
-		setActivity(undefined);
-		setAvailabilityError(undefined);
 		const client = useClientManager.getState().client;
 		if (!client) return;
 		void checkPatchAvailability({
 			client,
 			signal: controller.signal,
 			environmentID,
-			setAvailable,
-			setAvailabilityError
+			setAvailability: (next) => setChecked({ scope, ...next })
 		});
 		return () => controller.abort();
 	}, [scope, environmentID]);
@@ -372,9 +369,16 @@ export function useImagePatch({
 		if (!current || !client) return;
 		const controller = new AbortController();
 		const signal = controller.signal;
-		void pollPatchStatus({ client, signal, current, environmentID, setActivity, setRecord });
+		void pollPatchStatus({
+			client,
+			signal,
+			current,
+			environmentID,
+			setActivity: (next) => setPatchActivity({ key: patchKey, activity: next }),
+			setRecord: (next) => setPatch({ key: patchKey, record: next })
+		});
 		return () => controller.abort();
-	}, [scope, recordID, refreshToken, environmentID]);
+	}, [patchKey, recordID, refreshToken, environmentID]);
 
 	const start = async (signal: AbortSignal) => {
 		const client = useClientManager.getState().client;
@@ -396,7 +400,7 @@ export function useImagePatch({
 					imageID,
 					options: { suffix, patchedTag, timeoutSeconds: seconds, scanID, ignoreErrors },
 					isCurrent: () => expected === live.current.scope,
-					setRecord
+					setRecord: (next) => setPatch({ key: patchKey, record: next })
 				}),
 			() => setSubmitting(false)
 		);
@@ -410,7 +414,7 @@ export function useImagePatch({
 		record,
 		activity,
 		submitting,
-		availabilityError,
+		availabilityError: availability?.error,
 		canPatch,
 		patch: () => {
 			cancelPatch();

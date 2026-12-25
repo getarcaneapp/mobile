@@ -45,7 +45,7 @@ describe('topology layout', () => {
 			edges: [
 				{ id: 'invalid', source: 'missing', target: 'c1' },
 				{ id: 'invalid', source: 'n2', target: 'c1' },
-				topology.edges[1]!,
+				...topology.edges.slice(1, 2),
 				...topology.edges
 			]
 		};
@@ -54,9 +54,9 @@ describe('topology layout', () => {
 			['n2', ['e3#1', 'e2#0']],
 			['n1>c1', ['e1#1', 'e2#0']]
 		] as const) {
-			const placement = placements.find((p) => p.key === key)!;
+			const placement = placements.find((p) => p.key === key);
 			assert.deepEqual(
-				placement.connections.map((c) => c.id),
+				placement?.connections.map((c) => c.id),
 				ids
 			);
 			assert.deepEqual(topologyConnections(placement.node, graph), placement.connections);

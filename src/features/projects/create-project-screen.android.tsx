@@ -276,6 +276,7 @@ function CreateProjectScreenContent() {
 									onPress={model.openVariables}
 									disabled={model.composeContent === ''}
 									accessibilityRole="button"
+									hitSlop={16}
 									style={{
 										flexDirection: 'row',
 										alignItems: 'center',
@@ -324,7 +325,7 @@ function CreateProjectScreenContent() {
 								onPress={goToError}
 								accessibilityRole="button"
 								android_ripple={{ color: m3.primaryContainer, borderless: true }}
-								style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+								style={{ paddingHorizontal: 8, minHeight: 48, justifyContent: 'center' }}
 							>
 								<Text style={[m3Type.labelLarge, { color: m3.primary }]}>Go to Error</Text>
 							</Pressable>

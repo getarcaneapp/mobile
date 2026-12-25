@@ -2,7 +2,9 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 
 import { hasPermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage } from '@/core/errors';
+import { sleep } from '@/core/sleep';
 import { withCleanup } from '@/core/with-cleanup';
+import { useUnmounted } from '@/features/volumes/volume-support';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { User } from '@/sdk/models/user/User';
@@ -33,19 +35,21 @@ const pageSize = 50;
 const scanPollInterval = 2000;
 const scanPollLimit = 150;
 
-const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const isScanInProgress = (status: string) => status === 'pending' || status === 'scanning';
 
 async function waitForScanToFinish(
 	client: ArcaneClient,
 	environmentID: EnvironmentID,
-	imageID: string
+	imageID: string,
+	signal: AbortSignal
 ) {
-	for (let attempt = 0; attempt < scanPollLimit; attempt += 1) {
-		const summary = await client.vulnerabilities
+	const scoped = client.withSignal(signal);
+	for (let attempt = 0; attempt < scanPollLimit && !signal.aborted; attempt += 1) {
+		const summary = await scoped.vulnerabilities
 			.scanSummary({ envID: environmentID, imageId: imageID })
 			.catch(() => undefined);
-		if (summary && summary.status !== 'pending' && summary.status !== 'scanning') return summary;
-		await pause(scanPollInterval);
+		if (summary && !isScanInProgress(summary.status)) return summary;
+		await sleep(scanPollInterval, signal);
 	}
 	return undefined;
 }
@@ -126,12 +130,18 @@ async function runImageScan(
 	client: ArcaneClient,
 	environmentID: EnvironmentID,
 	imageID: string,
-	reload: () => Promise<void>
+	reload: () => Promise<unknown>,
+	signal: AbortSignal,
+	starts: boolean
 ) {
 	try {
-		await client.vulnerabilities.scanImage({ envID: environmentID, imageId: imageID });
-		await reload();
-		const finished = await waitForScanToFinish(client, environmentID, imageID);
+		if (starts) {
+			await client.vulnerabilities.scanImage({ envID: environmentID, imageId: imageID });
+			if (signal.aborted) return;
+			await reload();
+		}
+		const finished = await waitForScanToFinish(client, environmentID, imageID, signal);
+		if (signal.aborted) return;
 		await reload();
 		if (finished?.status === 'failed') {
 			showToast(Toasts.error(finished.error ?? 'Scan failed'));
@@ -164,6 +174,10 @@ export function useImageVulnerabilities({
 	const [isScanning, setIsScanning] = useState(false);
 	const [hasMore, setHasMore] = useState(false);
 	const [cleared, setCleared] = useState(false);
+
+	const unmounted = useUnmounted();
+	const scanController = useRef<AbortController | undefined>(undefined);
+	useEffect(() => () => scanController.current?.abort(), []);
 
 	const live = useRef({
 		generation: 0,
@@ -205,7 +219,9 @@ export function useImageVulnerabilities({
 		const next = await client.vulnerabilities
 			.scanSummary({ envID: environmentID, imageId: imageID })
 			.then(scanSummary, () => undefined);
-		if (live.current.generation === generation) setSummary(next);
+		if (live.current.generation !== generation) return;
+		setSummary(next);
+		return next;
 	};
 
 	const loadVulnerabilities = async () => {
@@ -233,13 +249,9 @@ export function useImageVulnerabilities({
 		live.current.isLoading = false;
 		live.current.page = 1;
 		setCleared(true);
-		await loadSummary();
+		const next = await loadSummary();
 		await loadVulnerabilities();
-	};
-
-	const initialLoad = async () => {
-		const next = await loadStatus();
-		if (next?.available === true) await reload();
+		return next;
 	};
 
 	const loadMore = async () => {
@@ -249,14 +261,6 @@ export function useImageVulnerabilities({
 		const failed = await loadVulnerabilities();
 		if (failed && live.current.generation === generation) live.current.page -= 1;
 	};
-
-	const startInitialLoad = useEffectEvent(() => {
-		void initialLoad();
-	});
-
-	useEffect(() => {
-		startInitialLoad();
-	}, []);
 
 	const toggleSeverity = (severity: VulnerabilitySeverity) => {
 		const current = live.current.selectedSeverities;
@@ -268,15 +272,35 @@ export function useImageVulnerabilities({
 		void reload();
 	};
 
-	const runScan = async () => {
+	const runScan = async (starts: boolean) => {
 		const client = useClientManager.getState().client;
-		if (!client) return;
+		if (!client || unmounted.current) return;
+		scanController.current?.abort();
+		const controller = new AbortController();
+		scanController.current = controller;
 		setIsScanning(true);
 		await withCleanup(
-			() => runImageScan(client, environmentID, imageID, reload),
-			() => setIsScanning(false)
+			() => runImageScan(client, environmentID, imageID, reload, controller.signal, starts),
+			() => {
+				if (scanController.current === controller) setIsScanning(false);
+			}
 		);
 	};
+
+	const initialLoad = async () => {
+		const next = await loadStatus();
+		if (next?.available !== true) return;
+		const loaded = await reload();
+		if (loaded && isScanInProgress(loaded.status)) await runScan(false);
+	};
+
+	const startInitialLoad = useEffectEvent(() => {
+		void initialLoad();
+	});
+
+	useEffect(() => {
+		startInitialLoad();
+	}, []);
 
 	const unignore = async (ignoreId: string, key: string) => {
 		const client = useClientManager.getState().client;
@@ -350,9 +374,11 @@ export function useImageVulnerabilities({
 		ignoreInfo,
 		toggleSeverity,
 		initialLoad,
-		reload,
+		reload: async () => {
+			await reload();
+		},
 		loadMore,
-		runScan,
+		runScan: () => runScan(true),
 		requestIgnore,
 		unignore: (vulnerability: VulnerabilityRecord) => {
 			const ignore = ignoreInfo(vulnerability);

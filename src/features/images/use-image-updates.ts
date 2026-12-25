@@ -21,11 +21,12 @@ async function loadUpdateSummary(
 	client: ArcaneClient,
 	environmentID: EnvironmentID,
 	setSummary: (summary: ImageUpdateSummary) => void,
-	setErrorMessage: (message: string) => void
+	setErrorMessage: (message: string | undefined) => void
 ) {
 	try {
 		const loaded = await client.images.updateSummary({ envID: environmentID });
 		setSummary(loaded);
+		setErrorMessage(undefined);
 		const manager = useClientManager.getState();
 		void useImageUpdateCountStore
 			.getState()

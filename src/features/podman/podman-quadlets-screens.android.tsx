@@ -457,7 +457,7 @@ export function PodmanQuadletJournalScreen() {
 				]}
 			/>
 			<SwarmListState
-				isLoading={model.lines === undefined}
+				isLoading={model.lines === undefined && model.errorMessage === undefined}
 				isEmpty={lines.length === 0}
 				errorMessage={model.errorMessage}
 				emptyTitle="No Entries"

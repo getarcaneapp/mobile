@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { create } from 'zustand';
 
 import { usePermission } from '@/core/auth/permissions';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
@@ -13,7 +14,10 @@ import { useProjectBackupNavigation, useSupportsProjectBundles } from './project
 type BundleSupport = { backups: boolean; export: boolean };
 
 const unsupported: BundleSupport = { backups: false, export: false };
-const supportCache = new Map<string, BundleSupport>();
+type Probed<T> = Record<string, { value: T; definitive: boolean } | undefined>;
+
+const useBundleSupportStore = create<Probed<BundleSupport>>(() => ({}));
+const useImportSupportStore = create<Probed<boolean>>(() => ({}));
 
 type ProbeResult = { value: boolean; definitive: boolean };
 
@@ -56,29 +60,25 @@ function useProjectBundleSupport(
 	const client = useClientManager((s) => s.client);
 	const generation = useClientManager((s) => s.clientGeneration);
 	const cacheKey = `${generation}:${environmentID}`;
-	const [result, setResult] = useState<{ key: string; support: BundleSupport }>();
+	const support = useBundleSupportStore((s) => s[cacheKey]?.value);
 
 	useEffect(() => {
 		if (!isV3 || !client || projectID === '') return;
-		const cached = supportCache.get(cacheKey);
-		if (cached) {
-			setResult({ key: cacheKey, support: cached });
-			return;
-		}
+		if (useBundleSupportStore.getState()[cacheKey]?.definitive) return;
 		let cancelled = false;
-		void probeBundleSupport(client, environmentID, projectID, canExport).then(
-			({ support, definitive }) => {
-				if (definitive) supportCache.set(cacheKey, support);
-				if (!cancelled) setResult({ key: cacheKey, support });
-			}
-		);
+		void probeBundleSupport(client, environmentID, projectID, canExport).then((probed) => {
+			const known = useBundleSupportStore.getState()[cacheKey]?.definitive;
+			if (probed.definitive || (!cancelled && !known))
+				useBundleSupportStore.setState({
+					[cacheKey]: { value: probed.support, definitive: probed.definitive }
+				});
+		});
 		return () => {
 			cancelled = true;
 		};
 	}, [isV3, client, cacheKey, environmentID, projectID, canExport]);
 
-	if (!isV3 || result?.key !== cacheKey) return unsupported;
-	return result.support;
+	return isV3 && support ? support : unsupported;
 }
 
 export function useProjectBundleActions(
@@ -103,8 +103,6 @@ export function useProjectBundleActions(
 	return { items, supportsBackups: support.backups };
 }
 
-const importSupportCache = new Map<string, boolean>();
-
 const missingUploadID = '00000000-0000-0000-0000-000000000000';
 
 async function probeImportSupport(client: ArcaneClient, environmentID: EnvironmentID) {
@@ -128,25 +126,22 @@ export function useCanImportProjects(environmentID: EnvironmentID): boolean {
 	const client = useClientManager((s) => s.client);
 	const generation = useClientManager((s) => s.clientGeneration);
 	const cacheKey = `${generation}:${environmentID}`;
-	const [result, setResult] = useState<{ key: string; value: boolean }>();
+	const supported = useImportSupportStore((s) => s[cacheKey]?.value ?? false);
 	const enabled = isV3 && canCreate;
 
 	useEffect(() => {
 		if (!enabled || !client) return;
-		const cached = importSupportCache.get(cacheKey);
-		if (cached !== undefined) {
-			setResult({ key: cacheKey, value: cached });
-			return;
-		}
+		if (useImportSupportStore.getState()[cacheKey]?.definitive) return;
 		let cancelled = false;
-		void probeImportSupport(client, environmentID).then(({ value, definitive }) => {
-			if (definitive) importSupportCache.set(cacheKey, value);
-			if (!cancelled) setResult({ key: cacheKey, value });
+		void probeImportSupport(client, environmentID).then((probed) => {
+			const known = useImportSupportStore.getState()[cacheKey]?.definitive;
+			if (probed.definitive || (!cancelled && !known))
+				useImportSupportStore.setState({ [cacheKey]: probed });
 		});
 		return () => {
 			cancelled = true;
 		};
 	}, [enabled, client, cacheKey, environmentID]);
 
-	return enabled && result?.key === cacheKey && result.value;
+	return enabled && supported;
 }

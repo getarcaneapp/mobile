@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTabStackGroup } from '@/features/navigation/tab-stack-group';
 import { AppState } from 'react-native';
 
+import { sleep } from '@/core/sleep';
 import { withCleanup } from '@/core/with-cleanup';
 import { usePermission } from '@/core/auth/permissions';
 import {
@@ -55,6 +56,7 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 	const router = useRouter();
 	const group = useTabStackGroup('(dashboard)');
 
+	const client = useClientManager((s) => s.client);
 	const clientGeneration = useClientManager((s) => s.clientGeneration);
 	const serverURL = useClientManager((s) => s.serverURL);
 	const currentUser = useClientManager((s) => s.currentUser);
@@ -72,7 +74,7 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 	const [environmentError, setEnvironmentError] = useState<string>();
 	const [versionError, setVersionError] = useState<string>();
 	const [isLoading, setIsLoading] = useState(false);
-	const [selectedTab, setSelectedTab] = useState<EnvironmentDetailSection>(
+	const [requestedTab, setSelectedTab] = useState<EnvironmentDetailSection>(
 		environmentID === EnvironmentID.localDocker ? 'Info' : 'Connection'
 	);
 	const [securitySection, setSecuritySection] = useState<EnvironmentSecuritySection>('Scanning');
@@ -99,12 +101,18 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 					case 'Info':
 					case 'GitOps':
 						return true;
-					default:
+					case 'Settings':
+					case 'Security':
+					case 'Automations':
 						return showsSettings;
 				}
 			}),
 		[environmentID, showsSettings]
 	);
+
+	const selectedTab = sections.includes(requestedTab)
+		? requestedTab
+		: (sections[0] ?? requestedTab);
 
 	const isLoadingRef = useRef(false);
 	const runRef = useRef(0);
@@ -181,15 +189,12 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 		);
 	}, [environmentID, loadEnvironment]);
 
-	const loadKey = `${clientGeneration}|${environmentID}|${isNotBackground}`;
+	const loadKey = `${clientGeneration}|${environmentID}`;
 	const loadedKeyRef = useRef<string | undefined>(undefined);
 
 	useFocusEffect(
 		useCallback(() => {
-			if (!isNotBackground) {
-				loadedKeyRef.current = undefined;
-				return;
-			}
+			if (!isNotBackground) return;
 			if (loadedKeyRef.current !== loadKey) {
 				loadedKeyRef.current = loadKey;
 				runRef.current += 1;
@@ -203,9 +208,16 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 				setVersionError(undefined);
 			}
 			void loadStatic();
-			const timer = setInterval(() => void loadEnvironment(), refreshIntervalMs);
+			const controller = new AbortController();
+			const poll = async () => {
+				while (!controller.signal.aborted) {
+					await sleep(refreshIntervalMs, controller.signal);
+					if (!controller.signal.aborted) await loadEnvironment();
+				}
+			};
+			void poll();
 			return () => {
-				clearInterval(timer);
+				controller.abort();
 				runRef.current += 1;
 				isLoadingRef.current = false;
 				setIsLoading(false);
@@ -214,18 +226,9 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 	);
 
 	const loadSettings = useCallback(async () => {
-		const client = useClientManager.getState().client;
 		if (!client) return;
 		await draft.getState().load(client, securityFields, selectedTab === 'Security');
-	}, [draft, selectedTab]);
-
-	useEffect(() => {
-		const first = sections[0];
-		if (!sections.includes(selectedTab) && first) {
-			setSelectedTab(first);
-			return;
-		}
-	}, [selectedTab, sections]);
+	}, [client, draft, selectedTab]);
 
 	const needsSettings =
 		sections.includes(selectedTab) &&
@@ -233,7 +236,7 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 	useFocusEffect(
 		useCallback(() => {
 			if (needsSettings && !draftHasChanges(draft.getState())) void loadSettings();
-		}, [needsSettings, draft, loadSettings, clientGeneration])
+		}, [needsSettings, draft, loadSettings])
 	);
 
 	const refresh = useCallback(async () => {

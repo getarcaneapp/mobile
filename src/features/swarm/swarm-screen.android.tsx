@@ -4,6 +4,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react
 
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { colors, systemColors } from '@/theme/colors';
+import { ErrorBanner } from '@/ui/components/error-banner';
 import { ResourceListContainer } from '@/ui/components/paginated-list';
 import { FormSecureField, FormTextField } from '@/ui/components/form-fields';
 import { m3 } from '@/ui/components/material-colors';
@@ -196,6 +197,15 @@ export function SwarmScreen({
 							</View>
 						) : null}
 					</M3Section>
+				) : null}
+				{hub.errorMessage !== undefined ? (
+					<View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
+						<ErrorBanner
+							message={hub.errorMessage}
+							severity="warning"
+							retry={() => void hub.load()}
+						/>
+					</View>
 				) : null}
 				<M3Section title="Workloads">
 					<LinkItem
