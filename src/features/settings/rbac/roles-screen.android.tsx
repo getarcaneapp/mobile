@@ -136,6 +136,7 @@ export function RolesDestination() {
 					</>
 				) : null}
 				<PaginatedListFooter
+					key={roles.length}
 					hasMore={model.hasMore}
 					loadMoreError={model.loadMoreError}
 					onRetry={() => void model.loadMore()}

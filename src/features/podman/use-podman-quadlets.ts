@@ -1,6 +1,6 @@
 import { useAdvancedFeatures } from '@/core/advanced-features';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import { friendlyErrorMessage } from '@/core/errors';
@@ -22,6 +22,7 @@ import { showToast, Toasts } from '@/ui/toast';
 
 import { useDebounced, useOnChange } from '@/features/containers/hooks';
 import { screenCache } from '@/features/networks/tab-routes';
+import { latestRun } from '@/features/swarm/latest-run';
 
 import { podmanChanged, usePodmanCan, usePodmanVersion } from './podman-common';
 import {
@@ -189,28 +190,21 @@ export function usePodmanQuadletDetail() {
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [runningAction, setRunningAction] = useState<string>();
 	const [removed, setRemoved] = useState(false);
-	const loading = useRef(false);
+	const [beginLoad] = useState(latestRun);
 
 	const load = useCallback(async () => {
-		if (loading.current) return;
-		loading.current = true;
-		await withCleanup(
-			async () => {
-				try {
-					const fetched = await fetchQuadlet(environmentID, name);
-					if (!fetched) return;
-					setDetail(fetched.detail);
-					setContent(fetched.content);
-					setErrorMessage(undefined);
-				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
-				}
-			},
-			() => {
-				loading.current = false;
-			}
-		);
-	}, [environmentID, name]);
+		const isCurrent = beginLoad();
+		try {
+			const fetched = await fetchQuadlet(environmentID, name);
+			if (!isCurrent()) return;
+			if (!fetched) return;
+			setDetail(fetched.detail);
+			setContent(fetched.content);
+			setErrorMessage(undefined);
+		} catch (error) {
+			if (isCurrent()) setErrorMessage(friendlyErrorMessage(error));
+		}
+	}, [beginLoad, environmentID, name]);
 
 	useEffect(() => {
 		void load();
@@ -521,27 +515,20 @@ export function usePodmanQuadletJournal() {
 	const client = useClientManager((s) => s.client);
 	const [lines, setLines] = useState<{ id: number; text: string }[]>();
 	const [errorMessage, setErrorMessage] = useState<string>();
-	const loading = useRef(false);
+	const [beginLoad] = useState(latestRun);
 
 	const load = useCallback(async () => {
-		if (loading.current) return;
-		loading.current = true;
-		await withCleanup(
-			async () => {
-				try {
-					const fetched = await fetchJournal(environmentID, name);
-					if (!fetched) return;
-					setLines(fetched);
-					setErrorMessage(undefined);
-				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
-				}
-			},
-			() => {
-				loading.current = false;
-			}
-		);
-	}, [environmentID, name]);
+		const isCurrent = beginLoad();
+		try {
+			const fetched = await fetchJournal(environmentID, name);
+			if (!isCurrent()) return;
+			if (!fetched) return;
+			setLines(fetched);
+			setErrorMessage(undefined);
+		} catch (error) {
+			if (isCurrent()) setErrorMessage(friendlyErrorMessage(error));
+		}
+	}, [beginLoad, environmentID, name]);
 
 	useEffect(() => {
 		void load();

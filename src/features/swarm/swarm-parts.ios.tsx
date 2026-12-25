@@ -81,14 +81,14 @@ export function SwarmListState({
 			/>
 		);
 	}
-	return <>{children}</>;
+	return children;
 }
 
 export function SwarmKeyValueRows({ pairs }: SwarmKeyValueRowsProps) {
 	return (
 		<>
-			{pairs.map(([key, value], index) => (
-				<LabeledContent key={index} label={key}>
+			{pairs.map(([key, value]) => (
+				<LabeledContent key={key} label={key}>
 					<Text
 						modifiers={[
 							font({ textStyle: 'callout', design: 'monospaced' }),

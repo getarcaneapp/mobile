@@ -160,11 +160,9 @@ export const ComposeSchema = (() => {
 			if (node.properties !== undefined && !kinds.includes('mapping')) kinds.push('mapping');
 			if (node.items !== undefined && !kinds.includes('sequence')) kinds.push('sequence');
 			const literals = [
-				...array(node.enum).flatMap((v) => (literal(v) === undefined ? [] : [literal(v)!])),
-				...(node.const !== undefined && literal(node.const) !== undefined
-					? [literal(node.const)!]
-					: [])
-			];
+				...array(node.enum),
+				...(node.const === undefined ? [] : [node.const])
+			].flatMap((value) => literal(value) ?? []);
 			for (const choice of literals) if (!choices.includes(choice)) choices.push(choice);
 		}
 		if (kinds.length === 0) kinds = [...editableNativeKinds];

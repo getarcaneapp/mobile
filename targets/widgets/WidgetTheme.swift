@@ -34,6 +34,12 @@ enum WidgetLink {
     }
 }
 
+extension TimelineReloadPolicy {
+    static func next(for snapshot: WidgetSnapshot?) -> TimelineReloadPolicy {
+        snapshot == nil ? .after(Date().addingTimeInterval(30 * 60)) : .never
+    }
+}
+
 struct WidgetContainerBackground: ViewModifier {
     @Environment(\.widgetRenderingMode) private var renderingMode
     @Environment(\.colorScheme) private var colorScheme
@@ -70,12 +76,15 @@ struct StatusDot: View {
             .opacity(online ? 1 : 0.5)
             .frame(width: 7, height: 7)
             .widgetAccentable()
+            .accessibilityElement()
+            .accessibilityLabel(online ? "Online" : "Offline")
     }
 }
 
 struct WidgetCountChip: View {
     let count: Int
     let systemImage: String
+    let label: LocalizedStringKey
     var tint: Color = .secondary
 
     var body: some View {
@@ -87,19 +96,38 @@ struct WidgetCountChip: View {
                 .monospacedDigit()
         }
         .foregroundStyle(tint)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
     }
 }
 
 struct WidgetUnconfiguredView: View {
+    @Environment(\.widgetFamily) private var family
+    let hasSnapshot: Bool
+
+    private var message: LocalizedStringKey {
+        hasSnapshot ? "Open Arcane to connect a server" : "Open Arcane to refresh"
+    }
+
     var body: some View {
-        VStack(spacing: 6) {
+        switch family {
+        case .accessoryCircular:
             Image(systemName: "server.rack")
                 .font(.title3)
-                .foregroundStyle(.secondary)
-            Text("Open Arcane to connect a server")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+                .accessibilityLabel(message)
+        case .accessoryInline:
+            Label("Open Arcane", systemImage: "server.rack")
+        default:
+            VStack(spacing: 6) {
+                Image(systemName: "server.rack")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                Text(message)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
         }
     }
 }

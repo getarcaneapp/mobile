@@ -5,8 +5,9 @@ import { useDebounced, useOnChange } from '@/features/containers/hooks';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import type { JobStatus } from '@/sdk/models/jobSchedule/JobSchedule';
 import { useClientManager } from '@/stores/client-manager';
-import { useEnvironmentPagedList } from '@/stores/environment-paged-list';
+import { listCacheKey, useEnvironmentPagedList } from '@/stores/environment-paged-list';
 import { useEnvironmentFilter, useEnvironmentsStore } from '@/stores/environments-store';
+import { showToast, Toasts } from '@/ui/toast';
 
 import {
 	copyJobName,
@@ -38,18 +39,27 @@ export function useJobsList({ environmentID, allEnvironments }: JobsListProps) {
 		const environments = await useEnvironmentsStore
 			.getState()
 			.listEnvironments(environmentID, allEnvironments);
-		await list.reload(environments, async (envID) => {
-			const jobs = (await current.jobs.list({ envID })).jobs;
-			return {
-				items: jobs,
-				pagination: {
-					totalPages: 1,
-					totalItems: jobs.length,
-					currentPage: 1,
-					itemsPerPage: Math.max(jobs.length, 1)
-				}
-			};
-		});
+		await list.reload(
+			environments,
+			async (envID) => {
+				const jobs = (await current.jobs.list({ envID })).jobs;
+				return {
+					items: jobs,
+					pagination: {
+						totalPages: 1,
+						totalItems: jobs.length,
+						currentPage: 1,
+						itemsPerPage: Math.max(jobs.length, 1)
+					}
+				};
+			},
+			{
+				localKey: listCacheKey('jobs', environmentID, allEnvironments).key,
+				unavailableMessage: useEnvironmentsStore.getState().catalogError(allEnvironments)
+			}
+		);
+		const { items, errorMessage } = list.getSnapshot();
+		if (items.length > 0 && errorMessage !== undefined) showToast(Toasts.error(errorMessage));
 	}, [list, environmentID, allEnvironments]);
 
 	useFocusEffect(

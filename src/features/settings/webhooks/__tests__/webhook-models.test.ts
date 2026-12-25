@@ -11,6 +11,7 @@ import {
 	webhookTargetsBody,
 	webhookTargetSummary,
 	webhookTargetsUpdateBody,
+	webhookTargetType,
 	withMissingTargets
 } from '../webhook-models';
 
@@ -94,5 +95,13 @@ describe('webhook targets', () => {
 		expect(webhookOwner(webhook())).toBeUndefined();
 		expect(webhookOwner(webhook({ userId: 'u1', username: 'kyle' }))).toBe('User: kyle');
 		expect(webhookOwner(webhook({ userId: 'u1', apiKeyId: 'k1' }))).toBe('API Key: k1');
+	});
+});
+
+describe('webhookTargetType', () => {
+	it('accepts known target types only', () => {
+		expect(webhookTargetType('gitops')).toBe('gitops');
+		expect(webhookTargetType('future-type')).toBeUndefined();
+		expect(webhookTargetType(undefined)).toBeUndefined();
 	});
 });

@@ -716,7 +716,7 @@ function ImageDetailSheet({
 							</Text>
 							<VStack spacing={0} modifiers={[padding({ horizontal: 16 }), groupedPanel()]}>
 								{consumers.map((consumer, index) => (
-									<VStack key={`${index}`} spacing={0}>
+									<VStack key={`${consumer.type}:${consumer.id ?? consumer.name}`} spacing={0}>
 										<ConsumerRow
 											model={model}
 											consumer={consumer}

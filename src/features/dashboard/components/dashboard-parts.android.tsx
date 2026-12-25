@@ -243,23 +243,22 @@ export function CountAvailabilityNote({
 }
 
 export function DashboardGreeting({ userName }: { userName: string | undefined }) {
+	const name = greetingFor(userName);
+	return <TypedGreeting key={name} name={name} />;
+}
+
+function TypedGreeting({ name }: { name: string }) {
 	const reduceMotion = useReduceMotion();
 	const isSplashPresented = useLaunchSplash((s) => s.isPresented);
-	const name = greetingFor(userName);
 	const [visibleCount, setVisibleCount] = useState(() =>
 		typedGreetings.has(name) ? name.length : 0
 	);
 
 	useEffect(() => {
 		if (isSplashPresented || !name) return;
-		if (typedGreetings.has(name) || reduceMotion) {
-			typedGreetings.add(name);
-			setVisibleCount(name.length);
-			return;
-		}
+		if (typedGreetings.has(name) || reduceMotion) return;
 		typedGreetings.add(name);
 		let count = 0;
-		setVisibleCount(0);
 		const timer = setInterval(() => {
 			count += 1;
 			setVisibleCount(count);
@@ -270,6 +269,8 @@ export function DashboardGreeting({ userName }: { userName: string | undefined }
 			setVisibleCount(name.length);
 		};
 	}, [name, isSplashPresented, reduceMotion]);
+
+	const shownCount = reduceMotion ? name.length : visibleCount;
 
 	return (
 		<Text
@@ -286,8 +287,8 @@ export function DashboardGreeting({ userName }: { userName: string | undefined }
 				marginBottom: -16
 			}}
 		>
-			{name.slice(0, visibleCount) || ' '}
-			<Text style={{ color: 'transparent' }}>{name.slice(visibleCount)}</Text>
+			{name.slice(0, shownCount) || ' '}
+			<Text style={{ color: 'transparent' }}>{name.slice(shownCount)}</Text>
 		</Text>
 	);
 }

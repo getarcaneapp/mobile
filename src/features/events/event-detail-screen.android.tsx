@@ -6,14 +6,24 @@ import { m3Type } from '@/ui/components/type-scale';
 import { DynamicNavigationRow } from '@/ui/components/rows';
 import { Icon } from '@/ui/Icon';
 
-import { M3Section, ValueRow } from '@/features/containers/android-material';
+import { CenteredMessage, M3Section, ValueRow } from '@/features/containers/android-material';
 
 import { useEventDetail } from './use-event-detail';
 import { capitalized, severityIcon, severityTint } from './use-events';
 
 export function EventDetailScreen() {
 	const model = useEventDetail();
-	if (!model) return <Stack.Screen options={{ title: 'Event' }} />;
+	if (!model)
+		return (
+			<>
+				<Stack.Screen options={{ title: 'Event' }} />
+				<CenteredMessage
+					icon="clock.badge.exclamationmark"
+					title="Event Unavailable"
+					message="Open it again from the events list."
+				/>
+			</>
+		);
 	const { event } = model;
 	const tint = severityTint(event.severity);
 	return (

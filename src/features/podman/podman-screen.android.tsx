@@ -5,6 +5,7 @@ import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
+import { ErrorBanner } from '@/ui/components/error-banner';
 import { m3 } from '@/ui/components/material-colors';
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
@@ -65,6 +66,15 @@ export function PodmanScreen({
 						</Text>
 					) : null}
 				</M3Section>
+				{hub.errorMessage !== undefined ? (
+					<View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
+						<ErrorBanner
+							message={hub.errorMessage}
+							severity="warning"
+							retry={() => void hub.load()}
+						/>
+					</View>
+				) : null}
 				{hub.canPods || hub.canQuadlets || hub.canKube ? (
 					<M3Section title="Workloads">
 						{hub.canPods ? (

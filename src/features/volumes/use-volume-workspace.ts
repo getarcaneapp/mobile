@@ -20,8 +20,10 @@ import {
 	confirmationDialog,
 	makeTemporaryDirectory,
 	removeItem,
+	useUnmounted,
 	VolumeWorkspaceDraft
 } from './volume-support';
+import type { WorkspaceAction } from './workspace-action';
 import {
 	useWorkspaceEntry,
 	workspaceFolderReady,
@@ -37,7 +39,6 @@ const joinedPath = (directory: string, name: string) =>
 export function useVolumeWorkspace(environmentID: EnvironmentID, volumeName: string) {
 	const nav = useVolumeNavigation();
 	const state = useWorkspaceEntry(environmentID, volumeName);
-	const [directory, setDirectory] = useState('');
 	const generation = useClientManager((s) => s.clientGeneration);
 	const userID = useClientManager((s) => s.currentUser?.id);
 	const canUpload = usePermission(Permission.Volumes.upload, environmentID);
@@ -45,9 +46,11 @@ export function useVolumeWorkspace(environmentID: EnvironmentID, volumeName: str
 	const [advanced] = useAdvancedFeatures();
 
 	const identity = `${generation}|${userID ?? ''}|${environmentID}|${volumeName}`;
+	const [location, setLocation] = useState({ identity, directory: '' });
+	const directory = location.identity === identity ? location.directory : '';
+	const setDirectory = (next: string) => setLocation({ identity, directory: next });
 	useEffect(() => {
 		WorkspaceStore.reset(environmentID, volumeName);
-		setDirectory('');
 		void WorkspaceStore.load(environmentID, volumeName);
 	}, [identity, environmentID, volumeName]);
 	useEffect(
@@ -109,7 +112,7 @@ export function useVolumeWorkspace(environmentID: EnvironmentID, volumeName: str
 		showsAddMenu: advanced && canUpload && state.workspace !== undefined,
 		canRenameOrMove: (file: ProjectFile) => canUpload && canDelete && file.isSymlink !== true,
 		load: () => WorkspaceStore.load(environmentID, volumeName),
-		goToParent: () => setDirectory((d) => parentOf(d)),
+		goToParent: () => setDirectory(parentOf(directory)),
 		open: (file: ProjectFile) => {
 			if (file.isDirectory) setDirectory(file.relativePath);
 			else if (state.workspace) nav.openWorkspaceFile(environmentID, volumeName, file);
@@ -149,11 +152,15 @@ export function useWorkspaceAction({
 }: {
 	environmentID: EnvironmentID;
 	volumeName: string;
-	action: VolumeWorkspaceOperation;
+	action: WorkspaceAction;
 	relativePath?: string;
 	directory: string;
 }) {
 	const router = useRouter();
+	const unmounted = useUnmounted();
+	const finish = () => {
+		if (!unmounted.current) router.back();
+	};
 	const state = useWorkspaceEntry(environmentID, volumeName);
 	const actionFile = relativePath
 		? state.workspace?.files.find((f) => f.relativePath === relativePath)
@@ -190,7 +197,7 @@ export function useWorkspaceAction({
 								[file.uri]
 							)
 						) {
-							router.back();
+							finish();
 						}
 					} catch (error) {
 						showToast(Toasts.error(friendlyErrorMessage(error)));
@@ -208,7 +215,7 @@ export function useWorkspaceAction({
 				}
 			])
 		) {
-			router.back();
+			finish();
 		}
 	};
 

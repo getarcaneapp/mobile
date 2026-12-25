@@ -45,6 +45,30 @@ export function nextNavigationPath(
 	return [...path.slice(0, index), next];
 }
 
+export function pathShowing(path: string[], root: string, next: string): string[] {
+	if ((path.at(-1) ?? root) === next) return path;
+	if (next === root) return [];
+	const index = path.indexOf(next);
+	return index === -1 ? [...path, next] : path.slice(0, index + 1);
+}
+
+export function changedSince<T>(
+	current: Readonly<Record<string, T>>,
+	before: Readonly<Record<string, T>>
+): Record<string, T> {
+	return Object.fromEntries(
+		Object.entries(current).filter(([key, value]) => before[key] !== value)
+	);
+}
+
+export function draftPersistence(state: {
+	hasPending: boolean;
+	hasChanges: boolean;
+}): 'keep' | 'save' | 'remove' {
+	if (state.hasPending) return 'keep';
+	return state.hasChanges ? 'save' : 'remove';
+}
+
 export type EditorLanguage = 'yaml' | 'env' | 'plaintext';
 
 export type ManagedProjectFileEntry = {

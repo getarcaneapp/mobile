@@ -161,8 +161,10 @@ function Overview({ model }: { model: SwarmServiceDetailModel }) {
 							<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
 								{model.networkDescription(network)}
 							</Text>
-							{(network.ipamConfigs ?? []).map((config, index) =>
-								config.subnet ? <MonoText key={index} value={config.subnet} size={12} /> : null
+							{(network.ipamConfigs ?? []).map((config) =>
+								config.subnet ? (
+									<MonoText key={config.subnet} value={config.subnet} size={12} />
+								) : null
 							)}
 						</View>
 					))}
@@ -178,8 +180,8 @@ function Overview({ model }: { model: SwarmServiceDetailModel }) {
 			) : null}
 			{model.mounts.length > 0 ? (
 				<M3Section title="Storage">
-					{model.mounts.map((mount, index) => (
-						<View key={index} style={{ paddingHorizontal: 16, paddingVertical: 10, gap: 3 }}>
+					{model.mounts.map((mount) => (
+						<View key={mount.target} style={{ paddingHorizontal: 16, paddingVertical: 10, gap: 3 }}>
 							<MonoText value={mount.target} color={colors.label as string} size={15} />
 							<Text selectable style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
 								{model.mountDescription(mount)}

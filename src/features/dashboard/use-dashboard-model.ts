@@ -18,6 +18,7 @@ import type { ContainerSummary } from '@/sdk/models/container/ContainerSummary';
 import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
 import type { ProjectDetails } from '@/sdk/models/project/Project';
 import { useActivityHistoryMutationStore } from '@/stores/activity-history-mutation-store';
+import { useOnChange } from '@/features/containers/hooks';
 import { useClientManager } from '@/stores/client-manager';
 import { environmentIsOnline } from '@/stores/dashboard-stream-logic';
 import { useDashboardOverviewStore } from '@/stores/dashboard-overview-store';
@@ -193,6 +194,12 @@ export function useDashboardModel() {
 	useEffect(() => {
 		useEnvironmentsStore.getState().configure(client);
 	}, [client]);
+
+	useOnChange(client, () => {
+		if (!client || !store.getState().hasLoadedOnce) return;
+		if (isVisibleRef.current) void store.getState().refreshDashboard(false);
+		else store.setState({ needsRefreshOnAppear: true });
+	});
 
 	useFocusEffect(
 		useCallback(() => {
@@ -447,7 +454,9 @@ export function useDashboardModel() {
 				return openImageUpdates();
 			case 'vulnerabilities':
 				return openVulnerabilities(attention.mostVulnerableEnvironmentID ?? activeEnvironmentID);
-			default:
+			case 'hostsOnline':
+			case 'cpuCores':
+			case 'memory':
 				return;
 		}
 	};

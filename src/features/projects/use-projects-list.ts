@@ -92,7 +92,6 @@ export function useProjectsList({ environmentID, allEnvironments = false }: Proj
 	const environments = useEnvironmentsStore((s) => s.environments);
 
 	const [pendingDelete, setPendingDelete] = useState<ProjectItem>();
-	const [actionErrorMessage, setActionErrorMessage] = useState<string>();
 	const [pendingMaintenance, setPendingMaintenance] = useState<AllEnvironmentsMaintenanceAction>();
 	const isOperationRunning = useAllEnvironmentsOperationStore((s) => s.isRunning);
 
@@ -214,7 +213,7 @@ export function useProjectsList({ environmentID, allEnvironments = false }: Proj
 			useResourceMutationStore.getState().markChanged('projects', item.environmentID);
 			showToast(Toasts.success('Project deleted'));
 		} catch (error) {
-			setActionErrorMessage(friendlyErrorMessage(error));
+			showToast(Toasts.error(friendlyErrorMessage(error)));
 		}
 	};
 
@@ -228,12 +227,6 @@ export function useProjectsList({ environmentID, allEnvironments = false }: Proj
 		],
 		dismissOnConfirm: false
 	}));
-
-	useEffect(() => {
-		if (actionErrorMessage === undefined) return;
-		showToast(Toasts.error(actionErrorMessage));
-		setActionErrorMessage(undefined);
-	}, [actionErrorMessage]);
 
 	useAllEnvironmentsMaintenanceConfirmation(pendingMaintenance, setPendingMaintenance, (action) => {
 		void performAllEnvironmentsMaintenance(action, enabledEnvironments);

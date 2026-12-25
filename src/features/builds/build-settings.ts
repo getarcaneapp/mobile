@@ -51,6 +51,14 @@ export function buildSettingsBody(
 	return body;
 }
 
+export function savedBuildSettings(
+	form: BuildSettingsFormState,
+	original: BuildSettingsFormState
+): BuildSettingsFormState {
+	if (form.buildProvider === 'depot') return form;
+	return { ...form, depotProjectId: original.depotProjectId, depotToken: original.depotToken };
+}
+
 export function manualBuildDefaults(settings: BuildSettingsFormState) {
 	return {
 		contextDir: '',

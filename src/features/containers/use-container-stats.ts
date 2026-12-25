@@ -37,6 +37,7 @@ async function streamStats(
 			setFrames(framesRef.current);
 			setSeries(chartSeries(framesRef.current));
 		}
+		if (!controller.signal.aborted) setErrorMessage('Stats stream ended.');
 	} catch (error) {
 		if (controller.signal.aborted || isCancellation(error)) return;
 		setErrorMessage(`Stats stream ended: ${friendlyErrorMessage(error)}`);

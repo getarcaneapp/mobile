@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { friendlyErrorMessage } from '@/core/errors';
 import { ArcaneError } from '@/sdk/errors/ArcaneError';
@@ -96,9 +96,19 @@ export function useSystemUpgrade(
 	const [phase, setPhase] = useState<SystemUpgradePhase>({ kind: 'checking' });
 	const stopFollowing = useRef<(() => void) | undefined>(undefined);
 
-	useEffect(() => () => stopFollowing.current?.(), []);
+	const mounted = useRef(true);
+	const latestCheck = useRef(0);
+
+	useEffect(() => {
+		mounted.current = true;
+		return () => {
+			mounted.current = false;
+			stopFollowing.current?.();
+		};
+	}, []);
 
 	const followJob = (activeClient: ArcaneClient, job: EnvironmentUpdateJob, message: string) => {
+		if (!mounted.current) return;
 		stopFollowing.current?.();
 		let progress = jobResultProgress(EnvironmentUpdateJob.result(job, environmentID), undefined);
 		setPhase({ kind: 'triggered', message, progress });
@@ -156,7 +166,8 @@ export function useSystemUpgrade(
 		});
 	};
 
-	const checkUpgrade = useCallback(async () => {
+	const checkUpgrade = async () => {
+		const check = ++latestCheck.current;
 		if (!client) {
 			setPhase({ kind: 'checkFailed', message: 'Not connected' });
 			return;
@@ -164,17 +175,20 @@ export function useSystemUpgrade(
 		setPhase({ kind: 'checking' });
 		try {
 			const result = await client.system.checkUpgrade({ envID: environmentID });
-			setPhase({ kind: 'ready', result });
+			if (check === latestCheck.current) setPhase({ kind: 'ready', result });
 		} catch (error) {
-			setPhase({ kind: 'checkFailed', message: friendlyErrorMessage(error) });
+			if (check === latestCheck.current)
+				setPhase({ kind: 'checkFailed', message: friendlyErrorMessage(error) });
 		}
-	}, [client, environmentID]);
+	};
+	const startCheck = useEffectEvent(() => void checkUpgrade());
 
 	const triggerUpgrade = async () => {
 		if (!client) {
 			setPhase({ kind: 'triggerFailed', message: 'Not connected' });
 			return;
 		}
+		latestCheck.current += 1;
 		setPhase({ kind: 'triggering' });
 		if (supportsProgress) {
 			try {
@@ -195,9 +209,8 @@ export function useSystemUpgrade(
 	};
 
 	useEffect(() => {
-		if (!isAdmin) return;
-		void checkUpgrade();
-	}, [isAdmin]);
+		if (isAdmin) startCheck();
+	}, [isAdmin, environmentID]);
 
 	const confirmationMessage = environmentName
 		? `Arcane on ${environmentName} will restart. The mobile app may briefly lose connection.`
