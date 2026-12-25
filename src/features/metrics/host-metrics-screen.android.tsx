@@ -124,7 +124,11 @@ export function HostMetricsScreen({ project }: { project?: ProjectMetricsTarget 
 					onSelect={model.setRange}
 				/>
 				{model.errorMessage ? (
-					<ErrorBanner message={model.errorMessage} severity="warning" retry={model.reload} />
+					<ErrorBanner
+						message={model.errorMessage}
+						severity="warning"
+						retry={() => void model.reload()}
+					/>
 				) : null}
 				{!model.available ? (
 					<UnavailableView

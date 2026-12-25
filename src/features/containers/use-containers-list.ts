@@ -501,10 +501,10 @@ export function useContainersList({
 			const started = useContainerDeploymentStore.getState().start({
 				kind: 'containerUpdate',
 				envID: first.environmentID,
-				targetID: updateTargets[0]!.id,
+				targetID: first.value.id,
 				targetName:
 					updateTargets.length === 1
-						? updateTargets[0]!.name
+						? containerDisplayName(first.value)
 						: `${updateTargets.length} containers`,
 				environmentName: first.environmentName ?? environmentName,
 				updateTargets

@@ -129,8 +129,8 @@ export function MountsScreen() {
 				style={{ backgroundColor: colors.systemGroupedBackground }}
 				contentContainerStyle={{ paddingBottom: 24 }}
 			>
-				{mounts.map((mount, index) => (
-					<M3Section key={index}>
+				{mounts.map((mount) => (
+					<M3Section key={mount.destination}>
 						{mountRows(mount).map((row) => (
 							<ValueRow
 								key={row.title}
