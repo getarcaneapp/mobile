@@ -27,8 +27,8 @@ type ArcaneWidgetBridgeEvents = {
 };
 
 declare class ArcaneWidgetBridgeNativeModule extends NativeModule<ArcaneWidgetBridgeEvents> {
-	writeSnapshot(json: string, reload: boolean): Promise<boolean>;
-	writeSharedFile(name: string, json: string): Promise<boolean>;
+	writeSnapshot(json: string, reload: boolean): Promise<void>;
+	writeSharedFile(name: string, json: string): Promise<void>;
 	indexSpotlight(items: SpotlightItem[]): Promise<void>;
 	clearSpotlight(): Promise<void>;
 	takePendingLink(): string | null;
@@ -52,11 +52,13 @@ const native = requireOptionalNativeModule<ArcaneWidgetBridgeNativeModule>('Arca
 export const ArcaneWidgetBridge = {
 	isLinked: native !== null,
 
-	writeSnapshot: async (json: string, reload: boolean): Promise<boolean> =>
-		native ? native.writeSnapshot(json, reload) : false,
+	writeSnapshot: async (json: string, reload: boolean): Promise<void> => {
+		if (native) await native.writeSnapshot(json, reload);
+	},
 
-	writeSharedFile: async (name: string, json: string): Promise<boolean> =>
-		native ? native.writeSharedFile(name, json) : false,
+	writeSharedFile: async (name: string, json: string): Promise<void> => {
+		if (native) await native.writeSharedFile(name, json);
+	},
 
 	indexSpotlight: async (items: SpotlightItem[]): Promise<void> => {
 		if (native) await native.indexSpotlight(items);
