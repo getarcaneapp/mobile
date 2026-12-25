@@ -1,4 +1,4 @@
-import ActivityKit
+@preconcurrency import ActivityKit
 import Foundation
 
 enum LiveActivityTokens {
@@ -6,7 +6,7 @@ enum LiveActivityTokens {
     typealias Send = @Sendable ([String: String]) -> Void
 
     static func observe(_ send: @escaping Send) async {
-        await withTaskGroup(of: Void.self) { group in
+        await withDiscardingTaskGroup { group in
             group.addTask {
                 let updates = Deployment.pushToStartTokenUpdates
                 if let token = Deployment.pushToStartToken {
