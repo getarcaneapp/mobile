@@ -27,10 +27,6 @@ export const releaseNotes: ReleaseNote[] = [
 				text: 'Smoother loading transitions, list placeholders and animated counts and filters.',
 				appliesTo: 'both'
 			},
-			{
-				text: 'Dashboard counts, Swarm, Podman and job lists stay visible on refresh.',
-				appliesTo: 'both'
-			},
 			{ text: 'Global search opens with recent items and page shortcuts.', appliesTo: 'both' },
 			{ text: 'Activity progress fills the toast behind the text.', appliesTo: 'both' }
 		],
