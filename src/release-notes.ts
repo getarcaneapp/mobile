@@ -28,7 +28,8 @@ export const releaseNotes: ReleaseNote[] = [
 				appliesTo: 'both'
 			},
 			{ text: 'Global search opens with recent items and page shortcuts.', appliesTo: 'both' },
-			{ text: 'Activity progress fills the toast behind the text.', appliesTo: 'both' }
+			{ text: 'Activity progress fills the toast behind the text.', appliesTo: 'both' },
+			{ text: 'Container and project shortcuts require an unlocked iPhone.', appliesTo: 'both' }
 		],
 		fixed: [
 			{ text: 'Lag in busy log streams and long lines of terminal output.', appliesTo: 'both' },
@@ -40,7 +41,17 @@ export const releaseNotes: ReleaseNote[] = [
 				appliesTo: 'both'
 			},
 			{ text: 'Saving authentication settings overwriting the OIDC secret.', appliesTo: 'v2' },
-			{ text: 'Editing API keys, registries and accounts losing changes.', appliesTo: 'both' }
+			{
+				text: 'Forms losing edits or closing the screen behind them while saving.',
+				appliesTo: 'both'
+			},
+			{ text: 'Webhooks and notifications saving to the wrong environment.', appliesTo: 'both' },
+			{ text: 'App not reopening on Android after changing Firebase settings.', appliesTo: 'both' },
+			{
+				text: 'App Lock leaving the keyboard and hidden content reachable on iOS.',
+				appliesTo: 'both'
+			},
+			{ text: 'Widgets asking to connect an already connected server.', appliesTo: 'both' }
 		]
 	},
 	{
