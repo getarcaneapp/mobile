@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { hasPermission } from '@/core/auth/permissions';
+import { usePermission } from '@/core/auth/permissions';
 import { ResponseCache } from '@/core/networking/response-cache';
 import { withCleanup } from '@/core/with-cleanup';
 import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
@@ -52,7 +52,8 @@ export function useEnvironmentRow(
 	const colorHex = useEnvironmentColorStore((s) => s.hex(serverURL, environment.id));
 	const [isSyncing, setIsSyncing] = useState(false);
 	const [canUpgrade, setCanUpgrade] = useState(false);
-	const canPrune = useClientManager(() => hasPermission(Permission.System.prune, environment.id));
+	const canPrune = usePermission(Permission.System.prune, environment.id);
+	const mayUpgrade = usePermission(Permission.System.upgrade, environment.id);
 	const client = useClientManager((s) => s.client);
 	const userID = useClientManager((s) => s.currentUser?.id);
 	const imageUpdateCount = useImageUpdateCountStore((s) => s.count(environment.id, client, userID));
@@ -63,8 +64,7 @@ export function useEnvironmentRow(
 	const updateAvailable = snapshot?.versionInfo?.updateAvailable === true;
 
 	useEffect(() => {
-		const client = useClientManager.getState().client;
-		if (!updateAvailable || !hasPermission(Permission.System.upgrade, environment.id) || !client) {
+		if (!updateAvailable || !mayUpgrade || !client) {
 			setCanUpgrade(false);
 			return;
 		}
@@ -76,7 +76,7 @@ export function useEnvironmentRow(
 		return () => {
 			cancelled = true;
 		};
-	}, [updateAvailable, environment.id]);
+	}, [updateAvailable, mayUpgrade, client, environment.id]);
 
 	const sync = async () => {
 		const client = useClientManager.getState().client;

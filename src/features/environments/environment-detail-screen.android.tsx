@@ -60,8 +60,8 @@ function InfoGroupView({ group }: { group: InfoGroup }) {
 				{group.title}
 			</Text>
 			<View>
-				{group.rows.map((row, index) => (
-					<View key={`${row.label}-${index}`}>
+				{group.rows.map((row) => (
+					<View key={`${row.label}:${row.value}`}>
 						<View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>
 							<Text style={[m3Type.bodyMedium, { color: colors.secondaryLabel }]}>{row.label}</Text>
 							<Text

@@ -32,6 +32,8 @@ export const releaseNotes: ReleaseNote[] = [
 		],
 		fixed: [
 			{ text: 'Lag in busy log streams and long lines of terminal output.', appliesTo: 'both' },
+			{ text: 'Offline agents delaying or blanking dashboard counts.', appliesTo: 'both' },
+			{ text: 'Swarm, Podman and job lists blanking on every refresh.', appliesTo: 'both' },
 			{ text: 'Slow opening of large Compose files and network topologies.', appliesTo: 'both' },
 			{ text: 'Slow image and volume details with many containers.', appliesTo: 'both' },
 			{ text: 'Stale resource details after switching accounts or servers.', appliesTo: 'both' },

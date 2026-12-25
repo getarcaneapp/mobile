@@ -41,6 +41,7 @@ import type { SFSymbol } from 'sf-symbols-typescript';
 
 import { pluralCount } from '@/core/plural';
 import { activityStatusTint } from '@/features/activities/activity-display';
+import { swiftTint } from '@/features/activities/activity-swiftui';
 import type { ContainerSummary } from '@/sdk/models/container/ContainerSummary';
 import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
 import type { DockerInfo } from '@/sdk/models/system/DockerInfo';
@@ -357,8 +358,8 @@ function UsageCard({ model }: { model: AllEnvironmentsDashboardModel }) {
 
 				{usage.usageLines.length > 0 ? (
 					<Grid horizontalSpacing={10} verticalSpacing={8} alignment="leading">
-						{chunk(usage.usageLines, 2).map((pair, rowIndex) => (
-							<Grid.Row key={rowIndex}>
+						{chunk(usage.usageLines, 2).map((pair) => (
+							<Grid.Row key={pair.map((line) => line.id).join('|')}>
 								{pair.map((line) => (
 									<HStack
 										key={line.id}
@@ -519,7 +520,7 @@ function HostRow({
 	const label = [
 		displayName(environment),
 		isOnline ? 'online' : 'offline',
-		info && isVisible('containers') ? `${running} of ${total} containers running` : undefined,
+		counts && isVisible('containers') ? `${running} of ${total} containers running` : undefined,
 		images !== undefined && isVisible('images') ? pluralCount(images, 'image') : undefined,
 		volumes !== undefined && isVisible('volumes') ? pluralCount(volumes, 'volume') : undefined,
 		disk !== undefined && isVisible('disk') ? `disk ${disk.toFixed(0)} percent full` : undefined
@@ -568,7 +569,7 @@ function HostRow({
 							{isVisible('containers') ? (
 								<HostStatColumn
 									title="Running"
-									value={info ? `${running}/${total}` : undefined}
+									value={counts ? `${running}/${total}` : undefined}
 									meter={{
 										fraction: total !== undefined && total > 0 ? (running ?? 0) / total : undefined,
 										tint: systemColors.green
@@ -678,7 +679,7 @@ function WidgetRows<T>({
 	);
 }
 
-function Dot({ color }: { color: string }) {
+function Dot({ color }: { color: Parameters<typeof foregroundStyle>[0] }) {
 	return (
 		<Circle
 			modifiers={[
@@ -891,7 +892,14 @@ function StatWidget({
 			return <RiskStat onPress={props.onOpenSecurity} />;
 		case 'reclaimableTotal':
 			return <ReclaimableStat />;
-		default:
+		case 'environments':
+		case 'usage':
+		case 'busiest':
+		case 'attention':
+		case 'activity':
+		case 'jobs':
+		case 'reclaimable':
+		case 'memory':
 			return null;
 	}
 }
@@ -1051,7 +1059,7 @@ function ActivityWidget({
 								const at = activityTime(activity);
 								return (
 									<>
-										<Dot color={activityStatusTint(activity.status)} />
+										<Dot color={swiftTint(activityStatusTint(activity.status))} />
 										<VStack alignment="leading" spacing={3}>
 											<HStack spacing={6}>
 												<Text
@@ -1415,7 +1423,11 @@ function PanelWidget({
 			);
 		case 'memory':
 			return <TopMemoryWidget model={model} onOpenContainer={props.onOpenContainer} />;
-		default:
+		case 'healthy':
+		case 'attentionCount':
+		case 'updates':
+		case 'risk':
+		case 'reclaimableTotal':
 			return null;
 	}
 }

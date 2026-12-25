@@ -46,8 +46,14 @@ export type EnvironmentDetails = {
 	edgeOpenStreams?: number;
 };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 export function decodeEnvironmentDetails(raw: unknown): EnvironmentDetails {
-	const o = (raw ?? {}) as Record<string, unknown>;
+	const o = raw;
+	if (!isRecord(o) || typeof o.id !== 'string')
+		throw new Error('Expected an environment with an id');
 	const environment = { ...(o as unknown as Environment) };
 	environment.enabled = typeof o.enabled === 'boolean' ? o.enabled : true;
 	environment.isEdge = typeof o.isEdge === 'boolean' ? o.isEdge : false;
@@ -186,7 +192,10 @@ export function dockerInfoGroups(info: DockerInfo): InfoGroup[] {
 	];
 	const list = warnings(info);
 	if (list && list.length > 0)
-		groups.push({ title: 'Warnings', rows: list.map((warning) => exact('Warning', warning)) });
+		groups.push({
+			title: 'Warnings',
+			rows: [...new Set(list)].map((warning) => exact('Warning', warning))
+		});
 	return groups;
 }
 

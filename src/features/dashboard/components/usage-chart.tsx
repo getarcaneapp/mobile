@@ -29,16 +29,18 @@ const windowMs = usageWindowSeconds * 1000;
 const slidePadding = 24;
 const maxAnimatedStepMs = 4000;
 
+const tickFractions = [1 / 6, 1 / 2, 5 / 6];
+
 const round = (value: number) => Math.round(value * 10) / 10;
 
 function catmullRomPath(points: readonly (readonly [number, number])[]): string {
-	if (points.length === 0) return '';
-	const first = points[0]!;
+	const [first] = points;
+	if (!first) return '';
 	let d = `M${round(first[0])},${round(first[1])}`;
-	for (let i = 0; i < points.length - 1; i++) {
-		const p0 = points[i - 1] ?? points[i]!;
-		const p1 = points[i]!;
-		const p2 = points[i + 1]!;
+	for (const [i, p1] of points.entries()) {
+		const p2 = points[i + 1];
+		if (!p2) break;
+		const p0 = points[i - 1] ?? p1;
 		const p3 = points[i + 2] ?? p2;
 		const c1x = p1[0] + (p2[0] - p0[0]) / 6;
 		const c1y = p1[1] + (p2[1] - p0[1]) / 6;
@@ -69,7 +71,6 @@ function UsageLinePath({
 	plotWidth: number;
 	plotHeight: number;
 }) {
-	if (samples.length < 2) return null;
 	const points = samples.map(
 		(s) =>
 			[
@@ -77,9 +78,12 @@ function UsageLinePath({
 				plotY(s.value, plotHeight)
 			] as const
 	);
+	const first = points[0];
+	const last = points[points.length - 1];
+	if (!first || !last || first === last) return null;
 	const path = catmullRomPath(points);
-	const firstX = round(points[0]![0]);
-	const lastX = round(points[points.length - 1]![0]);
+	const firstX = round(first[0]);
+	const lastX = round(last[0]);
 	return (
 		<>
 			{filled ? (
@@ -118,9 +122,7 @@ export function UsageChart({
 	const start = end - windowMs;
 	const plotWidth = Math.max(width - yAxisWidth, 0);
 	const plotHeight = height - xAxisHeight;
-	const x = (t: number) => yAxisWidth + ((t - start) / windowMs) * plotWidth;
 	const y = (v: number) => plotY(v, plotHeight);
-	const ticks = [start + windowMs / 6, start + windowMs / 2, end - windowMs / 6];
 
 	const offset = useSharedValue(0);
 	const shownEnd = useRef<number | undefined>(undefined);
@@ -235,13 +237,13 @@ export function UsageChart({
 					))}
 					<View style={{ position: 'absolute', top: plotHeight, left: yAxisWidth, right: 0 }}>
 						<View style={{ height: xAxisHeight }}>
-							{ticks.map((tick, index) => (
+							{tickFractions.map((fraction) => (
 								<Text
-									key={index}
+									key={fraction}
 									numberOfLines={1}
 									style={{
 										position: 'absolute',
-										left: x(tick) - yAxisWidth - 30,
+										left: fraction * plotWidth - 30,
 										width: 60,
 										top: 4,
 										textAlign: 'center',
@@ -249,7 +251,7 @@ export function UsageChart({
 										color: colors.secondaryLabel
 									}}
 								>
-									{timeFormat.format(tick)}
+									{timeFormat.format(start + fraction * windowMs)}
 								</Text>
 							))}
 						</View>

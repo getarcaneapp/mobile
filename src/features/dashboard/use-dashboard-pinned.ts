@@ -157,7 +157,7 @@ export function useDashboardPinned(refreshToken: number) {
 								}
 							)
 							.then((all) => all.filter((c) => pinnedContainers.has(c.id)))
-							.catch(() => [] as ContainerSummary[]),
+							.catch(() => undefined),
 				pinnedProjects.size === 0
 					? Promise.resolve([] as ProjectDetails[])
 					: cached
@@ -173,7 +173,7 @@ export function useDashboardPinned(refreshToken: number) {
 								}
 							)
 							.then((all) => all.filter((p) => pinnedProjects.has(p.id)))
-							.catch(() => [] as ProjectDetails[])
+							.catch(() => undefined)
 			]);
 			if (generation.current === mine) setIsLoading(false);
 			if (
@@ -182,8 +182,8 @@ export function useDashboardPinned(refreshToken: number) {
 				requested !== useClientManager.getState().activeEnvironmentID
 			)
 				return;
-			setContainers(nextContainers);
-			setProjects(nextProjects);
+			if (nextContainers) setContainers(nextContainers);
+			if (nextProjects) setProjects(nextProjects);
 		};
 		void load();
 		return () => {
