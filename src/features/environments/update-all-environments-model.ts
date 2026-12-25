@@ -207,9 +207,9 @@ export function sceneModel(phase: UpdateAllPhase): EnvironmentUpdateSceneModel |
 			if (job.status === 'failed') {
 				kind = 'failed';
 				title = 'Update failed';
-			} else if (note != null || counts.failed > 0 || counts.skipped > 0) {
+			} else if (note !== undefined || counts.failed > 0 || counts.skipped > 0) {
 				kind = 'warning';
-				title = note == null ? 'Finished with issues' : 'Manager restarting';
+				title = note === undefined ? 'Finished with issues' : 'Manager restarting';
 			} else {
 				kind = 'completed';
 				title = 'All updated';
@@ -268,7 +268,7 @@ export function useUpdateAllEnvironments() {
 
 	const finish = (job: EnvironmentUpdateJob, note: string | undefined) => {
 		setPhase({ kind: 'finished', job, note });
-		if (note == null) {
+		if (note === undefined) {
 			const failedCount = failedEnvironmentIDs(job).length;
 			const skippedCount = resultCounts(job.results ?? []).skipped;
 			if (job.status === 'completed' && failedCount === 0 && skippedCount === 0) {
@@ -284,6 +284,7 @@ export function useUpdateAllEnvironments() {
 	};
 
 	const follow = (client: ArcaneClient, initialJob: EnvironmentUpdateJob) => {
+		if (!mounted.current) return;
 		stopFollowing.current?.();
 		const live = () => mounted.current;
 		stopFollowing.current = followUpgradeJob({

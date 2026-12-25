@@ -1,6 +1,7 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import { usePermissionCheck } from '@/core/auth/permissions';
 import { mapWithConcurrency } from '@/core/networking/pagination-loader';
+import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import { Permission } from '@/sdk/models/role/Permission';
 import { useClientManager } from '@/stores/client-manager';
 import { environmentIsOnline } from '@/stores/dashboard-stream-logic';
@@ -10,35 +11,36 @@ import { differingSettings } from './environment-settings';
 
 export function useAgentComparison(id: string, values: Record<string, string>) {
 	const [enabled, setEnabled] = useState(false);
-	const [comparison, setComparison] = useState<Set<string>>();
+	const [result, setResult] = useState<{
+		client: ArcaneClient;
+		targetsKey: string;
+		values: Record<string, string>;
+		differing: Set<string>;
+	}>();
 	const can = usePermissionCheck();
 	const client = useClientManager((s) => s.client);
 	const environments = useEnvironmentsStore((s) => s.environments);
-	const targets = useMemo(
-		() =>
-			environments
-				.filter(
-					(e) =>
-						e.id !== id &&
-						e.enabled &&
-						environmentIsOnline(e) &&
-						can(Permission.EnvironmentSettings.read, e.id)
-				)
-				.map((e) => e.id),
-		[environments, id, can]
-	);
-	const available = targets.length > 0;
+	const targetsKey = environments
+		.filter(
+			(e) =>
+				e.id !== id &&
+				e.enabled &&
+				environmentIsOnline(e) &&
+				can(Permission.EnvironmentSettings.read, e.id)
+		)
+		.map((e) => e.id)
+		.join(',');
 	useEffect(() => {
-		setComparison(undefined);
-		if (!enabled || !client || !available) return;
+		if (!enabled || !client || !targetsKey) return;
 		let cancelled = false;
-		void mapWithConcurrency(targets, 4, async (envID) => {
+		void mapWithConcurrency(targetsKey.split(','), 4, async (envID) => {
 			if (cancelled) return [];
 			const settings = await client.settings.getSettings({ envID });
 			return differingSettings(values, settings);
 		}).then(
 			(results) => {
-				if (!cancelled) setComparison(new Set(results.flat()));
+				if (!cancelled)
+					setResult({ client, targetsKey, values, differing: new Set(results.flat()) });
 			},
 			() => {
 				if (cancelled) return;
@@ -50,15 +52,25 @@ export function useAgentComparison(id: string, values: Record<string, string>) {
 		return () => {
 			cancelled = true;
 		};
-	}, [enabled, client, available, targets, values]);
+	}, [enabled, client, targetsKey, values]);
+	const comparison =
+		enabled &&
+		result?.client === client &&
+		result?.targetsKey === targetsKey &&
+		result?.values === values
+			? result?.differing
+			: undefined;
 	return {
-		available,
+		available: targetsKey !== '',
 		comparison,
 		title: !enabled
 			? 'Compare Online Agents'
 			: comparison
-				? `Stop Comparing (${targets.length + 1} agents)`
+				? `Stop Comparing (${targetsKey.split(',').length + 1} agents)`
 				: 'Comparing…',
-		toggle: () => setEnabled(!enabled)
+		toggle: () => {
+			setResult(undefined);
+			setEnabled(!enabled);
+		}
 	};
 }

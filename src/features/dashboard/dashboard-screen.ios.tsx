@@ -377,7 +377,7 @@ export function DashboardScreen() {
 							<StreamFailedBanner
 								message={model.dashboardWarning}
 								lastUpdatedAt={model.lastRefreshAt}
-								onRetry={model.refresh}
+								onRetry={() => void model.refresh()}
 							/>
 						) : null}
 						{model.showsArcaneUpgradeBanner ? (
