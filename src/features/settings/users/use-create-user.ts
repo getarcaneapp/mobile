@@ -23,7 +23,9 @@ export function useCreateUser() {
 	const [email, setEmail] = useState('');
 	const [availableRoles, setAvailableRoles] = useState<Role[]>([]);
 	const [selectedRoleId, setSelectedRoleId] = useState('');
-	const [isLoadingRoles, setIsLoadingRoles] = useState(false);
+	const [isLoadingRoles, setIsLoadingRoles] = useState(
+		() => useClientManager.getState().client !== undefined
+	);
 	const [isLoading, setIsLoading] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string>();
 
@@ -33,7 +35,6 @@ export function useCreateUser() {
 		const client = useClientManager.getState().client;
 		if (!client) return;
 		let cancelled = false;
-		setIsLoadingRoles(true);
 		collectAllRoles(client)
 			.then((roles) => {
 				if (cancelled) return;

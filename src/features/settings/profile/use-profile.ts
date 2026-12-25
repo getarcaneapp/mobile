@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { withCleanup } from '@/core/with-cleanup';
 import { friendlyErrorMessage } from '@/core/errors';
@@ -19,9 +19,10 @@ export function useProfile() {
 	const supportsPost26MobileFeatures = useClientManager((s) => s.supportsPost26MobileFeatures);
 	const navigation = useSettingsNavigation();
 
-	const [displayName, setDisplayName] = useState('');
-	const [email, setEmail] = useState('');
-	const [hasSeededFields, setHasSeededFields] = useState(false);
+	const [displayNameDraft, setDisplayName] = useState<string>();
+	const [emailDraft, setEmail] = useState<string>();
+	const displayName = displayNameDraft ?? user?.displayName ?? '';
+	const email = emailDraft ?? user?.email ?? '';
 
 	const [currentPassword, setCurrentPassword] = useState('');
 	const [newPassword, setNewPassword] = useState('');
@@ -46,13 +47,6 @@ export function useProfile() {
 	const hasChanges = profileChanged || wantsPasswordChange;
 	const canSave = hasChanges && (!wantsPasswordChange || passwordValid);
 
-	useEffect(() => {
-		if (hasSeededFields || !user) return;
-		setHasSeededFields(true);
-		setDisplayName(user.displayName ?? '');
-		setEmail(user.email ?? '');
-	}, [hasSeededFields, user]);
-
 	const passwordFooter =
 		newPassword !== '' && newPassword.length < minimumPasswordLength
 			? 'New password must be at least 8 characters.'
@@ -61,8 +55,8 @@ export function useProfile() {
 				: 'Leave blank to keep your current password.';
 
 	const revertChanges = () => {
-		setDisplayName(user?.displayName ?? '');
-		setEmail(user?.email ?? '');
+		setDisplayName(undefined);
+		setEmail(undefined);
 		setCurrentPassword('');
 		setNewPassword('');
 		setConfirmPassword('');
@@ -85,6 +79,8 @@ export function useProfile() {
 							body: { displayName: displayName.trim(), email: email.trim() }
 						});
 						if (!updateCurrentUser(updated)) return;
+						setDisplayName((draft) => (draft === displayNameDraft ? undefined : draft));
+						setEmail((draft) => (draft === emailDraft ? undefined : draft));
 						savedSomething = true;
 					}
 					if (changesPassword) {

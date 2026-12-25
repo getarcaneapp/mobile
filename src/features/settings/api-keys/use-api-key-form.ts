@@ -78,6 +78,7 @@ export function useCreateAPIKey() {
 	const [description, setDescription] = useState('');
 	const [hasExpiration, setHasExpiration] = useState(false);
 	const [expiresAt, setExpiresAt] = useState(defaultExpirationDate);
+	const [minimumExpiresAt] = useState(() => new Date());
 	const [selectedPermissions, setSelectedPermissions] = useState<ReadonlySet<string>>(new Set());
 	const [permissionSearch, setPermissionSearch] = useState('');
 	const [isLoading, setIsLoading] = useState(false);
@@ -124,6 +125,7 @@ export function useCreateAPIKey() {
 		setDescription,
 		hasExpiration,
 		setHasExpiration,
+		minimumExpiresAt,
 		expiresAt,
 		setExpiresAt,
 		selectedPermissions,
