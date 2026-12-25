@@ -235,6 +235,7 @@ export function useAuthenticationSettings() {
 	const [ldap, setLdap] = useState<LdapAvailability>(ldapUnavailable);
 	const nav = useSettingsNavigation();
 
+	const loadRequest = useRef(0);
 	const latestForm = useRef(form);
 	useLayoutEffect(() => {
 		latestForm.current = form;
@@ -251,6 +252,8 @@ export function useAuthenticationSettings() {
 
 	const loadSettings = useCallback(async () => {
 		if (!client) return;
+		loadRequest.current += 1;
+		const request = loadRequest.current;
 		setIsLoading(true);
 		setErrorMessage(undefined);
 		setOriginalState(undefined);
@@ -258,16 +261,19 @@ export function useAuthenticationSettings() {
 			async () => {
 				try {
 					const loaded = await loadAuthenticationState(client, activeEnvironmentID);
+					if (request !== loadRequest.current) return;
 					setForm(loaded.form);
 					setOidcEnvForced(loaded.oidcEnvForced);
 					setHasStoredOidcSecret(loaded.hasStoredOidcSecret);
 					setLdap(loaded.ldap);
 					setOriginalState(loaded.form);
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					if (request === loadRequest.current) setErrorMessage(friendlyErrorMessage(error));
 				}
 			},
-			() => setIsLoading(false)
+			() => {
+				if (request === loadRequest.current) setIsLoading(false);
+			}
 		);
 	}, [client, activeEnvironmentID]);
 
@@ -296,12 +302,15 @@ export function useAuthenticationSettings() {
 		}
 
 		const body = authenticationSettingsBody(current, originalState);
+		const request = loadRequest.current;
 		setIsSaving(true);
 		setErrorMessage(undefined);
 		await withCleanup(
 			async () => {
 				try {
 					await persistAuthenticationSettings(client, activeEnvironmentID, body, cached);
+					showToast(Toasts.success('Authentication settings saved'));
+					if (request !== loadRequest.current) return;
 					setOriginalState({ ...current, oidcClientSecret: '' });
 					setForm((latest) =>
 						latest.oidcClientSecret === current.oidcClientSecret
@@ -309,7 +318,6 @@ export function useAuthenticationSettings() {
 							: latest
 					);
 					if (body.oidcClientSecret !== undefined) setHasStoredOidcSecret(true);
-					showToast(Toasts.success('Authentication settings saved'));
 				} catch (error) {
 					const message = friendlyErrorMessage(error);
 					setErrorMessage(message);
