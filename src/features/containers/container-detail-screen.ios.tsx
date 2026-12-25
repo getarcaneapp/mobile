@@ -128,7 +128,7 @@ function OverviewTab({ model }: { model: ContainerDetailModel }) {
 			</Section>
 			{model.loadError ? (
 				<Section>
-					<ErrorBanner message={model.loadError} retry={model.loadDetails} />
+					<ErrorBanner message={model.loadError} retry={() => void model.loadDetails()} />
 				</Section>
 			) : null}
 			{details ? (
@@ -155,7 +155,10 @@ function OverviewTab({ model }: { model: ContainerDetailModel }) {
 						/>
 					) : null}
 					{details.ports.length > 0 ? (
-						<ContainerPortsSection ports={details.ports} copyAddress={model.copyAddress} />
+						<ContainerPortsSection
+							ports={details.ports}
+							copyAddress={(address) => void model.copyAddress(address)}
+						/>
 					) : null}
 					{configRows(details).length > 0 ? (
 						<DetailSection title="Execution" systemImage="terminal">

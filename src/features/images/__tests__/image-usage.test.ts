@@ -42,11 +42,10 @@ describe('image usage', () => {
 				['project', 'web', 2]
 			]
 		);
-		assert.equal(
-			imageUsageSubtitle(groups[1]!, false),
-			'Project · 2 containers · Not registered in Arcane'
+		assert.deepEqual(
+			groups.map((group) => imageUsageSubtitle(group, group.kind === 'stack' ? undefined : false)),
+			['Swarm Stack · 1 container', 'Project · 2 containers · Not registered in Arcane']
 		);
-		assert.equal(imageUsageSubtitle(groups[0]!, undefined), 'Swarm Stack · 1 container');
 	});
 
 	it('resolves projects by runtime container, then by name', () => {

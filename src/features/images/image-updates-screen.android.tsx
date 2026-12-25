@@ -184,18 +184,16 @@ export function ImageUpdatesScreen() {
 					</>
 				}
 				footer={
-					<>
-						{model.errorMessage ? (
-							<M3Section>
-								<View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
-									<Icon name="exclamationmark.triangle" size={20} color={systemColors.red} />
-									<Text style={[m3Type.bodyMedium, { color: systemColors.red, flex: 1 }]}>
-										{model.errorMessage}
-									</Text>
-								</View>
-							</M3Section>
-						) : null}
-					</>
+					model.errorMessage ? (
+						<M3Section>
+							<View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
+								<Icon name="exclamationmark.triangle" size={20} color={systemColors.red} />
+								<Text style={[m3Type.bodyMedium, { color: systemColors.red, flex: 1 }]}>
+									{model.errorMessage}
+								</Text>
+							</View>
+						</M3Section>
+					) : null
 				}
 			/>
 		</>

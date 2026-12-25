@@ -13,6 +13,7 @@ import { ListSortOrder } from '@/core/list-sort-order';
 import { ResourcePruneAction } from '@/core/resource-prune-action';
 import { lightHaptic } from '@/features/containers/container-actions';
 import { useOnChange } from '@/features/containers/hooks';
+import { useRowSelection } from '@/features/containers/row-selection';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import type { ImageSummary } from '@/sdk/models/image/ImageSummary';
 import type { ImageUpdateResponse } from '@/sdk/models/imageUpdate/ImageUpdate';
@@ -99,7 +100,7 @@ export function useImagesList({ environmentID, allEnvironments = false }: Images
 	const loadGeneration = useRef(0);
 
 	const [isSelecting, setIsSelecting] = useState(false);
-	const [selection, setSelection] = useState<string[]>([]);
+	const [selection, setSelection] = useRowSelection(images);
 	const [isBulkRunning, setIsBulkRunning] = useState(false);
 	const [bulkRunningActionID, setBulkRunningActionID] = useState<string>();
 	const [pendingDestructive, setPendingDestructive] = useState<ImageDestructive>();
@@ -252,14 +253,6 @@ export function useImagesList({ environmentID, allEnvironments = false }: Images
 		];
 	}, [images, debouncedSearch, filter.tagsFilter, filter.sortOrder, updateInfo]);
 
-	useEffect(() => {
-		const valid = new Set(images.map((image) => image.id));
-		setSelection((current) => {
-			const next = current.filter((id) => valid.has(id));
-			return next.length === current.length ? current : next;
-		});
-	}, [images]);
-
 	const enterSelectionMode = useCallback(() => {
 		lightHaptic();
 		setIsSelecting(true);
@@ -268,13 +261,16 @@ export function useImagesList({ environmentID, allEnvironments = false }: Images
 	const exitSelectionMode = useCallback(() => {
 		setIsSelecting(false);
 		setSelection([]);
-	}, []);
+	}, [setSelection]);
 
-	const toggleSelected = useCallback((id: string) => {
-		setSelection((current) =>
-			current.includes(id) ? current.filter((x) => x !== id) : [...current, id]
-		);
-	}, []);
+	const toggleSelected = useCallback(
+		(id: string) => {
+			setSelection((current) =>
+				current.includes(id) ? current.filter((x) => x !== id) : [...current, id]
+			);
+		},
+		[setSelection]
+	);
 
 	const selectedImageIDs = images
 		.filter((image) => selection.includes(image.id))
