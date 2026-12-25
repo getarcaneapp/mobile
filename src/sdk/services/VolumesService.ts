@@ -1,6 +1,6 @@
 import type { ArcaneAuthorizedRequest } from '../client/ArcaneTransport';
 import type { EnvironmentID } from '../client/environment';
-import { q, boolString, type QueryItem } from '../client/url';
+import { lastPathComponent, q, boolString, type QueryItem } from '../client/url';
 import { ArcaneError } from '../errors/ArcaneError';
 import { encodeArcaneJSON } from '../http/json';
 import type { MultipartFile } from '../http/multipart';
@@ -34,16 +34,6 @@ import type {
 	VolumeWorkspaceUpdateManifest
 } from '../models/volume/VolumeWorkspace';
 import type { PaginatedResponse } from '../pagination/PaginatedResponse';
-
-function lastPathComponent(uri: string): string {
-	const path = uri.replace(/[?#].*$/, '').replace(/\/+$/, '');
-	const component = path.slice(path.lastIndexOf('/') + 1);
-	try {
-		return decodeURIComponent(component);
-	} catch {
-		return component;
-	}
-}
 
 export class VolumesService {
 	private readonly rest: RESTService;

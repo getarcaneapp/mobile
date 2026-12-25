@@ -1,3 +1,5 @@
+import { containsOnly, DIGITS, LETTERS } from '../client/characters';
+
 export class ArcaneRequestOptionsValidationError extends Error {
 	readonly kind = 'invalidActivityBatchID' as const;
 	constructor() {
@@ -7,7 +9,7 @@ export class ArcaneRequestOptionsValidationError extends Error {
 }
 
 function isValidActivityBatchID(value: string): boolean {
-	return /^[A-Za-z0-9_-]{1,64}$/.test(value);
+	return value !== '' && value.length <= 64 && containsOnly(value, `${LETTERS}${DIGITS}_-`);
 }
 
 export class ArcaneRequestOptions {

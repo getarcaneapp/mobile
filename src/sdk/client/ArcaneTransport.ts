@@ -23,6 +23,7 @@ import { withStreamingUploads } from '../http/streaming-upload';
 import { ArcaneRequestOptions } from '../http/requestOptions';
 import type { ArcaneHTTPResponseInfo, ArcaneProxySession } from '../types/proxySession';
 import { APIGenerationState, type APIGeneration } from './apiGeneration';
+import { isDigits } from './characters';
 import { RetryPolicy } from './environment';
 import {
 	ProxyRequestSupport,
@@ -866,15 +867,20 @@ export function retryAfterMs(value: string | null, now = Date.now()): number | u
 	if (value === null) return undefined;
 	const trimmed = value.trim();
 	if (trimmed === '') return undefined;
-	if (/^\d+(\.\d+)?$/.test(trimmed)) return Number(trimmed) * 1000;
+	const parts = trimmed.split('.');
+	if (parts.length <= 2 && parts.every(isDigits)) return Number(trimmed) * 1000;
 	const date = Date.parse(trimmed);
 	if (Number.isNaN(date)) return undefined;
 	return Math.max(0, date - now);
 }
 
 function isRemoteEnvironmentPath(path: string): boolean {
-	const match = /^\/?(?:api\/)?(?:environments|agents)\/([^/?]+)\//.exec(path);
-	return match !== null && match[1] !== '0';
+	const segments = path.split('/');
+	if (segments[0] === '' && segments.length > 1) segments.shift();
+	if (segments[0] === 'api') segments.shift();
+	const [scope, id, next] = segments;
+	if (scope !== 'environments' && scope !== 'agents') return false;
+	return !!id && id !== '0' && !id.includes('?') && next !== undefined;
 }
 
 function concatBytes(chunks: Uint8Array[]): Uint8Array {

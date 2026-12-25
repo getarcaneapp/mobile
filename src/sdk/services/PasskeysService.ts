@@ -1,4 +1,5 @@
 import type { AuthManager } from '../auth/AuthManager';
+import { encodePathSegment } from '../client/url';
 import { ArcaneError } from '../errors/ArcaneError';
 import { ArcaneRequestOptions } from '../http/requestOptions';
 import type { RESTService } from '../http/RESTService';
@@ -186,7 +187,5 @@ function encodedPathSegment(value: string): string {
 	if (value === '') {
 		throw ArcaneError.validation({ id: ['Passkey identifier is required.'] });
 	}
-	return encodeURIComponent(value).replace(/%(24|26|2B|2C|3B|3D|3A|40)/gi, (match) =>
-		decodeURIComponent(match)
-	);
+	return encodePathSegment(value);
 }

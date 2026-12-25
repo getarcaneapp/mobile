@@ -1,6 +1,6 @@
 import type { ArcaneAuthorizedRequest } from '../client/ArcaneTransport';
 import type { EnvironmentID } from '../client/environment';
-import { boolString, q, type QueryItem } from '../client/url';
+import { boolString, lastPathComponent, q, type QueryItem } from '../client/url';
 import { encodeArcaneJSON } from '../http/json';
 import type { MultipartFile } from '../http/multipart';
 import type { RESTService } from '../http/RESTService';
@@ -38,16 +38,6 @@ import {
 import type { PaginatedResponse } from '../pagination/PaginatedResponse';
 import { NDJSONStream } from '../streaming/NDJSONStream';
 import { OperationStreamEvent } from '../types/streaming/OperationStreamEvent';
-
-function lastPathComponent(uri: string): string {
-	const path = uri.replace(/[?#].*$/, '').replace(/\/+$/, '');
-	const component = path.slice(path.lastIndexOf('/') + 1);
-	try {
-		return decodeURIComponent(component);
-	} catch {
-		return component;
-	}
-}
 
 export class ImagesService {
 	private readonly rest: RESTService;

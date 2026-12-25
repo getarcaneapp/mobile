@@ -1,5 +1,6 @@
 import type { ArcaneTransport } from '../client/ArcaneTransport';
 import type { EnvironmentID } from '../client/environment';
+import { trimSlashes } from '../client/slashes';
 import type { QueryItem } from '../client/url';
 import type { Decoder } from '../models/base/decoding';
 import type { PaginatedResponse } from '../pagination/PaginatedResponse';
@@ -90,6 +91,6 @@ export class RESTService {
 	}
 
 	environmentPath(envID: EnvironmentID | undefined, suffix: string): string {
-		return `environments/${envID ?? this.defaultEnvironmentID}/${suffix.replace(/^\/+/, '').replace(/\/+$/, '')}`;
+		return `environments/${envID ?? this.defaultEnvironmentID}/${trimSlashes(suffix)}`;
 	}
 }

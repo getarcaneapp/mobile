@@ -1,3 +1,4 @@
+import { withoutQuery } from '../client/url';
 import { CancellationError } from '../errors/ArcaneError';
 import {
 	networkError,
@@ -14,7 +15,7 @@ const legacyFileSystem = () => require('expo-file-system/legacy') as ExpoFileSys
 const uploadMethods = new Set(['POST', 'PUT', 'PATCH']);
 
 function lastPathComponent(uri: string): string {
-	const path = uri.split(/[?#]/)[0] ?? uri;
+	const path = withoutQuery(uri);
 	const name = path.slice(path.lastIndexOf('/') + 1);
 	try {
 		return decodeURIComponent(name);
@@ -38,7 +39,7 @@ async function stagedFileURI(
 	};
 	try {
 		await makeDirectoryAsync(directory, { intermediates: true });
-		const staged = directory + encodeURIComponent(filename.replace(/\//g, '_'));
+		const staged = directory + encodeURIComponent(filename.replaceAll('/', '_'));
 		await copyAsync({ from: uri, to: staged });
 		if (!(await getInfoAsync(staged)).exists)
 			throw new Error(`Couldn't read "${filename}" for upload.`);
