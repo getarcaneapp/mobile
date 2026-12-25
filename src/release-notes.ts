@@ -45,6 +45,7 @@ export const releaseNotes: ReleaseNote[] = [
 				text: 'Forms losing edits or closing the screen behind them while saving.',
 				appliesTo: 'both'
 			},
+			{ text: 'Blank screen after signing in or starting the demo.', appliesTo: 'both' },
 			{ text: 'Webhooks and notifications saving to the wrong environment.', appliesTo: 'both' },
 			{ text: 'App not reopening on Android after changing Firebase settings.', appliesTo: 'both' },
 			{
