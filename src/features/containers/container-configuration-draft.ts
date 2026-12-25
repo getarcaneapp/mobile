@@ -1,4 +1,4 @@
-import { isLineBreak, parseWholeNumber, splitWhere } from '@/core/text';
+import { isLineBreak, isResourceName, parseWholeNumber, splitWhere } from '@/core/text';
 import { deepEqual } from '@/core/deep-equal';
 import type {
 	ContainerCreate,
@@ -236,7 +236,7 @@ export const draftsEqual = (a: ContainerConfigurationDraft, b: ContainerConfigur
 export function createRequest(
 	draft: ContainerConfigurationDraft
 ): ContainerCreate & { hostConfig: HostConfigCreate } {
-	if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(draft.name)) {
+	if (!isResourceName(draft.name)) {
 		throw new DraftError(
 			'Enter a container name using letters, digits, dots, underscores, or hyphens.'
 		);
