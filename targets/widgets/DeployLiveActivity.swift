@@ -29,13 +29,18 @@ struct DeployLiveActivity: Widget {
                 }
             } compactLeading: {
                 Image(systemName: compactSymbol(for: context))
-                    .foregroundStyle(stateTint(for: context.state))
+                    .foregroundStyle(stateTint(for: context.state, isStale: context.isStale))
+                    .accessibilityLabel(context.attributes.title)
             } compactTrailing: {
-                CompactTrailing(state: context.state)
+                CompactTrailing(state: context.state, isStale: context.isStale)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(statusLabel(for: context.state))
             } minimal: {
-                MinimalView(state: context.state)
+                MinimalView(state: context.state, isStale: context.isStale)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(context.attributes.title), \(statusLabel(for: context.state))")
             }
-            .keylineTint(stateTint(for: context.state))
+            .keylineTint(stateTint(for: context.state, isStale: context.isStale))
         }
     }
 }
@@ -48,12 +53,13 @@ private struct LockScreenView: View {
             HStack(spacing: 12) {
                 Image(systemName: symbolName(for: context))
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(stateTint(for: context.state))
+                    .foregroundStyle(stateTint(for: context.state, isStale: context.isStale))
                     .frame(width: 36, height: 36)
                     .background(
-                        stateTint(for: context.state).opacity(0.15),
+                        stateTint(for: context.state, isStale: context.isStale).opacity(0.15),
                         in: RoundedRectangle(cornerRadius: 10, style: .continuous)
                     )
+                    .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(context.attributes.title)
@@ -69,12 +75,14 @@ private struct LockScreenView: View {
                 Spacer(minLength: 8)
 
                 TrailingIndicator(state: context.state)
+                    .accessibilityHidden(context.state.runningProgress == nil)
             }
 
-            if context.state.state == .running, let progress = context.state.progress {
+            if let progress = context.state.runningProgress {
                 ProgressView(value: progress)
                     .progressViewStyle(.linear)
-                    .tint(stateTint(for: context.state))
+                    .tint(stateTint(for: context.state, isStale: context.isStale))
+                    .accessibilityHidden(true)
             }
 
             Text(context.attributes.environmentName)
@@ -93,8 +101,9 @@ private struct ExpandedIcon: View {
     var body: some View {
         Image(systemName: symbolName(for: context))
             .font(.title3.weight(.semibold))
-            .foregroundStyle(stateTint(for: context.state))
+            .foregroundStyle(stateTint(for: context.state, isStale: context.isStale))
             .frame(maxHeight: .infinity, alignment: .center)
+            .accessibilityHidden(true)
     }
 }
 
@@ -103,10 +112,11 @@ private struct ExpandedBottom: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            if context.state.state == .running, let progress = context.state.progress {
+            if let progress = context.state.runningProgress {
                 ProgressView(value: progress)
                     .progressViewStyle(.linear)
-                    .tint(stateTint(for: context.state))
+                    .tint(stateTint(for: context.state, isStale: context.isStale))
+                    .accessibilityHidden(true)
             }
             HStack {
                 Text(context.attributes.environmentName)
@@ -114,7 +124,7 @@ private struct ExpandedBottom: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Spacer()
-                if context.state.state == .running, let progress = context.state.progress {
+                if let progress = context.state.runningProgress {
                     Text("\(Int(progress * 100))%")
                         .font(.caption2.weight(.semibold))
                         .monospacedDigit()
@@ -129,12 +139,13 @@ private struct ExpandedBottom: View {
 
 private struct CompactTrailing: View {
     let state: DeployActivityAttributes.ContentState
+    let isStale: Bool
 
     var body: some View {
         switch state.state {
         case .running:
-            if let progress = state.progress {
-                ProgressRing(fraction: progress, tint: stateTint(for: state))
+            if let progress = state.runningProgress {
+                ProgressRing(fraction: progress, tint: stateTint(for: state, isStale: isStale))
             } else {
                 Image(systemName: "ellipsis")
                     .symbolEffect(.variableColor.iterative, options: .repeating)
@@ -155,16 +166,17 @@ private struct CompactTrailing: View {
 
 private struct MinimalView: View {
     let state: DeployActivityAttributes.ContentState
+    let isStale: Bool
 
     var body: some View {
         switch state.state {
         case .running:
-            if let progress = state.progress {
-                ProgressRing(fraction: progress, tint: stateTint(for: state))
+            if let progress = state.runningProgress {
+                ProgressRing(fraction: progress, tint: stateTint(for: state, isStale: isStale))
             } else {
                 Image(systemName: "arrow.triangle.2.circlepath")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.blue)
+                    .foregroundStyle(stateTint(for: state, isStale: isStale))
             }
         case .success:
             Image(systemName: "checkmark")
@@ -201,7 +213,7 @@ private struct TrailingIndicator: View {
     var body: some View {
         switch state.state {
         case .running:
-            if let progress = state.progress {
+            if let progress = state.runningProgress {
                 Text("\(Int(progress * 100))%")
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
@@ -219,6 +231,21 @@ private struct TrailingIndicator: View {
                 .font(.title3)
                 .foregroundStyle(.red)
         }
+    }
+}
+
+extension DeployActivityAttributes.ContentState {
+    fileprivate var runningProgress: Double? {
+        guard state == .running, let progress else { return nil }
+        return min(max(progress, 0), 1)
+    }
+}
+
+private func statusLabel(for state: DeployActivityAttributes.ContentState) -> String {
+    switch state.state {
+    case .running: state.runningProgress.map { "\(Int($0 * 100))%" } ?? state.phase
+    case .success: "Complete"
+    case .failure: "Failed"
     }
 }
 

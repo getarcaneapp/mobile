@@ -23,7 +23,7 @@ struct EnvironmentsProvider: TimelineProvider {
 
     func getTimeline(in _: Context, completion: @escaping (Timeline<EnvironmentsEntry>) -> Void) {
         let entry = EnvironmentsEntry(date: Date(), snapshot: WidgetSnapshotStore.load())
-        completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(30 * 60))))
+        completion(Timeline(entries: [entry], policy: .next(for: entry.snapshot)))
     }
 }
 
@@ -50,7 +50,8 @@ struct ConfiguredEnvironmentsProvider: AppIntentTimelineProvider {
     func timeline(for configuration: EnvironmentsWidgetConfigurationIntent, in _: Context) async -> Timeline<
         EnvironmentsEntry
     > {
-        Timeline(entries: [entry(for: configuration)], policy: .after(Date().addingTimeInterval(30 * 60)))
+        let entry = entry(for: configuration)
+        return Timeline(entries: [entry], policy: .next(for: entry.snapshot))
     }
 
     private func entry(for configuration: EnvironmentsWidgetConfigurationIntent) -> EnvironmentsEntry {
@@ -107,7 +108,7 @@ struct EnvironmentsWidgetView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             } else {
-                WidgetUnconfiguredView()
+                WidgetUnconfiguredView(hasSnapshot: entry.snapshot != nil)
             }
         }
         .widgetContainerBackground()
@@ -120,6 +121,7 @@ struct EnvironmentsWidgetView: View {
     private func row(_ env: WidgetSnapshot.EnvSummary) -> some View {
         HStack(spacing: 10) {
             StatusDot(online: env.online)
+                .accessibilityHidden(true)
             Text(env.name)
                 .font(.footnote.weight(.medium))
                 .lineLimit(1)
@@ -128,6 +130,7 @@ struct EnvironmentsWidgetView: View {
                 WidgetCountChip(
                     count: env.updatesAvailable,
                     systemImage: "arrow.triangle.2.circlepath",
+                    label: "\(env.updatesAvailable) update\(env.updatesAvailable == 1 ? "" : "s")",
                     tint: .secondary
                 )
             }
@@ -136,6 +139,7 @@ struct EnvironmentsWidgetView: View {
                 .monospacedDigit()
                 .foregroundStyle(env.online ? AnyShapeStyle(accent) : AnyShapeStyle(.secondary))
                 .widgetAccentable()
+                .accessibilityLabel(env.online ? "\(env.running) of \(env.total) running" : "Offline")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
