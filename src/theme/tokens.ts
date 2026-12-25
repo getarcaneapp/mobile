@@ -30,7 +30,6 @@ export const Motion = {
 	splashExit: { type: 'spring', response: 0.6, dampingFraction: 0.86 } as Spring,
 	follow: { type: 'timing', duration: 100, easing: 'linear' } as Timing,
 	chartScroll: { type: 'timing', duration: 2000, easing: 'linear' } as Timing,
-	completionSweep: { type: 'timing', duration: 600, easing: 'easeInOut' } as Timing,
 	reducedFallback: { type: 'timing', duration: 200, easing: 'easeOut' } as Timing,
 	stagger: 45
 } as const;

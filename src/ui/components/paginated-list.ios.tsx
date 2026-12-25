@@ -1,14 +1,4 @@
-import {
-	Button,
-	Group,
-	HStack,
-	Link,
-	List,
-	Section,
-	Spacer,
-	Text,
-	VStack
-} from '@expo/ui/swift-ui';
+import { Button, Group, HStack, List, Section, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import {
 	accessibilityElement,
 	accessibilityLabel,
@@ -18,11 +8,9 @@ import {
 	padding,
 	scrollDisabled
 } from '@expo/ui/swift-ui/modifiers';
-import type { ReactElement } from 'react';
 
 import { ArcaneLoadingViewSwiftUI } from './arcane-loading-view-swiftui';
 import {
-	isValidURL,
 	placeholderWidths,
 	type PaginatedListFooterProps,
 	type ResourceListContainerProps
@@ -99,15 +87,4 @@ export function ResourceListContainer({
 			{children}
 		</LoadingCrossfade>
 	);
-}
-
-export function SafeExternalLink({
-	urlString,
-	children
-}: {
-	urlString: string;
-	children: ReactElement;
-}) {
-	if (!isValidURL(urlString)) return null;
-	return <Link destination={urlString}>{children}</Link>;
 }

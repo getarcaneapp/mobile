@@ -1,13 +1,11 @@
-import { use, useEffect, useEffectEvent, type ReactElement } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { use, useEffect, useEffectEvent } from 'react';
+import { Pressable, Text, View } from 'react-native';
 
 import { colors } from '@/theme/colors';
-import { showToast, Toasts } from '@/ui/toast';
 
 import { ArcaneLoadingView } from './arcane-loading-view';
 import { m3 } from './material-colors';
 import {
-	isValidURL,
 	placeholderWidths,
 	LoadsOnEndReachedContext,
 	type PaginatedListFooterProps,
@@ -109,28 +107,5 @@ export function ResourceListContainer({
 		>
 			{children}
 		</LoadingCrossfadeView>
-	);
-}
-
-export function SafeExternalLink({
-	urlString,
-	children
-}: {
-	urlString: string;
-	children: ReactElement;
-}) {
-	if (!isValidURL(urlString)) return null;
-	return (
-		<Pressable
-			accessibilityRole="link"
-			onPress={() =>
-				void Linking.openURL(urlString).catch(() =>
-					showToast(Toasts.error("Couldn't open the link."))
-				)
-			}
-			android_ripple={{ color: colors.separator as string }}
-		>
-			{children}
-		</Pressable>
 	);
 }

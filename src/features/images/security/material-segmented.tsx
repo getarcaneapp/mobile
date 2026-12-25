@@ -1,4 +1,4 @@
-import { Host } from '@expo/ui';
+import { Host } from '@/ui/host';
 import {
 	SegmentedButton,
 	SingleChoiceSegmentedButtonRow,

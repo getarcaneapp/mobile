@@ -22,11 +22,3 @@ export type ResourceListContainerProps = {
 	compact?: boolean;
 	children: ReactNode;
 };
-
-export function isValidURL(urlString: string): boolean {
-	try {
-		return Boolean(new URL(urlString).protocol);
-	} catch {
-		return false;
-	}
-}
