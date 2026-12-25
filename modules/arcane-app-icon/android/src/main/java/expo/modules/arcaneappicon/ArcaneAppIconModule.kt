@@ -72,7 +72,7 @@ class ArcaneAppIconModule : Module() {
     }
 
   private class IconNotFoundException(name: String) :
-    CodedException("ERR_ICON_NOT_FOUND", "The icon \"$name\" isn't in this build.", null)
+    CodedException("ERR_SET_ALTERNATE_ICON", "The icon \"$name\" isn't in this build.", null)
 
   companion object {
     private const val META_KEY = "app.getarcane.appIcon"
