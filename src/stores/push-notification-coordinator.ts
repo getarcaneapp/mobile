@@ -14,12 +14,16 @@ import {
 import { Keys, storage } from '@/core/storage';
 import {
 	androidPushChannelID,
+	decodePushCredentials,
+	decodePushInstallation,
+	decodePushPairing,
 	installationRequestBody,
 	InvalidPushInstallation,
 	isInvalidInstallation,
 	pairPushInstallation,
 	isUnsupportedPlatformError,
 	pushPlatformFor,
+	relayError,
 	tokenUpdateBody
 } from '@/core/push-relay';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
@@ -85,17 +89,7 @@ const PushKeychain = {
 	async load(): Promise<PushCredentials | undefined> {
 		try {
 			const raw = await SecureStore.getItemAsync(keychainKey, keychainOptions);
-			if (!raw) return undefined;
-			const parsed = JSON.parse(raw) as Partial<PushCredentials>;
-			if (
-				typeof parsed.relayURL !== 'string' ||
-				typeof parsed.installationId !== 'string' ||
-				!parsed.installationId ||
-				typeof parsed.installationSecret !== 'string' ||
-				!parsed.installationSecret
-			)
-				return undefined;
-			return { ...(parsed as PushCredentials), bindings: parsed.bindings ?? {} };
+			return raw ? decodePushCredentials(JSON.parse(raw)) : undefined;
 		} catch {
 			return undefined;
 		}
@@ -146,6 +140,8 @@ function authorizationStatus(
 			return 'provisional';
 		case Notifications.IosAuthorizationStatus.EPHEMERAL:
 			return 'ephemeral';
+		case Notifications.IosAuthorizationStatus.NOT_DETERMINED:
+		case undefined:
 		default:
 			if (permissions.status === 'granted') return 'authorized';
 			return permissions.status === 'denied' && !permissions.canAskAgain
@@ -153,9 +149,6 @@ function authorizationStatus(
 				: 'notDetermined';
 	}
 }
-
-type InstallationResponse = { installationId: string; installationSecret: string };
-type PairResponse = { recipientId: string; channelId: string };
 
 async function relayData(
 	creds: PushCredentials,
@@ -189,9 +182,9 @@ async function relayData(
 			let message = text;
 			let code: unknown;
 			try {
-				const decoded = JSON.parse(text) as { error?: { code?: unknown; message?: unknown } };
-				code = decoded.error?.code;
-				if (typeof decoded.error?.message === 'string') message = decoded.error.message;
+				const decoded = relayError(JSON.parse(text));
+				code = decoded.code;
+				message = decoded.message ?? text;
 			} catch {}
 			if (authorized && isInvalidInstallation(response.status, code, message))
 				throw new InvalidPushInstallation();
@@ -216,9 +209,16 @@ async function relayRequest<T>(
 	method: string,
 	path: string,
 	body: Record<string, string | boolean>,
-	authorized: boolean
+	authorized: boolean,
+	decode: (raw: unknown) => T | undefined
 ): Promise<T> {
-	return JSON.parse(await relayData(creds, method, path, body, authorized)) as T;
+	const text = await relayData(creds, method, path, body, authorized);
+	let decoded: T | undefined;
+	try {
+		decoded = decode(JSON.parse(text));
+	} catch {}
+	if (decoded === undefined) throw PushError.relay(200, 'Unexpected response');
+	return decoded;
 }
 
 async function relayRequestVoid(
@@ -333,7 +333,7 @@ export const usePushNotificationCoordinator = create<PushNotificationState>((set
 			apnsEnvironment: environment,
 			bindings: {}
 		};
-		const created = await relayRequest<InstallationResponse>(
+		const created = await relayRequest(
 			bootstrap,
 			'POST',
 			'/v1/installations',
@@ -343,7 +343,8 @@ export const usePushNotificationCoordinator = create<PushNotificationState>((set
 				environment,
 				Application.nativeApplicationVersion ?? 'unknown'
 			),
-			false
+			false,
+			decodePushInstallation
 		);
 		const next: PushCredentials = {
 			relayURL,
@@ -571,7 +572,7 @@ export const usePushNotificationCoordinator = create<PushNotificationState>((set
 							return pairing.token;
 						},
 						(installation, body) =>
-							relayRequest<PairResponse>(installation, 'POST', '/v1/pair', body, true),
+							relayRequest(installation, 'POST', '/v1/pair', body, true, decodePushPairing),
 						allowRecovery && get().credentials?.relayURL === status.relayUrl
 					);
 				let { creds, paired } = await pair(true);

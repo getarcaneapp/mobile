@@ -520,7 +520,7 @@ export function parseWellKnownLabels(
 	catalog: LabelIconCatalog = 'selfhst'
 ): ParsedLabels {
 	const entries = Object.entries(labels ?? {})
-		.map(([key, value]) => ({ key, value: value == null ? '' : String(value) }))
+		.map(([key, value]) => ({ key, value: String(value ?? '') }))
 		.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 
 	const grouped = new Map<LabelGroupId, LabelEntry[]>();

@@ -122,7 +122,7 @@ function nameLooksSensitive(name: string): boolean {
 
 function looksLikeJSONWebToken(value: string): boolean {
 	const segments = value.split('.');
-	if (segments.length !== 3 || Array.from(value).length < 40 || !segments[0]!.startsWith('eyJ'))
+	if (segments.length !== 3 || Array.from(value).length < 40 || !segments[0]?.startsWith('eyJ'))
 		return false;
 	return segments.every((segment) => segment !== '' && /^[A-Za-z0-9_-]+$/.test(segment));
 }

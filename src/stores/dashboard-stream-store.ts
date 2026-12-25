@@ -160,6 +160,8 @@ export const useDashboardStreamStore = create<DashboardStreamState>((set, get) =
 					)
 				);
 				break;
+			case 'heartbeat':
+			case 'pending':
 			default:
 				break;
 		}

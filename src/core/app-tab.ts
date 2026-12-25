@@ -96,23 +96,17 @@ export const tabTitle: Record<AppTab, string> = {
 	diagnostics: 'Diagnostics'
 };
 
+const shortTabTitle: Partial<Record<AppTab, string>> = {
+	containerRegistries: 'Registries',
+	gitRepositories: 'Git Repos',
+	authentication: 'Auth',
+	oidcRoleMappings: 'OIDC Roles',
+	activities: 'Activity',
+	tunnel: 'Tunnel'
+};
+
 export function tabBarTitle(tab: AppTab): string {
-	switch (tab) {
-		case 'containerRegistries':
-			return 'Registries';
-		case 'gitRepositories':
-			return 'Git Repos';
-		case 'authentication':
-			return 'Auth';
-		case 'oidcRoleMappings':
-			return 'OIDC Roles';
-		case 'activities':
-			return 'Activity';
-		case 'tunnel':
-			return 'Tunnel';
-		default:
-			return tabTitle[tab];
-	}
+	return shortTabTitle[tab] ?? tabTitle[tab];
 }
 
 export const systemImage: Record<AppTab, string> = {
@@ -216,94 +210,60 @@ export function iconColor(tab: AppTab): SystemColorName {
 	}
 }
 
+const tabSection: Partial<Record<AppTab, AppTabSection>> = {
+	dashboard: 'management',
+	search: 'management',
+	updates: 'management',
+	projects: 'management',
+	containers: 'resources',
+	images: 'resources',
+	imageVulnerabilities: 'resources',
+	networks: 'resources',
+	ports: 'resources',
+	networkTopology: 'resources',
+	volumes: 'resources',
+	swarm: 'swarm',
+	podman: 'podman'
+};
+
 export function section(tab: AppTab): AppTabSection {
-	switch (tab) {
-		case 'dashboard':
-		case 'search':
-		case 'updates':
-		case 'projects':
-			return 'management';
-		case 'containers':
-		case 'images':
-		case 'imageVulnerabilities':
-		case 'networks':
-		case 'ports':
-		case 'networkTopology':
-		case 'volumes':
-			return 'resources';
-		case 'swarm':
-			return 'swarm';
-		case 'podman':
-			return 'podman';
-		default:
-			return 'administration';
-	}
+	return tabSection[tab] ?? 'administration';
 }
+
+const childTabs: Partial<Record<AppTab, readonly AppTab[]>> = {
+	images: ['imageVulnerabilities'],
+	networks: ['ports', 'networkTopology'],
+	customize: ['templateRegistries', 'containerRegistries', 'variables', 'gitRepositories'],
+	settings: [
+		'apiKeys',
+		'federatedCredentials',
+		'systemBackups',
+		'webhooks',
+		'authentication',
+		'notifications',
+		'jobs',
+		'users',
+		'roles',
+		'groups',
+		'timeouts',
+		'activityHistory',
+		'builds',
+		'branding',
+		'tunnel',
+		'diagnostics'
+	]
+};
 
 export function children(tab: AppTab): AppTab[] {
-	switch (tab) {
-		case 'images':
-			return ['imageVulnerabilities'];
-		case 'networks':
-			return ['ports', 'networkTopology'];
-		case 'customize':
-			return ['templateRegistries', 'containerRegistries', 'variables', 'gitRepositories'];
-		case 'settings':
-			return [
-				'apiKeys',
-				'federatedCredentials',
-				'systemBackups',
-				'webhooks',
-				'authentication',
-				'notifications',
-				'jobs',
-				'users',
-				'roles',
-				'groups',
-				'timeouts',
-				'activityHistory',
-				'builds',
-				'branding',
-				'tunnel',
-				'diagnostics'
-			];
-		default:
-			return [];
-	}
+	return [...(childTabs[tab] ?? [])];
 }
 
+const parentTab = new Map<AppTab, AppTab>(
+	AppTabIDs.flatMap((tab) => children(tab).map((child): [AppTab, AppTab] => [child, tab]))
+);
+
 export function parent(tab: AppTab): AppTab | undefined {
-	switch (tab) {
-		case 'imageVulnerabilities':
-			return 'images';
-		case 'ports':
-		case 'networkTopology':
-			return 'networks';
-		case 'templateRegistries':
-		case 'containerRegistries':
-		case 'variables':
-		case 'gitRepositories':
-			return 'customize';
-		case 'apiKeys':
-		case 'webhooks':
-		case 'authentication':
-		case 'notifications':
-		case 'jobs':
-		case 'users':
-		case 'roles':
-		case 'groups':
-		case 'systemBackups':
-		case 'federatedCredentials':
-		case 'timeouts':
-		case 'activityHistory':
-		case 'builds':
-		case 'branding':
-		case 'tunnel':
-		case 'diagnostics':
-			return 'settings';
-		default:
-			return undefined;
-	}
+	return parentTab.get(tab);
 }
 
 export function showsInNavigationMenus(tab: AppTab): boolean {
@@ -333,66 +293,63 @@ export function canPinToBottomBar(tab: AppTab): tab is PinnableTab {
 	return (pinnableTabs as readonly AppTab[]).includes(tab);
 }
 
+const adminTabs: ReadonlySet<AppTab> = new Set<AppTab>([
+	'customize',
+	'templateRegistries',
+	'containerRegistries',
+	'variables',
+	'gitRepositories',
+	'gitOps',
+	'swarm',
+	'apiKeys',
+	'webhooks',
+	'authentication',
+	'notifications',
+	'jobs',
+	'users',
+	'roles',
+	'groups',
+	'oidcRoleMappings',
+	'timeouts',
+	'activityHistory',
+	'builds',
+	'branding',
+	'tunnel',
+	'diagnostics'
+]);
+
 export function requiresAdmin(tab: AppTab): boolean {
-	switch (tab) {
-		case 'customize':
-		case 'templateRegistries':
-		case 'containerRegistries':
-		case 'variables':
-		case 'gitRepositories':
-		case 'gitOps':
-		case 'swarm':
-		case 'apiKeys':
-		case 'webhooks':
-		case 'authentication':
-		case 'notifications':
-		case 'jobs':
-		case 'users':
-		case 'roles':
-		case 'groups':
-		case 'oidcRoleMappings':
-		case 'timeouts':
-		case 'activityHistory':
-		case 'builds':
-		case 'branding':
-		case 'tunnel':
-		case 'diagnostics':
-			return true;
-		default:
-			return false;
-	}
+	return adminTabs.has(tab);
 }
+
+const accessSurfaceTabs: ReadonlySet<AppTab> = new Set<AppTab>([
+	'branding',
+	'tunnel',
+	'diagnostics',
+	'groups'
+]);
 
 export function requiresAccessSurface(tab: AppTab): boolean {
-	switch (tab) {
-		case 'branding':
-		case 'tunnel':
-		case 'diagnostics':
-		case 'groups':
-			return true;
-		default:
-			return false;
-	}
+	return accessSurfaceTabs.has(tab);
 }
 
+const environmentScopedTabs: ReadonlySet<AppTab> = new Set<AppTab>([
+	'containers',
+	'images',
+	'imageVulnerabilities',
+	'projects',
+	'volumes',
+	'networks',
+	'ports',
+	'networkTopology',
+	'gitOps',
+	'jobs',
+	'swarm',
+	'podman'
+]);
+
 export function isEnvironmentScoped(tab: AppTab): boolean {
-	switch (tab) {
-		case 'containers':
-		case 'images':
-		case 'imageVulnerabilities':
-		case 'projects':
-		case 'volumes':
-		case 'networks':
-		case 'ports':
-		case 'networkTopology':
-		case 'gitOps':
-		case 'jobs':
-		case 'swarm':
-		case 'podman':
-			return true;
-		default:
-			return false;
-	}
+	return environmentScopedTabs.has(tab);
 }
 
 export function accessSurfaceIDs(tab: AppTab): string[] {

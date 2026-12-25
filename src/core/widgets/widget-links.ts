@@ -1,4 +1,4 @@
-import { AppTabIDs, type AppTab } from '@/core/app-tab';
+import { isAppTab, type AppTab } from '@/core/app-tab';
 
 export type WidgetLink = { tab: AppTab; environmentID?: string; environmentName?: string };
 
@@ -24,7 +24,7 @@ export function parseWidgetLink(path: string): WidgetLink | undefined {
 		if (name !== undefined && value !== undefined && !params.has(name)) params.set(name, value);
 	}
 	const rawTab = params.get('tab') ?? 'dashboard';
-	const tab = (AppTabIDs as readonly string[]).includes(rawTab) ? (rawTab as AppTab) : 'dashboard';
+	const tab = isAppTab(rawTab) ? rawTab : 'dashboard';
 	const environmentID = params.get('env')?.trim();
 	const environmentName = params.get('name')?.trim();
 	return {

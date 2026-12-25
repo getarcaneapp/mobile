@@ -361,6 +361,7 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 		oidcAbort?.abort();
 		oidcAbort = undefined;
 		clearPendingAuthentication();
+		isRetryingConnectionBootstrap = false;
 		set({ isLoading: false, isStartingDemo: false, isOIDCSigningIn: false });
 	};
 
@@ -749,7 +750,6 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 			retireAuthentication();
 			credentialLease = new CredentialLease();
 			needsConnectionBootstrapRetry = false;
-			isRetryingConnectionBootstrap = false;
 			storage.set(Keys.serverURL, normalized);
 			set({ serverURL: normalized, parsedServerURL: normalized });
 			clearSessionState();
@@ -1106,7 +1106,6 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 			setCacheSessionIdentity();
 			clearSessionState();
 			needsConnectionBootstrapRetry = false;
-			isRetryingConnectionBootstrap = false;
 			storage.set(Keys.serverURL, '');
 			configuredClientURL = undefined;
 			set((s) => ({
