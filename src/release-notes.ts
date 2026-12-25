@@ -35,6 +35,10 @@ export const releaseNotes: ReleaseNote[] = [
 				text: 'Lost connections, timeouts and untrusted certificates not recognized.',
 				appliesTo: 'both'
 			},
+			{
+				text: 'Server addresses copied from a browser or typed as IPv6 failing.',
+				appliesTo: 'both'
+			},
 			{ text: 'Lag in busy log streams and long lines of terminal output.', appliesTo: 'both' },
 			{ text: 'Slow opening of large Compose files and network topologies.', appliesTo: 'both' },
 			{ text: 'Slow image and volume details with many containers.', appliesTo: 'both' },

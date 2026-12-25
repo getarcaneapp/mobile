@@ -1236,7 +1236,11 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 			const controller = new AbortController();
 			const timer = setTimeout(() => controller.abort(), 30_000);
 			try {
-				const response = await fetch(urlString, { headers, signal: controller.signal });
+				const response = await fetch(urlString, {
+					headers,
+					signal: controller.signal,
+					redirect: sameOrigin ? 'manual' : 'follow'
+				});
 				if (response.url && !isAllowedImageURL(response.url, parsedServerURL)) return undefined;
 				if (response.status !== 200) return undefined;
 				const declared = Number(response.headers.get('content-length') ?? -1);
