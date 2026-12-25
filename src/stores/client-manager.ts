@@ -50,6 +50,7 @@ import { ServerCapabilities } from '@/sdk/client/ServerCapabilities';
 import {
 	ArcaneError,
 	CancellationError,
+	isArcaneError,
 	isPasswordChangeRequiredError,
 	subscribeToArcaneResponseErrors
 } from '@/sdk/errors/ArcaneError';
@@ -616,7 +617,8 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 		clearSessionState();
 		setCacheSessionIdentity();
 		set({ authState: 'login', errorMessage: connectionAwareErrorMessage(error) });
-		needsConnectionBootstrapRetry = shouldRefreshNetworkSession(error);
+		needsConnectionBootstrapRetry =
+			shouldRefreshNetworkSession(error) || isArcaneError(error, 'server');
 		ResponseCache.invalidateAll();
 	};
 

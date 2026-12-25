@@ -99,3 +99,21 @@ it('keeps retrying the connection after a retry that ended in a sign-out', async
 	expect(auth.me).toHaveBeenCalled();
 	vi.useRealTimers();
 });
+
+it('retries the connection after the server was restarting', async () => {
+	vi.useFakeTimers();
+	const manager = useClientManager.getState();
+
+	auth.me.mockRejectedValue(ArcaneError.server('HTTP_502', 'Bad Gateway'));
+	const running = manager.checkExistingAuth();
+	await vi.advanceTimersByTimeAsync(1000);
+	await running;
+	expect(useClientManager.getState().authState).toBe('login');
+
+	auth.me.mockClear();
+	const retry = manager.retryConnectionBootstrapIfNeeded();
+	await vi.advanceTimersByTimeAsync(1000);
+	await retry;
+	expect(auth.me).toHaveBeenCalled();
+	vi.useRealTimers();
+});
