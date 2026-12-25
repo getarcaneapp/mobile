@@ -34,6 +34,7 @@ export function useGroupMembers() {
 
 	const [members, setMembers] = useState<GroupMember[]>([]);
 	const [isLoading, setIsLoading] = useState(false);
+	const [hasLoaded, setHasLoaded] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [actionErrorMessage, setActionErrorMessage] = useState<string>();
 	const [pendingRemoveMember, setPendingRemoveMember] = useState<GroupMember>();
@@ -51,6 +52,7 @@ export function useGroupMembers() {
 			async () => {
 				try {
 					setMembers(await client.groups.members({ id: groupId }));
+					setHasLoaded(true);
 				} catch (error) {
 					setErrorMessage(friendlyErrorMessage(error));
 				}
@@ -94,8 +96,9 @@ export function useGroupMembers() {
 		})
 	);
 
+	const canAdd = canManage && hasLoaded;
 	const openAdd = () => {
-		if (!groupId) return;
+		if (!groupId || !canAdd) return;
 		const handoff: AddGroupMembersPayload = {
 			groupId,
 			manualMemberIDs: manualMemberIDs(members),
@@ -110,6 +113,7 @@ export function useGroupMembers() {
 		isLoading,
 		errorMessage,
 		canManage,
+		canAdd,
 		canRemove: (member: GroupMember) => canManage && GroupMemberSource.isManual(member.source),
 		load,
 		openAdd,

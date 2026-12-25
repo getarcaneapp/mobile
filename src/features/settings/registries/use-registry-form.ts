@@ -31,7 +31,7 @@ export function registryRepositoryNames(
 	return rows.map((row) => row.value.trim()).filter((value) => value !== '');
 }
 
-type Draft = {
+export type RegistryDraft = {
 	url: string;
 	username: string;
 	token: string;
@@ -45,7 +45,7 @@ type Draft = {
 	repositoryNameRows: StableStringRow[];
 };
 
-function populate(registry: ContainerRegistry | undefined): Draft {
+export function populate(registry: ContainerRegistry | undefined): RegistryDraft {
 	if (!registry) {
 		return {
 			url: '',
@@ -76,32 +76,44 @@ function populate(registry: ContainerRegistry | undefined): Draft {
 	};
 }
 
+const changed = (value: string, original: string | undefined) =>
+	value === (original ?? '') ? undefined : value;
+
+export function registryUpdateBody(
+	registry: ContainerRegistry,
+	draft: RegistryDraft,
+	repositoryNames: string[] | undefined
+): UpdateContainerRegistry {
+	return {
+		url: draft.url,
+		username: changed(draft.username, registry.username),
+		token: nilIfEmpty(draft.token),
+		description: changed(draft.description, registry.description),
+		insecure: draft.insecure,
+		enabled: draft.enabled,
+		registryType: nilIfEmpty(draft.registryType),
+		awsAccessKeyId: changed(draft.awsAccessKeyId, registry.awsAccessKeyId),
+		awsSecretAccessKey: nilIfEmpty(draft.awsSecretAccessKey),
+		awsRegion: changed(draft.awsRegion, registry.awsRegion),
+		repositoryNames
+	};
+}
+
 const arraysEqual = (lhs: string[], rhs: string[]) =>
 	lhs.length === rhs.length && lhs.every((value, index) => value === rhs[index]);
 
 async function persistRegistry(
 	client: ArcaneClient,
 	registry: ContainerRegistry | undefined,
-	draft: Draft,
+	draft: RegistryDraft,
 	supportsPost26: boolean
 ) {
 	const names = registryRepositoryNames(draft.repositoryNameRows, supportsPost26);
 	if (registry) {
-		const body: UpdateContainerRegistry = {
-			url: draft.url,
-			username: nilIfEmpty(draft.username),
-			token: nilIfEmpty(draft.token),
-			description:
-				draft.description === (registry.description ?? '') ? undefined : draft.description,
-			insecure: draft.insecure,
-			enabled: draft.enabled,
-			registryType: nilIfEmpty(draft.registryType),
-			awsAccessKeyId: nilIfEmpty(draft.awsAccessKeyId),
-			awsSecretAccessKey: nilIfEmpty(draft.awsSecretAccessKey),
-			awsRegion: nilIfEmpty(draft.awsRegion),
-			repositoryNames: names
-		};
-		await client.registries.update({ id: registry.id, body });
+		await client.registries.update({
+			id: registry.id,
+			body: registryUpdateBody(registry, draft, names)
+		});
 	} else {
 		const body: CreateContainerRegistry = {
 			url: draft.url,
@@ -131,11 +143,12 @@ export function useRegistryForm() {
 	const registry = payload?.registry;
 	const isEditing = registry !== undefined;
 
-	const [draft, setDraft] = useState<Draft>(() => populate(registry));
+	const [draft, setDraft] = useState<RegistryDraft>(() => populate(registry));
 	const [isLoading, setIsLoading] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string>();
 
-	const update = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
+	const update = (patch: Partial<RegistryDraft>) =>
+		setDraft((current) => ({ ...current, ...patch }));
 	const updateRows = (transform: (rows: StableStringRow[]) => StableStringRow[]) =>
 		setDraft((current) => ({
 			...current,

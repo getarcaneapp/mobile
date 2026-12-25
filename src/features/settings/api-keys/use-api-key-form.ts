@@ -6,13 +6,13 @@ import { friendlyErrorMessage } from '@/core/errors';
 import { escapedPathComponent } from '@/core/networking/server-identity';
 import type { APIKey, APIKeyCreated } from '@/sdk/models/apiKey/APIKey';
 import { formatArcaneDate, parseArcaneDate } from '@/sdk/models/base/date';
-import type { ApiKeyPermissionGrant } from '@/sdk/models/role/ApiKeyPermissionGrant';
 import type { PermissionsManifest } from '@/sdk/models/role/PermissionsManifest';
 import { ArcaneValidationError } from '@/sdk/errors/ArcaneError';
 import { useClientManager } from '@/stores/client-manager';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { settingsPayloads } from '../shared/settings-routes';
+import { permissionGrants } from './permission-picker-logic';
 import {
 	defaultExpirationDate,
 	type APIKeyMutationRequest,
@@ -32,9 +32,6 @@ function mutationErrorMessage(error: unknown): string {
 		? formatValidationFields(error.fields)
 		: friendlyErrorMessage(error);
 }
-
-const grants = (selected: ReadonlySet<string>): ApiKeyPermissionGrant[] =>
-	[...selected].sort().map((permission) => ({ permission }));
 
 const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
 	a.size === b.size && [...a].every((value) => b.has(value));
@@ -81,6 +78,7 @@ export function useCreateAPIKey() {
 	const [description, setDescription] = useState('');
 	const [hasExpiration, setHasExpiration] = useState(false);
 	const [expiresAt, setExpiresAt] = useState(defaultExpirationDate);
+	const [minimumExpiresAt] = useState(() => new Date());
 	const [selectedPermissions, setSelectedPermissions] = useState<ReadonlySet<string>>(new Set());
 	const [permissionSearch, setPermissionSearch] = useState('');
 	const [isLoading, setIsLoading] = useState(false);
@@ -100,7 +98,7 @@ export function useCreateAPIKey() {
 			name: name.trim(),
 			description: trimmedDescription === '' ? undefined : trimmedDescription,
 			expiresAt: hasExpiration ? formatArcaneDate(expiresAt) : undefined,
-			permissions: grants(selectedPermissions)
+			permissions: permissionGrants(selectedPermissions)
 		};
 		const notifyCreated = (key: string) => payload?.onCreated(key);
 		await withCleanup(
@@ -127,6 +125,7 @@ export function useCreateAPIKey() {
 		setDescription,
 		hasExpiration,
 		setHasExpiration,
+		minimumExpiresAt,
 		expiresAt,
 		setExpiresAt,
 		selectedPermissions,
@@ -168,11 +167,13 @@ export function useEditAPIKey() {
 	const showsPermissionPicker =
 		!isPersonal && metadata?.permissions !== undefined && manifest !== undefined;
 
+	const permissionsChanged =
+		showsPermissionPicker && !sameSet(selectedPermissions, initialPermissions);
 	const hasChanges =
 		name.trim() !== (apiKey?.name ?? '') ||
 		description !== (apiKey?.description ?? '') ||
 		!sameInstant(hasExpiration ? expiresAt : undefined, originalExpiresAt) ||
-		(showsPermissionPicker && !sameSet(selectedPermissions, initialPermissions));
+		permissionsChanged;
 
 	const canSave =
 		!isSaving &&
@@ -198,7 +199,9 @@ export function useEditAPIKey() {
 			name: name.trim(),
 			description: description.trim(),
 			expiresAt: hasExpiration ? formatArcaneDate(expiresAt) : undefined,
-			permissions: showsPermissionPicker ? grants(selectedPermissions) : undefined
+			permissions: permissionsChanged
+				? permissionGrants(selectedPermissions, metadata?.permissions)
+				: undefined
 		};
 		await withCleanup(
 			async () => {
