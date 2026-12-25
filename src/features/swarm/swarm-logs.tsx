@@ -6,7 +6,7 @@ import { Platform, View } from 'react-native';
 import { boundedSwarmServiceLogs } from '@/core/networking/bounded-streams';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { useClientManager } from '@/stores/client-manager';
-import { LogViewerStore } from '@/stores/log-viewer-store';
+import { LogViewerStore, type LogStreamFactory } from '@/stores/log-viewer-store';
 import { useAccentColor } from '@/theme/accent';
 import { colors } from '@/theme/colors';
 
@@ -16,12 +16,19 @@ import {
 	useLogOptionsMenuItems,
 	useLogOptionsToolbarMenu
 } from '@/features/containers/log-options-toolbar';
+import { withoutReplayedLines } from '@/features/containers/log-replay';
 import { LogStatusBar } from '@/features/containers/log-status-bar';
-import { useLogStore, useLogViewer } from '@/features/containers/use-log-viewer';
+import {
+	useLogStore,
+	useLogViewer,
+	usePausesLogsInBackground
+} from '@/features/containers/use-log-viewer';
 import { routePayloads, useTabRouter } from '@/features/networks/tab-routes';
 
+const replayedTail = 200;
+
 function serviceLogStore(environmentID: EnvironmentID, serviceID: string) {
-	return new LogViewerStore((signal) => {
+	const makeStream: LogStreamFactory = (signal) => {
 		const client = useClientManager.getState().client;
 		return client
 			? boundedSwarmServiceLogs(
@@ -30,7 +37,8 @@ function serviceLogStore(environmentID: EnvironmentID, serviceID: string) {
 					signal
 				)
 			: undefined;
-	});
+	};
+	return new LogViewerStore(withoutReplayedLines(makeStream, replayedTail));
 }
 
 export function EmbeddedServiceLogs({
@@ -45,6 +53,7 @@ export function EmbeddedServiceLogs({
 	const nav = useTabRouter();
 	const store = useLogStore(() => serviceLogStore(environmentID, serviceID));
 	const model = useLogViewer(store, title, 'owner');
+	usePausesLogsInBackground(store);
 	const consoleRef = useRef<LogConsoleHandle>(null);
 	return (
 		<View style={{ flex: 1, backgroundColor: colors.systemBackground }}>
@@ -77,6 +86,7 @@ export function SwarmServiceLogsScreen() {
 	} = useLocalSearchParams<{ id?: string; envID?: string; title?: string; store?: string }>();
 	const store = useLogStore(() => serviceLogStore(envID, id), storeToken);
 	const model = useLogViewer(store, title, storeToken ? 'borrowed' : 'owner');
+	usePausesLogsInBackground(store);
 	const optionsMenuItems = useLogOptionsMenuItems(model);
 	const optionsToolbarMenu = useLogOptionsToolbarMenu(model);
 	const consoleRef = useRef<LogConsoleHandle>(null);
