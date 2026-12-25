@@ -59,7 +59,8 @@ export function useGitCredentialsEnabled(): boolean {
 export function useGitCredentialList() {
 	const enabled = useGitCredentialsEnabled();
 	const client = useClientManager((s) => s.client);
-	const [result, setResult] = useState<LoadResult>();
+	const [loaded, setLoaded] = useState<{ client: ArcaneClient; result: LoadResult }>();
+	const result = enabled && loaded?.client === client ? loaded?.result : undefined;
 	const [loading, setLoading] = useState(false);
 	const requestID = useRef(0);
 
@@ -70,7 +71,7 @@ export function useGitCredentialList() {
 		await withCleanup(
 			async () => {
 				const next = await fetchCredentials(client);
-				if (requestID.current === request) setResult(next);
+				if (requestID.current === request) setLoaded({ client, result: next });
 			},
 			() => {
 				if (requestID.current === request) setLoading(false);
@@ -82,9 +83,6 @@ export function useGitCredentialList() {
 	useEffect(() => {
 		loadRef.current = load;
 	});
-	useEffect(() => {
-		setResult(undefined);
-	}, [enabled, client]);
 	useFocusEffect(
 		useCallback(() => {
 			if (enabled && client) void loadRef.current();
