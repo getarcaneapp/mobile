@@ -52,7 +52,6 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Dashboard stuttering with many agents.', appliesTo: 'both' },
 			{ text: 'Images tab hitching when opened.', appliesTo: 'both' },
 			{ text: 'Paused logs shifting while new lines arrive.', appliesTo: 'both' },
-			{ text: 'Assorted TalkBack, Reduce Motion and tap target issues.', appliesTo: 'both' },
 			{
 				text: 'Slow opening of large variable, layer, network and Inspect views.',
 				appliesTo: 'both'
