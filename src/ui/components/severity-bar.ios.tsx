@@ -2,7 +2,6 @@ import { Capsule, HStack, Rectangle, Text, VStack, ZStack } from '@expo/ui/swift
 import {
 	accessibilityElement,
 	accessibilityLabel,
-	animation,
 	clipped,
 	contentTransition,
 	font,
@@ -21,7 +20,7 @@ import {
 	severitySegments,
 	type SeverityBarProps
 } from './severity-bar.types';
-import { motionAwareAnimation, swiftAnimation } from './swiftui-motion';
+import { motionAwareAnimation } from './swiftui-motion';
 
 export function SeverityBar(props: SeverityBarProps) {
 	const reduceMotion = useReduceMotion();
@@ -37,7 +36,10 @@ export function SeverityBar(props: SeverityBarProps) {
 		<VStack spacing={8} modifiers={[accessibilityElement('ignore'), accessibilityLabel(summary)]}>
 			<ZStack
 				alignment="leading"
-				modifiers={[frame({ height: 8 }), animation(swiftAnimation(Motion.gauge), total)]}
+				modifiers={[
+					frame({ height: 8 }),
+					...motionAwareAnimation(Motion.gauge, total, reduceMotion)
+				]}
 			>
 				<Rectangle
 					modifiers={[

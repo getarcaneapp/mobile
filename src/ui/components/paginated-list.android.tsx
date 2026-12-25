@@ -2,6 +2,7 @@ import { use, useEffect, useEffectEvent, type ReactElement } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 
 import { colors } from '@/theme/colors';
+import { showToast, Toasts } from '@/ui/toast';
 
 import { ArcaneLoadingView } from './arcane-loading-view';
 import { m3 } from './material-colors';
@@ -122,7 +123,11 @@ export function SafeExternalLink({
 	return (
 		<Pressable
 			accessibilityRole="link"
-			onPress={() => void Linking.openURL(urlString)}
+			onPress={() =>
+				void Linking.openURL(urlString).catch(() =>
+					showToast(Toasts.error("Couldn't open the link."))
+				)
+			}
 			android_ripple={{ color: colors.separator as string }}
 		>
 			{children}

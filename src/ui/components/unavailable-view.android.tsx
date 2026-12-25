@@ -47,6 +47,7 @@ export function UnavailableView({
 						onPress={action.onPress}
 						disabled={action.disabled}
 						accessibilityRole="button"
+						hitSlop={4}
 						android_ripple={{ color: colors.separator as string }}
 						style={{
 							marginTop: 4,

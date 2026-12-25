@@ -87,14 +87,10 @@ export function scopeOfflineCaption(options: SettingsScopeOption[]) {
 }
 
 export function settingLockCaption(reason: SettingLockReason | undefined): string | undefined {
-	switch (reason) {
-		case undefined:
-			return undefined;
-		case 'readOnly':
-			return 'Settings are read-only on this server';
-		default:
-			return 'Set by an environment variable';
-	}
+	if (reason === undefined) return undefined;
+	return reason === 'readOnly'
+		? 'Settings are read-only on this server'
+		: 'Set by an environment variable';
 }
 
 export function isFieldVisible(
@@ -189,6 +185,7 @@ export function createEnvironmentSettingsDraft(
 					].sort(localizedCompare)
 				});
 			} catch {
+				if (generation !== loadGeneration) return;
 				showToast(Toasts.info('Couldn’t load Docker networks. Showing built-in options only.'));
 			}
 		};

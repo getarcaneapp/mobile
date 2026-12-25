@@ -24,6 +24,7 @@ export function ActiveFilters({ filters }: { filters: ActiveFilter[] }) {
 				<Animated.View key={title} layout={chipLayout}>
 					<Pressable
 						accessibilityRole="button"
+						hitSlop={4}
 						accessibilityLabel={`Remove filter: ${title}`}
 						onPress={onPress}
 						android_ripple={{ color: m3.outline }}

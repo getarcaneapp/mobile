@@ -96,6 +96,7 @@ export function FormTextField(props: FormTextFieldProps) {
 		disabled = false
 	} = props;
 	const common: TextInputProps = {
+		accessibilityLabel: title,
 		value: text,
 		onChangeText,
 		placeholder,
@@ -163,6 +164,7 @@ export function FormSecureField({
 		<View>
 			<InlineRow title={title}>
 				<TextInput
+					accessibilityLabel={title}
 					value={text}
 					onChangeText={onChangeText}
 					placeholder={placeholder}
@@ -204,8 +206,8 @@ function StepButton({
 			accessibilityLabel={label}
 			android_ripple={{ color: colors.separator as string, borderless: true, radius: 20 }}
 			style={{
-				width: 40,
-				height: 40,
+				width: 48,
+				height: 48,
 				alignItems: 'center',
 				justifyContent: 'center',
 				opacity: disabled ? 0.38 : 1
@@ -232,6 +234,7 @@ export function FormNumberField({
 			<InlineRow title={title}>
 				<View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
 					<TextInput
+						accessibilityLabel={title}
 						value={text}
 						onChangeText={onChangeText}
 						placeholder={placeholder}

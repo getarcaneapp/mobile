@@ -397,10 +397,8 @@ export function SettingsSectionsView({
 	draftToken: string;
 	disabled?: boolean;
 }) {
-	const openContainerSelect = useOpenContainerMultiSelect(
-		draft.getState().environmentID,
-		draftToken
-	);
+	const environmentID = useDraft(draft, (s) => s.environmentID);
+	const openContainerSelect = useOpenContainerMultiSelect(environmentID, draftToken);
 	return (
 		<>
 			{sections.map((section) => (
@@ -542,36 +540,41 @@ export function ContainerMultiSelectView({
 								<Text>Selected containers are skipped by this job. Names are matched exactly.</Text>
 							}
 						>
-							{displayedRows.map((row) => (
-								<Button
-									key={row.name}
-									onPress={() => onSelectionChange(toggleContainerSelection(selection, row.name))}
-									modifiers={[buttonStyle('plain')]}
-								>
-									<HStack spacing={12} modifiers={[contentShape(shapes.rectangle())]}>
-										<VStack alignment="leading" spacing={2}>
-											<Text modifiers={[foregroundStyle(colors.label)]}>{row.name}</Text>
-											{!row.isRunning ? (
-												<Text
-													modifiers={[
-														font({ textStyle: 'caption' }),
-														foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-													]}
-												>
-													Not running
-												</Text>
+							<List.ForEach
+								data={displayedRows}
+								keyExtractor={(row) => row.name}
+								estimatedItemSize={44}
+							>
+								{({ item: row }) => (
+									<Button
+										onPress={() => onSelectionChange(toggleContainerSelection(selection, row.name))}
+										modifiers={[buttonStyle('plain')]}
+									>
+										<HStack spacing={12} modifiers={[contentShape(shapes.rectangle())]}>
+											<VStack alignment="leading" spacing={2}>
+												<Text modifiers={[foregroundStyle(colors.label)]}>{row.name}</Text>
+												{!row.isRunning ? (
+													<Text
+														modifiers={[
+															font({ textStyle: 'caption' }),
+															foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+														]}
+													>
+														Not running
+													</Text>
+												) : null}
+											</VStack>
+											<Spacer minLength={12} />
+											{selected.has(row.name) ? (
+												<Image
+													systemName="checkmark"
+													modifiers={[font({ weight: 'semibold' }), foregroundStyle(accent)]}
+												/>
 											) : null}
-										</VStack>
-										<Spacer minLength={12} />
-										{selected.has(row.name) ? (
-											<Image
-												systemName="checkmark"
-												modifiers={[font({ weight: 'semibold' }), foregroundStyle(accent)]}
-											/>
-										) : null}
-									</HStack>
-								</Button>
-							))}
+										</HStack>
+									</Button>
+								)}
+							</List.ForEach>
 						</Section>
 					)}
 				</List>

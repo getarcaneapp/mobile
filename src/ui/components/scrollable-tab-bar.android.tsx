@@ -32,7 +32,7 @@ export function ScrollableTabBar<Selection extends string>({
 	return (
 		<View
 			accessibilityLabel={accessibilityLabel}
-			style={{ paddingVertical: 12, backgroundColor: colors.systemGroupedBackground }}
+			style={{ paddingVertical: 4, backgroundColor: colors.systemGroupedBackground }}
 		>
 			<ScrollView
 				ref={scroll}
@@ -43,7 +43,8 @@ export function ScrollableTabBar<Selection extends string>({
 					flexGrow: 1,
 					justifyContent: 'center',
 					gap: 8,
-					paddingHorizontal: 16
+					paddingHorizontal: 16,
+					paddingVertical: 8
 				}}
 			>
 				{options.map((option) => {
@@ -55,6 +56,7 @@ export function ScrollableTabBar<Selection extends string>({
 							onPress={() => onSelectionChange(option.value)}
 							onLayout={(event) => frames.current.set(option.value, event.nativeEvent.layout)}
 							accessibilityRole="tab"
+							hitSlop={{ top: 8, bottom: 8 }}
 							accessibilityLabel={option.title}
 							accessibilityState={{ selected: isSelected }}
 							android_ripple={{ color: colors.separator as string }}
@@ -62,7 +64,7 @@ export function ScrollableTabBar<Selection extends string>({
 								flexDirection: 'row',
 								alignItems: 'center',
 								gap: 8,
-								height: 32,
+								minHeight: 32,
 								paddingHorizontal: 12,
 								borderRadius: 8,
 								overflow: 'hidden',

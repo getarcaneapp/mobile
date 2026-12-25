@@ -135,6 +135,8 @@ function ToastCapsule({ toast, inset }: { toast: Toast; inset: number }) {
 			) : null}
 			{toast.actionTitle && toast.action ? (
 				<Pressable
+					accessibilityRole="button"
+					hitSlop={14}
 					onPress={() => {
 						if (toast.action?.()) dismissToast();
 					}}
@@ -158,6 +160,7 @@ function ToastCapsule({ toast, inset }: { toast: Toast; inset: number }) {
 						<ToastProgress toast={toast} />
 						{tapAction ? (
 							<Pressable
+								accessibilityRole="button"
 								onPress={() => {
 									tapAction();
 									dismissToast();
