@@ -45,7 +45,8 @@ describe('analyzeQuadlet', () => {
 		const [diagnostic] = analyzeQuadlet(source, 'container');
 		assert.equal(diagnostic?.fix, 'PublishPort');
 		assert.equal(diagnostic?.line, 3);
-		assert.equal(applyQuadletFix(source, diagnostic!), '[Container]\nImage=x\nPublishPort=80\n');
+		assert.ok(diagnostic);
+		assert.equal(applyQuadletFix(source, diagnostic), '[Container]\nImage=x\nPublishPort=80\n');
 		assert.equal(
 			analyzeQuadlet('[Container]\nImage=x\nWhatever=1\n', 'container')[0]?.fix,
 			undefined

@@ -1,5 +1,5 @@
 import { Stack } from 'expo-router';
-import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useState, type ReactElement } from 'react';
 import { RefreshControl, Text, View } from 'react-native';
 
 import { withCleanup } from '@/core/with-cleanup';
@@ -36,14 +36,14 @@ function Divider() {
 	return <View style={{ height: 1, marginLeft: 16, backgroundColor: colors.separator }} />;
 }
 
-function Group({ title, children }: { title?: string; children: ReactNode[] }) {
-	const rows = children.filter((child) => child !== null && child !== undefined && child !== false);
+function Group({ title, children }: { title?: string; children: (ReactElement | null)[] }) {
+	const rows = children.filter((child) => child !== null);
 	return (
 		<View>
 			{title ? <MaterialSectionHeader title={title} /> : <View style={{ height: 12 }} />}
 			<MaterialListGroup>
 				{rows.map((row, index) => (
-					<View key={index}>
+					<View key={row.key}>
 						{index > 0 ? <Divider /> : null}
 						{row}
 					</View>

@@ -1,6 +1,6 @@
 import { useAdvancedFeatures } from '@/core/advanced-features';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
@@ -17,6 +17,7 @@ import { showToast, Toasts } from '@/ui/toast';
 import { useOnChange } from '@/features/containers/hooks';
 import { screenCache } from '@/features/networks/tab-routes';
 
+import { latestRun } from './latest-run';
 import {
 	shortID,
 	swarmChanged,
@@ -104,17 +105,18 @@ export function useSwarmKeyValues() {
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [searchText, setSearchText] = useState('');
 	const [pendingDelete, setPendingDelete] = useState<SwarmKeyValueItem>();
-	const loading = useRef(false);
+	const [beginLoad] = useState(latestRun);
 
 	const load = useCallback(async () => {
 		const current = useClientManager.getState().client;
-		if (!current || loading.current) return;
-		loading.current = true;
+		if (!current) return;
+		const isCurrent = beginLoad();
 		setIsLoading(true);
 		await withCleanup(
 			async () => {
 				try {
 					const list = await listItems(current, kind, environmentID);
+					if (!isCurrent()) return;
 					setItems(
 						list.map((entry) => ({
 							id: entry.id,
@@ -125,15 +127,14 @@ export function useSwarmKeyValues() {
 					);
 					setErrorMessage(undefined);
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					if (isCurrent()) setErrorMessage(friendlyErrorMessage(error));
 				}
 			},
 			() => {
-				loading.current = false;
-				setIsLoading(false);
+				if (isCurrent()) setIsLoading(false);
 			}
 		);
-	}, [kind, environmentID]);
+	}, [beginLoad, kind, environmentID]);
 	const canManage = can(KeyValueKind.permission(kind));
 	const [advanced] = useAdvancedFeatures();
 

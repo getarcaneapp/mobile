@@ -1,5 +1,13 @@
 import { Host } from '@/ui/host';
-import { HStack, LabeledContent, List, Section, Text, VStack } from '@expo/ui/swift-ui';
+import {
+	ContentUnavailableView,
+	HStack,
+	LabeledContent,
+	List,
+	Section,
+	Text,
+	VStack
+} from '@expo/ui/swift-ui';
 import { Image } from '@/ui/components/swiftui-image';
 import {
 	background,
@@ -35,7 +43,19 @@ function Value({ label, value, mono }: { label: string; value: string; mono?: bo
 
 export function EventDetailScreen() {
 	const model = useEventDetail();
-	if (!model) return <Stack.Screen options={{ title: 'Event', headerLargeTitleEnabled: false }} />;
+	if (!model)
+		return (
+			<>
+				<Stack.Screen options={{ title: 'Event', headerLargeTitleEnabled: false }} />
+				<Host style={{ flex: 1 }}>
+					<ContentUnavailableView
+						title="Event Unavailable"
+						systemImage="clock.badge.exclamationmark"
+						description="Open it again from the events list."
+					/>
+				</Host>
+			</>
+		);
 	const { event } = model;
 	const tint = severityTint(event.severity);
 	return (

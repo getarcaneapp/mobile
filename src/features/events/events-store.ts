@@ -80,6 +80,7 @@ export class EventsStore {
 	};
 	private listeners = new Set<() => void>();
 	private client: ArcaneClient | undefined;
+	private deletedEventIDs = new Set<string>();
 	private pagination: ProgressivePaginationState = ProgressivePaginationState.initial;
 
 	subscribe = (listener: () => void) => {
@@ -119,6 +120,7 @@ export class EventsStore {
 	configure(client: ArcaneClient | undefined) {
 		if (client === this.client) return false;
 		this.client = client;
+		this.deletedEventIDs.clear();
 		this.resetPagination();
 		this.set({
 			isLoading: client !== undefined,
@@ -136,11 +138,12 @@ export class EventsStore {
 	}
 
 	setSearchText(searchText: string) {
+		if (searchText === this.state.searchText) return;
 		this.set({ searchText });
 	}
 
-	private list(start: number) {
-		return this.client!.events.listPaginated({
+	private async list(client: ArcaneClient, start: number) {
+		const response = await client.events.listPaginated({
 			search: this.normalizedSearch,
 			sort: 'timestamp',
 			order: 'desc',
@@ -148,6 +151,11 @@ export class EventsStore {
 			limit: EventsStore.pageSize,
 			severity: this.encodedSeverities
 		});
+		return {
+			pagination: response.pagination,
+			received: response.data.length,
+			data: response.data.filter((event) => !this.deletedEventIDs.has(event.id))
+		};
 	}
 
 	private receive(pagination: Parameters<typeof ProgressivePaginationState.receive>[1]) {
@@ -156,7 +164,8 @@ export class EventsStore {
 	}
 
 	async reload(clearExisting = false) {
-		if (!this.client) return;
+		const { client } = this;
+		if (!client) return;
 		const requestedQuery = this.queryKey;
 		const generation = this.resetPagination();
 		this.set({
@@ -169,7 +178,7 @@ export class EventsStore {
 			loadMoreError: undefined
 		});
 		try {
-			const response = await this.list(0);
+			const response = await this.list(client, 0);
 			if (
 				!ProgressivePaginationState.accepts(this.pagination, generation) ||
 				requestedQuery !== this.queryKey
@@ -178,7 +187,7 @@ export class EventsStore {
 			const events = PaginationLoader.merge([], response.data, true);
 			this.receive({
 				pagination: response.pagination,
-				itemCount: response.data.length,
+				itemCount: response.received,
 				requestedStart: 0,
 				requestedLimit: EventsStore.pageSize,
 				generation
@@ -204,14 +213,15 @@ export class EventsStore {
 	}
 
 	async loadMore() {
+		const { client } = this;
 		const { hasMore, isLoading, isLoadingMore } = this.state;
-		if (!this.client || !hasMore || isLoading || isLoadingMore) return;
+		if (!client || !hasMore || isLoading || isLoadingMore) return;
 		const requestedQuery = this.queryKey;
 		const generation = this.pagination.generation;
 		const start = this.pagination.nextStart;
 		this.set({ isLoadingMore: true, loadMoreError: undefined });
 		try {
-			const response = await this.list(start);
+			const response = await this.list(client, start);
 			if (
 				!ProgressivePaginationState.accepts(this.pagination, generation) ||
 				requestedQuery !== this.queryKey
@@ -220,7 +230,7 @@ export class EventsStore {
 			const events = PaginationLoader.merge(this.state.events, response.data, false);
 			this.receive({
 				pagination: response.pagination,
-				itemCount: response.data.length,
+				itemCount: response.received,
 				requestedStart: start,
 				requestedLimit: EventsStore.pageSize,
 				generation
@@ -261,11 +271,12 @@ export class EventsStore {
 	}
 
 	async poll() {
-		if (!this.client || this.state.isLoading || this.state.isLoadingMore) return;
+		const { client } = this;
+		if (!client || this.state.isLoading || this.state.isLoadingMore) return;
 		const requestedQuery = this.queryKey;
 		const generation = this.pagination.generation;
 		try {
-			const response = await this.list(0);
+			const response = await this.list(client, 0);
 			const { isLoading, isLoadingMore, events, hasMore, totalItemCount, errorMessage } =
 				this.state;
 			if (
@@ -305,11 +316,25 @@ export class EventsStore {
 	}
 
 	async delete(event: Event) {
-		if (!this.client) return;
+		const { client } = this;
+		if (!client) return;
 		this.set({ deletingEventIDs: new Set([...this.state.deletingEventIDs, event.id]) });
 		try {
-			await this.client.events.delete({ id: event.id });
-			this.set({ events: this.state.events.filter((e) => e.id !== event.id) });
+			await client.events.delete({ id: event.id });
+			if (client !== this.client) return;
+			this.deletedEventIDs.add(event.id);
+			const events = this.state.events.filter((e) => e.id !== event.id);
+			if (events.length < this.state.events.length) {
+				const { totalItemCount } = this.state;
+				this.pagination = {
+					...this.pagination,
+					nextStart: Math.max(0, this.pagination.nextStart - 1)
+				};
+				this.set({
+					events,
+					totalItemCount: totalItemCount === undefined ? undefined : Math.max(0, totalItemCount - 1)
+				});
+			}
 			await this.loadSeverityCounts();
 		} finally {
 			const ids = new Set(this.state.deletingEventIDs);
