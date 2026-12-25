@@ -182,8 +182,10 @@ export function useDashboardPinned(refreshToken: number) {
 				requested !== useClientManager.getState().activeEnvironmentID
 			)
 				return;
-			if (nextContainers) setContainers(nextContainers);
-			if (nextProjects) setProjects(nextProjects);
+			setContainers(
+				(current) => nextContainers ?? current.filter((c) => pinnedContainers.has(c.id))
+			);
+			setProjects((current) => nextProjects ?? current.filter((p) => pinnedProjects.has(p.id)));
 		};
 		void load();
 		return () => {
