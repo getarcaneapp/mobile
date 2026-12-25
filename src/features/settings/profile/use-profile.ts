@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { withCleanup } from '@/core/with-cleanup';
 import { friendlyErrorMessage } from '@/core/errors';
@@ -8,6 +8,7 @@ import { useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useSettingsNavigation } from '../shared/settings-routes';
+import { updateCurrentUser } from './update-current-user';
 
 export type PendingSignOut = 'signOut' | 'signOutAndChangeServer';
 
@@ -18,9 +19,10 @@ export function useProfile() {
 	const supportsPost26MobileFeatures = useClientManager((s) => s.supportsPost26MobileFeatures);
 	const navigation = useSettingsNavigation();
 
-	const [displayName, setDisplayName] = useState('');
-	const [email, setEmail] = useState('');
-	const [hasSeededFields, setHasSeededFields] = useState(false);
+	const [displayNameDraft, setDisplayName] = useState<string>();
+	const [emailDraft, setEmail] = useState<string>();
+	const displayName = displayNameDraft ?? user?.displayName ?? '';
+	const email = emailDraft ?? user?.email ?? '';
 
 	const [currentPassword, setCurrentPassword] = useState('');
 	const [newPassword, setNewPassword] = useState('');
@@ -42,15 +44,8 @@ export function useProfile() {
 		currentPassword !== '' &&
 		newPassword.length >= minimumPasswordLength &&
 		newPassword === confirmPassword;
-	const canSave = profileChanged || (wantsPasswordChange && passwordValid);
 	const hasChanges = profileChanged || wantsPasswordChange;
-
-	useEffect(() => {
-		if (hasSeededFields || !user) return;
-		setHasSeededFields(true);
-		setDisplayName(user.displayName ?? '');
-		setEmail(user.email ?? '');
-	}, [hasSeededFields, user]);
+	const canSave = hasChanges && (!wantsPasswordChange || passwordValid);
 
 	const passwordFooter =
 		newPassword !== '' && newPassword.length < minimumPasswordLength
@@ -60,8 +55,8 @@ export function useProfile() {
 				: 'Leave blank to keep your current password.';
 
 	const revertChanges = () => {
-		setDisplayName(user?.displayName ?? '');
-		setEmail(user?.email ?? '');
+		setDisplayName(undefined);
+		setEmail(undefined);
 		setCurrentPassword('');
 		setNewPassword('');
 		setConfirmPassword('');
@@ -83,7 +78,9 @@ export function useProfile() {
 							id: currentUser.id,
 							body: { displayName: displayName.trim(), email: email.trim() }
 						});
-						useClientManager.setState({ currentUser: updated });
+						if (!updateCurrentUser(updated)) return;
+						setDisplayName((draft) => (draft === displayNameDraft ? undefined : draft));
+						setEmail((draft) => (draft === emailDraft ? undefined : draft));
 						savedSomething = true;
 					}
 					if (changesPassword) {

@@ -84,8 +84,8 @@ function UpdateRow({
 				<Pressable
 					onPress={recheck}
 					accessibilityRole="button"
-					accessibilityLabel="Recheck"
-					hitSlop={8}
+					accessibilityLabel={`Recheck ${refName}`}
+					hitSlop={14}
 					android_ripple={{ color: colors.separator as string, borderless: true }}
 				>
 					<Icon name="arrow.clockwise" size={20} color={m3.primary} />
@@ -184,18 +184,16 @@ export function ImageUpdatesScreen() {
 					</>
 				}
 				footer={
-					<>
-						{model.errorMessage ? (
-							<M3Section>
-								<View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
-									<Icon name="exclamationmark.triangle" size={20} color={systemColors.red} />
-									<Text style={[m3Type.bodyMedium, { color: systemColors.red, flex: 1 }]}>
-										{model.errorMessage}
-									</Text>
-								</View>
-							</M3Section>
-						) : null}
-					</>
+					model.errorMessage ? (
+						<M3Section>
+							<View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
+								<Icon name="exclamationmark.triangle" size={20} color={systemColors.red} />
+								<Text style={[m3Type.bodyMedium, { color: systemColors.red, flex: 1 }]}>
+									{model.errorMessage}
+								</Text>
+							</View>
+						</M3Section>
+					) : null
 				}
 			/>
 		</>

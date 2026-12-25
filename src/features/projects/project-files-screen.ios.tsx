@@ -80,6 +80,7 @@ import {
 	encodeDestination,
 	decodeDestination,
 	nextNavigationPath,
+	pathShowing,
 	isProtectedEntry,
 	ProjectFileWorkspaceHelpers,
 	type ManagedProjectFileEntry,
@@ -515,6 +516,13 @@ function EditorNotice({
 							modifiers={[font({ textStyle: 'caption', weight: 'semibold' })]}
 						/>
 					) : null}
+					{model.retryLoad ? (
+						<Button
+							label="Retry"
+							onPress={model.retryLoad}
+							modifiers={[font({ textStyle: 'caption', weight: 'semibold' })]}
+						/>
+					) : null}
 				</HStack>
 			) : readOnlyReason !== undefined ? (
 				<Text
@@ -589,9 +597,10 @@ function ManagedFileEditor({ model, path }: { model: Model; path: string }) {
 	const loadContent = useEffectEvent((target: string) => {
 		void model.loadManagedFileContent(target);
 	});
+	const needsLoad = model.managedFileNeedsLoad(path);
 	useEffect(() => {
-		loadContent(path);
-	}, [path]);
+		if (needsLoad) loadContent(path);
+	}, [path, needsLoad]);
 	if (entry?.isDirectory)
 		return <ContentUnavailableView title="Folder" systemImage="folder" description={path} />;
 	const jumpTo =
@@ -925,6 +934,7 @@ function FilesBrowser({ model, folderPath }: { model: Model; folderPath: string 
 					{model.validationError?.line !== undefined ? (
 						<Button label="Go to Error" onPress={() => model.goToValidationError()} />
 					) : null}
+					{model.retryLoad ? <Button label="Retry" onPress={model.retryLoad} /> : null}
 				</Section>
 			) : null}
 		</List>
@@ -1004,6 +1014,7 @@ function WorkspaceContent({
 					readOnlyMessage={model.readOnlyReason}
 					isLoading={false}
 					errorMessage={model.errorMessage}
+					onRetry={model.retryLoad}
 					onGoToError={onGoToError}
 					jumpTo={composeJump}
 					draftBanner={composeDraftBanner}
@@ -1035,6 +1046,7 @@ function WorkspaceContent({
 					readOnlyMessage={model.envReadOnlyReason}
 					isLoading={false}
 					errorMessage={model.errorMessage}
+					onRetry={model.retryLoad}
 					onGoToError={onGoToError}
 					draftBanner={envDraftBanner}
 				/>
@@ -1080,10 +1092,17 @@ function WorkspaceContent({
 
 export function ProjectFilesScreen() {
 	const toolbarSymbol = useAppAccentToolbarSymbol();
-	const model = useProjectFilesWorkspace();
+	const workspace = useProjectFilesWorkspace();
 	const [path, setPath] = useState<string[]>([]);
-	const [rootDestination] = useState(() => model.selected);
+	const [rootDestination] = useState(() => workspace.selected);
 	const rootKey = encodeDestination(rootDestination);
+	const model: Model = {
+		...workspace,
+		goToValidationError: () =>
+			workspace.goToValidationError((destination) =>
+				setPath((current) => pathShowing(current, rootKey, encodeDestination(destination)))
+			)
+	};
 	const selectedKey = encodeDestination(model.selected);
 	const lastSelectedKey = useRef(rootKey);
 	useEffect(() => {

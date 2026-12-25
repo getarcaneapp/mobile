@@ -1,17 +1,9 @@
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
 
-import { friendlyErrorMessage } from '@/core/errors';
-import { withCleanup } from '@/core/with-cleanup';
-import { hasPermission } from '@/core/auth/permissions';
 import { M3Section, SwitchRow } from '@/features/containers/android-material';
-import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
-import type { EnvironmentID } from '@/sdk/client/environment';
-import { Permission } from '@/sdk/models/role/Permission';
-import { useClientManager } from '@/stores/client-manager';
 import { colors } from '@/theme/colors';
 import { m3 } from '@/ui/components/material-colors';
-import { ListUX } from '@/ui/components/paginated-list.types';
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 
@@ -48,31 +40,25 @@ import {
 } from './model/compose-setting-draft';
 import type { ComposeSchemaField } from './model/compose-schema';
 import { useAddFields, type AddFieldsOptions } from './use-add-fields';
+import { useResourceNames } from './use-resource-names';
 
-export function NameSheet({
-	visible,
-	title,
-	placeholder,
-	onClose,
-	save
-}: {
-	visible: boolean;
+type NameSheetContentProps = {
 	title: string;
 	placeholder: string;
 	onClose: () => void;
 	save: (name: string) => string | undefined;
-}) {
+};
+
+export function NameSheet({ visible, ...content }: NameSheetContentProps & { visible: boolean }) {
+	return visible ? <NameSheetContent {...content} /> : null;
+}
+
+function NameSheetContent({ title, placeholder, onClose, save }: NameSheetContentProps) {
 	const [name, setName] = useState('');
 	const [error, setError] = useState<string>();
-	useEffect(() => {
-		if (visible) {
-			setName('');
-			setError(undefined);
-		}
-	}, [visible]);
 	return (
 		<FullScreenDialog
-			visible={visible}
+			visible
 			title={title}
 			onClose={onClose}
 			confirmTitle="Add"
@@ -224,7 +210,8 @@ function formatName(draft: ComposeSettingDraft, kind: ComposeNativeKind) {
 			return 'Text or variable';
 		case 'null':
 			return 'No value';
-		default:
+		case 'number':
+		case 'unsupported':
 			return nativeKindTitle[kind];
 	}
 }
@@ -676,35 +663,6 @@ export function AddFieldsSheet(props: {
 	);
 }
 
-async function fetchResourceNamePage(
-	client: ArcaneClient,
-	isVolume: boolean,
-	environmentID: EnvironmentID,
-	query: string,
-	start: number
-) {
-	const page = {
-		search: query === '' ? undefined : query,
-		start,
-		limit: ListUX.pageSizeDefault,
-		sortBy: 'name',
-		sortOrder: 'asc' as const
-	};
-	const response = isVolume
-		? await client.volumes.list({ envID: environmentID, query: page })
-		: await client.networks.list({ envID: environmentID, query: page });
-	return {
-		names: response.data.map((item) => item.name),
-		hasMore: start + response.data.length < response.pagination.totalItems
-	};
-}
-
-function appendUniqueNames(current: string[], incoming: string[], reset: boolean) {
-	const base = reset ? [] : current;
-	const existing = new Set(base);
-	return [...base, ...incoming.filter((name) => !existing.has(name) && existing.add(name))];
-}
-
 export function ResourcePicker({
 	kind,
 	selection,
@@ -717,56 +675,11 @@ export function ResourcePicker({
 	onClose: () => void;
 }) {
 	const isVolume = kind === 'mount';
-	const environmentID = useClientManager((s) => s.activeEnvironmentID);
-	const canList = useClientManager(
-		() =>
-			(kind === 'mount' || kind === 'network') &&
-			hasPermission(isVolume ? Permission.Volumes.list : Permission.Networks.list, environmentID)
-	);
 	const [search, setSearch] = useState('');
-	const [names, setNames] = useState<string[]>([]);
-	const [hasMore, setHasMore] = useState(false);
-	const [isLoading, setIsLoading] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
-	const [generation, setGeneration] = useState(0);
-	const requestGeneration = useRef(0);
-
-	const load = async (reset: boolean, query: string, start: number) => {
-		const client = useClientManager.getState().client;
-		if (!canList || !client) return;
-		const current = reset ? ++requestGeneration.current : requestGeneration.current;
-		setIsLoading(true);
-		setErrorMessage(undefined);
-		await withCleanup(
-			async () => {
-				try {
-					const page = await fetchResourceNamePage(client, isVolume, environmentID, query, start);
-					if (current !== requestGeneration.current) return;
-					setNames((existing) => appendUniqueNames(existing, page.names, reset));
-					setHasMore(page.hasMore);
-				} catch (error) {
-					if (current === requestGeneration.current) setErrorMessage(friendlyErrorMessage(error));
-				}
-			},
-			() => {
-				if (current === requestGeneration.current) setIsLoading(false);
-			}
-		);
-	};
-
-	const loadTask = useEffectEvent((query: string) => () => void load(true, query, 0));
-
-	useEffect(() => {
-		requestGeneration.current += 1;
-		setNames([]);
-		setHasMore(false);
-		setErrorMessage(undefined);
-		setIsLoading(false);
-		if (!canList) return;
-		const timer = setTimeout(loadTask(search), ListUX.searchDebounce);
-		return () => clearTimeout(timer);
-	}, [search, canList, environmentID, generation]);
-
+	const { canList, names, hasMore, isLoading, errorMessage, loadMore, retry } = useResourceNames(
+		kind,
+		search
+	);
 	return (
 		<FullScreenDialog
 			visible
@@ -831,14 +744,7 @@ export function ResourcePicker({
 						) : errorMessage !== undefined ? (
 							<>
 								<ErrorText error={errorMessage} />
-								<TextAction
-									title="Try Again"
-									onPress={() =>
-										names.length === 0
-											? setGeneration((g) => g + 1)
-											: void load(false, search, names.length)
-									}
-								/>
+								<TextAction title="Try Again" onPress={retry} />
 							</>
 						) : names.length === 0 ? (
 							<EmptyRow
@@ -847,10 +753,7 @@ export function ResourcePicker({
 								description="Check the spelling or try a new search."
 							/>
 						) : hasMore ? (
-							<TextAction
-								title="Load More"
-								onPress={() => void load(false, search, names.length)}
-							/>
+							<TextAction title="Load More" onPress={loadMore} />
 						) : null}
 					</>
 				)}

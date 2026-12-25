@@ -231,6 +231,13 @@ function swiftInt(raw: string): number | undefined {
 const localizedStandardCompare = (lhs: string, rhs: string) =>
 	lhs.localeCompare(rhs, undefined, { numeric: true, sensitivity: 'base' });
 
+export function hasStoredCredential(existing: NotificationSettings | undefined): boolean {
+	const config = existing?.config;
+	if (config?.kind === 'slack') return config.value.token !== undefined;
+	if (config?.kind === 'googlechat') return config.value.webhookUrl !== undefined;
+	return false;
+}
+
 export const NotificationProviderFormState = {
 	make(
 		provider: NotificationProvider,
@@ -253,7 +260,12 @@ export const NotificationProviderFormState = {
 			case 'gotify':
 				state.priority = '0';
 				break;
-			default:
+			case 'discord':
+			case 'telegram':
+			case 'slack':
+			case 'matrix':
+			case 'googlechat':
+			case 'generic':
 				break;
 		}
 		if (!existing) return state;
@@ -421,12 +433,8 @@ export const NotificationProviderFormState = {
 					smtpPassword: nilIfEmpty(state.password),
 					fromAddress: state.fromAddress,
 					toAddresses: rowValues(state.recipients),
-					tlsMode: (EmailTLSMode.allCases as readonly string[]).includes(state.tlsMode)
-						? (state.tlsMode as EmailTLSMode)
-						: 'starttls',
-					authMode: (EmailAuthMode.allCases as readonly string[]).includes(state.authMode)
-						? (state.authMode as EmailAuthMode)
-						: 'auto',
+					tlsMode: EmailTLSMode.allCases.find((mode) => mode === state.tlsMode) ?? 'starttls',
+					authMode: EmailAuthMode.allCases.find((mode) => mode === state.authMode) ?? 'auto',
 					events
 				});
 			case 'telegram':
@@ -536,7 +544,11 @@ export const NotificationProviderFormState = {
 		}
 	},
 
-	isValid(state: NotificationProviderFormState, provider: NotificationProvider): boolean {
+	isValid(
+		state: NotificationProviderFormState,
+		provider: NotificationProvider,
+		hasStoredCredential = false
+	): boolean {
 		const hasPort = swiftInt(state.port) !== undefined;
 		switch (provider) {
 			case 'discord':
@@ -558,7 +570,7 @@ export const NotificationProviderFormState = {
 					rowValues(state.recipients).length > 0
 				);
 			case 'slack':
-				return state.token !== '';
+				return state.token !== '' || hasStoredCredential;
 			case 'ntfy':
 				return state.host !== '' && hasPort && state.topic !== '';
 			case 'pushover':
@@ -568,6 +580,7 @@ export const NotificationProviderFormState = {
 			case 'matrix':
 				return state.host !== '' && state.rooms !== '';
 			case 'googlechat':
+				return state.webhookURL !== '' || hasStoredCredential;
 			case 'generic':
 				return state.webhookURL !== '';
 		}

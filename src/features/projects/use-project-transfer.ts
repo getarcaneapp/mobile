@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -32,6 +32,7 @@ import {
 	transferSummary
 } from './project-transfer-model';
 import { useProjectTransferSupport } from './project-transfer-support';
+import { useDismissScreen } from './use-dismiss-screen';
 
 type PreflightState =
 	| { key: string; kind: 'loaded'; preflight: ProjectTransferPreflight }
@@ -102,7 +103,7 @@ async function createResource(args: {
 }
 
 export function useProjectTransfer() {
-	const router = useRouter();
+	const dismiss = useDismissScreen();
 	const {
 		envID = '0',
 		projectID = '',
@@ -174,10 +175,6 @@ export function useProjectTransfer() {
 			controller.abort();
 		};
 	}, [key, isComplete, reloadToken]);
-
-	const dismiss = () => {
-		if (router.canGoBack()) router.back();
-	};
 
 	const checks: TransferCheckRow[] = sortedTransferChecks(preflight?.checks ?? []).map((check) => ({
 		id: transferCheckID(check),

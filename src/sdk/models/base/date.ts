@@ -4,7 +4,7 @@ const ISO_PATTERN =
 	/^(\d{4}-\d{2}-\d{2})[Tt](\d{2}:\d{2}:\d{2})(?:\.(\d+))?([Zz]|[+-]\d{2}:?\d{2})$/;
 
 export function parseArcaneDate(value: string | undefined | null): Date | undefined {
-	if (value == null) return undefined;
+	if (value === undefined || value === null) return undefined;
 	const match = ISO_PATTERN.exec(value.trim());
 	if (!match) return undefined;
 	const [, day, time, fraction, zone] = match;
@@ -23,7 +23,7 @@ const timestampCacheLimit = 4096;
 const timestampCache = new Map<string, number>();
 
 export function arcaneTimestampMs(value: string | undefined | null): number | undefined {
-	if (value == null) return undefined;
+	if (value === undefined || value === null) return undefined;
 	const cached = timestampCache.get(value);
 	if (cached !== undefined) return Number.isNaN(cached) ? undefined : cached;
 	const parsed = parseArcaneDate(value)?.getTime() ?? Number.NaN;

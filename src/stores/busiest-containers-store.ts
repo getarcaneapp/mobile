@@ -9,10 +9,12 @@ import type { ContainerResourceSort } from '@/sdk/models/container/ContainerSumm
 
 import {
 	busiestCacheFileName,
+	decodeBusiestSnapshot,
 	pruneRankings,
 	topBusiest,
 	type BusiestEntry,
-	type BusiestRankings
+	type BusiestRankings,
+	type BusiestSnapshot
 } from './busiest-containers-logic';
 import { coalescedUpdates } from './coalesced-updates';
 
@@ -20,22 +22,19 @@ export const busiestRefreshIntervalMs = 5_000;
 const perEnvironmentLimit = 5;
 const responseCoalesceMs = 250;
 
-type Snapshot = { updatedAt: number; rankings: BusiestRankings };
-
 const directory = () => new Directory(Paths.cache, 'BusiestContainers');
 
-function load(cacheKey: string): Snapshot | undefined {
+function load(cacheKey: string): BusiestSnapshot | undefined {
 	try {
 		const file = new File(directory(), busiestCacheFileName(cacheKey));
 		if (!file.exists) return undefined;
-		const raw = JSON.parse(file.textSync()) as Snapshot;
-		return typeof raw.updatedAt === 'number' && typeof raw.rankings === 'object' ? raw : undefined;
+		return decodeBusiestSnapshot(JSON.parse(file.textSync()));
 	} catch {
 		return undefined;
 	}
 }
 
-async function persist(cacheKey: string, snapshot: Snapshot) {
+async function persist(cacheKey: string, snapshot: BusiestSnapshot) {
 	try {
 		const dir = directory();
 		if (!dir.exists) dir.create({ intermediates: true });
@@ -45,10 +44,10 @@ async function persist(cacheKey: string, snapshot: Snapshot) {
 	} catch {}
 }
 
-let pendingPersist: { cacheKey: string; snapshot: Snapshot } | undefined;
+let pendingPersist: { cacheKey: string; snapshot: BusiestSnapshot } | undefined;
 let isPersisting = false;
 
-function schedulePersist(cacheKey: string, snapshot: Snapshot) {
+function schedulePersist(cacheKey: string, snapshot: BusiestSnapshot) {
 	pendingPersist = { cacheKey, snapshot };
 	if (isPersisting) return;
 	isPersisting = true;

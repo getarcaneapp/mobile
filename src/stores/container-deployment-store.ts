@@ -155,9 +155,10 @@ export const useContainerDeploymentStore = create<ContainerDeploymentState>(() =
 					const summary = failures.length > 1 ? `${first} (+${failures.length - 1} more)` : first;
 					throw new Error(summary);
 				}
+				const [only, ...others] = targets;
 				ctx.setStatusDetail(
-					targets.length === 1
-						? `Updated ${targets[0]!.name}`
+					only && others.length === 0
+						? `Updated ${only.name}`
 						: `Updated ${targets.length} containers`
 				);
 			},

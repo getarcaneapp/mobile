@@ -130,7 +130,7 @@ function useMetrics(
 			case 'failed':
 				setErrorMessage(result.message);
 				break;
-			default:
+			case 'cancelled':
 				break;
 		}
 	}, [client, available, unsupported, environmentID, range, view, projectId]);

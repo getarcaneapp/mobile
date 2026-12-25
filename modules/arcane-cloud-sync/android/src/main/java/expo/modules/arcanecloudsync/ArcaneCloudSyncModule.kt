@@ -23,6 +23,7 @@ import com.google.android.gms.auth.blockstore.RetrieveBytesRequest
 import com.google.android.gms.auth.blockstore.StoreBytesData
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.tasks.Task
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
@@ -40,18 +41,15 @@ import org.json.JSONObject
 private class BlockStoreUnavailableException :
   CodedException("ERR_UNAVAILABLE", "Block Store is unavailable", null)
 
+private class BlockStoreException(cause: ApiException) :
+  CodedException("ERR_BLOCK_STORE", cause.message, cause)
+
 private class TooLargeException(size: Int) :
   CodedException("ERR_TOO_LARGE", "Item is $size bytes; Block Store allows ${BlockstoreClient.MAX_SIZE}", null)
 
 class ArcaneCloudSyncModule : Module() {
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-
-  private val blockStore: BlockstoreClient
-    get() {
-      if (!isPlayServicesAvailable()) throw BlockStoreUnavailableException()
-      return Blockstore.getClient(context)
-    }
 
   override fun definition() = ModuleDefinition {
     Name("ArcaneCloudSync")
@@ -60,15 +58,18 @@ class ArcaneCloudSyncModule : Module() {
       if (!isPlayServicesAvailable()) {
         return@Coroutine mapOf("available" to false, "cloudBackup" to false)
       }
-      val client = Blockstore.getClient(context)
-      val cloudBackup = runCatching { client.isEndToEndEncryptionAvailable.await() }.getOrDefault(false)
+      val cloudBackup = try {
+        blockStore { isEndToEndEncryptionAvailable }
+      } catch (_: BlockStoreException) {
+        false
+      }
       mapOf("available" to true, "cloudBackup" to cloudBackup)
     }
 
     AsyncFunction("getItem") Coroutine { service: String, account: String, _: String? ->
       val key = keyFor(service, account)
       val request = RetrieveBytesRequest.Builder().setKeys(listOf(key)).build()
-      val data = blockStore.retrieveBytes(request).await().blockstoreDataMap[key]
+      val data = blockStore { retrieveBytes(request) }.blockstoreDataMap[key]
       data?.let { decode(it.bytes) }?.takeIf { it.service == service && it.account == account }?.value
     }
 
@@ -85,13 +86,13 @@ class ArcaneCloudSyncModule : Module() {
         .setBytes(bytes)
         .setShouldBackupToCloud(true)
         .build()
-      blockStore.storeBytes(data).await()
+      blockStore { storeBytes(data) }
       Unit
     }
 
     AsyncFunction("deleteItem") Coroutine { service: String, account: String, _: String? ->
       val request = DeleteBytesRequest.Builder().setKeys(listOf(keyFor(service, account))).build()
-      blockStore.deleteBytes(request).await()
+      blockStore { deleteBytes(request) }
       Unit
     }
 
@@ -145,9 +146,18 @@ class ArcaneCloudSyncModule : Module() {
   private fun isPlayServicesAvailable(): Boolean =
     GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
 
+  private suspend fun <T> blockStore(call: BlockstoreClient.() -> Task<T>): T {
+    if (!isPlayServicesAvailable()) throw BlockStoreUnavailableException()
+    return try {
+      Blockstore.getClient(context).call().await()
+    } catch (error: ApiException) {
+      throw BlockStoreException(error)
+    }
+  }
+
   private suspend fun allItems(service: String): List<Item> {
     val request = RetrieveBytesRequest.Builder().setRetrieveAll(true).build()
-    return blockStore.retrieveBytes(request).await().blockstoreDataMap.values
+    return blockStore { retrieveBytes(request) }.blockstoreDataMap.values
       .mapNotNull { decode(it.bytes) }
       .filter { it.service == service }
   }

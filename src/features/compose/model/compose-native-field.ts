@@ -15,7 +15,13 @@ export function componentsEqual(a: ComposeFieldPathComponent, b: ComposeFieldPat
 	return isKey(a) ? isKey(b) && a.key === b.key : !isKey(b) && a.index === b.index;
 }
 export function pathsEqual(a: ComposeFieldPath, b: ComposeFieldPath) {
-	return a.length === b.length && a.every((component, i) => componentsEqual(component, b[i]!));
+	return (
+		a.length === b.length &&
+		a.every((component, i) => {
+			const other = b[i];
+			return other !== undefined && componentsEqual(component, other);
+		})
+	);
 }
 export function pathID(path: ComposeFieldPath) {
 	return JSON.stringify(

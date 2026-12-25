@@ -5,7 +5,12 @@ import type { ArcaneClient } from '@/sdk';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import type { PaginatedResponse } from '@/sdk/pagination/PaginatedResponse';
 import { useClientManager } from '@/stores/client-manager';
-import { useEnvironmentPagedList, type EnvironmentFetch } from '@/stores/environment-paged-list';
+import {
+	listCacheKey,
+	useEnvironmentPagedList,
+	type EnvironmentFetch
+} from '@/stores/environment-paged-list';
+import { showToast, Toasts } from '@/ui/toast';
 
 import { useOnChange } from '@/features/containers/hooks';
 
@@ -45,7 +50,13 @@ export function useSwarmPagedList<Value extends Identifiable>(
 
 	const load = useCallback(async () => {
 		const f = fetch();
-		if (f) await list.reload([{ id: environmentID }], f);
+		if (!f) return;
+		await list.reload([{ id: environmentID }], f, {
+			preservingLoadedRange: true,
+			localKey: listCacheKey('swarm', environmentID, false, [latest.current.search]).key
+		});
+		const { items, errorMessage } = list.getSnapshot();
+		if (items.length > 0 && errorMessage !== undefined) showToast(Toasts.error(errorMessage));
 	}, [fetch, list, environmentID]);
 
 	const loadMore = useCallback(() => list.loadMore(), [list]);

@@ -2,44 +2,10 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 
+import { monotonePath } from '@/features/containers/chart-path';
 import { colors } from '@/theme/colors';
 
 const ticks = [0, 25, 50, 75, 100];
-
-function monotonePath(points: [number, number][]): string {
-	const first = points[0];
-	if (!first) return '';
-	if (points.length === 1) return `M${first[0]},${first[1]}`;
-	const n = points.length;
-	const dx: number[] = [];
-	const slope: number[] = [];
-	for (let i = 0; i < n - 1; i++) {
-		const a = points[i]!;
-		const b = points[i + 1]!;
-		dx.push(b[0] - a[0]);
-		slope.push((b[1] - a[1]) / (dx[i] || 1));
-	}
-	const tangent: number[] = [slope[0]!];
-	for (let i = 1; i < n - 1; i++) {
-		const a = slope[i - 1]!;
-		const b = slope[i]!;
-		tangent.push(
-			a * b <= 0
-				? 0
-				: (3 * (dx[i - 1]! + dx[i]!)) /
-						((2 * dx[i]! + dx[i - 1]!) / a + (dx[i]! + 2 * dx[i - 1]!) / b)
-		);
-	}
-	tangent.push(slope[n - 2]!);
-	let d = `M${first[0]},${first[1]}`;
-	for (let i = 0; i < n - 1; i++) {
-		const [x0, y0] = points[i]!;
-		const [x1, y1] = points[i + 1]!;
-		const h = dx[i]! / 3;
-		d += ` C${x0 + h},${y0 + tangent[i]! * h} ${x1 - h},${y1 - tangent[i + 1]! * h} ${x1},${y1}`;
-	}
-	return d;
-}
 
 export function RiskTrendChart({
 	values,

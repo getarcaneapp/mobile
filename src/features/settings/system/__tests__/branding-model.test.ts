@@ -15,7 +15,11 @@ import {
 	isDevelopmentBuild
 } from '../branding-model';
 
-const slot = (id: string) => brandSlots.find((def) => def.slot === id)!;
+function slot(id: string) {
+	const match = brandSlots.find((def) => def.slot === id);
+	if (!match) throw new Error(`Unknown slot ${id}`);
+	return match;
+}
 
 const setting = (key: string, value: string): PublicSetting => ({ key, value, type: 'string' });
 

@@ -6,7 +6,8 @@ import {
 	manualBuildDedupeKey,
 	manualBuildDefaults,
 	manualBuildRequest,
-	manualBuildTargetName
+	manualBuildTargetName,
+	savedBuildSettings
 } from '../build-settings';
 
 const defaults = [
@@ -33,6 +34,13 @@ describe('build settings', () => {
 		expect(buildSettingsBody(changes, buildSettingsState(defaults.slice(0, 1), true))).toEqual({
 			buildDefaultPlatforms: ''
 		});
+	});
+	it('keeps edits typed while saving and drops Depot fields that were not sent', () => {
+		const original = buildSettingsState([], false);
+		const typed = { ...original, buildTimeout: '900', depotToken: 'unsent' };
+		expect(savedBuildSettings(typed, original)).toEqual({ ...original, buildTimeout: '900' });
+		const depot = { ...typed, buildProvider: 'depot' };
+		expect(savedBuildSettings(depot, original)).toBe(depot);
 	});
 	it('requires both Depot fields and never sends them for BuildKit', () => {
 		const original = buildSettingsState([], true);

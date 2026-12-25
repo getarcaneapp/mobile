@@ -68,3 +68,29 @@ it('clears a failed initial load on an unchanged empty poll', async () => {
 	expect(store.getSnapshot().errorMessage).toBeUndefined();
 	expect(store.getSnapshot().totalItemCount).toBe(0);
 });
+
+it('keeps a deleted event out of a poll that was already in flight', async () => {
+	const events = ['1', '2'].map((id) => ({ id, timestamp: `2026-01-0${id}T00:00:00Z` }));
+	const response = () => ({
+		data: [...events],
+		pagination: { totalItems: 5, itemsPerPage: 2 }
+	});
+	const listPaginated = vi.fn(async (_query: { start: number }) => response());
+	const client = {
+		events: { listPaginated, delete: async () => undefined, stats: async () => ({ total: 4 }) }
+	} as unknown as ArcaneClient;
+	const store = new EventsStore();
+	store.configure(client);
+	await store.reload();
+	const inFlight = Promise.withResolvers<ReturnType<typeof response>>();
+	listPaginated.mockReturnValueOnce(inFlight.promise);
+	const poll = store.poll();
+	const [first] = store.getSnapshot().events;
+	if (!first) throw new Error('Expected an event');
+	await store.delete(first);
+	inFlight.resolve(response());
+	await poll;
+	expect(store.getSnapshot().events.map((event) => event.id)).toEqual(['2']);
+	await store.loadMore();
+	expect(listPaginated).toHaveBeenLastCalledWith(expect.objectContaining({ start: 1 }));
+});

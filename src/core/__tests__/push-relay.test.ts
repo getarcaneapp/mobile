@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'vite-plus/test';
 
 import {
+	decodePushCredentials,
+	decodePushInstallation,
+	decodePushPairing,
 	installationRequestBody,
 	InvalidPushInstallation,
 	isInvalidInstallation,
@@ -100,5 +103,37 @@ describe('isUnsupportedPlatformError', () => {
 		assert.equal(isUnsupportedPlatformError(400, 'platform "fcm" is not supported'), true);
 		assert.equal(isUnsupportedPlatformError(400, 'deviceToken must be a hex string'), false);
 		assert.equal(isUnsupportedPlatformError(500, 'platform "fcm" is not supported'), false);
+	});
+});
+
+describe('push payload decoding', () => {
+	const installation = { installationId: 'i', installationSecret: 's' };
+
+	it('rejects relay responses with missing fields', () => {
+		assert.deepEqual(decodePushInstallation(installation), installation);
+		assert.equal(decodePushInstallation({ installationId: 'i' }), undefined);
+		assert.equal(decodePushInstallation(null), undefined);
+		assert.equal(decodePushPairing({ recipientId: 'r', channelId: 4 }), undefined);
+	});
+
+	it('drops damaged bindings from saved credentials and keeps the rest', () => {
+		const binding = { recipientId: 'r', channelId: 'c', deviceId: 'd' };
+		assert.deepEqual(
+			decodePushCredentials({
+				...installation,
+				relayURL: 'https://relay.example.com',
+				deviceToken: 't',
+				apnsEnvironment: 'sandbox',
+				bindings: { good: binding, bad: { recipientId: 'r' }, empty: null }
+			}),
+			{
+				...installation,
+				relayURL: 'https://relay.example.com',
+				deviceToken: 't',
+				apnsEnvironment: 'sandbox',
+				bindings: { good: binding }
+			}
+		);
+		assert.equal(decodePushCredentials({ relayURL: 'x' }), undefined);
 	});
 });

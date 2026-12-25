@@ -68,7 +68,7 @@ type PruneDefaultSetters = {
 	setNetworkAge: (age: string) => void;
 	setBuildCacheMode: (mode: PruneBuildCacheMode) => void;
 	setBuildCacheAge: (age: string) => void;
-	setDefaultsLoaded: (loaded: boolean) => void;
+	setDefaultsLoaded: () => void;
 };
 
 async function applyPruneDefaults(
@@ -93,7 +93,7 @@ async function applyPruneDefaults(
 	const b = defaults.pruneBuildCacheMode;
 	if (isOneOf(pruneOptions.buildCache, b)) setters.setBuildCacheMode(b);
 	if (defaults.pruneBuildCacheUntil) setters.setBuildCacheAge(defaults.pruneBuildCacheUntil);
-	setters.setDefaultsLoaded(true);
+	setters.setDefaultsLoaded();
 }
 
 async function performPrune({
@@ -164,7 +164,7 @@ export function useSystemPrune({
 	const [networkAge, setNetworkAge] = useState('24h');
 	const [buildCacheMode, setBuildCacheMode] = useState<PruneBuildCacheMode>('none');
 	const [buildCacheAge, setBuildCacheAge] = useState('24h');
-	const [defaultsLoaded, setDefaultsLoaded] = useState(false);
+	const [loadedTargetKey, setLoadedTargetKey] = useState<string>();
 	const [isPruning, setIsPruning] = useState(false);
 	const operationRunning = useAllEnvironmentsOperationStore((s) => s.isRunning);
 
@@ -176,11 +176,11 @@ export function useSystemPrune({
 	const targetKey = (environments?.map((environment) => environment.id) ?? [environmentID]).join(
 		'\n'
 	);
+	const defaultsLoaded = loadedTargetKey === targetKey;
 	useEffect(() => {
 		const client = useClientManager.getState().client;
 		if (!client) return;
 		let cancelled = false;
-		setDefaultsLoaded(false);
 		void applyPruneDefaults(
 			client,
 			targetKey === '' ? [] : targetKey.split('\n'),
@@ -195,7 +195,7 @@ export function useSystemPrune({
 				setNetworkAge,
 				setBuildCacheMode,
 				setBuildCacheAge,
-				setDefaultsLoaded
+				setDefaultsLoaded: () => setLoadedTargetKey(targetKey)
 			}
 		);
 		return () => {

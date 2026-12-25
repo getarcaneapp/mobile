@@ -1,5 +1,5 @@
 import { usePathname, useRouter, useSegments, type Href } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 
 import { storage } from '@/core/storage';
 import { AppSettingsRoutes } from '@/features/settings/app/app-settings-routes';
@@ -38,15 +38,15 @@ export function useAutomaticWhatsNewPresentation() {
 		groupRef.current = group;
 	}, [group]);
 
-	const present = (path: string, href: Href) => {
+	const present = useEffectEvent((path: string, href: Href) => {
 		presented.current = { path, appeared: false };
 		router.push(href);
-	};
+	});
 
-	const presentNextIntroduction = () => {
+	const presentNextIntroduction = useEffectEvent(() => {
 		const route = nextIntroduction();
 		if (route) present(`/${route}`, `/(tabs)/${groupRef.current}/${route}` as Href);
-	};
+	});
 
 	useEffect(() => {
 		if (isLaunchSplashPresented || didEvaluate.current) return;
@@ -75,7 +75,7 @@ export function useAutomaticWhatsNewPresentation() {
 		if (!current.appeared) return;
 		presented.current = null;
 		clearTimeout(timer.current);
-		timer.current = setTimeout(presentNextIntroduction, sheetDismissalDelay);
+		timer.current = setTimeout(() => presentNextIntroduction(), sheetDismissalDelay);
 	}, [pathname]);
 
 	useEffect(() => () => clearTimeout(timer.current), []);

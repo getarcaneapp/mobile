@@ -16,12 +16,13 @@ function catmullRomPath(points: readonly (readonly [number, number])[]): string 
 	const first = points[0];
 	if (!first) return '';
 	let d = `M${first[0]},${first[1]}`;
-	for (let i = 0; i < points.length - 1; i++) {
-		const p0 = points[i - 1] ?? points[i]!;
-		const p1 = points[i]!;
-		const p2 = points[i + 1]!;
-		const p3 = points[i + 2] ?? p2;
+	let p0 = first;
+	let p1 = first;
+	for (const [index, p2] of points.slice(1).entries()) {
+		const p3 = points[index + 2] ?? p2;
 		d += ` C${p1[0] + (p2[0] - p0[0]) / 6},${p1[1] + (p2[1] - p0[1]) / 6} ${p2[0] - (p3[0] - p1[0]) / 6},${p2[1] - (p3[1] - p1[1]) / 6} ${p2[0]},${p2[1]}`;
+		p0 = p1;
+		p1 = p2;
 	}
 	return d;
 }

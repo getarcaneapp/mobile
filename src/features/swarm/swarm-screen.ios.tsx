@@ -33,6 +33,7 @@ import type { SFSymbol } from 'sf-symbols-typescript';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { useAccentColor } from '@/theme/accent';
 import { systemColors } from '@/theme/colors';
+import { ErrorBanner } from '@/ui/components/error-banner';
 import { ResourceListContainer } from '@/ui/components/paginated-list';
 import { FormSecureField, FormTextField } from '@/ui/components/form-fields';
 
@@ -251,6 +252,15 @@ export function SwarmScreen({
 								modifiers={[font({ textStyle: 'callout' }), foregroundStyle(systemColors.orange)]}
 							/>
 						) : null}
+					</Section>
+				) : null}
+				{hub.errorMessage !== undefined ? (
+					<Section>
+						<ErrorBanner
+							message={hub.errorMessage}
+							severity="warning"
+							retry={() => void hub.load()}
+						/>
 					</Section>
 				) : null}
 				<Section title="Workloads">

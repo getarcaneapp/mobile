@@ -105,8 +105,8 @@ function InfoGroupView({ group }: { group: InfoGroup }) {
 				{group.title}
 			</Text>
 			<VStack spacing={0}>
-				{group.rows.map((row, index) => (
-					<VStack key={`${row.label}-${index}`} spacing={0}>
+				{group.rows.map((row) => (
+					<VStack key={`${row.label}:${row.value}`} spacing={0}>
 						<HStack modifiers={[font({ textStyle: 'subheadline' }), padding({ all: 12 })]}>
 							<Text modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}>
 								{row.label}

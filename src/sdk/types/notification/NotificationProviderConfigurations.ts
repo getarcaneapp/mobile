@@ -3,7 +3,7 @@ import {
 	EmailAuthMode,
 	EmailTLSMode,
 	NotificationEvents
-} from '../../models/notification/Notification';
+} from '../../models/notification/NotificationEvents';
 
 function decodeEvents(o: RawObject): NotificationEvents | undefined {
 	return D.optNested(o, 'events', NotificationEvents.decode);

@@ -67,7 +67,10 @@ export function useVolumeDetail(environmentID: EnvironmentID, name: string) {
 	);
 	const [sizeBytes, setSizeBytes] = useState<number>();
 	const [loadingSize, setLoadingSize] = useState(false);
-	const [consumers, setConsumers] = useState<Map<string, ContainerSummary>>();
+	const [resolved, setResolved] = useState<{
+		ids: string[];
+		consumers: Map<string, ContainerSummary>;
+	}>();
 	const can = usePermissionCheck();
 
 	useEffect(() => {
@@ -113,15 +116,15 @@ export function useVolumeDetail(environmentID: EnvironmentID, name: string) {
 	}, [loadSize]);
 
 	const containerIDs = volume.containers;
+	const consumers = resolved?.ids === containerIDs ? resolved.consumers : undefined;
 	useEffect(() => {
 		const client = useClientManager.getState().client;
 		const cached = cachedClient();
-		setConsumers(undefined);
 		if (!client || !cached || containerIDs.length === 0) return;
 		let cancelled = false;
 		void fetchConsumers(client, cached, environmentID, containerIDs)
 			.then((matches) => {
-				if (!cancelled) setConsumers(matches);
+				if (!cancelled) setResolved({ ids: containerIDs, consumers: matches });
 			})
 			.catch(() => {});
 		return () => {

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 
 import { usePermission } from '@/core/auth/permissions';
 import { formattedISO8601 } from '@/core/date-formatting';
-import { friendlyErrorMessage } from '@/core/errors';
+import { friendlyErrorMessage, isCancellation } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
 import { cachedClient } from '@/core/networking/use-cached-client';
 import { useContainerNavigation } from '@/features/containers/container-routes';
@@ -149,6 +149,7 @@ export function useImageDetail(environmentID: EnvironmentID, imageID: string) {
 		imageCache.details(environmentID, imageID)
 	);
 	const [isLoading, setIsLoading] = useState(false);
+	const [loadError, setLoadError] = useState<string>();
 	const [updateInfo, setUpdateInfo] = useState<ImageUpdateResponse>();
 	const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
 	const [usingContainers, setUsingContainers] = useState<ContainerSummary[]>([]);
@@ -181,7 +182,10 @@ export function useImageDetail(environmentID: EnvironmentID, imageID: string) {
 					if (cached.sessionIdentity !== useClientManager.getState().cacheSessionIdentity) return;
 					imageCache.setDetails(environmentID, loaded, imageID);
 					setDetails(loaded);
-				} catch {}
+					setLoadError(undefined);
+				} catch (error) {
+					if (!isCancellation(error)) setLoadError(friendlyErrorMessage(error));
+				}
 			},
 			() => setIsLoading(false)
 		);
@@ -380,6 +384,7 @@ export function useImageDetail(environmentID: EnvironmentID, imageID: string) {
 		displayName: imageDisplayName(image),
 		details,
 		isLoading,
+		loadError,
 		isCheckingUpdate,
 		updateState,
 		versionChange,

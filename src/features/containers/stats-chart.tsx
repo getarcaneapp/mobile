@@ -4,6 +4,7 @@ import Svg, { G, Line, Path } from 'react-native-svg';
 
 import { colors } from '@/theme/colors';
 
+import { monotonePath } from './chart-path';
 import { statsAxisLabel, type StatsAxisUnit } from './container-stats-frame';
 
 export type ChartSeries = { values: number[]; color: string; fillOpacity?: number };
@@ -21,38 +22,6 @@ export function niceTicks(maximum: number, count = 4): number[] {
 }
 
 const round = (value: number) => Math.round(value * 10) / 10;
-
-function monotonePath(points: [number, number][]): string {
-	if (points.length === 0) return '';
-	if (points.length === 1) return `M${round(points[0]![0])},${round(points[0]![1])}`;
-	const n = points.length;
-	const dx: number[] = [];
-	const slope: number[] = [];
-	for (let i = 0; i < n - 1; i++) {
-		dx.push(points[i + 1]![0] - points[i]![0]);
-		slope.push((points[i + 1]![1] - points[i]![1]) / (dx[i] || 1));
-	}
-	const tangent: number[] = [slope[0]!];
-	for (let i = 1; i < n - 1; i++) {
-		const a = slope[i - 1]!;
-		const b = slope[i]!;
-		tangent.push(
-			a * b <= 0
-				? 0
-				: (3 * (dx[i - 1]! + dx[i]!)) /
-						((2 * dx[i]! + dx[i - 1]!) / a + (dx[i]! + 2 * dx[i - 1]!) / b)
-		);
-	}
-	tangent.push(slope[n - 2]!);
-	let d = `M${round(points[0]![0])},${round(points[0]![1])}`;
-	for (let i = 0; i < n - 1; i++) {
-		const [x0, y0] = points[i]!;
-		const [x1, y1] = points[i + 1]!;
-		const h = dx[i]! / 3;
-		d += ` C${round(x0 + h)},${round(y0 + tangent[i]! * h)} ${round(x1 - h)},${round(y1 - tangent[i + 1]! * h)} ${round(x1)},${round(y1)}`;
-	}
-	return d;
-}
 
 export function StatsLineChart({
 	series,
@@ -83,7 +52,7 @@ export function StatsLineChart({
 			<View style={{ width: axisWidth, height }}>
 				{ticks.map((tick, index) => (
 					<Text
-						key={index}
+						key={tick}
 						numberOfLines={1}
 						style={{
 							position: 'absolute',
@@ -100,9 +69,9 @@ export function StatsLineChart({
 			</View>
 			{plotWidth > 0 ? (
 				<Svg width={plotWidth} height={height}>
-					{ticks.map((tick, index) => (
+					{ticks.map((tick) => (
 						<Line
-							key={index}
+							key={tick}
 							x1={0}
 							x2={plotWidth}
 							y1={y(tick)}
@@ -112,7 +81,7 @@ export function StatsLineChart({
 							strokeWidth={0.5}
 						/>
 					))}
-					{series.map((s, index) => {
+					{series.map((s) => {
 						const count = s.values.length;
 						const points = s.values.map((value, i): [number, number] => [
 							count <= 1 ? 0 : (i / (count - 1)) * plotWidth,
@@ -121,7 +90,7 @@ export function StatsLineChart({
 						const line = monotonePath(points);
 						const last = points[points.length - 1];
 						return (
-							<G key={index}>
+							<G key={s.color}>
 								{s.fillOpacity && last ? (
 									<Path
 										d={`${line} L${round(last[0])},${height} L0,${height} Z`}

@@ -120,7 +120,7 @@ private enum Keychain {
   }
 }
 
-private final class KeychainException: GenericException<OSStatus> {
+private final class KeychainException: GenericException<OSStatus>, @unchecked Sendable {
   override var code: String { "ERR_KEYCHAIN" }
   override var reason: String {
     let message = SecCopyErrorMessageString(param, nil) as String? ?? "Unknown error"
@@ -128,7 +128,7 @@ private final class KeychainException: GenericException<OSStatus> {
   }
 }
 
-private final class InvalidAccessibilityException: GenericException<String> {
+private final class InvalidAccessibilityException: GenericException<String>, @unchecked Sendable {
   override var code: String { "ERR_INVALID_ACCESSIBLE" }
   override var reason: String { "Unsupported keychain accessibility '\(param)'" }
 }

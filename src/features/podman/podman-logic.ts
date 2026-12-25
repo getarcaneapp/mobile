@@ -91,7 +91,8 @@ export function podActions(state: string | undefined): PodAction[] {
 			return ['unpause', 'stop', 'kill'];
 		case 'stopped':
 			return ['start'];
-		default:
+		case 'starting':
+		case 'unknown':
 			return ['start', 'restart', 'stop', 'kill'];
 	}
 }
@@ -123,7 +124,9 @@ export function quadletActions(state: string | undefined): QuadletAction[] {
 			return ['restart', 'stop'];
 		case 'stopped':
 			return ['start'];
-		default:
+		case 'paused':
+		case 'starting':
+		case 'unknown':
 			return ['start', 'restart', 'stop'];
 	}
 }

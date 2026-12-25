@@ -20,7 +20,8 @@ export const LogViewerPreferences = {
 
 export const LogViewerFormatting = {
 	severity(level: string | undefined): LogViewerSeverity {
-		switch (level?.trim().toLowerCase()) {
+		if (level === undefined) return 'standard';
+		switch (level.trim().toLowerCase()) {
 			case 'error':
 			case 'err':
 			case 'crit':

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vite-plus/test';
 
+import { normalizeServerURLInput } from '../networking/server-identity';
 import {
 	ConnectionCredentialRecord,
 	ConnectionProfilePayload,
@@ -38,6 +39,13 @@ describe('normalizedServerURL', () => {
 			ConnectionProfileSync.normalizedServerURL('http://10.0.0.2:3552'),
 			'http://10.0.0.2:3552'
 		);
+	});
+	it('defaults to the same scheme as connecting does', () => {
+		for (const address of ['10.0.0.2:3552', 'nas.local', '[fd00::1]:3552', 'arcane.example.com'])
+			assert.equal(
+				ConnectionProfileSync.normalizedServerURL(address),
+				normalizeServerURLInput(address)
+			);
 	});
 	it('rejects unsupported schemes and empty input', () => {
 		assert.throws(

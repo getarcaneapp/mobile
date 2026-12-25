@@ -27,7 +27,8 @@ function statusColor(tone: ReturnType<typeof providerStatus>['tone']): string {
 			return systemColors.red;
 		case 'ok':
 			return systemColors.green;
-		default:
+		case 'disabled':
+		case 'pending':
 			return colors.secondaryLabel as string;
 	}
 }

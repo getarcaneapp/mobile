@@ -136,11 +136,21 @@ function NumberRow({ title, value, onChange }: { title: string; value: string; o
 	);
 }
 
-function URLRow({ title, value, onChange }: { title: string; value: string; onChange: Setter }) {
+function URLRow({
+	title,
+	value,
+	onChange,
+	placeholder = 'https://…'
+}: {
+	title: string;
+	value: string;
+	onChange: Setter;
+	placeholder?: string;
+}) {
 	return (
 		<LabeledContent label={title}>
 			<BoundTextField
-				placeholder="https://…"
+				placeholder={placeholder}
 				value={value}
 				onChangeText={onChange}
 				modifiers={[...trailingInput, keyboardType('url'), textContentType('URL')]}
@@ -572,7 +582,12 @@ function ConfigurationSections({ model }: { model: NotificationProviderFormModel
 		case 'googlechat':
 			return (
 				<Section title="Google Chat">
-					<URLRow title="Webhook URL" value={state.webhookURL} onChange={set('webhookURL')} />
+					<URLRow
+						title="Webhook URL"
+						value={state.webhookURL}
+						onChange={set('webhookURL')}
+						placeholder={model.isNew ? undefined : secretPlaceholder(model)}
+					/>
 				</Section>
 			);
 		case 'generic':

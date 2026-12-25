@@ -144,12 +144,12 @@ function applyTransforms(text: string, transforms: readonly ComposeTransform[]):
 }
 
 function writeBack(base: string, transforms: readonly ComposeTransform[], value: string): string {
-	if (transforms.length === 0) return value;
 	const [first, ...rest] = transforms;
-	const inner = applyTransforms(base, [first!]);
+	if (!first) return value;
+	const inner = applyTransforms(base, [first]);
 	const updatedInner = writeBack(inner, rest, value);
-	if (first!.kind === 'attachments') return updatedInner;
-	return ComposeDocument.parse(base).settingItem(updatedInner, first!.path, first!.index);
+	if (first.kind === 'attachments') return updatedInner;
+	return ComposeDocument.parse(base).settingItem(updatedInner, first.path, first.index);
 }
 
 export function resolveBinding(ref: ComposeBindingRef): ComposeBinding {

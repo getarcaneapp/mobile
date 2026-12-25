@@ -71,9 +71,10 @@ export async function saveAgentSettings(
 			return entry.name;
 		try {
 			await client.settings.updateSettings({ envID: entry.id, body });
-			entry.settings = entry.settings.map((s) =>
-				body[s.key] === undefined ? s : { ...s, value: body[s.key]! }
-			);
+			entry.settings = entry.settings.map((s) => {
+				const value = body[s.key];
+				return value === undefined ? s : { ...s, value };
+			});
 			return undefined;
 		} catch {
 			return entry.name;

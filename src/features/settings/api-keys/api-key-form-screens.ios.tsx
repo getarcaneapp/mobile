@@ -153,7 +153,7 @@ function CreateAPIKeyScreenContent() {
 									<DatePicker
 										title="Expiration Date"
 										selection={model.expiresAt}
-										range={{ start: new Date() }}
+										range={{ start: model.minimumExpiresAt }}
 										displayedComponents={['date']}
 										onDateChange={model.setExpiresAt}
 									/>

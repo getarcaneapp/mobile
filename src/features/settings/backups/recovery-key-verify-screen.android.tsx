@@ -26,7 +26,7 @@ function toneColor(tone: RecoveryKeyStatusTone): string {
 			return systemColors.red;
 		case 'warning':
 			return systemColors.orange;
-		default:
+		case 'neutral':
 			return colors.secondaryLabel as string;
 	}
 }
@@ -37,7 +37,8 @@ function verdictPresentation(summary: RecoveryKeyCheckSummary): { icon: string; 
 			return { icon: 'xmark.shield.fill', color: systemColors.red };
 		case 'opensAll':
 			return { icon: 'checkmark.shield.fill', color: systemColors.green };
-		default:
+		case 'empty':
+		case 'partial':
 			return { icon: 'info.circle', color: colors.secondaryLabel as string };
 	}
 }

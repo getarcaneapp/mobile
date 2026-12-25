@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View, type ColorValue } from 'react-native';
 
 import { pluralCount } from '@/core/plural';
 import { activityStatusTint } from '@/features/activities/activity-display';
+import { materialTint } from '@/features/activities/activity-material';
 import type { ContainerSummary } from '@/sdk/models/container/ContainerSummary';
 import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
 import type { DockerInfo } from '@/sdk/models/system/DockerInfo';
@@ -416,7 +417,9 @@ function HostRow({
 				accessibilityLabel={[
 					displayName(environment),
 					isOnline ? 'online' : 'offline',
-					info && isVisible('containers') ? `${running} of ${total} containers running` : undefined,
+					counts && isVisible('containers')
+						? `${running} of ${total} containers running`
+						: undefined,
 					images !== undefined && isVisible('images') ? pluralCount(images, 'image') : undefined,
 					volumes !== undefined && isVisible('volumes')
 						? pluralCount(volumes, 'volume')
@@ -451,7 +454,7 @@ function HostRow({
 						{isVisible('containers') ? (
 							<HostStat
 								title="Running"
-								value={info ? `${running}/${total}` : undefined}
+								value={counts ? `${running}/${total}` : undefined}
 								meter={{
 									fraction: total !== undefined && total > 0 ? (running ?? 0) / total : undefined,
 									tint: systemColors.green
@@ -559,7 +562,7 @@ function WidgetRows<T>({
 	);
 }
 
-function Dot({ color }: { color: string }) {
+function Dot({ color }: { color: ColorValue }) {
 	return <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />;
 }
 
@@ -778,7 +781,14 @@ function StatWidget({
 			return <RiskStat onPress={props.onOpenSecurity} />;
 		case 'reclaimableTotal':
 			return <ReclaimableStat />;
-		default:
+		case 'environments':
+		case 'usage':
+		case 'busiest':
+		case 'attention':
+		case 'activity':
+		case 'jobs':
+		case 'reclaimable':
+		case 'memory':
 			return null;
 	}
 }
@@ -885,7 +895,7 @@ function ActivityWidget({
 							const at = activityTime(activity);
 							return (
 								<>
-									<Dot color={activityStatusTint(activity.status)} />
+									<Dot color={materialTint(activityStatusTint(activity.status))} />
 									<RowText
 										title={[
 											activity.status === 'failed' ? `${title} failed` : title,
@@ -1192,7 +1202,11 @@ function PanelWidget({
 			);
 		case 'memory':
 			return <TopMemoryWidget model={model} onOpenContainer={props.onOpenContainer} />;
-		default:
+		case 'healthy':
+		case 'attentionCount':
+		case 'updates':
+		case 'risk':
+		case 'reclaimableTotal':
 			return null;
 	}
 }

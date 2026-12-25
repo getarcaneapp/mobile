@@ -58,7 +58,9 @@ export function useBackupStorage(enabled: boolean) {
 	const isActive = useAppIsActive();
 	const alive = useAliveRef();
 	const requestID = useRef(0);
-	const [state, setState] = useState<StorageState>({ kind: 'idle' });
+	const [loaded, setLoaded] = useState<{ generation: number; state: StorageState }>();
+	const state: StorageState =
+		loaded?.generation === clientGeneration ? loaded.state : { kind: 'idle' };
 	const [refreshing, setRefreshing] = useState(false);
 	const active = enabled && isV3;
 
@@ -71,12 +73,16 @@ export function useBackupStorage(enabled: boolean) {
 			if (outcome.kind === 'error') {
 				const message = outcome.message;
 				if (reportErrors) showToast(Toasts.error(message));
-				setState((current) => (current.kind === 'loaded' ? current : { kind: 'error', message }));
+				setLoaded((current) =>
+					current?.generation === clientGeneration && current.state.kind === 'loaded'
+						? current
+						: { generation: clientGeneration, state: { kind: 'error', message } }
+				);
 				return;
 			}
-			setState(outcome);
+			setLoaded({ generation: clientGeneration, state: outcome });
 		},
-		[alive]
+		[alive, clientGeneration]
 	);
 
 	const load = useCallback(async () => {
@@ -86,12 +92,8 @@ export function useBackupStorage(enabled: boolean) {
 	}, [active, apply, client, environmentKey]);
 
 	useEffect(() => {
-		setState({ kind: 'idle' });
-	}, [clientGeneration]);
-
-	useEffect(() => {
 		void load();
-	}, [load, clientGeneration]);
+	}, [load]);
 
 	useEffect(() => {
 		if (!active || !isFocused || !isActive) return;

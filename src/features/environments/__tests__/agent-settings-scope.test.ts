@@ -109,7 +109,9 @@ describe('all online agent settings', () => {
 			{ label: 'Enabled', value: 'true', agents: ['Alpha'] },
 			{ label: 'Disabled', value: 'false', agents: ['Beta'] }
 		]);
-		expect(isFieldVisible(fields[0]!, state.values, state.mixed)).toBe(true);
+		expect(fields.slice(0, 1).map((f) => isFieldVisible(f, state.values, state.mixed))).toEqual([
+			true
+		]);
 		expect(state.mixed.secret).toBeUndefined();
 		expect(state.mixed.global).toBeUndefined();
 		for (const key of ['secret', 'global', 'locked']) state.setValue(key, 'changed');

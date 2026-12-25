@@ -136,6 +136,26 @@ export function reloadingBuckets(
 	});
 }
 
+export function withEnvironmentUpdates(
+	buckets: readonly EnvUpdateBucket[],
+	environmentID: EnvironmentID,
+	updates: Pick<EnvUpdateBucket, 'summary' | 'images' | 'byRef' | 'totalImages' | 'error'>
+): EnvUpdateBucket[] {
+	return buckets.map((bucket) =>
+		bucket.id === environmentID
+			? {
+					...bucket,
+					summary: updates.summary,
+					images: updates.images,
+					byRef: updates.byRef,
+					totalImages: updates.totalImages,
+					error: updates.error,
+					loading: false
+				}
+			: bucket
+	);
+}
+
 export interface OutdatedImage {
 	id: string;
 	image: ImageSummary;

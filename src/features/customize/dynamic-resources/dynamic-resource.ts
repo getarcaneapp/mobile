@@ -11,7 +11,7 @@ export type JSONValue =
 
 export type JSONObject = { [key: string]: JSONValue };
 
-export function isJSONObject(value: JSONValue | undefined): value is JSONObject {
+export function isJSONObject(value: unknown): value is JSONObject {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -117,8 +117,7 @@ export const DynamicResource = {
 	},
 
 	decode(this: void, raw: unknown): DynamicResource {
-		const values: JSONObject =
-			typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as JSONObject) : {};
+		const values = isJSONObject(raw) ? raw : {};
 		return { id: resolveID(values), values };
 	},
 
@@ -298,7 +297,10 @@ export function formBody(
 				else if (raw !== '') object[field.id] = raw;
 				break;
 			}
-			default:
+			case 'text':
+			case 'secure':
+			case 'multiline':
+			case 'choice':
 				if (raw !== '' || field.clearable) object[field.id] = raw;
 		}
 	}

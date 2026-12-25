@@ -1,5 +1,10 @@
 import { CancellationError } from '../errors/ArcaneError';
-import type { FetchInitLike, FetchLike, FetchResponseLike } from './fetching';
+import {
+	networkError,
+	type FetchInitLike,
+	type FetchLike,
+	type FetchResponseLike
+} from './fetching';
 import { encodeUTF8 } from './json';
 import { singleURIPartUpload } from './multipart';
 
@@ -96,7 +101,7 @@ export function withStreamingUploads(base: FetchLike): FetchLike {
 			return response(input, result.status, result.headers, result.body);
 		} catch (error) {
 			if (signal?.aborted) throw new CancellationError();
-			throw error;
+			throw networkError(error);
 		} finally {
 			signal?.removeEventListener('abort', onAbort);
 			await staged.cleanup();

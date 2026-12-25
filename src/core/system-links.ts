@@ -34,11 +34,13 @@ function widgetLinkPath(path: string, initial: boolean): string | null | undefin
 	const manager = useClientManager.getState();
 	if (manager.authState === 'login' || manager.authState === 'setup') return initial ? '/' : null;
 	if (link.environmentID && link.environmentID !== manager.activeEnvironmentID) {
-		const name =
-			useEnvironmentsStore.getState().displayName(link.environmentID) ??
-			link.environmentName ??
-			link.environmentID;
-		manager.setActiveEnvironment(link.environmentID, name);
+		const environments = useEnvironmentsStore.getState();
+		const known = environments.displayName(link.environmentID);
+		if (known !== undefined || !environments.hasLoaded)
+			manager.setActiveEnvironment(
+				link.environmentID,
+				known ?? link.environmentName ?? link.environmentID
+			);
 	}
 	if (manager.authState !== 'authenticated') {
 		PendingLaunchRoute.set(link.tab);

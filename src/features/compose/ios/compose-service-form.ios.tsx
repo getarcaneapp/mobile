@@ -44,7 +44,7 @@ import {
 } from '../compose-session';
 import { composeErrorMessage } from '../model/compose-errors';
 import { capitalized } from '../model/compose-field-options';
-import { ComposeScalarField } from './compose-forms.ios';
+import { ComposeScalarField } from './compose-fields.ios';
 import { ComposeAddFieldsSheet } from './compose-native-fields.ios';
 import {
 	MenuPicker,

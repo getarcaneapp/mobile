@@ -306,7 +306,7 @@ function IdListCard({
 			<CardHeader title={title} icon={icon} tint={tint} />
 			<VStack spacing={0}>
 				{ids.map((id, index) => (
-					<VStack key={`${index}`} spacing={0}>
+					<VStack key={id} spacing={0}>
 						<HStack spacing={12} modifiers={[padding({ vertical: 10 })]}>
 							<Image
 								systemName="arrow.triangle.2.circlepath"

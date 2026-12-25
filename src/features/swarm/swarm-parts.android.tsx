@@ -72,15 +72,15 @@ export function SwarmListState({
 				message={emptyDescription ?? ''}
 			/>
 		);
-	return <>{children}</>;
+	return children;
 }
 
 export function SwarmKeyValueRows({ pairs }: SwarmKeyValueRowsProps) {
 	return (
 		<>
-			{pairs.map(([key, value], index) => (
+			{pairs.map(([key, value]) => (
 				<View
-					key={index}
+					key={key}
 					style={{
 						flexDirection: 'row',
 						gap: 16,
