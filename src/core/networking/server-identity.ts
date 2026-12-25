@@ -85,19 +85,26 @@ export function isLocalNetworkHost(host: string): boolean {
 	return localHostSuffixes.some((suffix) => lower.endsWith(suffix));
 }
 
+function withScheme(address: string): string | undefined {
+	const explicit = /^([a-z][a-z0-9+.-]*):\/\//i.exec(address);
+	if (explicit) {
+		const scheme = explicit[1]?.toLowerCase();
+		if (scheme !== 'http' && scheme !== 'https') return undefined;
+		return `${scheme}${address.slice(scheme.length)}`;
+	}
+	const authority = isIPv6Address(address) ? `[${address}]` : address;
+	const host = parseURL(`https://${authority}`)?.host;
+	return host && isLocalNetworkHost(host) ? `http://${authority}` : `https://${authority}`;
+}
+
 export function normalizeServerURLInput(input: string): string | undefined {
-	const trimmed = input.trim();
-	const lowered = trimmed.toLowerCase();
-	const hasScheme = lowered.startsWith('http://') || lowered.startsWith('https://');
-	const host = hasScheme ? undefined : parseURL(`https://${trimmed}`)?.host;
-	const normalized = hasScheme
-		? trimmed
-		: host && isLocalNetworkHost(host)
-			? `http://${trimmed}`
-			: `https://${trimmed}`;
-	if (/[\s<>"{}|\\^`]/.test(normalized)) return undefined;
+	const normalized = withScheme(input.trim())
+		?.replace(/^(https?:\/\/)[^@/?#]*@/, '$1')
+		.replace(/^(https?:\/\/[^/?#]+(?:\/[^?#]*)?)\/(?:login|dashboard)\/?(?:[?#].*)?$/, '$1');
+	if (!normalized || /[\s<>"{}|\\^`]/.test(normalized)) return undefined;
 	const parsed = parseURL(normalized);
-	if (!parsed || !parsed.host) return undefined;
+	if (!parsed?.host || !parsed.path.startsWith('/')) return undefined;
+	if (parsed.port !== undefined && (parsed.port < 1 || parsed.port > 65_535)) return undefined;
 	return normalized;
 }
 

@@ -28,10 +28,14 @@ export const releaseNotes: ReleaseNote[] = [
 				appliesTo: 'both'
 			},
 			{ text: 'Global search opens with recent items and page shortcuts.', appliesTo: 'both' },
+			{ text: 'Lag in busy log streams and long lines of terminal output.', appliesTo: 'both' },
 			{ text: 'Activity progress fills the toast behind the text.', appliesTo: 'both' }
 		],
 		fixed: [
-			{ text: 'Lag in busy log streams and long lines of terminal output.', appliesTo: 'both' },
+			{
+				text: 'Server addresses copied from a browser or typed as IPv6 failing.',
+				appliesTo: 'both'
+			},
 			{ text: 'Slow opening of large Compose files and network topologies.', appliesTo: 'both' },
 			{ text: 'Slow image and volume details with many containers.', appliesTo: 'both' },
 			{ text: 'Stale resource details after switching accounts or servers.', appliesTo: 'both' },
