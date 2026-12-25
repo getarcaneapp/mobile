@@ -38,10 +38,6 @@ export const releaseNotes: ReleaseNote[] = [
 				text: 'Logs repeating lines or dropping when returning to the app.',
 				appliesTo: 'both'
 			},
-			{
-				text: 'Closing a form while it saves also closing the screen behind it.',
-				appliesTo: 'both'
-			},
 			{ text: 'Stale resource details after switching accounts or servers.', appliesTo: 'both' },
 			{
 				text: 'Resource lists showing older results after filtering or refreshing.',
