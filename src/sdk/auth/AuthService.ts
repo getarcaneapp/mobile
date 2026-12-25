@@ -43,7 +43,6 @@ export class AuthService {
 
 	async logout(): Promise<void> {
 		const generation = this.authManager.currentCredentialGeneration();
-		let remoteError: unknown;
 		try {
 			const refreshToken = await this.authManager.currentRefreshToken().catch(() => undefined);
 			await this.transport.request('auth/logout', {
@@ -51,11 +50,9 @@ export class AuthService {
 				...(refreshToken ? { body: { refreshToken } } : {}),
 				decode: MessageResponse.decode
 			});
-		} catch (error) {
-			remoteError = error;
+		} finally {
+			await this.authManager.clearIfCredentialGenerationMatches(generation);
 		}
-		await this.authManager.clearIfCredentialGenerationMatches(generation);
-		if (remoteError !== undefined) throw remoteError;
 	}
 
 	async sessionBootstrap(): Promise<SessionBootstrap> {

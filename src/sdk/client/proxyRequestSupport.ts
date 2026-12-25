@@ -26,6 +26,15 @@ function hasLineBreak(value: string): boolean {
 	return value.includes('\r') || value.includes('\n');
 }
 
+function movedOrigin(response: ArcaneHTTPResponseInfo): string | undefined {
+	if (response.status < 300 || response.status >= 400) return undefined;
+	const target = parseURL(response.headers.get('Location') ?? '');
+	const requested = parseURL(response.url);
+	if (!target?.host || !requested || target.path !== requested.path) return undefined;
+	if (target.scheme !== 'http' && target.scheme !== 'https') return undefined;
+	return `${target.scheme}://${target.host}${target.port === undefined ? '' : `:${target.port}`}`;
+}
+
 export interface PreparedRequest {
 	url: string;
 	method: string;
@@ -155,6 +164,10 @@ export class ProxyRequestSupport {
 	check(response: ArcaneHTTPResponseInfo, body?: string, expectsJSON = true): void {
 		if (!response.url || !this.contains(response.url)) {
 			throw ArcaneError.proxyAuthenticationRequired();
+		}
+		const movedTo = movedOrigin(response);
+		if (movedTo !== undefined) {
+			throw ArcaneError.transport(`This server redirects to ${movedTo}. Check the server address.`);
 		}
 		const contentType = response.headers.get('Content-Type')?.toLowerCase() ?? '';
 		const html = contentType.includes('text/html');
