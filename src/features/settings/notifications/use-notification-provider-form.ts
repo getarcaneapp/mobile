@@ -37,7 +37,9 @@ export function useNotificationProviderForm() {
 	const existing = payload?.existing;
 
 	const client = useClientManager((s) => s.client);
-	const activeEnvironmentID = useClientManager((s) => s.activeEnvironmentID);
+	const [environmentID] = useState(
+		() => payload?.environmentID ?? useClientManager.getState().activeEnvironmentID
+	);
 	const supportsPost26Features = useClientManager((s) => s.supportsPost26MobileFeatures);
 	const eventSupport = useNotificationEventSupport();
 	const navigation = useSettingsNavigation();
@@ -113,6 +115,7 @@ export function useNotificationProviderForm() {
 	};
 
 	const save = async (dismissAfterSave: boolean): Promise<boolean> => {
+		if (isSaving) return false;
 		const current = latest.current.state;
 		const currentIsValid =
 			!current.enabled || NotificationProviderFormState.isValid(current, provider);
@@ -134,7 +137,7 @@ export function useNotificationProviderForm() {
 								supportsPost26Features
 							)
 						},
-						envID: activeEnvironmentID
+						envID: environmentID
 					});
 					setOriginalState(current);
 					await notifySaved();
@@ -167,7 +170,7 @@ export function useNotificationProviderForm() {
 					const response = await client.notifications.test({
 						provider,
 						type: selectedTestType,
-						envID: activeEnvironmentID
+						envID: environmentID
 					});
 					if (response.warning) {
 						showToast(Toasts.info(response.warning));
