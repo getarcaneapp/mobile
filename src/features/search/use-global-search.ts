@@ -61,6 +61,8 @@ async function searchResources(
 			.getState()
 			.listEnvironments(activeEnvironmentID, true, { refresh: false });
 		if (signal.aborted) return { kind: 'cancelled' };
+		const catalogError = useEnvironmentsStore.getState().catalogError(true);
+		if (catalogError !== undefined) return { kind: 'failed', errorMessage: catalogError };
 		const response = await client.search.resources({
 			query,
 			environmentIDs: environments.map((environment) => environment.id),

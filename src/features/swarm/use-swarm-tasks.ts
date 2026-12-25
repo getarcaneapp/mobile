@@ -41,6 +41,7 @@ export function taskSourceFromParams(source?: string, value?: string): SwarmTask
 			return { kind: 'stack', name: value ?? '' };
 		case 'node':
 			return { kind: 'node', id: value ?? '' };
+		case undefined:
 		default:
 			return { kind: 'all' };
 	}

@@ -236,10 +236,10 @@ function Overview({ model }: { model: SwarmServiceDetailModel }) {
 							>
 								{model.networkDescription(network)}
 							</Text>
-							{(network.ipamConfigs ?? []).map((config, index) =>
+							{(network.ipamConfigs ?? []).map((config) =>
 								config.subnet ? (
 									<Text
-										key={index}
+										key={config.subnet}
 										modifiers={[
 											font({ textStyle: 'caption', design: 'monospaced' }),
 											foregroundStyle({ type: 'hierarchical', style: 'secondary' })
@@ -261,8 +261,13 @@ function Overview({ model }: { model: SwarmServiceDetailModel }) {
 			) : null}
 			{model.mounts.length > 0 ? (
 				<Section title="Storage">
-					{model.mounts.map((mount, index) => (
-						<VStack key={index} alignment="leading" spacing={3} modifiers={[textSelection(true)]}>
+					{model.mounts.map((mount) => (
+						<VStack
+							key={mount.target}
+							alignment="leading"
+							spacing={3}
+							modifiers={[textSelection(true)]}
+						>
 							<Text modifiers={[font({ textStyle: 'callout', design: 'monospaced' })]}>
 								{mount.target}
 							</Text>

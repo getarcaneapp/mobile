@@ -65,8 +65,8 @@ function MonoText({ value, textStyle }: { value: string; textStyle: 'subheadline
 function PrerequisitesSection({ prerequisites }: { prerequisites: JobPrerequisite[] }) {
 	return (
 		<Section title="Prerequisites">
-			{prerequisites.map((prerequisite, index) => (
-				<HStack key={index} spacing={10}>
+			{prerequisites.map((prerequisite) => (
+				<HStack key={`${prerequisite.settingKey}:${prerequisite.label}`} spacing={10}>
 					<Image
 						systemName={prerequisite.isMet ? 'checkmark.circle.fill' : 'xmark.circle.fill'}
 						modifiers={[

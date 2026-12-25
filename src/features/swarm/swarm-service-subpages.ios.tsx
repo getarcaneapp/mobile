@@ -15,12 +15,14 @@ import {
 	textSelection
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
-import { useEffect, useState } from 'react';
 
 import type { ParsedEnvironmentVariable } from '@/core/environment-secret-detector';
 import { colors, systemColors } from '@/theme/colors';
 
-import { useEnvironmentVariables } from '@/features/containers/use-container-subpages';
+import {
+	useEnvironmentVariables,
+	useSecretReveal
+} from '@/features/containers/use-container-subpages';
 
 import { useServiceLabels, useServiceVars } from './use-swarm-service-subpages';
 
@@ -31,8 +33,7 @@ function VariableRow({
 	variable: ParsedEnvironmentVariable;
 	revealReset: number;
 }) {
-	const [isRevealed, setIsRevealed] = useState(false);
-	useEffect(() => setIsRevealed(false), [revealReset]);
+	const [isRevealed, toggleRevealed] = useSecretReveal(variable, revealReset);
 	const hides = variable.isPotentialSecret && !isRevealed;
 	if (variable.value === undefined || variable.name === '' || variable.value === '') {
 		return (
@@ -91,7 +92,7 @@ function VariableRow({
 				</Text>
 				{variable.isPotentialSecret ? (
 					<Button
-						onPress={() => setIsRevealed((value) => !value)}
+						onPress={toggleRevealed}
 						modifiers={[
 							buttonStyle('borderless'),
 							accessibilityLabel(

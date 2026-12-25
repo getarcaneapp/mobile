@@ -37,13 +37,13 @@ describe('local search', () => {
 		const tabs = available(['containers', 'networks']);
 		const start = initialSections([], tabs);
 		expect(start.map((section) => section.id)).toEqual(['shortcuts']);
-		const shortcuts = start[0]!.items;
+		const shortcuts = start.flatMap((section) => section.items);
 		expect(shortcuts.map((item) => item.target)).toEqual([
 			{ kind: 'page', tab: 'containers' },
 			{ kind: 'page', tab: 'networks' },
 			{ kind: 'route', route: { path: 'app-settings', params: {} } }
 		]);
-		const recent = [shortcuts[0]!];
+		const recent = shortcuts.slice(0, 1);
 		expect(initialSections(recent, tabs).map((section) => section.items)).toEqual([
 			recent,
 			shortcuts.slice(1)
@@ -63,7 +63,10 @@ describe('local search', () => {
 	});
 
 	it('keeps the last eight distinct opens in the current scope only', () => {
-		const item = localSections('profile', [], available([]), false)[0]!.items[0]!;
+		const [item] = localSections('profile', [], available([]), false).flatMap(
+			(section) => section.items
+		);
+		if (!item) throw new Error('Expected a profile result');
 		let history: SearchHistory = { scope: '', items: [] };
 		for (let i = 0; i < 10; i++) history = rememberResult(history, 'a', { ...item, id: String(i) });
 		history = rememberResult(history, 'a', { ...item, id: '5' });
@@ -105,22 +108,22 @@ describe('grouping results', () => {
 		];
 		const sections = groupResults(results, available(['containers', 'projects', 'images']), names);
 		expect(sections.map((s) => s.id)).toEqual(['container', 'project', 'image']);
-		const [container] = sections[0]!.items;
-		expect(sections[0]!.items).toHaveLength(1);
+		const container = sections[0]?.items[0];
+		expect(sections[0]?.items).toHaveLength(1);
 		expect(container).toMatchObject({
 			title: 'web',
 			subtitle: 'Local · running',
 			tab: 'containers'
 		});
-		expect(container!.target).toEqual({
+		expect(container?.target).toEqual({
 			kind: 'route',
 			route: { path: 'container/c%201', params: { envID: '0' } }
 		});
-		expect(sections[1]!.items[0]!.target).toEqual({
+		expect(sections[1]?.items[0]?.target).toEqual({
 			kind: 'route',
 			route: { path: 'project/p1', params: { envID: 'e2', name: 'demo' } }
 		});
-		expect(sections[2]!.items[0]).toMatchObject({ title: '0123456789ab', subtitle: 'e9' });
+		expect(sections[2]?.items[0]).toMatchObject({ title: '0123456789ab', subtitle: 'e9' });
 	});
 
 	it('routes backups to their resource or drops them when unreachable', () => {
@@ -144,12 +147,12 @@ describe('grouping results', () => {
 			{ type: 'backup', id: 'b3', name: 'system', targetType: 'system' }
 		];
 		const [section] = groupResults(backups, available(['volumes']), names);
-		expect(section!.items.map((item) => item.target)).toEqual([
+		expect(section?.items.map((item) => item.target)).toEqual([
 			{ kind: 'route', route: { path: 'volume/data/backups', params: { envID: '0' } } }
 		]);
 		const all = groupResults(backups, available(['volumes', 'projects', 'systemBackups']), names);
-		expect(all[0]!.items).toHaveLength(3);
-		expect(all[0]!.items[2]!.target).toEqual({
+		expect(all[0]?.items).toHaveLength(3);
+		expect(all[0]?.items[2]?.target).toEqual({
 			kind: 'route',
 			route: { path: 'systemBackups', params: {} }
 		});

@@ -1,5 +1,4 @@
 import { Stack } from 'expo-router';
-import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { WellKnownLabelsList } from '@/ui/components/well-known-labels';
@@ -9,7 +8,10 @@ import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 import { MaterialListGroup } from '@/ui/material/list';
 
-import { useEnvironmentVariables } from '@/features/containers/use-container-subpages';
+import {
+	useEnvironmentVariables,
+	useSecretReveal
+} from '@/features/containers/use-container-subpages';
 
 import { useServiceLabels, useServiceVars } from './use-swarm-service-subpages';
 
@@ -20,8 +22,7 @@ function VariableRow({
 	variable: ParsedEnvironmentVariable;
 	revealReset: number;
 }) {
-	const [isRevealed, setIsRevealed] = useState(false);
-	useEffect(() => setIsRevealed(false), [revealReset]);
+	const [isRevealed, toggleRevealed] = useSecretReveal(variable, revealReset);
 	if (variable.value === undefined || variable.name === '' || variable.value === '') {
 		return (
 			<Text selectable style={[m3Type.bodySmall, { color: colors.label, padding: 16 }]}>
@@ -53,7 +54,7 @@ function VariableRow({
 				</Text>
 				{variable.isPotentialSecret ? (
 					<Pressable
-						onPress={() => setIsRevealed((value) => !value)}
+						onPress={toggleRevealed}
 						accessibilityRole="button"
 						accessibilityLabel={
 							isRevealed ? `Hide value for ${variable.name}` : `Reveal value for ${variable.name}`
