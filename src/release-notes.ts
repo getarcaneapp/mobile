@@ -16,6 +16,7 @@ export type ReleaseNote = {
 export const releaseNotes: ReleaseNote[] = [
 	{
 		version: '0.16.0',
+		new: [{ text: 'Time left and an End button during the demo.', appliesTo: 'both' }],
 		changed: [
 			{ text: 'Container and project shortcuts require an unlocked iPhone.', appliesTo: 'both' }
 		],
