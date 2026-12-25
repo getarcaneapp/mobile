@@ -23,15 +23,8 @@ import {
 	navigationTitle,
 	searchable
 } from '@expo/ui/swift-ui/modifiers';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useState } from 'react';
 
-import { friendlyErrorMessage } from '@/core/errors';
-import { withCleanup } from '@/core/with-cleanup';
-import { hasPermission } from '@/core/auth/permissions';
-import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
-import type { EnvironmentID } from '@/sdk/client/environment';
-import { Permission } from '@/sdk/models/role/Permission';
-import { useClientManager } from '@/stores/client-manager';
 import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { Image } from '@/ui/components/swiftui-image';
@@ -44,6 +37,7 @@ import { ComposeDocument } from '../model/compose-document';
 import type { ComposeEntryKind } from '../model/compose-entry-draft';
 import { composeErrorMessage } from '../model/compose-errors';
 import { keyPath } from '../model/compose-native-field';
+import { useResourceNames } from '../use-resource-names';
 import { ComposeBooleanField, ComposeScalarField } from './compose-fields.ios';
 import { ComposeAddFieldsSheet } from './compose-native-fields.ios';
 import {
@@ -346,37 +340,6 @@ export function ComposeResourceDefinitionForm({
 	);
 }
 
-const pageSize = 50;
-
-async function fetchResourcePage(
-	client: ArcaneClient,
-	isVolume: boolean,
-	environmentID: EnvironmentID,
-	search: string,
-	start: number
-) {
-	const query = {
-		search: search === '' ? undefined : search,
-		start,
-		limit: pageSize,
-		sortBy: 'name',
-		sortOrder: 'asc' as const
-	};
-	const response = isVolume
-		? await client.volumes.list({ envID: environmentID, query })
-		: await client.networks.list({ envID: environmentID, query });
-	return {
-		names: response.data.map((item) => item.name),
-		total: response.pagination?.totalItems ?? 0
-	};
-}
-
-function appendUniqueNames(existing: string[], incoming: string[], reset: boolean) {
-	const base = reset ? [] : existing;
-	const seen = new Set(base);
-	return [...base, ...incoming.filter((name) => !seen.has(name) && (seen.add(name), true))];
-}
-
 export function ComposeResourcePicker({
 	kind,
 	selection,
@@ -390,63 +353,12 @@ export function ComposeResourcePicker({
 }) {
 	const toolbarSymbol = useAppAccentToolbarSymbol();
 	const isVolume = kind === 'mount';
-	const environmentID = useClientManager((s) => s.activeEnvironmentID);
-	const session = useClientManager((s) => s.cacheSessionIdentity);
-	useClientManager((s) => s.accessGeneration);
-	const canList = useClientManager(
-		() =>
-			(kind === 'mount' || kind === 'network') &&
-			hasPermission(isVolume ? Permission.Volumes.list : Permission.Networks.list, environmentID)
-	);
 	const [search, setSearch] = useState('');
 	const searchText = useNativeState('');
-	const [names, setNames] = useState<string[]>([]);
-	const [total, setTotal] = useState(0);
-	const [isLoading, setIsLoading] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
-	const generation = useRef(0);
-	const queryKey = `${session}|${environmentID}|${canList}|${search}`;
-	const [loadedQuery, setLoadedQuery] = useState<string>();
-
-	const load = async (reset: boolean) => {
-		const client = useClientManager.getState().client;
-		if (!canList || !client) return;
-		const requested = queryKey;
-		const current = reset ? ++generation.current : generation.current;
-		const start = reset ? 0 : names.length;
-		setIsLoading(true);
-		setErrorMessage(undefined);
-		await withCleanup(
-			async () => {
-				try {
-					const page = await fetchResourcePage(client, isVolume, environmentID, search, start);
-					if (current !== generation.current) return;
-					setNames((existing) => appendUniqueNames(existing, page.names, reset));
-					setTotal(page.total);
-					setLoadedQuery(requested);
-				} catch (error) {
-					if (current === generation.current) setErrorMessage(friendlyErrorMessage(error));
-				}
-			},
-			() => {
-				if (current === generation.current) setIsLoading(false);
-			}
-		);
-	};
-
-	const loadTask = useEffectEvent(() => () => void load(true));
-
-	useEffect(() => {
-		generation.current += 1;
-		setNames([]);
-		setIsLoading(false);
-		setErrorMessage(undefined);
-		setLoadedQuery(undefined);
-		if (!canList) return;
-		const timer = setTimeout(loadTask(), 200);
-		return () => clearTimeout(timer);
-	}, [queryKey, canList]);
-
+	const { canList, names, hasMore, isLoading, errorMessage, loadMore, retry } = useResourceNames(
+		kind,
+		search
+	);
 	return (
 		<NavigationStack>
 			<Toolbar>
@@ -480,7 +392,6 @@ export function ComposeResourcePicker({
 								<Button
 									key={name}
 									onPress={() => {
-										if (loadedQuery !== queryKey || !canList) return;
 										onSelect(name);
 										dismiss();
 									}}
@@ -505,7 +416,7 @@ export function ComposeResourcePicker({
 										systemImage="exclamationmark.triangle"
 										modifiers={[foregroundStyle(systemColors.red)]}
 									/>
-									<Button label="Try Again" onPress={() => void load(names.length === 0)} />
+									<Button label="Try Again" onPress={retry} />
 								</Section>
 							) : names.length === 0 ? (
 								<ContentUnavailableView
@@ -513,10 +424,10 @@ export function ComposeResourcePicker({
 									systemImage="magnifyingglass"
 									description="Check the spelling or try a new search."
 								/>
-							) : names.length < total ? (
+							) : hasMore ? (
 								<Button
 									label="Load More"
-									onPress={() => void load(false)}
+									onPress={loadMore}
 									modifiers={[frame({ maxWidth: Infinity })]}
 								/>
 							) : null}

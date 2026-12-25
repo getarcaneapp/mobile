@@ -62,8 +62,15 @@ export function useProjectRevisions() {
 	const [choosing, setChoosing] = useState(false);
 	const [confirm, setConfirm] = useState(false);
 	const [request, setRequest] = useState<{ id?: string; asBase?: boolean }>({});
-	const [error, setError] = useState<string>();
-	const [loading, setLoading] = useState(true);
+	const [outcome, setOutcome] = useState<{
+		client: typeof client;
+		request: typeof request;
+		error?: string;
+	}>();
+	const settled = outcome?.client === client && outcome?.request === request ? outcome : undefined;
+	const loading = !settled;
+	const error = settled?.error;
+	const clearError = () => setOutcome({ client, request });
 	useEffect(() => {
 		if (!client || !payload || !available) return;
 		const controller = new AbortController();
@@ -83,17 +90,13 @@ export function useProjectRevisions() {
 				if (!controller.signal.aborted) setVersions(page.data);
 			}
 		};
-		setLoading(true);
-		setError(undefined);
 		void load().then(
 			() => {
-				if (!controller.signal.aborted) setLoading(false);
+				if (!controller.signal.aborted) setOutcome({ client, request });
 			},
 			(reason: unknown) => {
-				if (!controller.signal.aborted) {
-					setError(friendlyErrorMessage(reason));
-					setLoading(false);
-				}
+				if (!controller.signal.aborted)
+					setOutcome({ client, request, error: friendlyErrorMessage(reason) });
 			}
 		);
 		return () => controller.abort();
@@ -106,12 +109,12 @@ export function useProjectRevisions() {
 		else if (confirm) setConfirm(false);
 		else if (choosing) {
 			setChoosing(false);
-			setError(undefined);
+			clearError();
 		} else if (selected) {
 			setSelected(undefined);
 			setBase(undefined);
-			setError(undefined);
-		} else if (error && versions.length) setError(undefined);
+			clearError();
+		} else if (error && versions.length) clearError();
 		else dismiss();
 	};
 	const detail = available && !choosing ? selected : undefined;

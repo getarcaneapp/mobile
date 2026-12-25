@@ -27,6 +27,18 @@ import {
 	type BuildSettingsFormState
 } from './build-settings';
 
+type LoadedSettings = {
+	key: string;
+	form: BuildSettingsFormState;
+	locks: ReadonlySet<string>;
+	original?: BuildSettingsFormState;
+	manual?: ReturnType<typeof manualBuildDefaults>;
+	errorMessage?: string;
+};
+
+const emptyForm = buildSettingsState([], false);
+const noLocks: ReadonlySet<string> = new Set();
+
 async function saveSettings(
 	client: ArcaneClient,
 	environmentID: EnvironmentID,
@@ -52,41 +64,47 @@ export function useBuildSettings(environmentID: EnvironmentID) {
 	const canBuild = usePermission(Permission.Images.build, environmentID);
 	const canEdit = usePermission(Permission.EnvironmentSettings.update, environmentID);
 	const openOperationSheet = useOperationSheet();
-	const [locks, setLocks] = useState<Set<string>>(() => new Set());
-	const [form, setForm] = useState(() => buildSettingsState([], false));
-	const [original, setOriginal] = useState<BuildSettingsFormState>();
-	const [manual, setManual] = useState<ReturnType<typeof manualBuildDefaults>>();
+	const [loaded, setLoaded] = useState<LoadedSettings>();
 	const [isSaving, setIsSaving] = useState(false);
-	const [isLoading, setIsLoading] = useState(true);
-	const [errorMessage, setErrorMessage] = useState<string>();
 	const [reload, setReload] = useState(0);
+	const generation = useClientManager((s) => s.clientGeneration);
+	const key = `${generation}:${environmentID}:${isV3}:${reload}`;
+	const current = loaded?.key === key ? loaded : undefined;
+	const form = current?.form ?? emptyForm;
+	const locks = current?.locks ?? noLocks;
+	const original = current?.original;
+	const manual = current?.manual;
+	const patch = (change: (state: LoadedSettings) => Partial<LoadedSettings>) =>
+		setLoaded((state) => (state?.key === key ? { ...state, ...change(state) } : state));
 
 	useEffect(() => {
 		if (!client) return;
 		let cancelled = false;
-		setIsLoading(true);
-		setOriginal(undefined);
-		setManual(undefined);
-		setErrorMessage(undefined);
 		client.settings.getSettings({ envID: environmentID }).then(
 			(dtos) => {
 				if (cancelled) return;
-				const loaded = buildSettingsState(dtos, isV3);
-				setLocks(new Set(dtos.filter((item) => item.locked).map((item) => item.key)));
-				setOriginal(loaded);
-				setForm(loaded);
-				setIsLoading(false);
+				const settings = buildSettingsState(dtos, isV3);
+				setLoaded({
+					key,
+					form: settings,
+					original: settings,
+					locks: new Set(dtos.filter((item) => item.locked).map((item) => item.key))
+				});
 			},
 			(error: unknown) => {
 				if (cancelled) return;
-				setErrorMessage(friendlyErrorMessage(error));
-				setIsLoading(false);
+				setLoaded({
+					key,
+					form: emptyForm,
+					locks: noLocks,
+					errorMessage: friendlyErrorMessage(error)
+				});
 			}
 		);
 		return () => {
 			cancelled = true;
 		};
-	}, [client, environmentID, isV3, reload]);
+	}, [client, environmentID, isV3, key]);
 
 	const body = original && buildSettingsBody(form, original);
 	const hasChanges = !!body && Object.keys(body).length > 0;
@@ -103,21 +121,23 @@ export function useBuildSettings(environmentID: EnvironmentID) {
 			return;
 		const error = buildSettingsError(form);
 		if (error) {
-			setErrorMessage(error);
+			patch(() => ({ errorMessage: error }));
 			return;
 		}
 		setIsSaving(true);
-		setErrorMessage(undefined);
+		patch(() => ({ errorMessage: undefined }));
 		const failure = await withCleanup(
 			() => saveSettings(client, environmentID, body),
 			() => setIsSaving(false)
 		);
 		if (failure !== undefined) {
-			setErrorMessage(failure);
+			patch(() => ({ errorMessage: failure }));
 			return;
 		}
-		setOriginal(savedBuildSettings(form, original));
-		setForm((current) => savedBuildSettings(current, original));
+		patch((state) => ({
+			original: savedBuildSettings(form, original),
+			form: savedBuildSettings(state.form, original)
+		}));
 		showToast(Toasts.success('Build settings saved'));
 	};
 
@@ -164,18 +184,17 @@ export function useBuildSettings(environmentID: EnvironmentID) {
 				imagesChanged(environmentID);
 			}
 		});
-		if (started) setManual(undefined);
+		if (started) patch(() => ({ manual: undefined }));
 	};
 
 	const locked = (key: keyof BuildSettingsFormState) =>
 		!manual && (!original || !canEdit || locks.has(key));
-	const update = (patch: Partial<BuildSettingsFormState>) => {
-		if (!canEdit || !original || Object.keys(patch).some((key) => locks.has(key))) return;
-		setErrorMessage(undefined);
-		setForm((current) => ({ ...current, ...patch }));
+	const update = (changes: Partial<BuildSettingsFormState>) => {
+		if (!canEdit || !original || Object.keys(changes).some((name) => locks.has(name))) return;
+		patch((state) => ({ errorMessage: undefined, form: { ...state.form, ...changes } }));
 	};
-	const editBuild = (patch: Partial<ReturnType<typeof manualBuildDefaults>>) =>
-		setManual((current) => current && { ...current, ...patch });
+	const editBuild = (changes: Partial<ReturnType<typeof manualBuildDefaults>>) =>
+		patch((state) => ({ manual: state.manual && { ...state.manual, ...changes } }));
 	const showDefaults =
 		form.buildDefaultPlatforms !== undefined ||
 		form.buildDefaultPull !== undefined ||
@@ -187,8 +206,8 @@ export function useBuildSettings(environmentID: EnvironmentID) {
 		showDefaults,
 		locked,
 		canBuild: canBuild && showDefaults && !!original && !hasChanges,
-		startBuild: () => original && setManual(manualBuildDefaults(original)),
-		cancelBuild: () => setManual(undefined),
+		startBuild: () => original && patch(() => ({ manual: manualBuildDefaults(original) })),
+		cancelBuild: () => patch(() => ({ manual: undefined })),
 		build,
 		setBuildProvider: (value: string) =>
 			manual ? editBuild({ provider: value }) : update({ buildProvider: value }),
@@ -202,16 +221,15 @@ export function useBuildSettings(environmentID: EnvironmentID) {
 			manual ? editBuild({ pull: value }) : update({ buildDefaultPull: value }),
 		setNoCache: (value: boolean) =>
 			manual ? editBuild({ noCache: value }) : update({ buildDefaultNoCache: value }),
-		isLoading,
+		isLoading: !current,
 		isSaving,
-		errorMessage,
+		errorMessage: current?.errorMessage,
 		hasChanges,
 		loadSettings: async () => {
 			if (!isSaving && !manual) setReload((n) => n + 1);
 		},
 		revertChanges: () => {
-			if (original) setForm(original);
-			setErrorMessage(undefined);
+			patch((state) => ({ errorMessage: undefined, form: state.original ?? state.form }));
 		},
 		save: () => void save()
 	};
