@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
 import { usePermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
@@ -181,6 +181,11 @@ export function useProjectBackups(environmentID: EnvironmentID, projectID: strin
 	const current: ListState =
 		state.key === key ? state : { key, backups: [], total: 0, loaded: false };
 
+	const latestKey = useRef(key);
+	useLayoutEffect(() => {
+		latestKey.current = key;
+	});
+
 	const reload = async () => {
 		if (!client) return;
 		setBusy(true);
@@ -188,6 +193,7 @@ export function useProjectBackups(environmentID: EnvironmentID, projectID: strin
 			() => loadFirstPage(client, environmentID, projectID),
 			() => setBusy(false)
 		);
+		if (latestKey.current !== key) return;
 		if (outcome.kind === 'loaded') {
 			setState({
 				key,
@@ -250,7 +256,7 @@ export function useProjectBackups(environmentID: EnvironmentID, projectID: strin
 				};
 			});
 		} else if (outcome.kind === 'failed') {
-			setState((s) => ({ ...s, loadMoreError: outcome.message }));
+			setState((s) => (s.key === key ? { ...s, loadMoreError: outcome.message } : s));
 		}
 	};
 

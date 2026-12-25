@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { projectGitBackupTitle } from './project-git-backup-model';
@@ -55,6 +55,7 @@ import { projectCache, useProjectNavigation } from './project-routes';
 import { projectTransferTargets } from './project-transfer-model';
 import { useProjectTransferSupport } from './project-transfer-support';
 import { useProjectBundleActions } from './use-project-bundle-actions';
+import { useDismissScreen } from './use-dismiss-screen';
 
 export type WorkspaceSection = 'configuration' | 'services' | 'metrics' | 'backups' | 'logs';
 
@@ -161,7 +162,7 @@ export function useProjectDetail(
 	projectID: string,
 	initialName = ''
 ) {
-	const router = useRouter();
+	const dismiss = useDismissScreen();
 	const nav = useProjectNavigation();
 	const containerNav = useContainerNavigation();
 	const accent = useAccentColor();
@@ -352,10 +353,6 @@ export function useProjectDetail(
 	const markChanged = (kind: 'projects' | 'containers') =>
 		useResourceMutationStore.getState().markChanged(kind, environmentID);
 
-	const dismiss = () => {
-		if (router.canGoBack()) router.back();
-	};
-
 	const startStreamingAction = (kind: ProjectDeploymentKind, deployOptions?: DeployOptions) => {
 		setErrorMessage(undefined);
 		setActionStatus(undefined);
@@ -400,15 +397,20 @@ export function useProjectDetail(
 		);
 	};
 
-	const runAndDismiss = async (status: string, run: () => Promise<unknown>, success: string) => {
-		if (!useClientManager.getState().client) return;
+	const runAndDismiss = async (
+		status: string,
+		run: (client: ArcaneClient) => Promise<unknown>,
+		success: string
+	) => {
+		const client = useClientManager.getState().client;
+		if (!client) return;
 		setIsActioning(true);
 		setActionStatus(status);
 		setErrorMessage(undefined);
 		await withCleanup(
 			async () => {
 				try {
-					await run();
+					await run(client);
 					invalidate();
 					markChanged('projects');
 					showToast(Toasts.success(success));
@@ -425,8 +427,8 @@ export function useProjectDetail(
 	const deleteProject = (removeFiles: boolean) =>
 		runAndDismiss(
 			'Deleting…',
-			() =>
-				useClientManager.getState().client!.projects.destroy({
+			(client) =>
+				client.projects.destroy({
 					envID: environmentID,
 					projectID,
 					options: { removeFiles, removeVolumes: false }
@@ -437,28 +439,20 @@ export function useProjectDetail(
 	const archiveProject = () =>
 		runAndDismiss(
 			'Archiving…',
-			() =>
-				useClientManager
-					.getState()
-					.client!.rest.post<unknown>(
-						useClientManager
-							.getState()
-							.client!.rest.environmentPath(environmentID, `projects/${projectID}/archive`)
-					),
+			(client) =>
+				client.rest.post<unknown>(
+					client.rest.environmentPath(environmentID, `projects/${projectID}/archive`)
+				),
 			'Project archived'
 		);
 
 	const unarchiveProject = () =>
 		runAndDismiss(
 			'Unarchiving…',
-			() =>
-				useClientManager
-					.getState()
-					.client!.rest.post<unknown>(
-						useClientManager
-							.getState()
-							.client!.rest.environmentPath(environmentID, `projects/${projectID}/unarchive`)
-					),
+			(client) =>
+				client.rest.post<unknown>(
+					client.rest.environmentPath(environmentID, `projects/${projectID}/unarchive`)
+				),
 			'Project unarchived'
 		);
 

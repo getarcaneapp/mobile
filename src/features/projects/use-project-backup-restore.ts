@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { usePermission } from '@/core/auth/permissions';
@@ -25,6 +25,7 @@ import {
 	type ProjectBackupRestorePayload
 } from './project-backup-routes';
 import { routePayloads } from './project-routes';
+import { useDismissScreen } from './use-dismiss-screen';
 
 type Outcome =
 	| { kind: 'done'; name?: string }
@@ -70,7 +71,7 @@ async function restoreAsNew(
 const allSelectable = () => true;
 
 export function useProjectBackupRestore() {
-	const router = useRouter();
+	const dismiss = useDismissScreen();
 	const {
 		id = '',
 		envID = '0',
@@ -101,10 +102,6 @@ export function useProjectBackupRestore() {
 	const selected = selectedProjectVolumeKeys(volumes, overrides, allSelectable, checkedByDefault);
 	const sharesExternal =
 		isNew && restoreAsNewSharesExternalVolumes(backup?.volumes ?? [], selected);
-
-	const dismiss = () => {
-		if (router.canGoBack()) router.back();
-	};
 
 	const submit = async () => {
 		if (!client || !backup || busy) return;

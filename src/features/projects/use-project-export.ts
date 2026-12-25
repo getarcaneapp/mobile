@@ -122,14 +122,19 @@ export function useProjectExport() {
 		return () => next.abort();
 	}, []);
 
-	const load = useEffectEvent(async () => {
+	const load = useEffectEvent(async (isCancelled: () => boolean) => {
 		if (!client) return;
 		const result = await loadExportOptions(client, envID, id);
+		if (isCancelled()) return;
 		setLoaded({ key, ...result });
 	});
 
 	useEffect(() => {
-		void load();
+		let cancelled = false;
+		void load(() => cancelled);
+		return () => {
+			cancelled = true;
+		};
 	}, [key]);
 
 	useEffect(() => () => removeItem(archive?.directory), [archive]);

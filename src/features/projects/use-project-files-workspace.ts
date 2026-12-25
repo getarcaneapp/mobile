@@ -61,7 +61,9 @@ import { showToast, Toasts } from '@/ui/toast';
 
 import {
 	childrenByParent,
+	changedSince,
 	decodeDestination,
+	draftPersistence,
 	formatFileBytes,
 	isProtectedEntry,
 	limitWorkspaceFiles,
@@ -259,6 +261,7 @@ export function useProjectFilesWorkspace() {
 	const [managedFileLoading, setManagedFileLoading] = useState<Set<string>>(new Set());
 	const [projectLock, setProjectLock] = useState(() => projectLockFor(initialProject));
 	const [hasLoaded, setHasLoaded] = useState(false);
+	const [composeLoad, setComposeLoad] = useState<'pending' | 'loaded' | 'failed'>('pending');
 	const [isLoading, setIsLoading] = useState(false);
 	const [filesLoading, setFilesLoading] = useState(false);
 	const [filesError, setFilesError] = useState<string>();
@@ -287,9 +290,12 @@ export function useProjectFilesWorkspace() {
 	const sessionCurrent = sessionIdentity === currentSession && acceptsEnvironmentContext;
 	const readOnlyReason = projectLock === undefined ? undefined : lockReasons[projectLock];
 	const [advanced] = useAdvancedFeatures();
-	const canWrite = projectLock === undefined && sessionCurrent && canUpdateProject;
+	const composeLoaded = composeLoad === 'loaded';
+	const editorReady = composeLoaded && !isLoading;
+	const canWrite = editorReady && projectLock === undefined && sessionCurrent && canUpdateProject;
 	const canEdit = canWrite && advanced;
-	const canEditEnv = projectLock !== 'archived' && sessionCurrent && canUpdateProject && advanced;
+	const canEditEnv =
+		editorReady && projectLock !== 'archived' && sessionCurrent && canUpdateProject && advanced;
 
 	const hasCoreChanges =
 		restored !== undefined ||
@@ -332,7 +338,7 @@ export function useProjectFilesWorkspace() {
 		folderStates,
 		canEdit,
 		canEditEnv,
-		hasLoaded,
+		composeLoaded,
 		pendingDrafts,
 		validationError
 	});
@@ -350,49 +356,55 @@ export function useProjectFilesWorkspace() {
 			folderStates,
 			canEdit,
 			canEditEnv,
-			hasLoaded,
+			composeLoaded,
 			pendingDrafts,
 			validationError
 		};
 	});
 
 	const persistCurrentDrafts = useEffectEvent(() => {
-		if (!draftScope || !latest.current.hasLoaded || draftsSuppressedRef.current) return;
+		if (!draftScope || !latest.current.composeLoaded || draftsSuppressedRef.current) return;
 		if (!isSessionCurrent(sessionIdentity, envID)) return;
+		const persist = (
+			key: string,
+			content: string,
+			original: string,
+			pending: SavedFileDraft | undefined
+		) => {
+			const action = draftPersistence({
+				hasPending: pending !== undefined,
+				hasChanges: content !== original
+			});
+			if (action === 'save') composeDraftStore.saveFileDraft(draftScope, key, content);
+			else if (action === 'remove') composeDraftStore.removeFileDraft(draftScope, key);
+		};
 		const snap = latest.current;
 		if (snap.canEdit) {
-			if (snap.composeContent !== snap.originalComposeContent) {
-				composeDraftStore.saveFileDraft(draftScope, composeFileDraftKey, snap.composeContent);
-			} else if (!snap.pendingDrafts.compose) {
-				composeDraftStore.removeFileDraft(draftScope, composeFileDraftKey);
-			}
+			persist(
+				composeFileDraftKey,
+				snap.composeContent,
+				snap.originalComposeContent,
+				snap.pendingDrafts.compose
+			);
 			for (const [path, content] of Object.entries(snap.managedFileContents)) {
 				const original = snap.originalManagedFileContents[path];
-				if (original !== undefined && content !== original) {
-					composeDraftStore.saveFileDraft(draftScope, managedFileDraftKey(path), content);
-				} else if (original !== undefined && !snap.pendingDrafts.managed[path]) {
-					composeDraftStore.removeFileDraft(draftScope, managedFileDraftKey(path));
-				}
+				if (original === undefined) continue;
+				persist(managedFileDraftKey(path), content, original, snap.pendingDrafts.managed[path]);
 			}
 		}
-		if (snap.canEditEnv) {
-			if (snap.envContent !== snap.originalEnvContent) {
-				composeDraftStore.saveFileDraft(draftScope, envFileDraftKey, snap.envContent);
-			} else if (!snap.pendingDrafts.env) {
-				composeDraftStore.removeFileDraft(draftScope, envFileDraftKey);
-			}
-		}
+		if (snap.canEditEnv)
+			persist(envFileDraftKey, snap.envContent, snap.originalEnvContent, snap.pendingDrafts.env);
 	});
 
 	useEffect(() => {
-		if (!draftScope || !hasLoaded) return;
+		if (!draftScope || !composeLoaded) return;
 		const timer = setTimeout(() => {
 			persistCurrentDrafts();
 		}, draftPersistDelayMs);
 		return () => clearTimeout(timer);
 	}, [
 		draftScope,
-		hasLoaded,
+		composeLoaded,
 		composeContent,
 		originalComposeContent,
 		envContent,
@@ -421,6 +433,8 @@ export function useProjectFilesWorkspace() {
 		if (!current() || !client) return;
 		setFilesLoading(true);
 		setFilesError(undefined);
+		const startedContents = latest.current.managedFileContents;
+		const startedChanges = latest.current.stagedChanges;
 		await withCleanup(
 			async () => {
 				try {
@@ -438,11 +452,15 @@ export function useProjectFilesWorkspace() {
 						Object.fromEntries(assembled.loaded.map((path) => [path, 'loaded' as const]))
 					);
 					setFileTreeRevision(workspace.fileTreeRevision);
-					setStagedChanges([]);
-					setManagedFileContents({});
-					setOriginalManagedFileContents({});
+					setStagedChanges((changes) =>
+						changes.filter((change) => !startedChanges.includes(change))
+					);
+					const kept = changedSince(latest.current.managedFileContents, startedContents);
+					setManagedFileContents((contents) => changedSince(contents, startedContents));
+					setOriginalManagedFileContents((originals) =>
+						Object.fromEntries(Object.entries(originals).filter(([path]) => path in kept))
+					);
 					setManagedFileLoadErrors({});
-					setManagedFileLoading(new Set());
 				} catch (error) {
 					if (current()) setFilesError(friendlyErrorMessage(error));
 				}
@@ -478,7 +496,7 @@ export function useProjectFilesWorkspace() {
 				setFolderStates((states) => ({ ...states, [path]: 'loaded' }));
 			}
 		},
-		[envID, projectID, sessionIdentity, draftScope]
+		[envID, projectID, sessionIdentity]
 	);
 
 	const loadFiles = useCallback(async () => {
@@ -517,37 +535,24 @@ export function useProjectFilesWorkspace() {
 			setEnvContent(serverEnv);
 			setOriginalComposeContent(serverCompose);
 			setOriginalEnvContent(serverEnv);
-			const nextLock = projectLockFor(compose);
-			setProjectLock(nextLock);
+			setProjectLock(projectLockFor(compose));
 			setValidationError(undefined);
 			draftsSuppressedRef.current = false;
 			if (draftScope) {
 				const saved = composeDraftStore.listProjectFileDrafts(draftScope);
 				const composeSaved = saved[composeFileDraftKey];
 				const envSaved = saved[envFileDraftKey];
-				const nextPending: PendingFileDrafts = { managed: {} };
-				const allowCompose =
-					nextLock === undefined && hasPermission(Permission.Projects.update, envID) && advanced;
-				const allowEnv =
-					nextLock !== 'archived' && hasPermission(Permission.Projects.update, envID) && advanced;
-				if (composeSaved) {
-					if (composeSaved.content === serverCompose) {
-						composeDraftStore.removeFileDraft(draftScope, composeFileDraftKey);
-					} else if (allowCompose) {
-						nextPending.compose = composeSaved;
-					}
-				}
-				if (envSaved) {
-					if (envSaved.content === serverEnv) {
-						composeDraftStore.removeFileDraft(draftScope, envFileDraftKey);
-					} else if (allowEnv) {
-						nextPending.env = envSaved;
-					}
-				}
-				setPendingDrafts(nextPending);
-			} else {
-				setPendingDrafts({ managed: {} });
+				if (composeSaved?.content === serverCompose)
+					composeDraftStore.removeFileDraft(draftScope, composeFileDraftKey);
+				if (envSaved?.content === serverEnv)
+					composeDraftStore.removeFileDraft(draftScope, envFileDraftKey);
+				setPendingDrafts((pending) => ({
+					managed: pending.managed,
+					compose: composeSaved?.content === serverCompose ? undefined : composeSaved,
+					env: envSaved?.content === serverEnv ? undefined : envSaved
+				}));
 			}
+			setComposeLoad('loaded');
 		};
 		const composeTask = withCleanup(
 			async () => {
@@ -556,7 +561,9 @@ export function useProjectFilesWorkspace() {
 					if (!current()) return;
 					applyCompose(compose);
 				} catch (error) {
+					if (!current()) return;
 					setErrorMessage(friendlyErrorMessage(error));
+					setComposeLoad((load) => (load === 'loaded' ? load : 'failed'));
 				}
 			},
 			() => {
@@ -565,7 +572,7 @@ export function useProjectFilesWorkspace() {
 			}
 		);
 		await Promise.all([composeTask, loadWorkspace()]);
-	}, [envID, projectID, sessionIdentity, loadWorkspace, draftScope, advanced]);
+	}, [envID, projectID, sessionIdentity, loadWorkspace, draftScope]);
 
 	useEffect(() => {
 		void loadFiles();
@@ -582,13 +589,15 @@ export function useProjectFilesWorkspace() {
 			const client = useClientManager.getState().client;
 			const isCurrent = () => isSessionCurrent(sessionIdentity, envID);
 			if (!isCurrent() || !client) return;
+			const serverPath = workspaceServerPath(latest.current.stagedChanges, path);
+			if (!serverPath) return;
 			setManagedFileLoading((current) => new Set(current).add(path));
 			setManagedFileLoadErrors((current) =>
 				ProjectFileWorkspaceHelpers.removeRecord(current, path)
 			);
 			await withCleanup(
 				async () => {
-					const loaded = await loadWorkspaceFileText(client, envID, projectID, path);
+					const loaded = await loadWorkspaceFileText(client, envID, projectID, serverPath);
 					if ('error' in loaded) {
 						const message = friendlyErrorMessage(loaded.error);
 						setManagedFileLoadErrors((current) => ({ ...current, [path]: message }));
@@ -604,7 +613,7 @@ export function useProjectFilesWorkspace() {
 							const entry = latest.current.displayedFiles.find(
 								(item) => item.relativePath === path
 							);
-							const editable = latest.current.canEdit && (!entry || !isProtectedEntry(entry));
+							const editable = !entry || !isProtectedEntry(entry);
 							if (saved.content === content) {
 								composeDraftStore.removeFileDraft(draftScope, managedFileDraftKey(path));
 							} else if (editable) {
@@ -795,18 +804,25 @@ export function useProjectFilesWorkspace() {
 		}));
 	};
 
+	const pendingCompose = canEdit ? pendingDrafts.compose : undefined;
+	const pendingEnv = canEditEnv ? pendingDrafts.env : undefined;
+
 	const restoreAllPendingDrafts = () => {
 		let restoredAny = false;
 		draftsSuppressedRef.current = false;
-		if (pendingDrafts.compose) {
-			setComposeContent(pendingDrafts.compose.content);
+		if (pendingCompose) {
+			setComposeContent(pendingCompose.content);
 			restoredAny = true;
 		}
-		if (pendingDrafts.env) {
-			setEnvContent(pendingDrafts.env.content);
+		if (pendingEnv) {
+			setEnvContent(pendingEnv.content);
 			restoredAny = true;
 		}
-		setPendingDrafts((current) => ({ ...current, compose: undefined, env: undefined }));
+		setPendingDrafts((current) => ({
+			...current,
+			compose: pendingCompose ? undefined : current.compose,
+			env: pendingEnv ? undefined : current.env
+		}));
 		if (restoredAny) {
 			setValidationError(undefined);
 			setErrorMessage(undefined);
@@ -816,10 +832,14 @@ export function useProjectFilesWorkspace() {
 
 	const discardAllPendingDrafts = () => {
 		if (draftScope) {
-			if (pendingDrafts.compose) composeDraftStore.removeFileDraft(draftScope, composeFileDraftKey);
-			if (pendingDrafts.env) composeDraftStore.removeFileDraft(draftScope, envFileDraftKey);
+			if (pendingCompose) composeDraftStore.removeFileDraft(draftScope, composeFileDraftKey);
+			if (pendingEnv) composeDraftStore.removeFileDraft(draftScope, envFileDraftKey);
 		}
-		setPendingDrafts((current) => ({ ...current, compose: undefined, env: undefined }));
+		setPendingDrafts((current) => ({
+			...current,
+			compose: pendingCompose ? undefined : current.compose,
+			env: pendingEnv ? undefined : current.env
+		}));
 	};
 
 	const goToValidationError = (onNavigate?: (destination: ProjectFilesDestination) => void) => {
@@ -893,6 +913,7 @@ export function useProjectFilesWorkspace() {
 				(latestLock === 'gitOps' &&
 					(composeContent !== originalComposeContent || fileChanges.length > 0))
 			) {
+				setErrorMessage(lockReasons[latestLock]);
 				return;
 			}
 			if (
@@ -1321,21 +1342,22 @@ export function useProjectFilesWorkspace() {
 		isLoading,
 		isSaving,
 		errorMessage,
+		retryLoad: composeLoad === 'failed' && !isLoading ? () => void loadFiles() : undefined,
 		validationError,
 		editorJump,
 		goToValidationError,
-		hasPendingComposeDraft: pendingDrafts.compose !== undefined,
-		hasPendingEnvDraft: pendingDrafts.env !== undefined,
-		hasPendingCoreDrafts: pendingDrafts.compose !== undefined || pendingDrafts.env !== undefined,
+		hasPendingComposeDraft: pendingCompose !== undefined,
+		hasPendingEnvDraft: pendingEnv !== undefined,
+		hasPendingCoreDrafts: pendingCompose !== undefined || pendingEnv !== undefined,
 		pendingCoreDraftSummary:
-			pendingDrafts.compose && pendingDrafts.env
+			pendingCompose && pendingEnv
 				? `${composeFileName} and .env`
-				: pendingDrafts.compose
+				: pendingCompose
 					? composeFileName
-					: pendingDrafts.env
+					: pendingEnv
 						? '.env'
 						: undefined,
-		hasPendingManagedDraft: (path: string) => pendingDrafts.managed[path] !== undefined,
+		hasPendingManagedDraft: (path: string) => canEdit && pendingDrafts.managed[path] !== undefined,
 		restoreComposeDraft,
 		discardComposeDraft,
 		restoreEnvDraft,
@@ -1377,10 +1399,20 @@ export function useProjectFilesWorkspace() {
 		managedFileContent: (path: string) => managedFileContents[path],
 		setManagedFileContent: updateManagedFileContent,
 		managedFileIsLoading: (path: string) => managedFileLoading.has(path),
+		managedFileNeedsLoad: (path: string) =>
+			managedFileContents[path] === undefined &&
+			managedFileLoadErrors[path] === undefined &&
+			!managedFileLoading.has(path),
 		managedFileLoadError: (path: string) => managedFileLoadErrors[path],
 		loadManagedFileContent,
-		isEntryReadOnly: (path: string) =>
-			!canEdit || (entryFor(path) !== undefined && isProtectedEntry(entryFor(path)!)),
+		isEntryReadOnly: (path: string) => {
+			const entry = entryFor(path);
+			return (
+				!canEdit ||
+				managedFileContents[path] === undefined ||
+				(entry !== undefined && isProtectedEntry(entry))
+			);
+		},
 		emptyStateMessage: canEdit
 			? 'Add files or folders here with the + button.'
 			: 'This folder is empty.',
@@ -1461,7 +1493,9 @@ export function destinationFolderPath(destination: ProjectFilesDestination): str
 			return destination.path;
 		case 'managedFile':
 			return ProjectFileWorkspaceHelpers.parentPath(destination.path);
-		default:
+		case 'compose':
+		case 'env':
+		case 'files':
 			return '';
 	}
 }
