@@ -32,6 +32,7 @@ export const releaseNotes: ReleaseNote[] = [
 		],
 		fixed: [
 			{ text: 'Lag in busy log streams and long lines of terminal output.', appliesTo: 'both' },
+			{ text: 'App not reopening on Android after changing Firebase settings.', appliesTo: 'both' },
 			{ text: 'Slow opening of large Compose files and network topologies.', appliesTo: 'both' },
 			{ text: 'Slow image and volume details with many containers.', appliesTo: 'both' },
 			{ text: 'Stale resource details after switching accounts or servers.', appliesTo: 'both' },
