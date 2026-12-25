@@ -365,13 +365,14 @@ export class AuthManager {
 		};
 		try {
 			const delegate = await this.proxySupport.prepare(request);
-			const { response, info, release } = await send(this.fetchImpl, request, {
+			const sent = await send(this.fetchImpl, request, {
 				body: encodeArcaneJSON({ refreshToken }),
 				signal,
 				timeoutMs: this.timeoutMs
 			});
+			const { response, info } = sent;
 			try {
-				const text = await readText(response, signal);
+				const text = await readText(sent);
 				await delegate.receive(info);
 				this.proxySupport.check(info, text);
 				if (response.status < 200 || response.status >= 300) {
@@ -390,7 +391,7 @@ export class AuthManager {
 					expiresAt: refreshed.expiresAt
 				};
 			} finally {
-				release();
+				sent.release();
 			}
 		} catch (error) {
 			if (error instanceof ArcaneError) throw error;

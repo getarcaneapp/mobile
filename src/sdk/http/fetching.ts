@@ -1,4 +1,9 @@
-import { ArcaneTimeoutError, CancellationError, isAbortError } from '../errors/ArcaneError';
+import {
+	ArcaneError,
+	ArcaneTimeoutError,
+	CancellationError,
+	isAbortError
+} from '../errors/ArcaneError';
 import type { ArcaneHTTPResponseInfo } from '../types/proxySession';
 import type { PreparedRequest } from '../client/proxyRequestSupport';
 
@@ -23,6 +28,52 @@ export interface FetchInitLike {
 export type FetchLike = (input: string, init?: FetchInitLike) => Promise<FetchResponseLike>;
 
 export const DEFAULT_REQUEST_TIMEOUT_MS = 60_000;
+
+const nativeFailures: readonly (readonly [RegExp, string])[] = [
+	[/sockettimeoutexception|^timeout$/i, 'The request timed out.'],
+	[
+		/sslhandshakeexception|sslpeerunverifiedexception|certpathvalidatorexception|trust anchor/i,
+		"The server's certificate is not trusted."
+	],
+	[/failed to connect to|connection refused|econnrefused/i, 'Could not connect to the server.'],
+	[
+		/connection reset|connection abort|unexpected end of stream/i,
+		'The network connection was lost.'
+	]
+];
+
+function networkErrorMessage(message: string): string {
+	const known = nativeFailures.find(([pattern]) => pattern.test(message));
+	if (known) return known[1];
+	const cause =
+		message
+			.replace(/^fetch failed: /, '')
+			.split('Caused by: ')
+			.pop() ?? message;
+	return cause.replace(/^(?:[\w$]+\.)+[\w$]+: /, '').trim();
+}
+
+export function networkError(error: unknown): unknown {
+	if (
+		!(error instanceof Error) ||
+		error instanceof TypeError ||
+		error instanceof ArcaneError ||
+		error instanceof ArcaneTimeoutError ||
+		isAbortError(error)
+	)
+		return error;
+	return new TypeError(networkErrorMessage(error.message), { cause: error });
+}
+
+export function withNetworkErrors(fetchImpl: FetchLike): FetchLike {
+	return async (input, init) => {
+		try {
+			return await fetchImpl(input, init);
+		} catch (error) {
+			throw networkError(error);
+		}
+	};
+}
 
 export function linkSignals(signal: AbortSignal | undefined, timeoutMs: number | undefined) {
 	const controller = new AbortController();
@@ -70,23 +121,41 @@ export interface SendOptions {
 	timeoutUntilHeaders?: boolean;
 }
 
+export interface SentRequest {
+	response: FetchResponseLike;
+	info: ArcaneHTTPResponseInfo;
+	release: () => void;
+	bodyError: (error: unknown) => unknown;
+}
+
 export async function send(
 	fetchImpl: FetchLike,
 	request: PreparedRequest,
 	options: SendOptions = {}
-): Promise<{ response: FetchResponseLike; info: ArcaneHTTPResponseInfo; release: () => void }> {
+): Promise<SentRequest> {
 	throwIfAborted(options.signal);
 	const linked = linkSignals(options.signal, options.timeoutMs);
+	const bodyError = (error: unknown): unknown => {
+		if (linked.timedOut()) return new ArcaneTimeoutError();
+		if (isAbortError(error) || options.signal?.aborted) return new CancellationError();
+		return networkError(error);
+	};
 	try {
 		const response = await fetchImpl(request.url, {
 			method: request.method,
 			headers: request.headers,
 			body: options.body ?? undefined,
 			signal: linked.signal,
-			credentials: request.handleCookies ? 'include' : 'omit'
+			credentials: request.handleCookies ? 'include' : 'omit',
+			redirect: 'manual'
 		});
 		if (options.timeoutUntilHeaders) linked.clearTimeout();
-		return { response, info: responseInfo(response, request.url), release: linked.dispose };
+		return {
+			response,
+			info: responseInfo(response, request.url),
+			release: linked.dispose,
+			bodyError
+		};
 	} catch (error) {
 		linked.dispose();
 		if (linked.timedOut()) throw new ArcaneTimeoutError();
@@ -95,15 +164,11 @@ export async function send(
 	}
 }
 
-export async function readText(
-	response: FetchResponseLike,
-	signal: AbortSignal | undefined
-): Promise<string> {
+export async function readText({ response, bodyError }: SentRequest): Promise<string> {
 	try {
 		return await response.text();
 	} catch (error) {
-		if (isAbortError(error) || signal?.aborted) throw new CancellationError();
-		throw error;
+		throw bodyError(error);
 	}
 }
 

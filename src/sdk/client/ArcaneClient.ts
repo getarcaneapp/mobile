@@ -1,7 +1,7 @@
 import { AuthManager } from '../auth/AuthManager';
 import { AuthService } from '../auth/AuthService';
 import { InMemoryTokenStore, type TokenStore } from '../auth/TokenStore';
-import type { FetchLike } from '../http/fetching';
+import { withNetworkErrors, type FetchLike } from '../http/fetching';
 import type { ArcaneRequestOptions } from '../http/requestOptions';
 import { RESTService } from '../http/RESTService';
 import type { WebSocketStreamConfig } from '../streaming/Streams';
@@ -143,7 +143,7 @@ export class ArcaneClient {
 			retryPolicy: configuration.retryPolicy ?? RetryPolicy.default
 		};
 		this.configuration = resolved;
-		const fetchImpl = resolved.fetch ?? globalFetch;
+		const fetchImpl = withNetworkErrors(resolved.fetch ?? globalFetch);
 		this.authManager =
 			shared?.authManager ??
 			new AuthManager({
@@ -161,7 +161,7 @@ export class ArcaneClient {
 				baseURL: resolved.baseURL,
 				authManager: this.authManager,
 				fetch: fetchImpl,
-				streamingFetch: resolved.streamingFetch ?? expoStreamingFetch,
+				streamingFetch: withNetworkErrors(resolved.streamingFetch ?? expoStreamingFetch),
 				retryPolicy: resolved.retryPolicy,
 				additionalHeaders: resolved.additionalHeaders,
 				proxySession: resolved.proxySession,

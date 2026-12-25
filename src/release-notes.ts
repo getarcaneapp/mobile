@@ -31,6 +31,10 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Activity progress fills the toast behind the text.', appliesTo: 'both' }
 		],
 		fixed: [
+			{
+				text: 'Lost connections, timeouts and untrusted certificates not recognized.',
+				appliesTo: 'both'
+			},
 			{ text: 'Lag in busy log streams and long lines of terminal output.', appliesTo: 'both' },
 			{ text: 'Slow opening of large Compose files and network topologies.', appliesTo: 'both' },
 			{ text: 'Slow image and volume details with many containers.', appliesTo: 'both' },
