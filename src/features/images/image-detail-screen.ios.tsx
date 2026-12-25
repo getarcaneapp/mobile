@@ -42,6 +42,7 @@ import { useAccentColor } from '@/theme/accent';
 import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
+import { ErrorBanner } from '@/ui/components/error-banner';
 import { UpdateStateBadge } from '@/ui/components/labels';
 import { StatusIcon } from '@/ui/components/resource-status-badge';
 import { RowIcon } from '@/ui/components/row-icon';
@@ -218,6 +219,11 @@ function OverviewTab({ model }: { model: ImageDetailModel }) {
 			<Section>
 				<ImageHeader model={model} />
 			</Section>
+			{model.loadError !== undefined ? (
+				<Section>
+					<ErrorBanner message={model.loadError} retry={() => void model.refresh()} />
+				</Section>
+			) : null}
 			{details ? (
 				<>
 					<Section title="Overview">

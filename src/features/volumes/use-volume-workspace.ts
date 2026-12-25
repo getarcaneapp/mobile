@@ -20,8 +20,10 @@ import {
 	confirmationDialog,
 	makeTemporaryDirectory,
 	removeItem,
+	useUnmounted,
 	VolumeWorkspaceDraft
 } from './volume-support';
+import type { WorkspaceAction } from './workspace-action';
 import {
 	useWorkspaceEntry,
 	workspaceFolderReady,
@@ -149,11 +151,15 @@ export function useWorkspaceAction({
 }: {
 	environmentID: EnvironmentID;
 	volumeName: string;
-	action: VolumeWorkspaceOperation;
+	action: WorkspaceAction;
 	relativePath?: string;
 	directory: string;
 }) {
 	const router = useRouter();
+	const unmounted = useUnmounted();
+	const finish = () => {
+		if (!unmounted.current) router.back();
+	};
 	const state = useWorkspaceEntry(environmentID, volumeName);
 	const actionFile = relativePath
 		? state.workspace?.files.find((f) => f.relativePath === relativePath)
@@ -190,7 +196,7 @@ export function useWorkspaceAction({
 								[file.uri]
 							)
 						) {
-							router.back();
+							finish();
 						}
 					} catch (error) {
 						showToast(Toasts.error(friendlyErrorMessage(error)));
@@ -208,7 +214,7 @@ export function useWorkspaceAction({
 				}
 			])
 		) {
-			router.back();
+			finish();
 		}
 	};
 

@@ -4,6 +4,7 @@ import {
 	Form,
 	HStack,
 	Label,
+	List,
 	NavigationStack,
 	Section,
 	Spacer,
@@ -34,6 +35,7 @@ import { systemColors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { FormPicker, FormTextField } from '@/ui/components/form-fields';
 import { StatusIcon } from '@/ui/components/resource-status-badge';
+import { stableItemKey } from '@/ui/components/stable-sectioned-list.types';
 
 import { containerDisplayName, containerIsRunning } from '@/features/containers/container-model';
 
@@ -161,42 +163,47 @@ export function ConnectNetworkContainerScreen() {
 										No other containers available.
 									</Text>
 								) : (
-									model.candidates.map((container) => (
-										<Button
-											key={container.id}
-											onPress={() => model.setSelectedID(container.id)}
-											modifiers={[buttonStyle('plain')]}
-										>
-											<HStack spacing={12} modifiers={[contentShape(shapes.rectangle())]}>
-												<StatusIcon
-													status={container.status}
-													isLive={containerIsRunning(container)}
-												/>
-												<VStack alignment="leading" spacing={2}>
-													<Text
-														modifiers={[
-															foregroundStyle({ type: 'hierarchical', style: 'primary' })
-														]}
-													>
-														{containerDisplayName(container)}
-													</Text>
-													<Text
-														modifiers={[
-															font({ textStyle: 'caption' }),
-															foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
-															lineLimit(1)
-														]}
-													>
-														{container.image}
-													</Text>
-												</VStack>
-												<Spacer minLength={0} />
-												{model.selectedID === container.id ? (
-													<Image systemName="checkmark" modifiers={[foregroundStyle(accent)]} />
-												) : null}
-											</HStack>
-										</Button>
-									))
+									<List.ForEach
+										data={model.candidates}
+										keyExtractor={stableItemKey}
+										estimatedItemSize={52}
+									>
+										{({ item: container }) => (
+											<Button
+												onPress={() => model.setSelectedID(container.id)}
+												modifiers={[buttonStyle('plain')]}
+											>
+												<HStack spacing={12} modifiers={[contentShape(shapes.rectangle())]}>
+													<StatusIcon
+														status={container.status}
+														isLive={containerIsRunning(container)}
+													/>
+													<VStack alignment="leading" spacing={2}>
+														<Text
+															modifiers={[
+																foregroundStyle({ type: 'hierarchical', style: 'primary' })
+															]}
+														>
+															{containerDisplayName(container)}
+														</Text>
+														<Text
+															modifiers={[
+																font({ textStyle: 'caption' }),
+																foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
+																lineLimit(1)
+															]}
+														>
+															{container.image}
+														</Text>
+													</VStack>
+													<Spacer minLength={0} />
+													{model.selectedID === container.id ? (
+														<Image systemName="checkmark" modifiers={[foregroundStyle(accent)]} />
+													) : null}
+												</HStack>
+											</Button>
+										)}
+									</List.ForEach>
 								)}
 							</Section>
 							<Section header={<Text>Options</Text>}>

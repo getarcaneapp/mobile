@@ -6,6 +6,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { hasPermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
+import { useUnmounted } from '@/features/volumes/volume-support';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { isArcaneError } from '@/sdk/errors/ArcaneError';
@@ -276,6 +277,10 @@ export function useUploadImage(environmentID: EnvironmentID) {
 
 export function useImagePrune(environmentID: EnvironmentID) {
 	const router = useRouter();
+	const unmounted = useUnmounted();
+	const finish = () => {
+		if (!unmounted.current) router.back();
+	};
 	const [mode, setMode] = useState<ImagePruneMode>('dangling');
 	const [until, setUntil] = useState('24h');
 	const [isPruning, setIsPruning] = useState(false);
@@ -300,7 +305,7 @@ export function useImagePrune(environmentID: EnvironmentID) {
 		if (!client) return;
 		setIsPruning(true);
 		await withCleanup(
-			() => pruneImages({ client, environmentID, mode, until, back: () => router.back() }),
+			() => pruneImages({ client, environmentID, mode, until, back: finish }),
 			() => setIsPruning(false)
 		);
 	};
@@ -327,6 +332,7 @@ export function useImageTag(environmentID: EnvironmentID, imageID: string) {
 		router.back();
 	};
 	useDismissOnContextChange(dismiss);
+	useEffect(() => () => controller.current?.abort(), []);
 
 	const save = async () => {
 		const client = useClientManager.getState().client;

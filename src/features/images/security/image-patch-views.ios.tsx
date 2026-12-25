@@ -71,39 +71,41 @@ export function ImagePatchTargetsScreen() {
 							</Button>
 						</Section>
 					) : null}
-					{model.targets.map((target) => (
-						<Button
-							key={target.imageId}
-							onPress={() => model.openPatch(target)}
-							modifiers={[buttonStyle('plain')]}
-						>
-							<HStack modifiers={[contentShape(shapes.rectangle())]}>
-								<VStack alignment="leading">
-									<Text>{target.imageRef}</Text>
-									<Text
-										modifiers={[
-											font({ textStyle: 'caption' }),
-											foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-										]}
-									>
-										{`${target.fixableCount} fixable · ${target.totalCount} total`}
-									</Text>
-									{target.localOnly === true ? (
-										<Text modifiers={[font({ textStyle: 'caption' })]}>
-											Local image cannot be patched
-										</Text>
-									) : null}
-									{target.lastPatch ? (
+					<List.ForEach
+						data={model.targets}
+						keyExtractor={(target) => target.imageId}
+						estimatedItemSize={56}
+					>
+						{({ item: target }) => (
+							<Button onPress={() => model.openPatch(target)} modifiers={[buttonStyle('plain')]}>
+								<HStack modifiers={[contentShape(shapes.rectangle())]}>
+									<VStack alignment="leading">
+										<Text>{target.imageRef}</Text>
 										<Text
-											modifiers={[font({ textStyle: 'caption' })]}
-										>{`Last patch: ${target.lastPatch.status}`}</Text>
-									) : null}
-								</VStack>
-								<Spacer />
-								<DisclosureChevron />
-							</HStack>
-						</Button>
-					))}
+											modifiers={[
+												font({ textStyle: 'caption' }),
+												foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+											]}
+										>
+											{`${target.fixableCount} fixable · ${target.totalCount} total`}
+										</Text>
+										{target.localOnly === true ? (
+											<Text modifiers={[font({ textStyle: 'caption' })]}>
+												Local image cannot be patched
+											</Text>
+										) : null}
+										{target.lastPatch ? (
+											<Text
+												modifiers={[font({ textStyle: 'caption' })]}
+											>{`Last patch: ${target.lastPatch.status}`}</Text>
+										) : null}
+									</VStack>
+									<Spacer />
+									<DisclosureChevron />
+								</HStack>
+							</Button>
+						)}
+					</List.ForEach>
 					{model.loading ? <ArcaneLoadingViewSwiftUI fillsWidth /> : null}
 					<PaginatedListFooter
 						hasMore={model.hasMore}

@@ -76,7 +76,7 @@ async function loadPatchTargets({
 		setHasMore(result.data.length === targetsPageSize);
 	} catch (caught) {
 		if (isCancellation(caught)) return;
-		if (expected !== live.scope) return;
+		if (expected !== live.scope || generation !== live.generation) return;
 		if (isArcaneError(caught, 'notFound'))
 			setError('Image patching is not available on this server.');
 		else if (reset) setError(friendlyErrorMessage(caught));

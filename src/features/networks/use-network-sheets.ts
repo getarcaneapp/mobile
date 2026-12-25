@@ -11,6 +11,7 @@ import { useClientManager } from '@/stores/client-manager';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { containerDisplayName } from '@/features/containers/container-model';
+import { useUnmounted } from '@/features/volumes/volume-support';
 
 import { networkMembershipChanged, networksChanged } from './network-actions';
 import { routePayloads } from './tab-routes';
@@ -54,8 +55,9 @@ async function notifyConnected(payload: ConnectSheetPayload | undefined) {
 
 function useDismiss() {
 	const router = useRouter();
+	const unmounted = useUnmounted();
 	return () => {
-		if (router.canGoBack()) router.back();
+		if (!unmounted.current && router.canGoBack()) router.back();
 	};
 }
 
