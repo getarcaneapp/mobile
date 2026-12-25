@@ -77,13 +77,13 @@ export class CredentialPersistenceCoordinator {
 		const task = (async () => {
 			await previous.catch(() => undefined);
 			if (!lease.canClear) throw new CancellationError();
-			let firstError: unknown;
+			let firstError: Error | undefined;
 			for (const store of stores) {
 				if (!lease.canClear) throw new CancellationError();
 				try {
 					await store.clearTokens();
 				} catch (error) {
-					firstError ??= error;
+					firstError ??= error instanceof Error ? error : new Error(String(error));
 				}
 			}
 			if (lease.canClear) unbind();

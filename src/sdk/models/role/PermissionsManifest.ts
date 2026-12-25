@@ -387,8 +387,8 @@ export const PermissionsManifest = {
 			normalized.push(permission);
 		}
 
-		for (let index = 0; index < normalized.length; index += 1) {
-			for (const required of requirements.get(normalized[index]!) ?? []) {
+		for (const permission of normalized) {
+			for (const required of requirements.get(permission) ?? []) {
 				if (seen.has(required)) continue;
 				seen.add(required);
 				normalized.push(required);

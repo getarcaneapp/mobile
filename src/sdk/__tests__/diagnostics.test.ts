@@ -126,8 +126,10 @@ describe('GoroutineProfile', () => {
 			]
 		});
 		expect(profile.total).toBe(3);
-		expect(GoroutineProfile.groupKey(profile.groups[0]!)).toBe('main.worker@main.go:12');
-		expect(GoroutineProfile.groupKey(profile.groups[1]!)).toBe('idle');
+		expect(profile.groups.slice(0, 2).map(GoroutineProfile.groupKey)).toEqual([
+			'main.worker@main.go:12',
+			'idle'
+		]);
 	});
 });
 

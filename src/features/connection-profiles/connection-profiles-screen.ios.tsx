@@ -401,10 +401,9 @@ export function ConnectionProfileEditorScreen() {
 	useEffect(() => {
 		const field = initialFocusField();
 		if (field === undefined) return;
-		const timer = setTimeout(
-			() => (field === 'name' ? nameRef : serverRef).current?.focus().catch(() => {}),
-			350
-		);
+		const timer = setTimeout(() => {
+			void (field === 'name' ? nameRef : serverRef).current?.focus().catch(() => {});
+		}, 350);
 		return () => clearTimeout(timer);
 	}, []);
 
