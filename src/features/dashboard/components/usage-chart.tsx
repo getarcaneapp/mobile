@@ -114,10 +114,11 @@ export function UsageChart({
 	height?: number;
 }) {
 	const [width, setWidth] = useState(0);
+	const [mountedAt] = useState(() => Date.now());
 	const reduceMotion = useReduceMotion();
 	const newest =
 		Math.max(...lines.map((line) => line.samples[line.samples.length - 1]?.timestamp ?? 0), 0) ||
-		Date.now();
+		mountedAt;
 	const end = windowEnd(newest);
 	const start = end - windowMs;
 	const plotWidth = Math.max(width - yAxisWidth, 0);

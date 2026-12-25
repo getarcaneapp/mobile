@@ -74,7 +74,7 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 	const [environmentError, setEnvironmentError] = useState<string>();
 	const [versionError, setVersionError] = useState<string>();
 	const [isLoading, setIsLoading] = useState(false);
-	const [selectedTab, setSelectedTab] = useState<EnvironmentDetailSection>(
+	const [requestedTab, setSelectedTab] = useState<EnvironmentDetailSection>(
 		environmentID === EnvironmentID.localDocker ? 'Info' : 'Connection'
 	);
 	const [securitySection, setSecuritySection] = useState<EnvironmentSecuritySection>('Scanning');
@@ -109,6 +109,10 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 			}),
 		[environmentID, showsSettings]
 	);
+
+	const selectedTab = sections.includes(requestedTab)
+		? requestedTab
+		: (sections[0] ?? requestedTab);
 
 	const isLoadingRef = useRef(false);
 	const runRef = useRef(0);
@@ -225,14 +229,6 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 		if (!client) return;
 		await draft.getState().load(client, securityFields, selectedTab === 'Security');
 	}, [client, draft, selectedTab]);
-
-	useEffect(() => {
-		const first = sections[0];
-		if (!sections.includes(selectedTab) && first) {
-			setSelectedTab(first);
-			return;
-		}
-	}, [selectedTab, sections]);
 
 	const needsSettings =
 		sections.includes(selectedTab) &&

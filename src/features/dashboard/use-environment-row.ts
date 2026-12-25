@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { usePermission } from '@/core/auth/permissions';
 import { ResponseCache } from '@/core/networking/response-cache';
 import { withCleanup } from '@/core/with-cleanup';
+import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
 import { Permission } from '@/sdk/models/role/Permission';
 import type { DockerInfo } from '@/sdk/models/system/DockerInfo';
@@ -51,7 +52,11 @@ export function useEnvironmentRow(
 	const serverURL = useClientManager((s) => s.serverURL);
 	const colorHex = useEnvironmentColorStore((s) => s.hex(serverURL, environment.id));
 	const [isSyncing, setIsSyncing] = useState(false);
-	const [canUpgrade, setCanUpgrade] = useState(false);
+	const [upgradeCheck, setUpgradeCheck] = useState<{
+		client: ArcaneClient;
+		environmentID: string;
+		canUpgrade: boolean;
+	}>();
 	const canPrune = usePermission(Permission.System.prune, environment.id);
 	const mayUpgrade = usePermission(Permission.System.upgrade, environment.id);
 	const client = useClientManager((s) => s.client);
@@ -64,19 +69,26 @@ export function useEnvironmentRow(
 	const updateAvailable = snapshot?.versionInfo?.updateAvailable === true;
 
 	useEffect(() => {
-		if (!updateAvailable || !mayUpgrade || !client) {
-			setCanUpgrade(false);
-			return;
-		}
+		if (!updateAvailable || !mayUpgrade || !client) return;
 		let cancelled = false;
+		const store = (canUpgrade: boolean) => {
+			if (!cancelled) setUpgradeCheck({ client, environmentID: environment.id, canUpgrade });
+		};
 		client.system
 			.checkUpgrade({ envID: environment.id })
-			.then((result) => !cancelled && setCanUpgrade(result.canUpgrade))
-			.catch(() => !cancelled && setCanUpgrade(false));
+			.then((result) => store(result.canUpgrade))
+			.catch(() => store(false));
 		return () => {
 			cancelled = true;
 		};
 	}, [updateAvailable, mayUpgrade, client, environment.id]);
+	const canUpgrade =
+		updateAvailable &&
+		mayUpgrade &&
+		upgradeCheck !== undefined &&
+		upgradeCheck.client === client &&
+		upgradeCheck.environmentID === environment.id &&
+		upgradeCheck.canUpgrade;
 
 	const sync = async () => {
 		const client = useClientManager.getState().client;
