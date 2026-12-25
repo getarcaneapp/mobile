@@ -1,28 +1,12 @@
+import { parseAppLink } from '@/core/app-link';
 import { isAppTab, type AppTab } from '@/core/app-tab';
 
 export type WidgetLink = { tab: AppTab; environmentID?: string; environmentName?: string };
 
-const openLink = /^(?:arcane-mobile:\/\/\/?|\/)open\/?(?:\?([^#]*))?(?:#.*)?$/i;
-
-function decoded(value: string): string | undefined {
-	try {
-		return decodeURIComponent(value.replace(/\+/g, ' '));
-	} catch {
-		return undefined;
-	}
-}
-
 export function parseWidgetLink(path: string): WidgetLink | undefined {
-	const match = openLink.exec(path);
-	if (!match) return undefined;
-	const params = new Map<string, string>();
-	for (const pair of (match[1] ?? '').split('&')) {
-		if (pair === '') continue;
-		const equals = pair.indexOf('=');
-		const name = decoded(equals < 0 ? pair : pair.slice(0, equals));
-		const value = decoded(equals < 0 ? '' : pair.slice(equals + 1));
-		if (name !== undefined && value !== undefined && !params.has(name)) params.set(name, value);
-	}
+	const link = parseAppLink(path);
+	if (link?.action !== 'open') return undefined;
+	const params = link.query;
 	const rawTab = params.get('tab') ?? 'dashboard';
 	const tab = isAppTab(rawTab) ? rawTab : 'dashboard';
 	const environmentID = params.get('env')?.trim();

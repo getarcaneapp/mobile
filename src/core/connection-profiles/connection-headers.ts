@@ -2,6 +2,7 @@ import {
 	ConnectionProfileSync,
 	type ConnectionProfile
 } from '@/core/connection-profiles/connection-profile-sync';
+import { consistsOf, isAsciiAlphanumeric } from '@/core/text';
 import { ProxyRequestSupport } from '@/sdk/client/proxyRequestSupport';
 
 export interface ConnectionHeader {
@@ -67,7 +68,8 @@ export class ConnectionHeaderValidationError extends Error {
 }
 
 const utf8Length = (value: string) => new TextEncoder().encode(value).byteLength;
-const headerNamePattern = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+const isHeaderNameCharacter = (character: string) =>
+	isAsciiAlphanumeric(character) || "!#$%&'*+-.^_`|~".includes(character);
 
 export const ConnectionHeaders = {
 	maximumCount: 10,
@@ -82,7 +84,10 @@ export const ConnectionHeaders = {
 			const value = draft.value.trim();
 			if (!name && !value) continue;
 			if (!name) throw new ConnectionHeaderValidationError('emptyName');
-			if (!headerNamePattern.test(name) || name.length > ConnectionHeaders.maximumNameLength)
+			if (
+				!consistsOf(name, isHeaderNameCharacter) ||
+				name.length > ConnectionHeaders.maximumNameLength
+			)
 				throw new ConnectionHeaderValidationError('invalidName', name);
 			if (!value) throw new ConnectionHeaderValidationError('emptyValue', name);
 			if (value.includes('\r') || value.includes('\n'))

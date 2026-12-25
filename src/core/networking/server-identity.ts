@@ -1,3 +1,4 @@
+import { consistsOf, isAsciiAlphanumeric, isDigits, isHexDigit } from '@/core/text';
 import { parseURL } from '@/sdk/client/url';
 
 function defaultPort(scheme: string): number | undefined {
@@ -56,12 +57,13 @@ export function isSameOrigin(lhs: string, rhs: string): boolean {
 	return (a.port ?? defaultPort(aScheme)) === (b.port ?? defaultPort(bScheme));
 }
 
-const pathAllowed = /[A-Za-z0-9!$&'()*+,\-.:;=@_~]/;
+const isPathCharacter = (character: string) =>
+	isAsciiAlphanumeric(character) || "!$&'()*+,-.:;=@_~".includes(character);
 
 export function escapedPathComponent(value: string): string {
 	let out = '';
 	for (const char of value) {
-		if (pathAllowed.test(char)) {
+		if (isPathCharacter(char)) {
 			out += char;
 		} else {
 			for (const byte of new TextEncoder().encode(char)) {
@@ -139,7 +141,7 @@ export function ipv4Octets(value: string): number[] | undefined {
 	if (parts.length !== 4) return undefined;
 	const octets: number[] = [];
 	for (const part of parts) {
-		if (!/^\d+$/.test(part)) return undefined;
+		if (!isDigits(part)) return undefined;
 		const octet = Number(part);
 		if (octet < 0 || octet > 255) return undefined;
 		octets.push(octet);
@@ -147,8 +149,10 @@ export function ipv4Octets(value: string): number[] | undefined {
 	return octets;
 }
 
+const isIPv6Character = (character: string) => isHexDigit(character) || ':.'.includes(character);
+
 export function ipv6Bytes(value: string): number[] | undefined {
-	if (!value.includes(':') || /[^0-9A-Fa-f:.]/.test(value)) return undefined;
+	if (!value.includes(':') || !consistsOf(value, isIPv6Character)) return undefined;
 	let head = value;
 	let tailV4: number[] = [];
 	const lastColon = value.lastIndexOf(':');
@@ -172,7 +176,7 @@ export function ipv6Bytes(value: string): number[] | undefined {
 	if (groups.length !== 8) return undefined;
 	const bytes: number[] = [];
 	for (const group of groups) {
-		if (!/^[0-9A-Fa-f]{1,4}$/.test(group)) return undefined;
+		if (group.length > 4 || !consistsOf(group, isHexDigit)) return undefined;
 		const n = parseInt(group, 16);
 		bytes.push(n >> 8, n & 0xff);
 	}

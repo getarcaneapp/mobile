@@ -1,3 +1,6 @@
+import { urlScheme } from './networking/url-scheme';
+import { consistsOf, isAsciiAlphanumeric, isLetterOrNumber, isLineBreak, splitWhere } from './text';
+
 export interface ParsedEnvironmentVariable {
 	rawValue: string;
 	name: string;
@@ -105,10 +108,7 @@ const secretValuePrefixes = [
 ];
 
 function nameLooksSensitive(name: string): boolean {
-	const words = name
-		.toUpperCase()
-		.split(/[^\p{L}\p{N}]+/u)
-		.filter((word) => word !== '');
+	const words = splitWhere(name.toUpperCase(), (character) => !isLetterOrNumber(character));
 	const suffix = words[words.length - 1];
 	if (suffix === undefined) return false;
 	if (compactSecretNames.has(words.join(''))) return true;
@@ -120,15 +120,18 @@ function nameLooksSensitive(name: string): boolean {
 	return words.length === 1 || words.some((word) => keyQualifiers.has(word));
 }
 
+const isBase64URLCharacter = (character: string) =>
+	isAsciiAlphanumeric(character) || '_-'.includes(character);
+
 function looksLikeJSONWebToken(value: string): boolean {
 	const segments = value.split('.');
 	if (segments.length !== 3 || Array.from(value).length < 40 || !segments[0]?.startsWith('eyJ'))
 		return false;
-	return segments.every((segment) => segment !== '' && /^[A-Za-z0-9_-]+$/.test(segment));
+	return segments.every((segment) => consistsOf(segment, isBase64URLCharacter));
 }
 
 function containsURLCredential(value: string): boolean {
-	if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value)) return false;
+	if (urlScheme(value) === undefined) return false;
 	let url: URL;
 	try {
 		url = new URL(value);
@@ -143,18 +146,14 @@ function containsURLCredential(value: string): boolean {
 }
 
 function containsCredentialAssignment(value: string): boolean {
-	return (
-		value
-			// oxlint-disable-next-line no-control-regex -- VT/FF are part of Swift CharacterSet.newlines.
-			.split(/[;&,\n\r\u000B\u000C\u0085\u2028\u2029]/)
-			.filter((field) => field !== '')
-			.some((field) => {
-				const separator = field.indexOf('=');
-				if (separator < 0) return false;
-				const fieldName = field.slice(0, separator).trim();
-				const fieldValue = field.slice(separator + 1).trim();
-				return fieldValue !== '' && nameLooksSensitive(fieldName);
-			})
+	return splitWhere(value, (character) => ';&,'.includes(character) || isLineBreak(character)).some(
+		(field) => {
+			const separator = field.indexOf('=');
+			if (separator < 0) return false;
+			const fieldName = field.slice(0, separator).trim();
+			const fieldValue = field.slice(separator + 1).trim();
+			return fieldValue !== '' && nameLooksSensitive(fieldName);
+		}
 	);
 }
 

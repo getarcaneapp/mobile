@@ -1,3 +1,4 @@
+import { isWhitespace, splitWhere } from '@/core/text';
 import { normalizeServerURLInput } from '@/core/networking/server-identity';
 import { parseURL } from '@/sdk/client/url';
 
@@ -85,6 +86,9 @@ function localizedCaseInsensitiveCompare(a: string, b: string): number {
 	return a.localeCompare(b, undefined, { sensitivity: 'accent' });
 }
 
+const isControlCharacter = (character: string) =>
+	character < ' ' || (character >= '\u007F' && character <= '\u009F');
+
 export const ConnectionProfileSync = {
 	maximumActiveProfiles: 25,
 
@@ -125,12 +129,10 @@ export const ConnectionProfileSync = {
 	},
 
 	sanitizedName(rawValue: string, serverURL: string): string {
-		let prepared = '';
-		for (const scalar of rawValue) {
-			if (/\s/u.test(scalar)) prepared += ' ';
-			else if (!/\p{Cc}/u.test(scalar)) prepared += scalar;
-		}
-		const collapsed = prepared.split(/\s+/u).filter(Boolean).join(' ');
+		const collapsed = splitWhere(rawValue, isWhitespace)
+			.map((word) => splitWhere(word, isControlCharacter).join(''))
+			.filter(Boolean)
+			.join(' ');
 		const fallback = ConnectionProfileSync.defaultName(serverURL);
 		return Array.from(collapsed || fallback)
 			.slice(0, 60)
