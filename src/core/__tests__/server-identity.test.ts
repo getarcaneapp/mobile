@@ -62,6 +62,9 @@ describe('normalizeServerURLInput (configure(serverURL:))', () => {
 		assert.equal(normalizeServerURLInput('h.example:99999'), undefined);
 		assert.equal(normalizeServerURLInput('http://fd00::5'), undefined);
 	});
+	it('rejects an IPv6 address with too many groups', () => {
+		assert.equal(normalizeServerURLInput('1:2:3:4:5:6:7:8:9::'), undefined);
+	});
 	it('rejects input without a host or with spaces', () => {
 		assert.equal(normalizeServerURLInput(''), undefined);
 		assert.equal(normalizeServerURLInput('https://'), undefined);

@@ -150,12 +150,12 @@ export function ipv6Bytes(value: string): number[] | undefined {
 	const parseGroups = (part: string) => (part === '' ? [] : part.split(':'));
 	const left = parseGroups(halves[0] ?? '');
 	const right = halves.length === 2 ? parseGroups(halves[1] ?? '') : [];
+	if (halves.length === 2 && left.length + right.length > 7) return undefined;
 	const groups =
 		halves.length === 2
 			? [...left, ...Array(8 - left.length - right.length).fill('0'), ...right]
 			: left;
-	if (groups.length !== 8 || (halves.length === 2 && left.length + right.length > 7))
-		return undefined;
+	if (groups.length !== 8) return undefined;
 	const bytes: number[] = [];
 	for (const group of groups) {
 		if (!/^[0-9A-Fa-f]{1,4}$/.test(group)) return undefined;
