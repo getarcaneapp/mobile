@@ -88,6 +88,7 @@ import { useResourceFilters } from '@/ui/components/use-resource-filters';
 import { useContainersFilter, useContainersFilterStore } from './containers-filter-store';
 import { SwarmTaskHostnameStore, type HostnameTarget } from './swarm-task-hostnames';
 import { useAppIsActive, useDebounced, useIsScreenFocused, useOnChange } from './hooks';
+import { useRowSelection } from './row-selection';
 
 const pageSize = 50;
 
@@ -229,7 +230,7 @@ export function useContainersList({
 	const environmentsStoreEnabled = useEnvironmentsStore((s) => s.environments);
 
 	const [isSelecting, setIsSelecting] = useState(false);
-	const [selection, setSelection] = useState<string[]>([]);
+	const [selection, setSelection] = useRowSelection(containers);
 	const [isBulkRunning, setIsBulkRunning] = useState(false);
 	const [bulkRunningActionID, setBulkRunningActionID] = useState<string>();
 	const [pendingDestructive, setPendingDestructive] = useState<ContainerDestructive>();
@@ -401,14 +402,6 @@ export function useContainersList({
 		sortSamplesRevision
 	]);
 
-	useEffect(() => {
-		const valid = new Set(containers.map((c) => c.id));
-		setSelection((current) => {
-			const next = current.filter((id) => valid.has(id));
-			return next.length === current.length ? current : next;
-		});
-	}, [containers]);
-
 	const listEnvironments: ListEnvironment[] = allEnvironments
 		? snapshot.environments
 		: [{ id: environmentID }];
@@ -477,18 +470,21 @@ export function useContainersList({
 	const exitSelectionMode = useCallback(() => {
 		setIsSelecting(false);
 		setSelection([]);
-	}, []);
+	}, [setSelection]);
 
 	const enterSelectionMode = useCallback(() => {
 		lightHaptic();
 		setIsSelecting(true);
 	}, []);
 
-	const toggleSelected = useCallback((id: string) => {
-		setSelection((current) =>
-			current.includes(id) ? current.filter((x) => x !== id) : [...current, id]
-		);
-	}, []);
+	const toggleSelected = useCallback(
+		(id: string) => {
+			setSelection((current) =>
+				current.includes(id) ? current.filter((x) => x !== id) : [...current, id]
+			);
+		},
+		[setSelection]
+	);
 
 	const startBulkUpdate = useCallback(
 		(targets: ContainerItem[]) => {

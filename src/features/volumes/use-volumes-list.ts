@@ -31,6 +31,7 @@ import type { ActionButtonItem } from '@/ui/components/toolbar';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useOnChange } from '@/features/containers/hooks';
+import { useRowSelection } from '@/features/containers/row-selection';
 
 import {
 	computeVolumeSections,
@@ -106,7 +107,7 @@ export function useVolumesList({ environmentID, allEnvironments = false }: Volum
 	const allEnvironmentsList = useEnvironmentsStore((s) => s.environments);
 
 	const [isSelecting, setIsSelecting] = useState(false);
-	const [selection, setSelection] = useState<string[]>([]);
+	const [selection, setSelection] = useRowSelection(volumes);
 	const [isBulkRunning, setIsBulkRunning] = useState(false);
 	const [bulkRunningActionID, setBulkRunningActionID] = useState<string>();
 	const [pendingDestructive, setPendingDestructive] = useState<VolumeDestructive>();
@@ -192,14 +193,6 @@ export function useVolumesList({ environmentID, allEnvironments = false }: Volum
 		[volumes, debouncedSearch, filter.scopeFilter, filter.sortOrder, pinnedIDs]
 	);
 
-	useEffect(() => {
-		const valid = new Set(volumes.map((v) => v.id));
-		setSelection((current) => {
-			const next = current.filter((id) => valid.has(id));
-			return next.length === current.length ? current : next;
-		});
-	}, [volumes]);
-
 	const size = useCallback(
 		(item: VolumeItem) => sizes[item.environmentID]?.[item.value.name],
 		[sizes]
@@ -223,18 +216,21 @@ export function useVolumesList({ environmentID, allEnvironments = false }: Volum
 	const exitSelectionMode = useCallback(() => {
 		setIsSelecting(false);
 		setSelection([]);
-	}, []);
+	}, [setSelection]);
 
 	const enterSelectionMode = useCallback(() => {
 		lightHaptic();
 		setIsSelecting(true);
 	}, []);
 
-	const toggleSelected = useCallback((id: string) => {
-		setSelection((current) =>
-			current.includes(id) ? current.filter((x) => x !== id) : [...current, id]
-		);
-	}, []);
+	const toggleSelected = useCallback(
+		(id: string) => {
+			setSelection((current) =>
+				current.includes(id) ? current.filter((x) => x !== id) : [...current, id]
+			);
+		},
+		[setSelection]
+	);
 
 	const deleteVolume = async (volume: VolumeItem) => {
 		const current = useClientManager.getState().client;
