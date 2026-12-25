@@ -51,6 +51,15 @@ describe('normalizeServerURLInput (configure(serverURL:))', () => {
 		assert.equal(normalizeServerURLInput('https://h.example/arcane/'), 'https://h.example/arcane/');
 		assert.equal(normalizeServerURLInput('https://h.example/api'), 'https://h.example/api');
 	});
+	it('keeps an international host name as typed so saved sign-ins still match', () => {
+		assert.equal(normalizeServerURLInput('https://müller.example'), 'https://müller.example');
+	});
+	it('ignores a scheme inside the query', () => {
+		assert.equal(
+			normalizeServerURLInput('nas.local:3552/login?redirect=https://h.example'),
+			'http://nas.local:3552'
+		);
+	});
 	it('drops credentials embedded in the address', () => {
 		assert.equal(normalizeServerURLInput('https://user:pw@h.example'), 'https://h.example');
 	});

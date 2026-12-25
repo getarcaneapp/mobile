@@ -85,12 +85,23 @@ export function isLocalNetworkHost(host: string): boolean {
 	return localHostSuffixes.some((suffix) => lower.endsWith(suffix));
 }
 
+const browserPages = ['/login', '/dashboard'];
+
+function isValidURL(address: string): boolean {
+	try {
+		return new URL(address).port !== '0';
+	} catch {
+		return false;
+	}
+}
+
 function withScheme(address: string): string | undefined {
-	const explicit = /^([a-z][a-z0-9+.-]*):\/\//i.exec(address);
-	if (explicit) {
-		const scheme = explicit[1]?.toLowerCase();
+	const separator = address.indexOf('://');
+	const prefix = address.slice(0, Math.max(separator, 0));
+	if (separator >= 0 && !prefix.includes('/')) {
+		const scheme = prefix.toLowerCase();
 		if (scheme !== 'http' && scheme !== 'https') return undefined;
-		return `${scheme}${address.slice(scheme.length)}`;
+		return `${scheme}${address.slice(separator)}`;
 	}
 	const authority = isIPv6Address(address) ? `[${address}]` : address;
 	const host = parseURL(`https://${authority}`)?.host;
@@ -98,14 +109,17 @@ function withScheme(address: string): string | undefined {
 }
 
 export function normalizeServerURLInput(input: string): string | undefined {
-	const normalized = withScheme(input.trim())
-		?.replace(/^(https?:\/\/)[^@/?#]*@/, '$1')
-		.replace(/^(https?:\/\/[^/?#]+(?:\/[^?#]*)?)\/(?:login|dashboard)\/?(?:[?#].*)?$/, '$1');
-	if (!normalized || /[\s<>"{}|\\^`]/.test(normalized)) return undefined;
-	const parsed = parseURL(normalized);
-	if (!parsed?.host || !parsed.path.startsWith('/')) return undefined;
-	if (parsed.port !== undefined && (parsed.port < 1 || parsed.port > 65_535)) return undefined;
-	return normalized;
+	const address = withScheme(input.trim());
+	if (address === undefined || !isValidURL(address)) return undefined;
+	const parsed = parseURL(address);
+	if (!parsed?.host) return undefined;
+	const port = parsed.port === undefined ? '' : `:${parsed.port}`;
+	const origin = `${parsed.scheme}://${parsed.host}${port}`;
+	const path = parsed.path.endsWith('/') ? parsed.path.slice(0, -1) : parsed.path;
+	const page = browserPages.find((candidate) => path.endsWith(candidate));
+	if (page !== undefined) return `${origin}${path.slice(0, -page.length)}`;
+	if (parsed.query !== undefined) return `${origin}${parsed.path}?${parsed.query}`;
+	return path === '' ? origin : `${origin}${parsed.path}`;
 }
 
 export function hostOf(url: string): string | undefined {
