@@ -5,6 +5,7 @@ import {
 	type ComposeNativeField,
 	type ComposeNativeKind
 } from './compose-native-field';
+import { countLeading, validName, withoutTrailing } from './compose-text';
 import { offsetToLineColumn, parseSyntax, SyntaxNode, YAMLSyntaxError } from './yaml-syntax';
 
 type Range = { location: number; length: number };
@@ -40,8 +41,8 @@ const parseCache = {
 };
 
 const spaces = (count: number) => ' '.repeat(Math.max(0, count));
-const leadingSpaces = (line: string) => line.length - line.replace(/^ +/, '').length;
-const trimWhitespace = (value: string) => value.replace(/^\s+|\s+$/g, '');
+const leadingSpaces = (line: string) => countLeading(line, ' ');
+const withLineFeeds = (text: string) => text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
 const typeIs = (node: SyntaxNode | null | undefined, ...types: string[]) =>
 	node !== null && node !== undefined && types.includes(node.type);
 
@@ -169,7 +170,7 @@ export class ComposeDocument {
 		const text = this.substring(this.range(node));
 		const indent = this.column(node);
 		return text
-			.replace(/\r\n/g, '\n')
+			.replaceAll('\r\n', '\n')
 			.split('\n')
 			.map((line, index) =>
 				index === 0 ? line : line.slice(Math.min(indent, leadingSpaces(line)))
@@ -241,7 +242,7 @@ export class ComposeDocument {
 			}
 		}
 		if (value.startsWith("'") && value.endsWith("'") && value.length >= 2) {
-			return value.slice(1, -1).replace(/''/g, "'");
+			return value.slice(1, -1).replaceAll("''", "'");
 		}
 		return value;
 	}
@@ -343,7 +344,7 @@ export class ComposeDocument {
 		if (key === undefined) throw ComposeDocumentError.unsupported;
 		this.validateFragment(value);
 		const parentPath = path.slice(0, -1);
-		if (trimWhitespace(this.source) === '') {
+		if (this.source.trim() === '') {
 			let nested = value;
 			for (const name of [...path].reverse()) nested = this.entry(name, nested, 0);
 			return this.replace({ location: 0, length: this.source.length }, nested + this.newline);
@@ -386,7 +387,7 @@ export class ComposeDocument {
 				const pair = parent.parent ?? parent;
 				return this.expandingEmptyMapping(pair, this.range(parent), key, value);
 			}
-			if (parentPath.length === 0 && trimWhitespace(this.source) === '') {
+			if (parentPath.length === 0 && this.source.trim() === '') {
 				return this.replace(
 					{ location: 0, length: this.source.length },
 					this.entry(key, value, 0) + this.newline
@@ -602,7 +603,7 @@ export class ComposeDocument {
 
 	private reindent(value: string, column: number): string {
 		return value
-			.replace(/\r\n/g, '\n')
+			.replaceAll('\r\n', '\n')
 			.split('\n')
 			.map((line, index) => (index === 0 || line === '' ? line : spaces(column) + line))
 			.join(this.newline);
@@ -618,15 +619,14 @@ export class ComposeDocument {
 		if (node.type !== 'block_scalar') throw ComposeDocumentError.unsupported;
 		const bounds = this.range(node);
 		const text = this.source;
-		const raw = this.substring(bounds).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+		const raw = withLineFeeds(this.substring(bounds));
 		const newlineIndex = raw.indexOf('\n');
 		const header = newlineIndex === -1 ? raw : raw.slice(0, newlineIndex);
-		const indicatorMatch = /^[^\s#]*/.exec(header);
-		const indicator = indicatorMatch ? indicatorMatch[0] : '';
+		const indicator = header.slice(0, countLeading(header, '|>+-0123456789'));
 		const style = indicator[0];
 		if (style !== '|' && style !== '>') throw ComposeDocumentError.unsupported;
-		const digit = /[0-9]/.exec(indicator);
-		const explicitIndent = digit ? Number(digit[0]) : null;
+		const digit = Array.from(indicator).find((character) => character >= '0' && character <= '9');
+		const explicitIndent = digit === undefined ? null : Number(digit);
 		const headerSuffix = header.slice(indicator.length);
 		let parent = node.parent;
 		while (parent && !['block_mapping_pair', 'block_sequence_item'].includes(parent.type))
@@ -641,17 +641,14 @@ export class ComposeDocument {
 			if (end < text.length) end += 1;
 			if (end <= extentEnd) break;
 			const nextLine = text.slice(extentEnd, end);
-			if (trimWhitespace(nextLine) !== '') break;
+			if (nextLine.trim() !== '') break;
 			extentEnd = end;
 		}
-		const lexical = text
-			.slice(bounds.location, extentEnd)
-			.replace(/\r\n/g, '\n')
-			.replace(/\r/g, '\n');
+		const lexical = withLineFeeds(text.slice(bounds.location, extentEnd));
 		const bodyIndex = lexical.indexOf('\n');
 		const body = bodyIndex === -1 ? '' : lexical.slice(bodyIndex + 1);
 		const lines = body.split('\n');
-		const firstContent = lines.find((line) => /[^ ]/.test(line));
+		const firstContent = lines.find((line) => leadingSpaces(line) < line.length);
 		const detected = firstContent === undefined ? undefined : leadingSpaces(firstContent);
 		const emptyIndentation = Math.max(parentIndent + 1, Math.max(0, ...lines.map(leadingSpaces)));
 		const indentation =
@@ -683,7 +680,7 @@ export class ComposeDocument {
 		}
 		if (!indicator.includes('+')) {
 			const hadFinalBreak = value.endsWith('\n');
-			value = value.replace(/\n+$/, '');
+			value = withoutTrailing(value, '\n');
 			if (!indicator.includes('-') && value !== '' && hadFinalBreak) value += '\n';
 		}
 		return {
@@ -698,12 +695,14 @@ export class ComposeDocument {
 
 	replacingBlockScalar(block: ComposeBlockScalar, value: string): string {
 		let replacement: string;
-		// eslint-disable-next-line no-control-regex
-		if (/[\u0000-\u0008\u000b-\u001f]/.test(value)) {
+		const needsEscapes = Array.from(value).some(
+			(character) => character < ' ' && character !== '\t' && character !== '\n'
+		);
+		if (needsEscapes) {
 			replacement = ComposeDocument.quoted(value) + block.headerSuffix + this.newline;
 		} else {
-			const trailingBreaks = value.length - value.replace(/\n+$/, '').length;
-			const onlyBreaks = /^\n*$/.test(value);
+			const trailingBreaks = value.length - withoutTrailing(value, '\n').length;
+			const onlyBreaks = trailingBreaks === value.length;
 			const chomp = trailingBreaks === 0 ? '-' : trailingBreaks > 1 || onlyBreaks ? '+' : '';
 			let indentation = block.indentation;
 			let indicator = block.explicitIndentation === null ? '' : String(block.explicitIndentation);
@@ -855,7 +854,7 @@ export class ComposeDocument {
 					parsed.rawValue([]) !== value ||
 					value.includes('\n') ||
 					value.includes('\r') ||
-					value !== value.replace(/^[ \t]+|[ \t]+$/g, '')
+					value !== value.trim()
 				) {
 					throw ComposeFormError.invalid('Enter a valid number.');
 				}
@@ -949,7 +948,7 @@ export class ComposeDocument {
 	}
 
 	addingService(name: string, field: string, value: string, kind: ComposeNativeKind): string {
-		if (!/^[a-zA-Z0-9._-]+$/.test(name)) {
+		if (!validName(name)) {
 			throw ComposeFormError.invalid(
 				'Use letters, numbers, dots, underscores or hyphens for the service name.'
 			);
@@ -1046,13 +1045,13 @@ export class ComposeDocument {
 			)
 			.join('');
 		const prefix = this.substring({ location: start, length: bounds.location - start });
-		if (prefix.replace(/^[ \t]+|[ \t]+$/g, '') !== '') {
+		if (countLeading(prefix, ' \t') < prefix.length) {
 			const trailing = this.substring({
 				location: maxRange(bounds),
 				length: end - maxRange(bounds)
 			});
 			const hash = trailing.indexOf('#');
-			const comment = hash === -1 ? '' : trailing.slice(hash).replace(/^[\r\n]+|[\r\n]+$/g, '');
+			const comment = hash === -1 ? '' : withoutTrailing(trailing.slice(hash), '\r\n');
 			return this.nativeApplying([
 				[
 					{ location: bounds.location, length: end - bounds.location },

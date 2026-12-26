@@ -361,7 +361,7 @@ export function ComposeServiceForm({ destination }: { destination: ServiceDestin
 									{model.additionalFields.map((key) => (
 										<Route
 											key={key}
-											title={capitalized(key.replace(/_/g, ' '))}
+											title={capitalized(key.replaceAll('_', ' '))}
 											icon="slider.horizontal.3"
 											summary="Configured"
 											destination={nativeFieldsDestination(

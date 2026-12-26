@@ -100,7 +100,7 @@ import {
 import { ComposeDocument } from './model/compose-document';
 import { ComposeDisplayText } from './model/compose-display-text';
 import { composeErrorMessage } from './model/compose-errors';
-import { ComposeFieldOptions } from './model/compose-field-options';
+import { capitalized, ComposeFieldOptions } from './model/compose-field-options';
 import {
 	keyPath,
 	nativeKindTitle,
@@ -1245,12 +1245,7 @@ function ServiceScreen({
 							{model.additionalFields.map((key) => (
 								<Route
 									key={key}
-									title={key
-										.replace(/_/g, ' ')
-										.replace(
-											/[^\s]+/g,
-											(word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
-										)}
+									title={capitalized(key.replaceAll('_', ' '))}
 									icon="slider.horizontal.3"
 									summary="Configured"
 									onPress={() => push(nativeFieldsDestination(ref, [...path, key], key, readOnly))}
@@ -2535,7 +2530,7 @@ function ResourceListScreen({
 				title={kind === 'networks' ? 'Add network' : 'Add volume'}
 				onClose={() => setAdding(false)}
 				confirmTitle="Add"
-				confirmDisabled={!/^[A-Za-z0-9_.-]+$/.test(name)}
+				confirmDisabled={!validName(name)}
 				onConfirm={() => {
 					if (run(() => addingResource(binding.text, kind, name))) setAdding(false);
 				}}

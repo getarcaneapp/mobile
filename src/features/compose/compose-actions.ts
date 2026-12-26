@@ -14,6 +14,7 @@ import {
 	type ComposeNativeKind
 } from './model/compose-native-field';
 import { ComposeFieldOptions } from './model/compose-field-options';
+import { swiftInt, validName } from './model/compose-text';
 import { EnvDocument, type EnvEntry } from './model/env-document';
 
 export function attempt(
@@ -27,7 +28,7 @@ export function attempt(
 	}
 }
 
-export const validName = (value: string) => value !== '' && /^[A-Za-z0-9_.-]+$/.test(value);
+export { validName };
 
 export const projectResourceKeys = [
 	'services',
@@ -216,7 +217,7 @@ export function settingScalar(
 		return text;
 	}
 	if (integer) {
-		const number = /^[+-]?[0-9]+$/.test(value) ? Number(value) : undefined;
+		const number = swiftInt(value);
 		if (number === undefined || number < 0)
 			throw ComposeFormError.invalid('Enter a nonnegative whole number.');
 	}

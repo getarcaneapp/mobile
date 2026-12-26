@@ -89,13 +89,12 @@ const ICON_VARIANTS: Record<string, '' | 'light' | 'dark'> = {
 	'arcane.icon-dark': 'dark'
 };
 
-const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/;
-const TRAEFIK_RESOURCE =
-	/^traefik\.(http|tcp|udp)\.(routers|services|middlewares)\.([^.]+)(?:\.(.+))?$/i;
+const ISO_DATETIME_SHAPE = '0000-00-00T00:00:00';
+const TRAEFIK_PROTOCOLS = new Set(['http', 'tcp', 'udp']);
 const TRAEFIK_HOST_CLAUSE = /\b(Host|HostSNI)\(([^)]+)\)/g;
 const TRAEFIK_QUOTED_ARG = /[`'"]([^`'"]+)[`'"]/g;
 const HOSTNAME = /^(?:localhost|(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,})$/;
-const OFELIA_JOB = /^ofelia\.(job-exec|job-run|job-local|job-service-run)\.(.+)\.([^.]+)$/i;
+const OFELIA_JOBS = new Set(['job-exec', 'job-run', 'job-local', 'job-service-run']);
 
 type StructuredRule = {
 	id: Exclude<LabelGroupId, 'traefik' | 'ofelia'>;
@@ -213,10 +212,23 @@ function splitCsv(raw: string): string[] {
 		.filter(Boolean);
 }
 
+const isDigit = (character: string) => character >= '0' && character <= '9';
+const isWhitespace = (character: string) => character.trim() === '';
+
+const isWholeNumber = (value: string) => value !== '' && Array.from(value).every(isDigit);
+
+const startsWithDatetime = (value: string) =>
+	Array.from(ISO_DATETIME_SHAPE).every((expected, index) => {
+		const character = value.charAt(index);
+		return expected === '0' ? isDigit(character) : character === expected;
+	});
+
 export function safeHttpUrl(raw: string): string | undefined {
 	const trimmed = raw.trim();
-	if (!/^https?:\/\/[^\s/?#]+[^\s]*$/i.test(trimmed)) return undefined;
-	return trimmed;
+	const lower = trimmed.toLowerCase();
+	const scheme = ['https://', 'http://'].find((candidate) => lower.startsWith(candidate));
+	if (scheme === undefined || Array.from(trimmed).some(isWhitespace)) return undefined;
+	return ['', '/', '?', '#'].includes(trimmed.charAt(scheme.length)) ? undefined : trimmed;
 }
 
 function iconPreviewUrl(
@@ -256,7 +268,7 @@ function formatValue(
 	if (iconVariant !== undefined) {
 		return { kind: 'icon', rawValue, previewUrl: iconPreviewUrl(rawValue, iconVariant, catalog) };
 	}
-	if (lowerKey === 'com.getarcaneapp.arcane.updater.delay' && /^\d+$/.test(trimmed)) {
+	if (lowerKey === 'com.getarcaneapp.arcane.updater.delay' && isWholeNumber(trimmed)) {
 		return { kind: 'hours', hours: Number.parseInt(trimmed, 10) };
 	}
 
@@ -271,7 +283,7 @@ function formatValue(
 	const href = safeHttpUrl(rawValue);
 	if (href) return { kind: 'url', href, display: trimmed };
 
-	if (ISO_DATETIME.test(trimmed) && !Number.isNaN(Date.parse(trimmed))) {
+	if (startsWithDatetime(trimmed) && !Number.isNaN(Date.parse(trimmed))) {
 		return { kind: 'datetime', iso: trimmed };
 	}
 
@@ -335,7 +347,8 @@ export function traefikHostLinks(rule: string, protocol: string, useHttps: boole
 	return links;
 }
 
-type TraefikBucket = 'routers' | 'services' | 'middlewares';
+const TRAEFIK_BUCKETS = ['routers', 'services', 'middlewares'] as const;
+type TraefikBucket = (typeof TRAEFIK_BUCKETS)[number];
 type PropEntry = { prop: string; entry: LabelEntry };
 
 const TRAEFIK_KIND: Record<TraefikBucket, LabelResourceKind> = {
@@ -382,8 +395,8 @@ function traefikResource(
 			continue;
 		}
 		if (kind === 'routers' && lowerProp === 'entrypoints') {
-			hasSecureEntrypoint = splitCsv(entry.value).some((point) =>
-				/^(?:https|.*secure)$/i.test(point)
+			hasSecureEntrypoint = splitCsv(entry.value.toLowerCase()).some(
+				(point) => point === 'https' || point.endsWith('secure')
 			);
 		}
 		if (kind === 'services' && lowerProp === 'loadbalancer.server.port') {
@@ -435,6 +448,17 @@ function traefikResource(
 	};
 }
 
+function traefikResourceKey(key: string) {
+	const [, protocol = '', bucket = '', name, ...rest] = key.split('.');
+	const lowerProtocol = protocol.toLowerCase();
+	const lowerBucket = bucket.toLowerCase();
+	const kind = TRAEFIK_BUCKETS.find((candidate) => candidate === lowerBucket);
+	const prop = rest.join('.');
+	if (!TRAEFIK_PROTOCOLS.has(lowerProtocol) || !kind || !name) return undefined;
+	if (rest.length > 0 && prop === '') return undefined;
+	return { protocol: lowerProtocol, kind, name, prop };
+}
+
 function traefikGroup(entries: LabelEntry[], catalog: LabelIconCatalog): LabelGroup {
 	const fields: LabelField[] = [];
 	const buckets: Record<
@@ -443,17 +467,15 @@ function traefikGroup(entries: LabelEntry[], catalog: LabelIconCatalog): LabelGr
 	> = { routers: new Map(), services: new Map(), middlewares: new Map() };
 
 	for (const entry of entries) {
-		const match = TRAEFIK_RESOURCE.exec(entry.key);
-		if (!match) {
+		const resource = traefikResourceKey(entry.key);
+		if (!resource) {
 			fields.push(field(entry, entry.key.slice('traefik.'.length), catalog));
 			continue;
 		}
-		const protocol = (match[1] ?? 'http').toLowerCase();
-		const kind = (match[2] ?? 'routers').toLowerCase() as TraefikBucket;
-		const name = match[3] ?? '';
+		const { protocol, kind, name, prop } = resource;
 		const id = `${protocol}:${name}`;
 		const item = buckets[kind].get(id) ?? { protocol, name, props: [] };
-		item.props.push({ prop: match[4] ?? '', entry });
+		item.props.push({ prop, entry });
 		buckets[kind].set(id, item);
 	}
 
@@ -469,21 +491,29 @@ function traefikGroup(entries: LabelEntry[], catalog: LabelIconCatalog): LabelGr
 	};
 }
 
+function ofeliaJobKey(key: string) {
+	const [, type = '', ...path] = key.split('.');
+	const prop = path.pop();
+	const name = path.join('.');
+	const lowerType = type.toLowerCase();
+	if (!OFELIA_JOBS.has(lowerType) || !name || !prop) return undefined;
+	return { type: lowerType, name, prop };
+}
+
 function ofeliaGroup(entries: LabelEntry[], catalog: LabelIconCatalog): LabelGroup {
 	const fields: LabelField[] = [];
 	const jobs = new Map<string, { type: string; name: string; props: PropEntry[] }>();
 
 	for (const entry of entries) {
-		const match = OFELIA_JOB.exec(entry.key);
-		if (!match) {
+		const parsed = ofeliaJobKey(entry.key);
+		if (!parsed) {
 			fields.push(field(entry, entry.key.slice('ofelia.'.length), catalog));
 			continue;
 		}
-		const type = (match[1] ?? 'job-exec').toLowerCase();
-		const name = match[2] ?? '';
+		const { type, name, prop } = parsed;
 		const id = `${type}:${name}`;
 		const job = jobs.get(id) ?? { type, name, props: [] };
-		job.props.push({ prop: match[3] ?? '', entry });
+		job.props.push({ prop, entry });
 		jobs.set(id, job);
 	}
 

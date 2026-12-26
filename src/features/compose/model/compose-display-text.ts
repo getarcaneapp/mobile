@@ -19,8 +19,8 @@ export const ComposeDisplayText = {
 	title(value: string): string {
 		if (value === 'x-arcane') return 'Arcane Metadata';
 		return value
-			.replace(/_/g, ' ')
-			.replace(/-/g, ' ')
+			.replaceAll('_', ' ')
+			.replaceAll('-', ' ')
 			.split(' ')
 			.filter((word) => word !== '')
 			.map((word) => acronyms[word.toLowerCase()] ?? capitalized(word))
