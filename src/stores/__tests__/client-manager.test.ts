@@ -7,7 +7,10 @@ const auth = vi.hoisted(() => ({
 const stored = vi.hoisted<Record<string, string | number>>(() => ({
 	serverURL: 'https://arcane.example.com'
 }));
-const demo = vi.hoisted(() => ({ startHeartbeat: vi.fn(), endSession: vi.fn(async () => {}) }));
+const demo = vi.hoisted(() => ({
+	startHeartbeat: vi.fn<(onSessionLost: () => void) => void>(),
+	endSession: vi.fn(async () => {})
+}));
 
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('expo-crypto', () => ({
@@ -182,6 +185,14 @@ describe('demo after an app restart', () => {
 		const { manager, errors } = await restart(5);
 		auth.me.mockRejectedValue(errors.notFound());
 		await check(manager);
+		expect(manager.getState()).toMatchObject(ended);
+	});
+
+	it('ends a demo the server dropped while the app was in the background', async () => {
+		const { manager, errors } = await restart(5);
+		auth.me.mockRejectedValue(errors.transport('Network request failed'));
+		await check(manager);
+		demo.startHeartbeat.mock.lastCall?.[0]();
 		expect(manager.getState()).toMatchObject(ended);
 	});
 

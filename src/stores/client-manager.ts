@@ -627,7 +627,7 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 	const isUserCancellation = (error: unknown) =>
 		isCancellation(error) || (error instanceof CeremonyError && error.kind === 'cancelled');
 
-	const scheduleDemoExpiry = (endsAt: number) => {
+	const watchDemo = (endsAt: number) => {
 		if (demoExpiryTimer !== undefined) clearTimeout(demoExpiryTimer);
 		const interval = endsAt - Date.now();
 		if (interval <= 0) {
@@ -638,6 +638,9 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 			demoExpiryTimer = undefined;
 			void get().endDemo('expired');
 		}, interval);
+		DemoService.startHeartbeat(() => {
+			if (get().isDemoActive) void get().endDemo('expired');
+		});
 	};
 
 	const fetchGravatar = async (user: User, client: ArcaneClient, generation: number) => {
@@ -1085,8 +1088,7 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 					needsConnectionBootstrapRetry = false;
 					storage.set(Keys.demoEndsAt, session.endsAt);
 					set({ isDemoActive: true, demoEndsAt: session.endsAt });
-					DemoService.startHeartbeat();
-					scheduleDemoExpiry(session.endsAt);
+					watchDemo(session.endsAt);
 				} catch (error) {
 					if (!isCurrentAuthentication(generation)) return;
 					const message = loginErrorMessage(error);
@@ -1142,8 +1144,7 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 		checkExistingAuth: async () => {
 			const { demoEndsAt } = get();
 			if (demoEndsAt !== undefined && demoExpiryTimer === undefined) {
-				DemoService.startHeartbeat();
-				scheduleDemoExpiry(demoEndsAt);
+				watchDemo(demoEndsAt);
 				if (!get().isDemoActive) return;
 			}
 			const generation = get().authenticationGeneration;

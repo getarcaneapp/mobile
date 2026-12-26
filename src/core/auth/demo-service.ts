@@ -69,6 +69,7 @@ class DemoServiceImpl {
 	private heartbeatTimer: ReturnType<typeof setInterval> | undefined;
 	private appStateSubscription: NativeEventSubscription | undefined;
 	private sessionID: string | undefined;
+	private onSessionLost: (() => void) | undefined;
 
 	get cookieHeader(): Record<string, string> | undefined {
 		return this.sessionID ? { Cookie: `session-id=${this.sessionID}` } : undefined;
@@ -116,8 +117,9 @@ class DemoServiceImpl {
 		};
 	}
 
-	startHeartbeat() {
+	startHeartbeat(onSessionLost: () => void) {
 		this.stopHeartbeat();
+		this.onSessionLost = onSessionLost;
 		this.scheduleHeartbeat();
 		this.installLifecycleObservers();
 	}
@@ -127,6 +129,7 @@ class DemoServiceImpl {
 		this.heartbeatTimer = undefined;
 		this.appStateSubscription?.remove();
 		this.appStateSubscription = undefined;
+		this.onSessionLost = undefined;
 	}
 
 	private scheduleHeartbeat() {
@@ -134,9 +137,12 @@ class DemoServiceImpl {
 	}
 
 	private async sendHeartbeat() {
-		try {
-			await post('demo-kuma/heartbeat', 10_000, this.cookieHeader);
-		} catch {}
+		const onSessionLost = this.onSessionLost;
+		const status = await post('demo-kuma/heartbeat', 10_000, this.cookieHeader).then(
+			(response) => response.status,
+			() => undefined
+		);
+		if (status === 404 && this.onSessionLost === onSessionLost) onSessionLost?.();
 	}
 
 	async endSession() {
