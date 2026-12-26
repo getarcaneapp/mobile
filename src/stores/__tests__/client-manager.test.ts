@@ -1,9 +1,13 @@
-import { expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 const auth = vi.hoisted(() => ({
 	hasCredential: true,
 	me: vi.fn<() => Promise<unknown>>()
 }));
+const stored = vi.hoisted<Record<string, string | number>>(() => ({
+	serverURL: 'https://arcane.example.com'
+}));
+const demo = vi.hoisted(() => ({ startHeartbeat: vi.fn(), endSession: vi.fn(async () => {}) }));
 
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('expo-crypto', () => ({
@@ -20,7 +24,7 @@ vi.mock('@/core/auth/avatar-disk-cache', () => ({ AvatarDiskCache: { clear: () =
 vi.mock('@/core/auth/demo-service', () => ({
 	demoBaseURL: 'https://demo.example.com',
 	DemoError: class extends Error {},
-	DemoService: {}
+	DemoService: demo
 }));
 vi.mock('@/core/auth/token-store', () => ({
 	CredentialBinding: { origin: 'https://arcane.example.com', bind: () => {}, unbind: () => {} },
@@ -31,21 +35,26 @@ vi.mock('@/core/auth/token-store', () => ({
 	OriginTokenStore: class {},
 	SecureStoreTokenStore: class {}
 }));
-vi.mock('@/core/storage', () => {
-	const values: Record<string, string> = { serverURL: 'https://arcane.example.com' };
-	return {
-		Keys: { serverURL: 'serverURL', activeEnvironmentID: 'activeEnvironmentID' },
-		defaults: { getBoolean: () => false, set: () => {} },
-		storage: {
-			string: (key: string) => values[key],
-			bool: () => undefined,
-			json: () => undefined,
-			has: () => true,
-			set: () => {},
-			subscribe: () => () => {}
-		}
-	};
-});
+vi.mock('@/core/storage', () => ({
+	Keys: {
+		serverURL: 'serverURL',
+		activeEnvironmentID: 'activeEnvironmentID',
+		demoEndsAt: 'demoEndsAt'
+	},
+	defaults: { getBoolean: () => false, set: () => {} },
+	storage: {
+		string: (key: string) => stored[key],
+		number: (key: string) => stored[key],
+		bool: () => undefined,
+		json: () => undefined,
+		has: () => true,
+		set: () => {},
+		remove: (key: string) => {
+			delete stored[key];
+		},
+		subscribe: () => () => {}
+	}
+}));
 vi.mock('@/stores/connection-profile-store', () => ({
 	useConnectionProfileStore: {
 		getState: () => ({ headersFor: () => ({}) }),
@@ -54,7 +63,7 @@ vi.mock('@/stores/connection-profile-store', () => ({
 }));
 vi.mock('@/sdk/client/ArcaneClient', () => ({
 	ArcaneClient: class {
-		auth = { me: auth.me };
+		auth = { me: auth.me, logout: async () => {} };
 		authManager = {
 			hasRefreshCredential: async () => auth.hasCredential,
 			retirePendingAuthenticationOperations: () => {}
@@ -116,4 +125,68 @@ it('retries the connection after the server was restarting', async () => {
 	await retry;
 	expect(auth.me).toHaveBeenCalled();
 	vi.useRealTimers();
+});
+
+describe('demo after an app restart', () => {
+	const minute = 60_000;
+
+	async function restart(minutesLeft: number, serverURL = 'https://demo.example.com') {
+		vi.useFakeTimers();
+		vi.resetModules();
+		demo.startHeartbeat.mockClear();
+		auth.me.mockReset();
+		Object.assign(stored, { serverURL, demoEndsAt: Date.now() + minutesLeft * minute });
+		const manager = (await import('@/stores/client-manager')).useClientManager;
+		const errors = (await import('@/sdk/errors/ArcaneError')).ArcaneError;
+		return { manager, errors };
+	}
+
+	const check = async (manager: typeof useClientManager) => {
+		const running = manager.getState().checkExistingAuth();
+		await vi.advanceTimersByTimeAsync(1000);
+		await running;
+	};
+
+	const ended = {
+		authState: 'setup',
+		isDemoActive: false,
+		demoEndsAt: undefined,
+		demoExpiredMessage: expect.stringContaining('Your demo ended') as string
+	};
+
+	afterEach(() => void vi.useRealTimers());
+
+	it('keeps the time left and ends on time', async () => {
+		const { manager, errors } = await restart(5);
+		expect(manager.getState()).toMatchObject({
+			isDemoActive: true,
+			demoEndsAt: stored.demoEndsAt
+		});
+		auth.me.mockRejectedValue(errors.transport('Network request failed'));
+		await check(manager);
+		expect(demo.startHeartbeat).toHaveBeenCalledOnce();
+		expect(manager.getState().isDemoActive).toBe(true);
+		await vi.advanceTimersByTimeAsync(5 * minute);
+		expect(manager.getState()).toMatchObject(ended);
+		expect(stored.demoEndsAt).toBeUndefined();
+	});
+
+	it('ends a demo that ran out while the app was closed', async () => {
+		const { manager } = await restart(-1);
+		await check(manager);
+		expect(manager.getState()).toMatchObject(ended);
+		expect(auth.me).not.toHaveBeenCalled();
+	});
+
+	it('ends a demo the server no longer has', async () => {
+		const { manager, errors } = await restart(5);
+		auth.me.mockRejectedValue(errors.notFound());
+		await check(manager);
+		expect(manager.getState()).toMatchObject(ended);
+	});
+
+	it('ignores a saved end time on any other server', async () => {
+		const { manager } = await restart(5, 'https://arcane.example.com');
+		expect(manager.getState()).toMatchObject({ isDemoActive: false, demoEndsAt: undefined });
+	});
 });

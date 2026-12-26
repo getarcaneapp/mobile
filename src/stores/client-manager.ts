@@ -665,6 +665,10 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 		configuredClientURL = initialParsed;
 		configuredHeadersKey = JSON.stringify(customHeaders(initialParsed));
 	}
+	const savedDemoEndsAt =
+		initialParsed && isSameOrigin(initialParsed, demoBaseURL)
+			? storage.number(Keys.demoEndsAt)
+			: undefined;
 	const savedEnvID = storage.string(Keys.activeEnvironmentID);
 	if (savedEnvID === undefined) {
 		storage.set(Keys.activeEnvironmentID, EnvironmentID.localDocker);
@@ -693,9 +697,9 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 			bootstrapEnvironments = undefined;
 			return seeded?.session === sessionIdentity ? seeded.environments : undefined;
 		},
-		isDemoActive: false,
+		isDemoActive: savedDemoEndsAt !== undefined,
 		isStartingDemo: false,
-		demoEndsAt: undefined,
+		demoEndsAt: savedDemoEndsAt,
 		demoExpiredMessage: undefined,
 		...previewModes(rememberedAPIGeneration(initialParsed)),
 		activeEnvironmentID: savedEnvID ?? EnvironmentID.localDocker,
@@ -1079,6 +1083,7 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 					await completeAuthenticatedBootstrap(response.user, capabilities, client, generation);
 					if (!isCurrentAuthentication(generation)) return;
 					needsConnectionBootstrapRetry = false;
+					storage.set(Keys.demoEndsAt, session.endsAt);
 					set({ isDemoActive: true, demoEndsAt: session.endsAt });
 					DemoService.startHeartbeat();
 					scheduleDemoExpiry(session.endsAt);
@@ -1111,6 +1116,7 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 			clearSessionState();
 			needsConnectionBootstrapRetry = false;
 			storage.set(Keys.serverURL, '');
+			storage.remove(Keys.demoEndsAt);
 			configuredClientURL = undefined;
 			set((s) => ({
 				isDemoActive: false,
@@ -1134,6 +1140,12 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 		},
 
 		checkExistingAuth: async () => {
+			const { demoEndsAt } = get();
+			if (demoEndsAt !== undefined && demoExpiryTimer === undefined) {
+				DemoService.startHeartbeat();
+				scheduleDemoExpiry(demoEndsAt);
+				if (!get().isDemoActive) return;
+			}
 			const generation = get().authenticationGeneration;
 			const client = get().client;
 			if (!client) {
@@ -1166,10 +1178,13 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 				needsConnectionBootstrapRetry = false;
 			} catch (error) {
 				if (!isCurrentAuthentication(generation)) return;
-				if (
-					error instanceof ArcaneError &&
-					(error.kind === 'unauthorized' || error.kind === 'forbidden')
-				) {
+				const isRejected =
+					isArcaneError(error, 'unauthorized') || isArcaneError(error, 'forbidden');
+				if (get().isDemoActive && (isRejected || isArcaneError(error, 'notFound'))) {
+					void get().endDemo('expired');
+					return;
+				}
+				if (isRejected) {
 					signOutLocally();
 					await refreshLoginCapabilities();
 					return;
