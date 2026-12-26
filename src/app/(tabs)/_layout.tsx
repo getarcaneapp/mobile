@@ -13,6 +13,7 @@ import { useVisibleTabs } from '@/features/navigation/use-visible-tabs';
 import { useAutomaticWhatsNewPresentation } from '@/features/whats-new/automatic-whats-new';
 import { useClientManager } from '@/stores/client-manager';
 import { useAccentColor } from '@/theme/accent';
+import { colors } from '@/theme/colors';
 import { materialSymbol } from '@/ui/symbols';
 
 function TabsNavigationObserver() {
@@ -83,7 +84,12 @@ export default function TabsLayout() {
 					</NativeTabs.Trigger>
 				</NativeTabs>
 				{showsDemo && layout !== 'tabBar' ? (
-					<View style={{ paddingBottom: insets.bottom }}>
+					<View
+						style={{
+							paddingBottom: insets.bottom,
+							backgroundColor: colors.systemGroupedBackground
+						}}
+					>
 						<ActiveDemoBanner />
 					</View>
 				) : null}
