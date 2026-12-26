@@ -92,6 +92,7 @@ export const Keys = {
 	terminalFontSize: 'arcane.terminalFontSize',
 	refreshedDashboardPreview: 'arcane.refreshedDashboardPreview',
 	serverAPIGeneration: 'arcane.serverAPIGeneration',
+	demoEndsAt: 'arcane.demoEndsAt',
 	accentColorHex: 'accentColorHex',
 	colorScheme: 'arcane.colorScheme',
 	launchAnimationEnabled: 'arcane.launchAnimationEnabled',
