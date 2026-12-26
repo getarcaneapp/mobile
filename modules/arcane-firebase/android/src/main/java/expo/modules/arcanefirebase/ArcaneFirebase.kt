@@ -1,18 +1,17 @@
 package expo.modules.arcanefirebase
 
-import android.app.AlarmManager
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.Handler
-import android.os.Looper
 import android.os.Process
+import android.util.Log
 import com.google.android.gms.tasks.Task
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.messaging.FirebaseMessaging
+import expo.modules.kotlin.exception.CodedException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 data class ArcaneFirebaseOptions(
@@ -41,14 +40,12 @@ data class ArcaneFirebaseOptions(
 }
 
 object ArcaneFirebase {
+  private const val TAG = "ArcaneFirebase"
   private const val PREFERENCES = "arcane_firebase"
   private const val PROJECT_ID = "projectId"
   private const val APPLICATION_ID = "applicationId"
   private const val API_KEY = "apiKey"
   private const val SENDER_ID = "senderId"
-  private const val RESTART_REQUEST_CODE = 7301
-  private const val RESTART_DELAY_MS = 500L
-  private const val EXIT_DELAY_MS = 100L
 
   fun read(context: Context): ArcaneFirebaseOptions? {
     val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
@@ -72,7 +69,7 @@ object ArcaneFirebase {
         .putString(API_KEY, options.apiKey)
         .putString(SENDER_ID, options.senderId)
     }
-    editor.commit()
+    if (!editor.commit()) throw CodedException("ERR_SAVE", "The Firebase values could not be saved", null)
   }
 
   fun isInitialized(context: Context): Boolean =
@@ -81,30 +78,35 @@ object ArcaneFirebase {
   fun initialize(context: Context): Boolean {
     if (isInitialized(context)) return true
     val options = read(context) ?: return false
-    return runCatching { FirebaseApp.initializeApp(context, options.toFirebaseOptions()) }.isSuccess
+    return runCatching { FirebaseApp.initializeApp(context, options.toFirebaseOptions()) }
+      .onFailure { Log.w(TAG, "Firebase did not start", it) }
+      .isSuccess
   }
 
   suspend fun apply(context: Context, options: ArcaneFirebaseOptions?): String {
     val running = isInitialized(context)
     if (running && read(context) == options) return "applied"
-    if (running) runCatching { FirebaseMessaging.getInstance().deleteToken().await() }
+    if (running) deleteToken()
     write(context, options)
     if (running) return "restart"
-    return if (initialize(context)) "applied" else "failed"
+    return if (options == null || initialize(context)) "applied" else "failed"
+  }
+
+  private suspend fun deleteToken() {
+    try {
+      FirebaseMessaging.getInstance().deleteToken().await()
+    } catch (error: CancellationException) {
+      throw error
+    } catch (error: Exception) {
+      Log.w(TAG, "The old push token was not deleted", error)
+    }
   }
 
   fun restart(context: Context) {
-    val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
-    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-    val pending = PendingIntent.getActivity(
-      context,
-      RESTART_REQUEST_CODE,
-      intent,
-      PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE
-    )
-    val alarms = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-    alarms.set(AlarmManager.RTC, System.currentTimeMillis() + RESTART_DELAY_MS, pending)
-    Handler(Looper.getMainLooper()).postDelayed({ Process.killProcess(Process.myPid()) }, EXIT_DELAY_MS)
+    val component = context.packageManager.getLaunchIntentForPackage(context.packageName)?.component
+      ?: throw CodedException("ERR_RESTART", "The app has no launcher activity", null)
+    context.startActivity(Intent.makeRestartActivityTask(component))
+    Process.killProcess(Process.myPid())
   }
 }
 
