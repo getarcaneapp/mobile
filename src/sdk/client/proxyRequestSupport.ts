@@ -4,9 +4,11 @@ import type {
 	ArcaneProxyRequestContext,
 	ArcaneProxySession
 } from '../types/proxySession';
+import { containsOnly, DIGITS, LETTERS } from './characters';
+import { trimSlashes, trimTrailingSlashes } from './slashes';
 import { parseURL } from './url';
 
-const TOKEN_CHARS = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+const TOKEN_CHARACTERS = `${LETTERS}${DIGITS}!#$%&'*+-.^_\`|~`;
 const BLOCKED_HEADERS = new Set([
 	'authorization',
 	'x-api-key',
@@ -143,8 +145,8 @@ export class ProxyRequestSupport {
 			}
 		});
 		if (segments.some((part) => part === '.' || part === '..')) return false;
-		const basePath = base.path.replace(/^\/+/, '').replace(/\/+$/, '');
-		const targetPath = target.path.length > 1 ? target.path.replace(/\/+$/, '') : target.path;
+		const basePath = trimSlashes(base.path);
+		const targetPath = target.path.length > 1 ? trimTrailingSlashes(target.path) : target.path;
 		return (
 			basePath === '' || targetPath === `/${basePath}` || target.path.startsWith(`/${basePath}/`)
 		);
@@ -154,7 +156,7 @@ export class ProxyRequestSupport {
 		const lower = name.toLowerCase();
 		return (
 			name !== '' &&
-			TOKEN_CHARS.test(name) &&
+			containsOnly(name, TOKEN_CHARACTERS) &&
 			!hasLineBreak(value) &&
 			!BLOCKED_HEADERS.has(lower) &&
 			!lower.startsWith('x-arcane-')

@@ -56,7 +56,7 @@ export async function* lines(
 		for (const line of complete) yield line;
 	}
 	buffer += decoder.decode();
-	const rest = buffer.replace(/\r$/, '');
+	const rest = buffer.endsWith('\r') ? buffer.slice(0, -1) : buffer;
 	if (rest !== '') yield rest;
 }
 

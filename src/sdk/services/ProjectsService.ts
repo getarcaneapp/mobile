@@ -1,4 +1,5 @@
 import type { EnvironmentID } from '../client/environment';
+import { trimTrailingSlashes } from '../client/slashes';
 import { q } from '../client/url';
 import { ArcaneError, isArcaneError } from '../errors/ArcaneError';
 import { encodeArcaneJSON } from '../http/json';
@@ -52,7 +53,7 @@ interface ProjectWorkspaceManifestChange {
 }
 
 function lastPathComponent(path: string): string {
-	const trimmed = path.replace(/\/+$/, '');
+	const trimmed = trimTrailingSlashes(path);
 	if (trimmed === '') return path.startsWith('/') ? '/' : '';
 	return trimmed.slice(trimmed.lastIndexOf('/') + 1);
 }

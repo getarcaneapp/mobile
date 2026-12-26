@@ -43,7 +43,7 @@ export interface ArcanePasskeyAuthenticatorOptions {
 	fetch?: FetchLike;
 }
 
-const manifestPath = '/arcane-mobile-passkey.json';
+const manifestPath = 'arcane-mobile-passkey.json';
 const bridgePath = '/mobile/passkey';
 const callbackScheme = 'arcane-mobile';
 const callbackHost = 'passkey-callback';
@@ -184,7 +184,7 @@ export class ArcanePasskeyAuthenticator {
 		const origin = ArcanePasskeyAuthenticator.serverOrigin(this.client.configuration.baseURL);
 		if (origin === undefined) throw CeremonyError.unsupportedOrigin();
 
-		const manifestURL = `${origin}${manifestPath.replace(/^\/+|\/+$/g, '')}`;
+		const manifestURL = `${origin}${manifestPath}`;
 		const response = await this.fetchImpl(manifestURL, {
 			headers: this.client.proxyHeaders(manifestURL),
 			redirect: 'manual'

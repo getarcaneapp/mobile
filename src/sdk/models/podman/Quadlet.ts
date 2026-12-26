@@ -66,7 +66,8 @@ export const PodmanContainer = {
 		};
 	},
 	displayName(this: void, container: PodmanContainer): string {
-		return container.names[0]?.replace(/^\//, '') || container.id.slice(0, 12);
+		const name = container.names[0] ?? '';
+		return (name.startsWith('/') ? name.slice(1) : name) || container.id.slice(0, 12);
 	}
 } as const;
 

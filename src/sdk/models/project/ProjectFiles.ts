@@ -1,3 +1,4 @@
+import { trimSlashes } from '../../client/slashes';
 import type { QueryItem } from '../../client/url';
 import { D } from '../base/decoding';
 import type { ISODateString } from '../base/date';
@@ -68,7 +69,7 @@ export const ProjectWorkspace = {
 	},
 
 	folderQuery(this: void, path: string | undefined): QueryItem[] {
-		const folder = (path ?? '').replace(/^\/+|\/+$/g, '');
+		const folder = trimSlashes(path ?? '');
 		return folder === '' ? [] : [{ name: 'path', value: folder }];
 	},
 

@@ -1,21 +1,21 @@
-export type ISODateString = string;
+import { isDigits } from '../../client/characters';
 
-const ISO_PATTERN =
-	/^(\d{4}-\d{2}-\d{2})[Tt](\d{2}:\d{2}:\d{2})(?:\.(\d+))?([Zz]|[+-]\d{2}:?\d{2})$/;
+export type ISODateString = string;
 
 export function parseArcaneDate(value: string | undefined | null): Date | undefined {
 	if (value === undefined || value === null) return undefined;
-	const match = ISO_PATTERN.exec(value.trim());
-	if (!match) return undefined;
-	const [, day, time, fraction, zone] = match;
-	const millis = fraction ? `.${fraction.slice(0, 3).padEnd(3, '0')}` : '';
-	const normalizedZone =
-		zone === undefined || zone === 'z' || zone === 'Z'
-			? 'Z'
-			: zone.includes(':')
-				? zone
-				: `${zone.slice(0, 3)}:${zone.slice(3)}`;
-	const parsed = Date.parse(`${day}T${time}${millis}${normalizedZone}`);
+	const text = value.trim().toUpperCase();
+	const zoneStart = text.endsWith('Z')
+		? text.length - 1
+		: Math.max(text.lastIndexOf('+'), text.lastIndexOf('-'));
+	if (text[10] !== 'T' || zoneStart < 19) return undefined;
+	const fraction = text.slice(19, zoneStart);
+	if (fraction !== '' && (fraction[0] !== '.' || !isDigits(fraction.slice(1)))) return undefined;
+	const millis = fraction === '' ? '' : fraction.slice(0, 4).padEnd(4, '0');
+	const zone = text.slice(zoneStart);
+	if (zone !== 'Z' && zone.length !== 5 && zone.length !== 6) return undefined;
+	const offset = zone.length === 5 ? `${zone.slice(0, 3)}:${zone.slice(3)}` : zone;
+	const parsed = Date.parse(`${text.slice(0, 19)}${millis}${offset}`);
 	return Number.isNaN(parsed) ? undefined : new Date(parsed);
 }
 
@@ -39,7 +39,7 @@ export function requireArcaneDate(value: string): Date {
 }
 
 export function formatArcaneDate(date: Date): ISODateString {
-	return date.toISOString().replace(/\.\d{3}Z$/, 'Z');
+	return `${date.toISOString().slice(0, -'.000Z'.length)}Z`;
 }
 
 export function timeIntervalSinceNow(value: ISODateString, now: number = Date.now()): number {
