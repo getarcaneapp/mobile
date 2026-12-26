@@ -6,6 +6,7 @@ import {
 	buttonStyle,
 	contentShape,
 	contentTransition,
+	dynamicTypeSize,
 	font,
 	foregroundStyle,
 	frame,
@@ -56,7 +57,7 @@ function DemoStatus({ endsAt }: { endsAt: number }) {
 			<Image
 				systemName="sparkles"
 				modifiers={[
-					font({ textStyle: 'subheadline', weight: 'semibold' }),
+					font({ size: 15, weight: 'semibold' }),
 					foregroundStyle(brand),
 					frame({ width: 28, height: 28 }),
 					background(withOpacity(brand, 0.12), shapes.circle()),
@@ -105,7 +106,7 @@ function EndButton({ onEnd, isRaised }: { onEnd: () => void; isRaised: boolean }
 function DemoAccessory({ endsAt, onEnd }: DemoProps) {
 	const isInline = NativeTabs.BottomAccessory.usePlacement() === 'inline';
 	return (
-		<Host style={{ flex: 1 }}>
+		<Host style={{ flex: 1 }} modifiers={[dynamicTypeSize({ max: 'xxLarge' })]}>
 			<HStack spacing={10} modifiers={[padding({ leading: 14, trailing: 8 })]}>
 				{isInline ? <Countdown endsAt={endsAt} /> : <DemoStatus endsAt={endsAt} />}
 				<Spacer minLength={4} />
