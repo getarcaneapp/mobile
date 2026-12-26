@@ -31,9 +31,7 @@ Ports of the reference app's shared SwiftUI components. **SwiftUI-tree** = retur
 - `EnvironmentSwitcherToolbarButton` — `environment-switcher-button.tsx` — Standalone (`Stack.Toolbar`) — Views/Components/EnvironmentContextBar.swift
 - `EnvironmentContextPicker` — `environment-context.{ios,android}.tsx` — Standalone (sheet content) — Views/Components/EnvironmentContextBar.swift
 - `EnvironmentLabel`, `EnvironmentFilterSection`, `EnvironmentLoadFailuresSection`, `EnvironmentActionButton` — `environment-label.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Components/EnvironmentLabel.swift
-- `DemoBanner` — `demo-banner.{ios,android}.tsx` — Standalone — Views/Components/DemoBanner.swift
-- `DeploymentPill` — `deployment-pill.{ios,android}.tsx` — Standalone — Views/Components/DeploymentPill.swift
-- `CapsuleProgressBorder` — `capsule-progress-border.tsx` — Standalone (svg overlay) — Views/Components/CapsuleProgressBorder.swift
+- `DemoBanner` — `demo-banner.{ios,android}.tsx` — Standalone (`placement="accessory"`: iOS tab bar accessory) — Views/Components/DemoBanner.swift
 - `InstallStreamSheet` — `install-stream-sheet.{ios,android}.tsx` — Standalone (sheet content) — Views/Components/InstallStreamSheet.swift
 
 ## Rows, labels, badges
@@ -55,7 +53,7 @@ Ports of the reference app's shared SwiftUI components. **SwiftUI-tree** = retur
 - `StableSectionedList`, `bulkListSelection` — `stable-sectioned-list.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Components/StableSectionedList.swift
 - `VirtualizedSectionedList`, `GroupedRowSurface`, `flattenSections`, `endReachedFooter` — `virtualized-sectioned-list.tsx` — Standalone (Android, FlashList) — Views/Components/StableSectionedList.swift
 - `GroupedFlashList`, `groupPosition` — `grouped-flash-list.tsx` — Standalone (Android, FlashList) — none
-- `PaginatedListFooter`, `ResourceListContainer`, `ListUX`, `SafeExternalLink` — `paginated-list.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Common/PaginatedListScaffold.swift
+- `PaginatedListFooter`, `ResourceListContainer`, `ListUX` — `paginated-list.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Common/PaginatedListScaffold.swift
 - `AdaptiveMetadataGrid`, `MonospacedValue`, `PartialDataNotice`, `nonEmptyResourceValue` — `resource-detail.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Common/ResourceDetailComponents.swift
 - `FormTextField`, `FormSecureField`, `FormNumberField`, `FormValueRow`, `FormPicker` — `form-fields.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Components/FormFieldRows.swift
 - `SettingFieldDef`, `SettingsCategoryDef`, `SettingsSectionDef`, `environment*Sections`, `environmentSecuritySections`, `activityHistorySettings`, `timeoutSettings` (+ row helpers) — `settings-form.types.ts` — data — Views/Settings/System/EnvironmentSettingsForm.swift

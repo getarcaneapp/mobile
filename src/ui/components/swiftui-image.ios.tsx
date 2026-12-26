@@ -28,7 +28,7 @@ export function Image({ onPress, modifiers, size, color, ...rest }: ImageProps) 
 	const all: ModifierList = [
 		...(modifiers ?? []),
 		...(size !== undefined && !modifiers?.some((m) => m.$type === 'font') ? [font({ size })] : []),
-		...(color != null ? [foregroundStyle(color)] : [])
+		...(color !== undefined && color !== null ? [foregroundStyle(color)] : [])
 	];
 	return (
 		<ImageNativeView

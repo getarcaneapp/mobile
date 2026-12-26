@@ -177,7 +177,7 @@ export function LoadingCrossfadeView({
 	children: ReactNode;
 	style?: StyleProp<ViewStyle>;
 }) {
-	if (!animatesTransition) return <>{showSkeleton ? skeleton : children}</>;
+	if (!animatesTransition) return showSkeleton ? skeleton : children;
 	return (
 		<LayoutAnimationConfig skipEntering>
 			<Animated.View

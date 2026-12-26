@@ -95,12 +95,12 @@ export function DeleteConfirmationCard({ config, onResolved }: DeleteConfirmatio
 		</Button>
 	);
 
-	const actionButton = (action: DeleteConfirmationAction, index: number) => {
+	const actionButton = (action: DeleteConfirmationAction) => {
 		const fill =
 			action.tint ?? ((action.role ?? 'destructive') === 'destructive' ? systemColors.red : accent);
 		return (
 			<Button
-				key={`action-${index}`}
+				key={`action-${action.title}`}
 				onPress={() => resolve(action.action)}
 				modifiers={[buttonStyle('glassProminent'), controlSize('large'), tint(fill)]}
 			>

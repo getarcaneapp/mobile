@@ -154,8 +154,9 @@ export function parseMarkdown(source: string): MarkdownBlock[] {
 		}
 
 		const heading = headingPattern.exec(line);
-		if (heading) {
-			blocks.push({ kind: 'heading', level: heading[1]!.length, text: heading[2]?.trim() ?? '' });
+		const hashes = heading?.[1];
+		if (hashes !== undefined) {
+			blocks.push({ kind: 'heading', level: hashes.length, text: heading?.[2]?.trim() ?? '' });
 			index += 1;
 			continue;
 		}

@@ -54,7 +54,7 @@ import {
 	type InstallStreamLine,
 	type InstallStreamSheetProps
 } from './install-stream.types';
-import { hashKey, motionAwareAnimation, swiftAnimation } from './swiftui-motion';
+import { hashKey, motionAwareAnimation } from './swiftui-motion';
 
 const mono = (textStyle: 'subheadline' | 'caption' | 'caption2', weight?: 'semibold') =>
 	font({ textStyle, design: 'monospaced', weight });
@@ -325,7 +325,7 @@ export function InstallStreamSheet({
 							modifiers={[
 								foregroundStyle(tint),
 								frame({ width: ruleWidth * operation.progressFraction }),
-								animation(swiftAnimation(Motion.gauge), operation.progressFraction)
+								...motionAwareAnimation(Motion.gauge, operation.progressFraction, reduceMotion)
 							]}
 						/>
 					) : isStatusMode && !terminal ? (

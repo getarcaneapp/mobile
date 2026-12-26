@@ -71,7 +71,7 @@ export function EnvironmentSwitcherToolbarButton({
 					accessibilityLabel="Switch Agent"
 					accessibilityValue={{ text: currentName }}
 					accessibilityHint="Shows all available agents"
-					hitSlop={10}
+					hitSlop={12}
 				>
 					<View>
 						<Icon name="server.rack" size={20} color={accent} />

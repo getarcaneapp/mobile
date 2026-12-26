@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, Text, View, type ColorValue } from 'react-native';
 
 import { colors } from '@/theme/colors';
+import { m3 } from '@/ui/components/material-colors';
 import { Icon } from '@/ui/Icon';
 
 export function MaterialSectionHeader({ title }: { title: string }) {
@@ -68,7 +69,7 @@ export function MaterialListItem({
 				(icon ? <Icon name={icon} size={24} color={iconColor ?? colors.secondaryLabel} /> : null)}
 			<View style={{ flex: 1, gap: 2 }}>
 				<Text
-					style={{ fontSize: 16, color: destructive ? '#B3261E' : colors.label }}
+					style={{ fontSize: 16, color: destructive ? m3.error : colors.label }}
 					numberOfLines={1}
 				>
 					{headline}

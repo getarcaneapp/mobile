@@ -13,8 +13,6 @@ export function ErrorBanner({ message, severity = 'error', retry }: ErrorBannerP
 	const content = severity === 'error' ? m3.onErrorContainer : colors.label;
 	return (
 		<View
-			accessible
-			accessibilityLabel={errorBannerAccessibilityPrefix[severity] + message}
 			style={{
 				flexDirection: 'row',
 				alignItems: 'flex-start',
@@ -29,9 +27,14 @@ export function ErrorBanner({ message, severity = 'error', retry }: ErrorBannerP
 				size={20}
 				color={severity === 'error' ? m3.error : systemColors.orange}
 			/>
-			<Text style={[m3Type.bodyMedium, { flex: 1, color: content }]}>{message}</Text>
+			<Text
+				accessibilityLabel={errorBannerAccessibilityPrefix[severity] + message}
+				style={[m3Type.bodyMedium, { flex: 1, color: content }]}
+			>
+				{message}
+			</Text>
 			{retry ? (
-				<Pressable onPress={retry} accessibilityRole="button" hitSlop={8}>
+				<Pressable onPress={retry} accessibilityRole="button" hitSlop={14}>
 					<Text
 						style={[m3Type.labelLarge, { color: severity === 'error' ? m3.error : m3.primary }]}
 					>

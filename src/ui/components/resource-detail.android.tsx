@@ -9,6 +9,7 @@ import {
 	chunk,
 	metadataAccessibilityLabel,
 	metadataItemID,
+	metadataRowID,
 	type ResourceMetadataItem
 } from './resource-detail.types';
 import { m3Type, monoFamily } from './type-scale';
@@ -21,8 +22,8 @@ export function AdaptiveMetadataGrid({ items }: { items: ResourceMetadataItem[] 
 			onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
 			style={{ gap: 14, paddingVertical: 4 }}
 		>
-			{chunk(items, columns).map((row, rowIndex) => (
-				<View key={rowIndex} style={{ flexDirection: 'row', gap: 8 }}>
+			{chunk(items, columns).map((row) => (
+				<View key={metadataRowID(row)} style={{ flexDirection: 'row', gap: 8 }}>
 					{Array.from({ length: columns }, (_, column) => {
 						const item = row[column];
 						if (!item) return <View key={`empty-${column}`} style={{ flex: 1 }} />;

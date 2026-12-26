@@ -71,7 +71,7 @@ export function CardEntrance({
 				opacity(hasPlayed ? 1 : 0),
 				animation(entrance, hasPlayed),
 				onAppear(() => {
-					if (hasPlayed || seenEntranceIdentities.has(id)) return;
+					if (hasPlayed) return;
 					seenEntranceIdentities.add(id);
 					setHasPlayed(true);
 				})
@@ -103,7 +103,7 @@ export function StaggeredReveal({ index, children }: { index: number; children: 
 }
 
 export function ScrollEdgeFadeSwiftUI({ children }: { scales?: boolean; children: ReactNode }) {
-	return <>{children}</>;
+	return children;
 }
 
 export function LoadingCrossfade({
@@ -118,7 +118,7 @@ export function LoadingCrossfade({
 	children: ReactNode;
 }) {
 	const reduceMotion = useReduceMotion();
-	if (!animatesTransition) return <>{showSkeleton ? skeleton : children}</>;
+	if (!animatesTransition) return showSkeleton ? skeleton : children;
 	return (
 		<ZStack modifiers={motionAwareAnimation(Motion.state, showSkeleton, reduceMotion)}>
 			{showSkeleton ? skeleton : children}

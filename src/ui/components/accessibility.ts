@@ -1,28 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { AccessibilityInfo, useColorScheme } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
+import { accessibilitySetting } from './accessibility-setting';
+
+const reduceMotion = accessibilitySetting({
+	read: () => AccessibilityInfo.isReduceMotionEnabled(),
+	listen: (change) => void AccessibilityInfo.addEventListener('reduceMotionChanged', change)
+});
+const reduceTransparency = accessibilitySetting({
+	read: () => AccessibilityInfo.isReduceTransparencyEnabled(),
+	listen: (change) => void AccessibilityInfo.addEventListener('reduceTransparencyChanged', change)
+});
+
 export function useReduceMotion(): boolean {
-	return useReducedMotion();
+	const atLaunch = useReducedMotion();
+	return useSyncExternalStore(reduceMotion.subscribe, reduceMotion.current) ?? atLaunch;
 }
 
 export function useReduceTransparency(): boolean {
-	const [enabled, setEnabled] = useState(false);
-	useEffect(() => {
-		let mounted = true;
-		void AccessibilityInfo.isReduceTransparencyEnabled().then((value) => {
-			if (mounted) setEnabled(value);
-		});
-		const subscription = AccessibilityInfo.addEventListener(
-			'reduceTransparencyChanged',
-			setEnabled
-		);
-		return () => {
-			mounted = false;
-			subscription.remove();
-		};
-	}, []);
-	return enabled;
+	return useSyncExternalStore(reduceTransparency.subscribe, reduceTransparency.current) ?? false;
 }
 
 export function useIsDark(): boolean {

@@ -14,6 +14,8 @@ export type ResourceMetadataItem = {
 
 export const metadataItemID = (item: ResourceMetadataItem) => item.id ?? item.label;
 
+export const metadataRowID = (row: ResourceMetadataItem[]) => row.map(metadataItemID).join('|');
+
 export const metadataAccessibilityLabel = (item: ResourceMetadataItem) =>
 	`${item.label}: ${item.value}${item.status ? `, ${item.status}` : ''}`;
 
