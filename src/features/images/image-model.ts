@@ -1,3 +1,4 @@
+import { capitalizedParts } from '@/core/title-case';
 import { formatFileBytes } from '@/core/networking/remote-data-limits';
 import type { ContainerSummary } from '@/sdk/models/container/ContainerSummary';
 import type { ImageDetailConfig } from '@/sdk/models/image/ImageDetail';
@@ -200,7 +201,7 @@ export function shortPredicateName(type: string): string {
 	if (type.includes('cyclonedx')) return 'CycloneDX SBOM';
 	if (type.includes('vuln')) return 'Vulnerability Scan';
 	const last = type.split('/').pop();
-	return last !== undefined ? capitalizedWords(last) : type;
+	return last !== undefined ? capitalizedParts(last) : type;
 }
 
 export function predicateIconName(type: string): string {
@@ -210,23 +211,4 @@ export function predicateIconName(type: string): string {
 	return 'doc.badge.ellipsis';
 }
 
-export function capitalizedWords(value: string): string {
-	return value
-		.toLowerCase()
-		.replace(/(^|[^\p{L}\p{N}'])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase());
-}
-
-export function prettySortedJSON(value: unknown): string {
-	const sort = (input: unknown): unknown => {
-		if (Array.isArray(input)) return input.map(sort);
-		if (input !== null && typeof input === 'object') {
-			return Object.fromEntries(
-				Object.keys(input as Record<string, unknown>)
-					.sort()
-					.map((key) => [key, sort((input as Record<string, unknown>)[key])])
-			);
-		}
-		return input;
-	};
-	return JSON.stringify(sort(value), null, 2).replace(/^(\s*"(?:[^"\\]|\\.)*"): /gm, '$1 : ');
-}
+export { prettySortedJSON } from '@/core/sorted-json';

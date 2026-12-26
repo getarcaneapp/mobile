@@ -58,8 +58,8 @@ export function TileSection({
 		<View>
 			<MaterialSectionHeader title={group.title} />
 			<View style={{ marginHorizontal: 16, gap: 10 }}>
-				{tileRows(group.tabs).map((row, rowIndex) => (
-					<View key={rowIndex} style={{ flexDirection: 'row', gap: 10 }}>
+				{tileRows(group.tabs).map((row) => (
+					<View key={row.join()} style={{ flexDirection: 'row', gap: 10 }}>
 						{row.map((tab, index) => (
 							<DestinationTile
 								key={tab ?? `empty-${index}`}

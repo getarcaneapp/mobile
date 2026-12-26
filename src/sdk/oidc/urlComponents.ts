@@ -1,4 +1,4 @@
-import type { QueryItem } from '../client/url';
+import { splitURL, type QueryItem } from '../client/url';
 
 export interface CallbackURLComponents {
 	scheme: string;
@@ -11,31 +11,21 @@ export interface CallbackURLComponents {
 	fragment?: string;
 }
 
-const PATTERN =
-	/^([A-Za-z][A-Za-z0-9+.-]*):(?:\/\/(?:([^@/?#]*)@)?(\[[^\]]*\]|[^:/?#]*)(?::(\d*))?)?([^?#]*)(?:\?([^#]*))?(?:#(.*))?$/;
-
 function percentDecode(value: string): string {
 	return decodeURIComponent(value);
 }
 
 export function urlComponents(url: string): CallbackURLComponents | undefined {
-	const match = PATTERN.exec(url);
-	if (!match) return undefined;
-	const [, scheme = '', userInfo, host, port, path = '', query, fragment] = match;
+	const parts = splitURL(url);
+	if (!parts) return undefined;
+	const { scheme, user, password, host, port, path, query, fragment } = parts;
 	try {
-		let user: string | undefined;
-		let password: string | undefined;
-		if (userInfo !== undefined) {
-			const colon = userInfo.indexOf(':');
-			user = percentDecode(colon >= 0 ? userInfo.slice(0, colon) : userInfo);
-			password = colon >= 0 ? percentDecode(userInfo.slice(colon + 1)) : undefined;
-		}
 		return {
 			scheme,
-			user,
-			password,
+			user: user === undefined ? undefined : percentDecode(user),
+			password: password === undefined ? undefined : percentDecode(password),
 			host: host === undefined ? undefined : percentDecode(host),
-			port: port !== undefined && port !== '' ? Number(port) : undefined,
+			port,
 			path,
 			queryItems:
 				query === undefined

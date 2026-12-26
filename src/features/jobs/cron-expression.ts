@@ -1,10 +1,8 @@
-function swiftInt(value: string): number | undefined {
-	return /^[+-]?\d+$/.test(value) ? parseInt(value, 10) : undefined;
-}
+import { parseWholeNumber } from '@/core/text';
 
 function stepValue(field: string): number | undefined {
 	if (!field.startsWith('*/')) return undefined;
-	return swiftInt(field.slice(2));
+	return parseWholeNumber(field.slice(2));
 }
 
 function formatHour(hour: number): string {
@@ -62,7 +60,7 @@ export const CronExpression = {
 		) {
 			return dayStep === 1 ? 'Daily at midnight' : `Every ${dayStep} days at midnight`;
 		}
-		const h = swiftInt(hour);
+		const h = parseWholeNumber(hour);
 		if (minute === '0' && h !== undefined && day === '*' && month === '*' && weekday === '*') {
 			return `Daily at ${formatHour(h)}:00`;
 		}

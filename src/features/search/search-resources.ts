@@ -1,3 +1,4 @@
+import { withoutPrefix } from '@/core/text';
 import { systemImage, type AppTab } from '@/core/app-tab';
 import type { ResourceSearchResult } from '@/sdk/models/search/ResourceSearch';
 
@@ -5,7 +6,7 @@ export type SearchRoute = { path: string; params: Record<string, string | undefi
 
 type ResourceKind = {
 	title: string;
-	tabs: AppTab[];
+	tabs: readonly [AppTab, ...AppTab[]];
 	symbol?: string;
 	route: (result: ResourceSearchResult, available: ReadonlySet<AppTab>) => SearchRoute | undefined;
 };
@@ -147,22 +148,20 @@ export const resourceKinds: Record<string, ResourceKind> = {
 	'api-key': { title: 'API Keys', tabs: ['apiKeys'], route: page('apiKeys') }
 };
 
-export const resourceKindOrder = Object.keys(resourceKinds);
-
 export function searchableResourceTypes(available: ReadonlySet<AppTab>): string[] {
-	return resourceKindOrder.filter((type) =>
-		resourceKinds[type]!.tabs.some((tab) => available.has(tab))
+	return Object.entries(resourceKinds).flatMap(([type, kind]) =>
+		kind.tabs.some((tab) => available.has(tab)) ? [type] : []
 	);
 }
 
 export function resourceSymbol(type: string): string {
 	const kind = resourceKinds[type];
 	if (!kind) return 'magnifyingglass';
-	return kind.symbol ?? systemImage[kind.tabs[0]!];
+	return kind.symbol ?? systemImage[kind.tabs[0]];
 }
 
 export function resourceName(result: ResourceSearchResult): string {
-	return result.name || result.id.replace(/^sha256:/, '').slice(0, 12);
+	return result.name || withoutPrefix(result.id, 'sha256:').slice(0, 12);
 }
 
 export type SearchTarget = { kind: 'page'; tab: AppTab } | { kind: 'route'; route: SearchRoute };
@@ -183,8 +182,9 @@ export function groupResults(
 	available: ReadonlySet<AppTab>,
 	environmentName: (id: string) => string | undefined
 ): SearchSection[] {
-	return searchableResourceTypes(available).flatMap((type) => {
-		const kind = resourceKinds[type]!;
+	return Object.entries(resourceKinds).flatMap(([type, kind]) => {
+		const destination = kind.tabs.find((tab) => available.has(tab));
+		if (destination === undefined) return [];
 		const seen = new Set<string>();
 		const items = results.flatMap((result): SearchItem[] => {
 			if (result.type !== type) return [];
@@ -202,7 +202,7 @@ export function groupResults(
 					title: resourceName(result),
 					subtitle: [environment, result.detail].filter(Boolean).join(' · ') || undefined,
 					symbol: resourceSymbol(type),
-					tab: kind.tabs.find((tab) => available.has(tab))!,
+					tab: destination,
 					target: { kind: 'route', route }
 				}
 			];

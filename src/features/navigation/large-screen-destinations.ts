@@ -1,3 +1,4 @@
+import { routeGroupName } from '@/core/paths';
 import { isAppTab, type AppTab } from '@/core/app-tab';
 import {
 	filterMoreGroups,
@@ -51,7 +52,7 @@ function focusedIndex(state: NavigationStateLike): number {
 }
 
 function groupID(name: string | undefined): string | undefined {
-	return name?.match(/^\((.+)\)$/)?.[1];
+	return routeGroupName(name);
 }
 
 export function focusedTabGroup(root: NavigationStateLike | undefined): string | undefined {

@@ -1,3 +1,4 @@
+import { isLineBreak, isResourceName, parseWholeNumber, splitWhere } from '@/core/text';
 import { deepEqual } from '@/core/deep-equal';
 import type {
 	ContainerCreate,
@@ -212,10 +213,7 @@ export function draftFromConfig(config: ContainerEditConfig): ContainerConfigura
 	};
 }
 
-export function lines(value: string): string[] {
-	// oxlint-disable-next-line no-control-regex -- VT/FF are part of Swift CharacterSet.newlines.
-	return value.split(/\r\n|[\n\r\u000B\u000C\u0085\u2028\u2029]/).filter((line) => line !== '');
-}
+const lines = (value: string) => splitWhere(value, isLineBreak);
 
 function preservedLines(value: string, original: string[] | undefined): string[] {
 	if (original && original.join('\n') === value) return original;
@@ -223,7 +221,7 @@ function preservedLines(value: string, original: string[] | undefined): string[]
 }
 
 function integer(value: string, label: string, allowMinusOne = false): number {
-	const number = /^[+-]?\d+$/.test(value) ? Number(value) : NaN;
+	const number = parseWholeNumber(value) ?? NaN;
 	if (!Number.isSafeInteger(number) || number < (allowMinusOne ? -1 : 0)) {
 		throw new DraftError(
 			`${label} must be a whole number ${allowMinusOne ? 'of -1 or greater' : 'of zero or greater'}.`
@@ -232,13 +230,13 @@ function integer(value: string, label: string, allowMinusOne = false): number {
 	return number;
 }
 
-const isWholeNumber = (value: string) => /^[+-]?\d+$/.test(value);
-
 export const draftsEqual = (a: ContainerConfigurationDraft, b: ContainerConfigurationDraft) =>
 	deepEqual(a, b);
 
-export function createRequest(draft: ContainerConfigurationDraft): ContainerCreate {
-	if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(draft.name)) {
+export function createRequest(
+	draft: ContainerConfigurationDraft
+): ContainerCreate & { hostConfig: HostConfigCreate } {
+	if (!isResourceName(draft.name)) {
 		throw new DraftError(
 			'Enter a container name using letters, digits, dots, underscores, or hyphens.'
 		);
@@ -260,8 +258,7 @@ export function createRequest(draft: ContainerConfigurationDraft): ContainerCrea
 	const portMap: Record<string, PortBindingCreate[]> = {};
 	for (const port of draft.ports) {
 		const components = port.port.split('/').filter((part) => part !== '');
-		const number =
-			components[0] !== undefined && isWholeNumber(components[0]) ? Number(components[0]) : NaN;
+		const number = parseWholeNumber(components[0] ?? '') ?? NaN;
 		if (
 			components.length !== 2 ||
 			!(number >= 1 && number <= 65535) ||
@@ -270,7 +267,7 @@ export function createRequest(draft: ContainerConfigurationDraft): ContainerCrea
 			throw new DraftError('Use a container port such as 80/tcp or 53/udp.');
 		}
 		if (port.hostPort !== '') {
-			const host = isWholeNumber(port.hostPort) ? Number(port.hostPort) : NaN;
+			const host = parseWholeNumber(port.hostPort) ?? NaN;
 			if (!(host >= 1 && host <= 65535)) {
 				throw new DraftError(
 					'Host ports must be between 1 and 65535, or blank for automatic assignment.'
@@ -321,8 +318,8 @@ export function createRequest(draft: ContainerConfigurationDraft): ContainerCrea
 			};
 			break;
 		}
-		default:
-			health = undefined;
+		case 'inherit':
+			break;
 	}
 
 	const hostConfig: HostConfigCreate = {
@@ -369,7 +366,7 @@ export const memorySwapLabel = (isCreate: boolean) =>
 
 export function newContainerRequest(draft: ContainerConfigurationDraft): ContainerCreate {
 	const request = createRequest(draft);
-	if ((request.hostConfig?.memorySwap ?? 0) < 0) {
+	if ((request.hostConfig.memorySwap ?? 0) < 0) {
 		throw new DraftError(
 			'Memory and swap can only be set to -1 when editing a container. Use 0 or a byte limit.'
 		);
@@ -383,8 +380,8 @@ export function editRequest(
 ): ContainerEdit {
 	const desired = createRequest(draft);
 	const previous = createRequest(original);
-	const host = desired.hostConfig!;
-	const oldHost = previous.hostConfig!;
+	const host = desired.hostConfig;
+	const oldHost = previous.hostConfig;
 	const edit: ContainerEdit = {};
 	const changed = (a: unknown, b: unknown) => !deepEqual(a, b);
 	if (desired.name !== previous.name) edit.name = desired.name;

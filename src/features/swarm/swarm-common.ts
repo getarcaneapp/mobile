@@ -1,3 +1,4 @@
+import { capitalizedWords as capitalized } from '@/core/title-case';
 import { usePermissionCheck } from '@/core/auth/permissions';
 import { formattedISO8601 } from '@/core/date-formatting';
 import { cachedClient } from '@/core/networking/use-cached-client';
@@ -71,14 +72,11 @@ export function swarmBadgeStatus(state: string): string {
 	}
 }
 
-export const capitalized = (value: string) =>
-	value
-		.toLowerCase()
-		.replace(/(^|\s)(\S)/g, (_m, space: string, c: string) => space + c.toUpperCase());
+export { capitalized };
 
 export const isScalableMode = (mode: string) => mode === 'replicated' || mode === 'replicated-job';
 
-export const swarmStateLabel = (state: string) => capitalized(state.replace(/_/g, ' '));
+export const swarmStateLabel = (state: string) => capitalized(state.replaceAll('_', ' '));
 
 export const swarmDate = (value: string) => formattedISO8601(value, 'abbreviated', 'shortened');
 

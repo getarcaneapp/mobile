@@ -1,3 +1,4 @@
+import { isDigits } from '../../client/characters';
 import { mobilePushFeature } from '../../client/ServerCapabilities';
 
 export interface VersionInfo {
@@ -36,7 +37,8 @@ function firstSplit(value: string, separator: string): string | undefined {
 }
 
 function parseSwiftInt(value: string): number | undefined {
-	return /^[+-]?\d+$/.test(value) ? Number(value) : undefined;
+	const digits = value.startsWith('+') || value.startsWith('-') ? value.slice(1) : value;
+	return isDigits(digits) ? Number(value) : undefined;
 }
 
 function parseSemanticVersion(rawValue: string): SemanticVersion | undefined {

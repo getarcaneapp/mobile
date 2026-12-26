@@ -204,8 +204,9 @@ export function mapRecord<T>(raw: RawObject, value: Decoder<T>, path = ''): Reco
 
 function rethrow(error: unknown, path: string): Error {
 	if (error instanceof DecodingError) {
+		const suffix = error.message.indexOf(' at ');
 		return new DecodingError(
-			error.message.replace(/ at .*$/, ''),
+			suffix >= 0 ? error.message.slice(0, suffix) : error.message,
 			error.path ? `${path}.${error.path}` : path
 		);
 	}

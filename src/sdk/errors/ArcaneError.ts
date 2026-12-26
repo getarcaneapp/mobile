@@ -502,7 +502,8 @@ function parseArcaneError(
 	}
 	if (statusCode === 429) {
 		const raw = headers?.get('Retry-After');
-		const retryAfter = raw != null && raw.trim() !== '' ? Number(raw) : undefined;
+		const retryAfter =
+			raw !== undefined && raw !== null && raw.trim() !== '' ? Number(raw) : undefined;
 		return ArcaneError.rateLimited(
 			retryAfter !== undefined && Number.isFinite(retryAfter) ? retryAfter : undefined
 		);

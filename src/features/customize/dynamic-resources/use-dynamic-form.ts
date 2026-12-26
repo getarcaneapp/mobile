@@ -26,7 +26,9 @@ function initialState(payload: DynamicFormPayload | undefined) {
 			case 'choice':
 				values[field.id] = typeof current === 'string' ? current : (field.type.options[0] ?? '');
 				break;
-			default:
+			case 'text':
+			case 'multiline':
+			case 'number':
 				if (current !== undefined && current !== null)
 					values[field.id] = jsonDisplayString(current);
 		}

@@ -224,7 +224,7 @@ describe('Git backup routes', () => {
 		await gitops.backupHistory({ ...args, limit: 20 });
 		await gitops.previewBackup(args);
 		await gitops.resolveBackupConflict({ ...args, body: { strategy: 'use_repository' } });
-		const list = new URL(requests[1]!.url);
+		const list = new URL(requests[1]?.url ?? '');
 		expect(list.pathname).toBe('/api/agents/e1/gitops/syncs');
 		expect(list.searchParams.get('mode')).toBe('backup,bidirectional');
 		expect(list.searchParams.get('projectId')).toBe('p1');

@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useSegments } from 'expo-router';
 
 import { useNavigationLayout } from '@/features/navigation/use-navigation-layout';
+import { useClientManager } from '@/stores/client-manager';
 import { colors } from '@/theme/colors';
 import { useAccentColor } from '@/theme/accent';
 import { Motion } from '@/theme/tokens';
@@ -16,6 +17,7 @@ import { Icon } from '@/ui/Icon';
 import { dismissToast, useToastPresenter, type Toast } from './presenter';
 
 const barClearance = 60;
+const demoAccessoryClearance = 56;
 const dockInset = Platform.OS === 'ios' ? 21 : 15;
 const capsule = { borderRadius: 999, borderCurve: 'continuous' } as const;
 
@@ -64,6 +66,8 @@ export function ToastHost({ reservesTabBarSpace = true }: { reservesTabBarSpace?
 	const toast = useToastPresenter((s) => s.activeToast);
 	const insets = useSafeAreaInsets();
 	const showsTabBar = useNavigationLayout() === 'tabBar';
+	const showsDemo = useClientManager((s) => s.isDemoActive) && Platform.OS === 'ios';
+	const tabBarClearance = barClearance + (showsDemo ? demoAccessoryClearance : 0);
 	return (
 		<View
 			pointerEvents="box-none"
@@ -71,7 +75,7 @@ export function ToastHost({ reservesTabBarSpace = true }: { reservesTabBarSpace?
 				position: 'absolute',
 				left: 0,
 				right: 0,
-				bottom: insets.bottom + (reservesTabBarSpace && showsTabBar ? barClearance : 0)
+				bottom: insets.bottom + (reservesTabBarSpace && showsTabBar ? tabBarClearance : 0)
 			}}
 		>
 			{toast ? (
@@ -135,6 +139,8 @@ function ToastCapsule({ toast, inset }: { toast: Toast; inset: number }) {
 			) : null}
 			{toast.actionTitle && toast.action ? (
 				<Pressable
+					accessibilityRole="button"
+					hitSlop={14}
 					onPress={() => {
 						if (toast.action?.()) dismissToast();
 					}}
@@ -158,6 +164,7 @@ function ToastCapsule({ toast, inset }: { toast: Toast; inset: number }) {
 						<ToastProgress toast={toast} />
 						{tapAction ? (
 							<Pressable
+								accessibilityRole="button"
 								onPress={() => {
 									tapAction();
 									dismissToast();

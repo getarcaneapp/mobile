@@ -1,3 +1,4 @@
+import type { ApiKeyPermissionGrant } from '@/sdk/models/role/ApiKeyPermissionGrant';
 import type {
 	PermissionAction,
 	PermissionResource,
@@ -164,4 +165,14 @@ export function colorForResource(key: string): string | undefined {
 		default:
 			return undefined;
 	}
+}
+
+export function permissionGrants(
+	selected: ReadonlySet<string>,
+	existing: readonly ApiKeyPermissionGrant[] = []
+): ApiKeyPermissionGrant[] {
+	const kept = existing.filter((grant) => selected.has(grant.permission));
+	const known = new Set(kept.map((grant) => grant.permission));
+	const added = [...selected].filter((permission) => !known.has(permission)).sort();
+	return [...kept, ...added.map((permission) => ({ permission }))];
 }

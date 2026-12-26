@@ -1,3 +1,5 @@
+import { fillPath, matchPath, pathTemplate, type PathTemplate } from './pathTemplate';
+import { trimLeadingSlashes, trimSlashes } from './slashes';
 import type { QueryItem } from './url';
 
 export interface APIRoute {
@@ -6,35 +8,28 @@ export interface APIRoute {
 	query: QueryItem[];
 }
 
-interface RouteTarget {
+interface RouteOptions {
 	method?: string;
-	path: string;
 	action?: string;
 	global?: boolean;
 }
 
+interface RouteTarget extends RouteOptions {
+	path: string;
+}
+
 interface RouteRule {
-	methods: readonly string[] | undefined;
-	pattern: RegExp;
-	target: (match: RegExpExecArray) => RouteTarget;
+	method: string;
+	from: PathTemplate;
+	to: PathTemplate;
+	options: RouteOptions;
 }
 
-const ANY = undefined;
-const POST = ['POST'] as const;
-const PUT = ['PUT'] as const;
-const GET = ['GET'] as const;
-const DELETE = ['DELETE'] as const;
+const ANY = '*';
+const PATCH: RouteOptions = { method: 'PATCH' };
 
-function rule(
-	methods: readonly string[] | undefined,
-	pattern: RegExp,
-	target: (match: RegExpExecArray) => RouteTarget
-): RouteRule {
-	return { methods, pattern, target };
-}
-
-function g(match: RegExpExecArray, index: number): string {
-	return match[index] ?? '';
+function rule(method: string, from: string, to: string, options: RouteOptions = {}): RouteRule {
+	return { method, from: pathTemplate(from), to: pathTemplate(to), options };
 }
 
 const ACTION_ALIASES: Record<string, string> = {
@@ -45,258 +40,141 @@ const ACTION_ALIASES: Record<string, string> = {
 	'update-services': 'updateservices'
 };
 
-function actionName(value: string): string {
-	return ACTION_ALIASES[value] ?? value;
-}
-
 const GLOBAL_RULES: readonly RouteRule[] = [
-	rule(GET, /^app-version$/, () => ({ path: 'app/version' })),
-	rule(ANY, /^app-images\/(.+)$/, (m) => ({ path: `app/images/${g(m, 1)}` })),
-	rule(ANY, /^edge-mtls\/ca$/, () => ({ path: 'agent/mtls/ca' })),
-	rule(POST, /^auth\/sessions\/logout-all$/, () => ({ method: 'DELETE', path: 'auth/sessions' })),
-	rule(POST, /^auth\/me\/mfa\/recovery-codes\/regenerate$/, () => ({
-		path: 'auth/me/mfa/recovery',
+	rule('GET', 'app-version', 'app/version'),
+	rule(ANY, 'app-images/+', 'app/images/+'),
+	rule(ANY, 'edge-mtls/ca', 'agent/mtls/ca'),
+	rule('POST', 'auth/sessions/logout-all', 'auth/sessions', { method: 'DELETE' }),
+	rule('POST', 'auth/me/mfa/recovery-codes/regenerate', 'auth/me/mfa/recovery', {
 		action: 'regenerate'
-	})),
-	rule(PUT, /^auth\/me\/(profile|passkeys\/[^/]+)$/, (m) => ({
-		method: 'PATCH',
-		path: `auth/me/${g(m, 1)}`
-	})),
-	rule(ANY, /^auth\/me\/api-keys(\/.*)?$/, (m) => ({ path: `auth/me/apikeys${g(m, 1)}` })),
-	rule(PUT, /^api-keys\/([^/]+)$/, (m) => ({ method: 'PATCH', path: `apikeys/${g(m, 1)}` })),
-	rule(ANY, /^api-keys(\/.*)?$/, (m) => ({ path: `apikeys${g(m, 1)}` })),
-	rule(POST, /^apns\/pairing-token$/, () => ({ path: 'apns/pairing' })),
-	rule(POST, /^apns\/devices\/([^/]+)\/test$/, (m) => ({
-		path: `apns/devices/${g(m, 1)}`,
+	}),
+	rule('PUT', 'auth/me/profile', 'auth/me/profile', PATCH),
+	rule('PUT', 'auth/me/passkeys/:id', 'auth/me/passkeys/:id', PATCH),
+	rule(ANY, 'auth/me/api-keys/*', 'auth/me/apikeys/*'),
+	rule('PUT', 'api-keys/:id', 'apikeys/:id', PATCH),
+	rule(ANY, 'api-keys/*', 'apikeys/*'),
+	rule('POST', 'apns/pairing-token', 'apns/pairing'),
+	rule('POST', 'apns/devices/:id/test', 'apns/devices/:id', { action: 'test' }),
+	rule('GET', 'backups/s3/:id/in-use', 'backups/s3/:id/usage'),
+	rule('POST', 'backups/s3/:id/test', 'backups/s3/:id', { action: 'test' }),
+	rule('PUT', 'backups/s3/:id', 'backups/s3/:id', PATCH),
+	rule('POST', 'backups/recovery-key/generate', 'backups/recovery/key', { action: 'generate' }),
+	rule('POST', 'backups/recovery-key/verify', 'backups/recovery/key/verify'),
+	rule(ANY, 'backups/recovery-key', 'backups/recovery/key'),
+	rule('POST', 'backups/:id/:action(restore|restore-files)', 'environments/0/backups/:id'),
+	rule('POST', 'backups/:id/files/browse', 'environments/0/backups/:id/files/browse'),
+	rule('POST', 'backups/:id/upload', 'environments/0/backups/:id/upload'),
+	rule('DELETE', 'backups/:id', 'environments/0/backups/:id'),
+	rule('GET', 'container-registries/pull-usage', 'registries/usage'),
+	rule('POST', 'container-registries/:id/test', 'registries/:id', { action: 'test' }),
+	rule('PUT', 'container-registries/:id', 'registries/:id', PATCH),
+	rule(ANY, 'container-registries/*', 'registries/*'),
+	rule('POST', 'customize/git-repositories/:id/test', 'gitops/repositories/:id', {
 		action: 'test'
-	})),
-	rule(GET, /^backups\/s3\/([^/]+)\/in-use$/, (m) => ({ path: `backups/s3/${g(m, 1)}/usage` })),
-	rule(POST, /^backups\/s3\/([^/]+)\/test$/, (m) => ({
-		path: `backups/s3/${g(m, 1)}`,
-		action: 'test'
-	})),
-	rule(PUT, /^backups\/s3\/([^/]+)$/, (m) => ({ method: 'PATCH', path: `backups/s3/${g(m, 1)}` })),
-	rule(POST, /^backups\/recovery-key\/generate$/, () => ({
-		path: 'backups/recovery/key',
-		action: 'generate'
-	})),
-	rule(POST, /^backups\/recovery-key\/verify$/, () => ({ path: 'backups/recovery/key/verify' })),
-	rule(ANY, /^backups\/recovery-key$/, () => ({ path: 'backups/recovery/key' })),
-	rule(POST, /^backups\/([^/]+)\/(restore|restore-files)$/, (m) => ({
-		path: `environments/0/backups/${g(m, 1)}`,
-		action: actionName(g(m, 2))
-	})),
-	rule(POST, /^backups\/([^/]+)\/(files\/browse|upload)$/, (m) => ({
-		path: `environments/0/backups/${g(m, 1)}/${g(m, 2)}`
-	})),
-	rule(DELETE, /^backups\/([^/]+)$/, (m) => ({ path: `environments/0/backups/${g(m, 1)}` })),
-	rule(GET, /^container-registries\/pull-usage$/, () => ({ path: 'registries/usage' })),
-	rule(POST, /^container-registries\/([^/]+)\/test$/, (m) => ({
-		path: `registries/${g(m, 1)}`,
-		action: 'test'
-	})),
-	rule(PUT, /^container-registries\/([^/]+)$/, (m) => ({
-		method: 'PATCH',
-		path: `registries/${g(m, 1)}`
-	})),
-	rule(ANY, /^container-registries(\/.*)?$/, (m) => ({ path: `registries${g(m, 1)}` })),
-	rule(POST, /^customize\/git-repositories\/([^/]+)\/test$/, (m) => ({
-		path: `gitops/repositories/${g(m, 1)}`,
-		action: 'test'
-	})),
-	rule(PUT, /^customize\/git-repositories\/([^/]+)$/, (m) => ({
-		method: 'PATCH',
-		path: `gitops/repositories/${g(m, 1)}`
-	})),
-	rule(ANY, /^customize\/git-repositories(\/.*)?$/, (m) => ({
-		path: `gitops/repositories${g(m, 1)}`
-	})),
-	rule(POST, /^git-repositories\/sync$/, () => ({ path: 'git/repositories/sync' })),
-	rule(PUT, /^federated-credentials\/([^/]+)$/, (m) => ({
-		method: 'PATCH',
-		path: `federated/credentials/${g(m, 1)}`
-	})),
-	rule(ANY, /^federated-credentials(\/.*)?$/, (m) => ({ path: `federated/credentials${g(m, 1)}` })),
-	rule(PUT, /^oidc\/role-mappings\/([^/]+)$/, (m) => ({
-		method: 'PATCH',
-		path: `oidc/mappings/${g(m, 1)}`
-	})),
-	rule(ANY, /^oidc\/role-mappings(\/.*)?$/, (m) => ({ path: `oidc/mappings${g(m, 1)}` })),
-	rule(GET, /^roles\/available-permissions$/, () => ({ path: 'roles/permissions' })),
-	rule(PUT, /^roles\/([^/]+)$/, (m) => ({ method: 'PATCH', path: `roles/${g(m, 1)}` })),
-	rule(GET, /^swarm\/node-identity$/, () => ({ path: 'swarm/identity' })),
-	rule(POST, /^templates\/([^/]+)\/download$/, (m) => ({
-		path: `templates/${g(m, 1)}`,
-		action: 'download'
-	})),
-	rule(PUT, /^templates\/(registries\/[^/]+|[^/]+)$/, (m) => ({
-		method: 'PATCH',
-		path: `templates/${g(m, 1)}`
-	})),
-	rule(ANY, /^users\/([^/]+)\/role-assignments$/, (m) => ({ path: `users/${g(m, 1)}/roles` })),
-	rule(PUT, /^users\/([^/]+)$/, (m) => ({ method: 'PATCH', path: `users/${g(m, 1)}` })),
-	rule(GET, /^variables\/sync-status$/, () => ({ path: 'variables/sync' })),
-	rule(PUT, /^variables\/([^/]+)$/, (m) => ({ method: 'PATCH', path: `variables/${g(m, 1)}` })),
-	rule(PUT, /^environments\/([^/]+)$/, (m) => ({
-		method: 'PATCH',
-		path: `environments/${g(m, 1)}`
-	}))
+	}),
+	rule('PUT', 'customize/git-repositories/:id', 'gitops/repositories/:id', PATCH),
+	rule(ANY, 'customize/git-repositories/*', 'gitops/repositories/*'),
+	rule('POST', 'git-repositories/sync', 'git/repositories/sync'),
+	rule('PUT', 'federated-credentials/:id', 'federated/credentials/:id', PATCH),
+	rule(ANY, 'federated-credentials/*', 'federated/credentials/*'),
+	rule('PUT', 'oidc/role-mappings/:id', 'oidc/mappings/:id', PATCH),
+	rule(ANY, 'oidc/role-mappings/*', 'oidc/mappings/*'),
+	rule('GET', 'roles/available-permissions', 'roles/permissions'),
+	rule('PUT', 'roles/:id', 'roles/:id', PATCH),
+	rule('GET', 'swarm/node-identity', 'swarm/identity'),
+	rule('POST', 'templates/:id/download', 'templates/:id', { action: 'download' }),
+	rule('PUT', 'templates/registries/:id', 'templates/registries/:id', PATCH),
+	rule('PUT', 'templates/:id', 'templates/:id', PATCH),
+	rule(ANY, 'users/:id/role-assignments', 'users/:id/roles'),
+	rule('PUT', 'users/:id', 'users/:id', PATCH),
+	rule('GET', 'variables/sync-status', 'variables/sync'),
+	rule('PUT', 'variables/:id', 'variables/:id', PATCH),
+	rule('PUT', 'environments/:id', 'environments/:id', PATCH)
 ];
 
 const ENVIRONMENT_RULES: readonly RouteRule[] = [
-	rule(POST, /^activities\/([^/]+)\/cancel$/, (m) => ({
-		path: `activities/${g(m, 1)}`,
-		action: 'cancel'
-	})),
-	rule(GET, /^deployment$/, () => ({ method: 'POST', path: 'deployment' })),
-	rule(POST, /^containers\/generate-compose$/, () => ({ path: 'containers/compose' })),
-	rule(POST, /^containers\/([^/]+)\/(start|stop|restart|kill|pause|unpause)$/, (m) => ({
-		path: `containers/${g(m, 1)}`,
-		action: g(m, 2)
-	})),
-	rule(GET, /^containers\/([^/]+)\/edit-config$/, (m) => ({
-		path: `containers/${g(m, 1)}/config`
-	})),
-	rule(POST, /^containers\/([^/]+)\/edit$/, (m) => ({
-		method: 'PUT',
-		path: `containers/${g(m, 1)}/config`
-	})),
-	rule(PUT, /^containers\/([^/]+)\/auto-update$/, (m) => ({
-		path: `containers/${g(m, 1)}/autoupdate`
-	})),
-	rule(POST, /^gitops-syncs\/([^/]+)\/sync$/, (m) => ({
-		path: `gitops/syncs/${g(m, 1)}`,
-		action: 'sync'
-	})),
-	rule(PUT, /^gitops-syncs\/([^/]+)$/, (m) => ({
-		method: 'PATCH',
-		path: `gitops/syncs/${g(m, 1)}`
-	})),
-	rule(ANY, /^gitops-syncs(\/.*)?$/, (m) => ({ path: `gitops/syncs${g(m, 1)}` })),
-	rule(POST, /^image-updates\/check-all$/, () => ({ path: 'images/updates/check', action: 'all' })),
-	rule(POST, /^image-updates\/check-batch$/, () => ({
-		path: 'images/updates/check',
-		action: 'batch'
-	})),
-	rule(GET, /^image-updates\/by-refs$/, () => ({ path: 'images/updates/refs' })),
-	rule(ANY, /^image-updates\/(check|summary)(\/.*)?$/, (m) => ({
-		path: `images/updates/${g(m, 1)}${g(m, 2)}`
-	})),
-	rule(GET, /^images\/patch-targets$/, () => ({ path: 'images/patches/targets' })),
-	rule(GET, /^job-schedules$/, () => ({ path: 'jobs/schedules' })),
-	rule(PUT, /^job-schedules$/, () => ({ method: 'PATCH', path: 'jobs/schedules' })),
-	rule(POST, /^jobs\/([^/]+)\/(run|restart)$/, (m) => ({
-		path: `jobs/${g(m, 1)}`,
-		action: g(m, 2)
-	})),
-	rule(POST, /^jobs\/([^/]+)\/runs\/([^/]+)\/(cancel|retry|ack)$/, (m) => ({
-		path: `jobs/${g(m, 1)}/runs/${g(m, 2)}`,
-		action: g(m, 3)
-	})),
-	rule(POST, /^networks\/([^/]+)\/(connect|disconnect)$/, (m) => ({
-		path: `networks/${g(m, 1)}`,
-		action: g(m, 2)
-	})),
-	rule(POST, /^notifications\/test\/([^/]+)$/, (m) => ({
-		path: `notifications/settings/${g(m, 1)}`,
+	rule('POST', 'activities/:id/cancel', 'activities/:id', { action: 'cancel' }),
+	rule('GET', 'deployment', 'deployment', { method: 'POST' }),
+	rule('POST', 'containers/generate-compose', 'containers/compose'),
+	rule('POST', 'containers/:id/:action(start|stop|restart|kill|pause|unpause)', 'containers/:id'),
+	rule('GET', 'containers/:id/edit-config', 'containers/:id/config'),
+	rule('POST', 'containers/:id/edit', 'containers/:id/config', { method: 'PUT' }),
+	rule('PUT', 'containers/:id/auto-update', 'containers/:id/autoupdate'),
+	rule('POST', 'gitops-syncs/:id/sync', 'gitops/syncs/:id', { action: 'sync' }),
+	rule('PUT', 'gitops-syncs/:id', 'gitops/syncs/:id', PATCH),
+	rule(ANY, 'gitops-syncs/*', 'gitops/syncs/*'),
+	rule('POST', 'image-updates/check-all', 'images/updates/check', { action: 'all' }),
+	rule('POST', 'image-updates/check-batch', 'images/updates/check', { action: 'batch' }),
+	rule('GET', 'image-updates/by-refs', 'images/updates/refs'),
+	rule(ANY, 'image-updates/:view(check|summary)/*', 'images/updates/:view/*'),
+	rule('GET', 'images/patch-targets', 'images/patches/targets'),
+	rule('GET', 'job-schedules', 'jobs/schedules'),
+	rule('PUT', 'job-schedules', 'jobs/schedules', PATCH),
+	rule('POST', 'jobs/:id/:action(run|restart)', 'jobs/:id'),
+	rule('POST', 'jobs/:id/runs/:run/:action(cancel|retry|ack)', 'jobs/:id/runs/:run'),
+	rule('POST', 'networks/:id/:action(connect|disconnect)', 'networks/:id'),
+	rule('POST', 'notifications/test/:provider', 'notifications/settings/:provider', {
 		action: 'test',
 		global: true
-	})),
-	rule(ANY, /^notifications\/settings(\/.*)?$/, (m) => ({
-		path: `notifications/settings${g(m, 1)}`,
-		global: true
-	})),
-	rule(POST, /^podman\/pods\/([^/]+)\/(start|stop|restart|pause|unpause|kill)$/, (m) => ({
-		path: `podman/pods/${g(m, 1)}`,
-		action: g(m, 2)
-	})),
-	rule(POST, /^podman\/quadlets\/([^/]+)\/(start|stop|restart)$/, (m) => ({
-		path: `podman/quadlets/${g(m, 1)}`,
-		action: g(m, 2)
-	})),
-	rule(DELETE, /^projects\/([^/]+)\/destroy$/, (m) => ({ path: `projects/${g(m, 1)}` })),
-	rule(POST, /^projects\/([^/]+)\/(up|redeploy|pull)$/, (m) => ({
-		path: `projects/${g(m, 1)}/deploy`,
-		action: g(m, 2)
-	})),
-	rule(POST, /^projects\/([^/]+)\/(down|restart|archive|unarchive|update-services)$/, (m) => ({
-		path: `projects/${g(m, 1)}`,
-		action: actionName(g(m, 2))
-	})),
-	rule(PUT, /^projects\/([^/]+)(\/workspace)?$/, (m) => ({
-		method: 'PATCH',
-		path: `projects/${g(m, 1)}${g(m, 2)}`
-	})),
-	rule(PUT, /^settings$/, () => ({ method: 'PATCH', path: 'settings' })),
-	rule(GET, /^swarm\/join-candidates$/, () => ({ path: 'swarm/join/candidates' })),
-	rule(GET, /^swarm\/join-tokens$/, () => ({ path: 'swarm/join/tokens' })),
-	rule(POST, /^swarm\/join-tokens\/rotate$/, () => ({
-		path: 'swarm/join/tokens',
-		action: 'rotate'
-	})),
-	rule(POST, /^swarm\/join-environments$/, () => ({ path: 'swarm/join/agents' })),
-	rule(GET, /^swarm\/unlock-key$/, () => ({ path: 'swarm/unlock/key' })),
-	rule(POST, /^swarm\/nodes\/([^/]+)\/(promote|demote)$/, (m) => ({
-		path: `swarm/nodes/${g(m, 1)}`,
-		action: g(m, 2)
-	})),
-	rule(POST, /^swarm\/services\/([^/]+)\/(rollback|force-update)$/, (m) => ({
-		path: `swarm/services/${g(m, 1)}`,
-		action: g(m, 2)
-	})),
-	rule(POST, /^swarm\/services\/([^/]+)\/scale$/, (m) => ({
-		method: 'PATCH',
-		path: `swarm/services/${g(m, 1)}`
-	})),
-	rule(PUT, /^swarm\/stacks\/([^/]+)\/source$/, (m) => ({
-		method: 'PATCH',
-		path: `swarm/stacks/${g(m, 1)}/source`
-	})),
-	rule(POST, /^system\/containers\/(start-all|start-stopped|stop-all)$/, (m) => ({
-		path: 'system/containers',
-		action: actionName(g(m, 1))
-	})),
-	rule(POST, /^system\/upgrade\/all$/, () => ({ path: 'system/upgrade/jobs' })),
-	rule(GET, /^system\/upgrade\/all\/status$/, () => ({ path: 'system/upgrade/jobs/current' })),
-	rule(GET, /^volumes\/backups\/([^/]+)\/has-path$/, (m) => ({
-		path: `volumes/backups/${g(m, 1)}/files/exists`
-	})),
-	rule(ANY, /^volumes\/([^/]+)\/backup-policy$/, (m) => ({
-		path: `volumes/${g(m, 1)}/backups/policy`
-	})),
-	rule(POST, /^volumes\/([^/]+)\/backups\/([^/]+)\/(restore|restore-files)$/, (m) => ({
-		path: `volumes/${g(m, 1)}/backups/${g(m, 2)}`,
-		action: actionName(g(m, 3))
-	})),
-	rule(PUT, /^volumes\/([^/]+)\/workspace$/, (m) => ({
-		method: 'PATCH',
-		path: `volumes/${g(m, 1)}/workspace`
-	})),
-	rule(GET, /^vulnerabilities\/image-options$/, () => ({ path: 'vulnerabilities/images' })),
-	rule(GET, /^vulnerabilities\/scanner-status$/, () => ({ path: 'vulnerabilities/scanner' })),
-	rule(POST, /^vulnerabilities\/(ignore|unignore)\/bulk$/, (m) => ({
-		path: 'vulnerabilities/ignored/bulk',
-		action: g(m, 1)
-	})),
-	rule(POST, /^vulnerabilities\/ignore$/, () => ({ path: 'vulnerabilities/ignored' })),
-	rule(DELETE, /^vulnerabilities\/ignore\/([^/]+)$/, (m) => ({
-		path: `vulnerabilities/ignored/${g(m, 1)}`
-	}))
+	}),
+	rule(ANY, 'notifications/settings/*', 'notifications/settings/*', { global: true }),
+	rule('POST', 'podman/pods/:id/:action(start|stop|restart|pause|unpause|kill)', 'podman/pods/:id'),
+	rule('POST', 'podman/quadlets/:id/:action(start|stop|restart)', 'podman/quadlets/:id'),
+	rule('DELETE', 'projects/:id/destroy', 'projects/:id'),
+	rule('POST', 'projects/:id/:action(up|redeploy|pull)', 'projects/:id/deploy'),
+	rule(
+		'POST',
+		'projects/:id/:action(down|restart|archive|unarchive|update-services)',
+		'projects/:id'
+	),
+	rule('PUT', 'projects/:id', 'projects/:id', PATCH),
+	rule('PUT', 'projects/:id/workspace', 'projects/:id/workspace', PATCH),
+	rule('PUT', 'settings', 'settings', PATCH),
+	rule('GET', 'swarm/join-candidates', 'swarm/join/candidates'),
+	rule('GET', 'swarm/join-tokens', 'swarm/join/tokens'),
+	rule('POST', 'swarm/join-tokens/rotate', 'swarm/join/tokens', { action: 'rotate' }),
+	rule('POST', 'swarm/join-environments', 'swarm/join/agents'),
+	rule('GET', 'swarm/unlock-key', 'swarm/unlock/key'),
+	rule('POST', 'swarm/nodes/:id/:action(promote|demote)', 'swarm/nodes/:id'),
+	rule('POST', 'swarm/services/:id/:action(rollback|force-update)', 'swarm/services/:id'),
+	rule('POST', 'swarm/services/:id/scale', 'swarm/services/:id', PATCH),
+	rule('PUT', 'swarm/stacks/:id/source', 'swarm/stacks/:id/source', PATCH),
+	rule('POST', 'system/containers/:action(start-all|start-stopped|stop-all)', 'system/containers'),
+	rule('POST', 'system/upgrade/all', 'system/upgrade/jobs'),
+	rule('GET', 'system/upgrade/all/status', 'system/upgrade/jobs/current'),
+	rule('GET', 'volumes/backups/:id/has-path', 'volumes/backups/:id/files/exists'),
+	rule(ANY, 'volumes/:id/backup-policy', 'volumes/:id/backups/policy'),
+	rule(
+		'POST',
+		'volumes/:id/backups/:backup/:action(restore|restore-files)',
+		'volumes/:id/backups/:backup'
+	),
+	rule('PUT', 'volumes/:id/workspace', 'volumes/:id/workspace', PATCH),
+	rule('GET', 'vulnerabilities/image-options', 'vulnerabilities/images'),
+	rule('GET', 'vulnerabilities/scanner-status', 'vulnerabilities/scanner'),
+	rule('POST', 'vulnerabilities/:action(ignore|unignore)/bulk', 'vulnerabilities/ignored/bulk'),
+	rule('POST', 'vulnerabilities/ignore', 'vulnerabilities/ignored'),
+	rule('DELETE', 'vulnerabilities/ignore/:id', 'vulnerabilities/ignored/:id')
 ];
 
-const ENVIRONMENT_PATH = /^environments\/([^/]+)\/(.+)$/;
+const ENVIRONMENT_PATH = pathTemplate('environments/:id/+');
 
-const TOTAL_COUNT_PATHS: readonly RegExp[] = [
-	/^backups(\/history)?$/,
-	/^events(\/environment\/[^/]+)?$/,
-	/^environments\/[^/]+\/(activities|images\/builds|images\/patches|volumes\/[^/]+\/backups)$/,
-	/^environments\/[^/]+\/projects\/[^/]+\/backups$/
-];
+const TOTAL_COUNT_PATHS: readonly PathTemplate[] = [
+	'backups',
+	'backups/history',
+	'events',
+	'events/environment/:id',
+	'environments/:id/activities',
+	'environments/:id/images/builds',
+	'environments/:id/images/patches',
+	'environments/:id/volumes/:volume/backups',
+	'environments/:id/projects/:project/backups'
+].map(pathTemplate);
 
 function withTotals(route: APIRoute): APIRoute {
 	if (route.method !== 'GET') return route;
-	const path = route.path.replace(/^\/+/, '').replace(/\/+$/, '');
-	if (!TOTAL_COUNT_PATHS.some((pattern) => pattern.test(path))) return route;
+	const segments = trimSlashes(route.path).split('/');
+	if (!TOTAL_COUNT_PATHS.some((template) => matchPath(template, segments))) return route;
 	if (route.query.some((item) => item.name === 'includeTotal')) return route;
 	return { ...route, query: [...route.query, { name: 'includeTotal', value: 'true' }] };
 }
@@ -304,12 +182,14 @@ function withTotals(route: APIRoute): APIRoute {
 function applyRules(
 	rules: readonly RouteRule[],
 	method: string,
-	path: string
+	segments: readonly string[]
 ): RouteTarget | undefined {
-	for (const candidate of rules) {
-		if (candidate.methods !== undefined && !candidate.methods.includes(method)) continue;
-		const match = candidate.pattern.exec(path);
-		if (match) return candidate.target(match);
+	for (const { method: expected, from, to, options } of rules) {
+		if (expected !== ANY && expected !== method) continue;
+		const params = matchPath(from, segments);
+		if (!params) continue;
+		const action = params.action && (ACTION_ALIASES[params.action] ?? params.action);
+		return { action, ...options, path: fillPath(to, params) };
 	}
 	return undefined;
 }
@@ -321,20 +201,18 @@ function withAction(query: QueryItem[], action: string | undefined): QueryItem[]
 
 function translateRoute(route: APIRoute): APIRoute {
 	const method = route.method.toUpperCase();
-	const path = route.path.replace(/^\/+/, '').replace(/\/+$/, '');
-	const scoped = ENVIRONMENT_PATH.exec(path);
-	if (scoped) {
-		const environmentID = g(scoped, 1);
-		const target = applyRules(ENVIRONMENT_RULES, method, g(scoped, 2));
+	const segments = trimSlashes(route.path).split('/');
+	if (matchPath(ENVIRONMENT_PATH, segments)) {
+		const target = applyRules(ENVIRONMENT_RULES, method, segments.slice(2));
 		if (target) {
 			return {
 				method: target.method ?? method,
-				path: target.global ? target.path : `environments/${environmentID}/${target.path}`,
+				path: target.global ? target.path : `environments/${segments[1]}/${target.path}`,
 				query: withAction(route.query, target.action)
 			};
 		}
 	}
-	const target = applyRules(GLOBAL_RULES, method, path);
+	const target = applyRules(GLOBAL_RULES, method, segments);
 	if (!target) return { method, path: route.path, query: route.query };
 	return {
 		method: target.method ?? method,
@@ -344,10 +222,15 @@ function translateRoute(route: APIRoute): APIRoute {
 }
 
 function withAgentPaths(route: APIRoute): APIRoute {
-	const path = route.path
-		.replace(/^(\/*)environments(?=\/|$)/, '$1agents')
-		.replace(/^(\/*)events\/environment\//, '$1events/agent/');
-	return path === route.path ? route : { ...route, path };
+	const path = trimLeadingSlashes(route.path);
+	const slashes = route.path.slice(0, route.path.length - path.length);
+	if (path === 'environments' || path.startsWith('environments/')) {
+		return { ...route, path: `${slashes}agents${path.slice('environments'.length)}` };
+	}
+	if (path.startsWith('events/environment/')) {
+		return { ...route, path: `${slashes}events/agent/${path.slice('events/environment/'.length)}` };
+	}
+	return route;
 }
 
 export function translateRouteForV3(route: APIRoute): APIRoute {

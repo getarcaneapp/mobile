@@ -213,8 +213,8 @@ function FeatureText({ section }: { section: PresentationSection }) {
 					fixedSize({ horizontal: false, vertical: true })
 				]}
 			>
-				{section.bullets.map((bullet, index) => (
-					<BulletRow key={index} bullet={bullet} />
+				{section.bullets.map((bullet) => (
+					<BulletRow key={bullet.text} bullet={bullet} />
 				))}
 			</VStack>
 		</VStack>

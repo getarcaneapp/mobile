@@ -6,6 +6,7 @@ import {
 	arcaneErrorFrom,
 	type ArcaneErrorKind
 } from '@/sdk/errors/ArcaneError';
+import { linkSignals } from '@/sdk/http/fetching';
 import { parseArcaneJSON } from '@/sdk/http/json';
 
 export const RemoteDataLimits = {
@@ -110,18 +111,36 @@ async function readErrorBody(bytes: AsyncIterable<Uint8Array>): Promise<string> 
 	return text + decoder.decode();
 }
 
+interface BoundedDataOptions {
+	maximumBytes?: number;
+	method?: string;
+	body?: RequestBody;
+	contentType?: string;
+	authorized?: boolean;
+	accept?: string;
+	signal?: AbortSignal;
+}
+
 export async function boundedData(
 	client: ArcaneClient,
 	path: string,
-	options: {
-		maximumBytes?: number;
-		method?: string;
-		body?: RequestBody;
-		contentType?: string;
-		authorized?: boolean;
-		accept?: string;
-		signal?: AbortSignal;
-	} = {}
+	options: BoundedDataOptions = {}
+): Promise<Uint8Array> {
+	const deadline = linkSignals(options.signal, client.transport.timeoutMs);
+	try {
+		return await readBoundedData(client, path, { ...options, signal: deadline.signal });
+	} catch (error) {
+		if (deadline.timedOut()) throw ArcaneError.transport('The request timed out.');
+		throw error;
+	} finally {
+		deadline.dispose();
+	}
+}
+
+async function readBoundedData(
+	client: ArcaneClient,
+	path: string,
+	options: BoundedDataOptions
 ): Promise<Uint8Array> {
 	const maximumBytes = options.maximumBytes ?? RemoteDataLimits.maximumResponseBytes;
 	const result = await client.transport.byteStream(path, {

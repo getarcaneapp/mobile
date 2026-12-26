@@ -1,3 +1,4 @@
+import { urlAuthority, urlScheme } from '@/core/networking/url-scheme';
 import { parseArcaneDate } from '@/sdk/models/base/date';
 import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
 import { systemColors } from '@/theme/colors';
@@ -16,12 +17,14 @@ export const edgePacketDuration = 2.4;
 export const directPacketDuration = 4.8;
 
 function urlParts(value: string): { scheme?: string; host?: string } {
-	const match = /^([A-Za-z][A-Za-z0-9+.-]*):(?:\/\/(?:[^@/?#]*@)?(\[[^\]]*\]|[^:/?#]*))?/.exec(
-		value.trim()
-	);
-	if (!match) return {};
-	const host = match[2];
-	return { scheme: match[1], host: host ? host.replace(/^\[|\]$/g, '') : undefined };
+	const address = value.trim();
+	const scheme = urlScheme(address);
+	const authority = urlAuthority(address);
+	if (authority === undefined) return { scheme };
+	const host = authority.slice(authority.indexOf('@') + 1);
+	const bracket = host.startsWith('[') ? host.indexOf(']') : -1;
+	const name = bracket > 0 ? host.slice(1, bracket) : host.split(':', 1)[0];
+	return { scheme, host: name || undefined };
 }
 
 export function connectionPresentation({
@@ -70,6 +73,7 @@ export function connectionPresentation({
 				return 'gRPC';
 			case 'websocket':
 				return 'WebSocket';
+			case undefined:
 			default:
 				return 'Edge tunnel';
 		}
@@ -89,6 +93,7 @@ export function connectionPresentation({
 					return 'mTLS';
 				case 'token':
 					return 'Token';
+				case undefined:
 				default:
 					return 'Unknown';
 			}

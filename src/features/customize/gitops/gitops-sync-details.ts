@@ -1,3 +1,4 @@
+import { parseWholeNumber, trimSlashes } from '@/core/text';
 import { parseURL } from '@/sdk/client/url';
 import { parseArcaneDate } from '@/sdk/models/base/date';
 import { capitalized } from '@/ui/components/resource-status';
@@ -5,8 +6,7 @@ import { capitalized } from '@/ui/components/resource-status';
 import {
 	isJSONObject,
 	type DynamicResource,
-	type JSONObject,
-	type JSONValue
+	type JSONObject
 } from '../dynamic-resources/dynamic-resource';
 
 export type GitOpsSyncMode = 'deploy' | 'backup' | 'bidirectional';
@@ -98,8 +98,7 @@ function reader(values: JSONObject) {
 		integer: (key: string) => {
 			const value = values[key];
 			if (typeof value === 'number') return Number.isFinite(value) ? Math.round(value) : 0;
-			if (typeof value === 'string' && /^[+-]?\d+$/.test(value)) return Number(value);
-			return 0;
+			return typeof value === 'string' ? (parseWholeNumber(value) ?? 0) : 0;
 		},
 		stringArray: (key: string) => {
 			const value = values[key];
@@ -113,7 +112,7 @@ function reader(values: JSONObject) {
 
 export function envVariableCount(content: string | undefined): number {
 	if (content === undefined) return 0;
-	return content.split(/\r?\n/).filter((line) => {
+	return content.split('\n').filter((line) => {
 		const trimmed = line.trim();
 		return trimmed !== '' && !trimmed.startsWith('#') && trimmed.includes('=');
 	}).length;
@@ -138,8 +137,6 @@ function stripGitSuffix(path: string): string {
 const failedBackupStates = ['failed', 'needs_attention'];
 
 const activeBackupStates = ['failed', 'needs_attention', 'pending', 'backing_up'];
-
-const trimSlashes = (path: string) => path.replace(/^\/+|\/+$/g, '');
 
 export const GitOpsSyncDetails = {
 	fromResource(resource: DynamicResource): GitOpsSyncDetails {
@@ -198,8 +195,8 @@ export const GitOpsSyncDetails = {
 	},
 
 	driftFromValue(value: unknown): GitOpsSyncDrift | undefined {
-		if (!isJSONObject(value as JSONValue | undefined)) return undefined;
-		const r = reader(value as JSONObject);
+		if (!isJSONObject(value)) return undefined;
+		const r = reader(value);
 		return {
 			status: r.string('status') ?? 'unknown',
 			configuration: r.stringArray('configuration'),
@@ -218,6 +215,7 @@ export const GitOpsSyncDetails = {
 				return { status: 'partial', label: 'Runtime Drift' };
 			case 'both':
 				return { status: 'failed', label: 'Configuration & Runtime Drift' };
+			case undefined:
 			default:
 				return { status: '', label: 'Unknown' };
 		}
@@ -251,7 +249,7 @@ export const GitOpsSyncDetails = {
 			case 'swarm_stack':
 				return 'Swarm Stack';
 			default:
-				return capitalized(sync.targetType.replace(/_/g, ' '));
+				return capitalized(sync.targetType.replaceAll('_', ' '));
 		}
 	},
 
@@ -314,7 +312,7 @@ export const GitOpsSyncDetails = {
 			case 'push_rejected':
 				return 'Push rejected';
 			default:
-				return capitalized(sync.backupFailureReason.replace(/_/g, ' '));
+				return capitalized(sync.backupFailureReason.replaceAll('_', ' '));
 		}
 	},
 
@@ -338,6 +336,7 @@ export const GitOpsSyncDetails = {
 				return { status: 'failed', label: 'Failed' };
 			case 'pending':
 				return { status: 'starting', label: 'Pending' };
+			case undefined:
 			default:
 				return { status: '', label: 'Not Synced' };
 		}
@@ -390,8 +389,11 @@ export const GitOpsSyncDetails = {
 		}
 		const at = trimmed.indexOf('@');
 		const withoutUser = at >= 0 ? trimmed.slice(at + 1) : trimmed;
-		const separator = withoutUser.search(/[:/]/);
-		if (separator < 0) return undefined;
+		const separators = [':', '/']
+			.map((character) => withoutUser.indexOf(character))
+			.filter((index) => index >= 0);
+		if (separators.length === 0) return undefined;
+		const separator = Math.min(...separators);
 		const host = withoutUser.slice(0, separator);
 		const stripped = stripGitSuffix(trimSlashes(withoutUser.slice(separator + 1)));
 		if (host === '' || stripped === '') return undefined;
@@ -403,9 +405,7 @@ export const GitOpsSyncDetails = {
 		if (base === undefined) return undefined;
 		const host = parseURL(base)?.host.toLowerCase();
 		if (host === undefined) return undefined;
-		const encodedCommit = commit.replace(/[^A-Za-z0-9]/g, (character) =>
-			encodeURIComponent(character)
-		);
+		const encodedCommit = encodeURIComponent(commit);
 		if (encodedCommit === '') return undefined;
 		const hostForge = host.includes('gitlab')
 			? 'gitlab'

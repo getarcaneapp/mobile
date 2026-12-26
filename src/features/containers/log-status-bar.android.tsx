@@ -164,6 +164,7 @@ function IconButton({
 			onPress={onPress}
 			accessibilityRole="button"
 			accessibilityLabel={label}
+			hitSlop={8}
 			android_ripple={{ color: colors.separator as string, borderless: true }}
 			style={{
 				width: 32,

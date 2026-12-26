@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
+import { nonEmptyLines } from '@/core/text';
 import { hasPermission } from '@/core/auth/permissions';
 import { isCancellation } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
@@ -60,7 +61,7 @@ export function useContainerCommit(environmentID: EnvironmentID, containerID: st
 					tag,
 					comment,
 					author,
-					changes: changes.split(/\r\n|[\n\r]/).filter((line) => line !== ''),
+					changes: nonEmptyLines(changes),
 					noPause: !pause
 				}
 			});
@@ -99,19 +100,16 @@ export function useContainerCommit(environmentID: EnvironmentID, containerID: st
 export function useContainerCompose(environmentID: EnvironmentID, containerIDs: string[]) {
 	const router = useRouter();
 	const [content, setContent] = useState('');
-	const [loading, setLoading] = useState(true);
-	const [error, setError] = useState<string>();
+	const [hadClient] = useState(() => useClientManager.getState().client !== undefined);
+	const [loading, setLoading] = useState(hadClient);
+	const [error, setError] = useState(hadClient ? undefined : 'Connect to a server to continue.');
 	const generation = useClientManager((s) => s.clientGeneration);
 	useDismissOnContextChange(environmentID, () => router.back());
 	const ids = containerIDs.join(',');
 
 	useEffect(() => {
 		const client = useClientManager.getState().client;
-		if (!client) {
-			setLoading(false);
-			setError('Connect to a server to continue.');
-			return;
-		}
+		if (!client) return;
 		const abort = new AbortController();
 		void client
 			.withSignal(abort.signal)

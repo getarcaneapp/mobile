@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
-import { useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useEffectEvent, useRef } from 'react';
+import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
 import { useAccentColor } from '@/theme/accent';
@@ -26,6 +26,7 @@ function TextButton({
 		<Pressable
 			onPress={onPress}
 			accessibilityRole="button"
+			hitSlop={4}
 			android_ripple={{ color: colors.separator as string, borderless: false }}
 			style={{
 				minHeight: 40,
@@ -65,6 +66,15 @@ export function DeleteConfirmationCard({ config, onResolved }: DeleteConfirmatio
 		setTimeout(() => onResolved(action), exitDelay(reduceMotion));
 	};
 
+	const handleBack = useEffectEvent(() => {
+		resolve(undefined);
+		return true;
+	});
+	useEffect(() => {
+		const subscription = BackHandler.addEventListener('hardwareBackPress', () => handleBack());
+		return () => subscription.remove();
+	}, []);
+
 	const scrimStyle = useAnimatedStyle(() => ({ opacity: shown.value * 0.4 }));
 	const dialogStyle = useAnimatedStyle(() => ({
 		opacity: Math.min(shown.value, 1),
@@ -79,9 +89,9 @@ export function DeleteConfirmationCard({ config, onResolved }: DeleteConfirmatio
 			onPress={() => resolve(undefined)}
 		/>
 	);
-	const actions = config.actions.map((action, index) => (
+	const actions = config.actions.map((action) => (
 		<TextButton
-			key={`action-${index}`}
+			key={`action-${action.title}`}
 			title={action.title}
 			color={action.tint ?? ((action.role ?? 'destructive') === 'destructive' ? m3.error : accent)}
 			onPress={() => resolve(action.action)}
@@ -94,6 +104,7 @@ export function DeleteConfirmationCard({ config, onResolved }: DeleteConfirmatio
 				<Pressable
 					style={StyleSheet.absoluteFill}
 					onPress={() => resolve(undefined)}
+					accessibilityRole="button"
 					accessibilityLabel={config.cancelTitle ?? 'Cancel'}
 				/>
 			</Animated.View>

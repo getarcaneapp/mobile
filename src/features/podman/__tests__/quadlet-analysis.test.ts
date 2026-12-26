@@ -45,7 +45,8 @@ describe('analyzeQuadlet', () => {
 		const [diagnostic] = analyzeQuadlet(source, 'container');
 		assert.equal(diagnostic?.fix, 'PublishPort');
 		assert.equal(diagnostic?.line, 3);
-		assert.equal(applyQuadletFix(source, diagnostic!), '[Container]\nImage=x\nPublishPort=80\n');
+		assert.ok(diagnostic);
+		assert.equal(applyQuadletFix(source, diagnostic), '[Container]\nImage=x\nPublishPort=80\n');
 		assert.equal(
 			analyzeQuadlet('[Container]\nImage=x\nWhatever=1\n', 'container')[0]?.fix,
 			undefined
@@ -83,5 +84,12 @@ describe('analyzeQuadlet', () => {
 			messages('# c\n[Container]\n; c\nImage=x\nExec=a \\\n  not a directive\n'),
 			[]
 		);
+	});
+
+	it('reports lines that are neither a header nor a directive', () => {
+		for (const line of ['[]', '[a]b]', 'a b=1', '=x', 'word'])
+			assert.deepEqual(messages(`[Container]\nImage=x\n${line}\n`), [
+				'Expected a section header or a Key=value directive.'
+			]);
 	});
 });

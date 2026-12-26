@@ -150,8 +150,9 @@ function flushQueuedActivityUpdate() {
 	activityUpdateTimer = undefined;
 	const queued = queuedActivityUpdate;
 	queuedActivityUpdate = undefined;
-	if (!queued || currentToast()?.activityID !== queued.activityID) return;
-	applyActivityUpdate({ ...currentToast()!, ...activityFields(queued) });
+	const current = currentToast();
+	if (!queued || !current || current.activityID !== queued.activityID) return;
+	applyActivityUpdate({ ...current, ...activityFields(queued) });
 }
 
 function activityFields(toast: Toast): Partial<Toast> {

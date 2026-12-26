@@ -21,19 +21,19 @@ async function loadSupport(client: ArcaneClient): Promise<NotificationEventSuppo
 export function useNotificationEventSupport(): NotificationEventSupport {
 	const client = useClientManager((s) => s.client);
 	const isV3 = useClientManager((s) => s.apiGeneration === 'v3');
-	const [support, setSupport] = useState(noNotificationEventSupport);
+	const [loaded, setLoaded] = useState<{
+		client: ArcaneClient;
+		support: NotificationEventSupport;
+	}>();
 	useEffect(() => {
-		if (!client || !isV3) {
-			setSupport(noNotificationEventSupport);
-			return;
-		}
+		if (!client || !isV3) return;
 		let cancelled = false;
-		void loadSupport(client).then((value) => {
-			if (!cancelled) setSupport(value);
+		void loadSupport(client).then((support) => {
+			if (!cancelled) setLoaded({ client, support });
 		});
 		return () => {
 			cancelled = true;
 		};
 	}, [client, isV3]);
-	return support;
+	return isV3 && loaded && loaded.client === client ? loaded.support : noNotificationEventSupport;
 }

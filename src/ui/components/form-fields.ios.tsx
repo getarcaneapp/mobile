@@ -9,6 +9,7 @@ import {
 	HStack
 } from '@expo/ui/swift-ui';
 import {
+	accessibilityLabel,
 	autocorrectionDisabled as autocorrectionDisabledModifier,
 	disabled as disabledModifier,
 	fixedSize,
@@ -120,7 +121,11 @@ export function FormTextField(props: FormTextFieldProps) {
 				placeholder={placeholder}
 				axis={axis}
 				onTextChange={onTextChange}
-				modifiers={[...inputModifiers, ...(lineLimit ? [lineLimitModifier(lineLimit)] : [])]}
+				modifiers={[
+					...inputModifiers,
+					accessibilityLabel(title),
+					...(lineLimit ? [lineLimitModifier(lineLimit)] : [])
+				]}
 			/>
 			<HelperCaption helper={helper} />
 		</VStack>

@@ -24,6 +24,8 @@ import { useDebounced } from '@/features/containers/hooks';
 import { containsCaseInsensitive } from './volume-model';
 import { useVolumeNavigation } from './volume-routes';
 
+type LoadedFolder = { path: string; entries: FileEntry[] };
+
 export function pathSegments(path: string): string[] {
 	return path.split('/').filter((part) => part.trim() !== '');
 }
@@ -36,7 +38,7 @@ async function fetchVolumeEntries(params: {
 	generation: number;
 	loadGeneration: { current: number };
 	currentPathRef: { current: string };
-	setEntries: (value: FileEntry[]) => void;
+	setLoaded: (value: LoadedFolder) => void;
 	setErrorMessage: (value: string) => void;
 	setBrowseUnsupported: (value: boolean) => void;
 }) {
@@ -49,32 +51,37 @@ async function fetchVolumeEntries(params: {
 		});
 		if (loadGeneration.current !== generation || requestedPath !== params.currentPathRef.current)
 			return;
-		params.setEntries(nextEntries);
+		params.setLoaded({ path: requestedPath, entries: nextEntries });
 	} catch (error) {
 		if (loadGeneration.current !== generation || isCancellation(error)) return;
 		if (requestedPath === '/' && error instanceof ArcaneError && error.kind === 'notFound') {
 			params.setBrowseUnsupported(true);
 		}
 		params.setErrorMessage(friendlyErrorMessage(error));
-		params.setEntries([]);
+		params.setLoaded({ path: requestedPath, entries: [] });
 	}
 }
 
 export function useVolumeBrowser(environmentID: EnvironmentID, volumeName: string) {
 	const nav = useVolumeNavigation();
 	const [segments, setSegments] = useState<string[]>([]);
-	const [entries, setEntries] = useState<FileEntry[]>([]);
+	const [loaded, setLoaded] = useState<LoadedFolder>({ path: '/', entries: [] });
 	const [isLoading, setIsLoading] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [browseUnsupported, setBrowseUnsupported] = useState(false);
 	const [searchText, setSearchText] = useState('');
 	const debouncedSearchText = useDebounced(searchText, 200);
 	const loadGeneration = useRef(0);
-	const entriesRef = useRef(entries);
 	const canReadVolumes = usePermission(Permission.Volumes.read, environmentID);
 	const usesWorkspace = useClientManager((s) => s.apiGeneration === 'v3') && canReadVolumes;
 
 	const currentPath = segments.length === 0 ? '/' : `/${segments.join('/')}`;
+	const showsLoadedPath = loaded.path === currentPath;
+	const entries = useMemo(
+		() => (showsLoadedPath ? loaded.entries : []),
+		[showsLoadedPath, loaded.entries]
+	);
+	const entriesRef = useRef(entries);
 	const currentPathRef = useRef(currentPath);
 	useLayoutEffect(() => {
 		entriesRef.current = entries;
@@ -111,7 +118,7 @@ export function useVolumeBrowser(environmentID: EnvironmentID, volumeName: strin
 					generation,
 					loadGeneration,
 					currentPathRef,
-					setEntries,
+					setLoaded,
 					setErrorMessage,
 					setBrowseUnsupported
 				}),
@@ -150,7 +157,7 @@ export function useVolumeBrowser(environmentID: EnvironmentID, volumeName: strin
 		title: currentPath === '/' ? volumeName : currentPath,
 		entries,
 		displayedEntries,
-		isLoading,
+		isLoading: isLoading || !showsLoadedPath,
 		errorMessage,
 		searchText,
 		setSearchText,

@@ -1,4 +1,4 @@
-import { Host } from '@expo/ui';
+import { Host } from '@/ui/host';
 import { DatePickerDialog, TimePickerDialog } from '@expo/ui/jetpack-compose';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';

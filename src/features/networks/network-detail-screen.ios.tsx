@@ -39,6 +39,7 @@ import { secondaryHex, useIsDark } from '@/ui/components/accessibility';
 import { DestructiveLabel } from '@/ui/components/labels';
 import { MonospacedValue } from '@/ui/components/resource-detail';
 import { RowIcon } from '@/ui/components/row-icon';
+import { stableItemKey } from '@/ui/components/stable-sectioned-list.types';
 import { useToolbarIcons } from '@/ui/toolbar-icon';
 
 import { LinkRow } from '@/features/containers/container-sections';
@@ -292,9 +293,13 @@ export function NetworkDetailScreen() {
 					) : null}
 					{model.connectedRows.length > 0 ? (
 						<InfoSection title="Connected Containers" count={model.connectedRows.length}>
-							{model.connectedRows.map((row) => (
-								<Disconnectable key={row.id} model={model} row={row} />
-							))}
+							<List.ForEach
+								data={model.connectedRows}
+								keyExtractor={stableItemKey}
+								estimatedItemSize={52}
+							>
+								{({ item }) => <Disconnectable model={model} row={item} />}
+							</List.ForEach>
 						</InfoSection>
 					) : null}
 					{labels.length > 0 ? (

@@ -7,12 +7,14 @@ import type { EnvironmentID } from '@/sdk/client/environment';
 import { useClientManager } from '@/stores/client-manager';
 import { showToast, Toasts } from '@/ui/toast';
 
-import { resourceNameRegex, VolumeRename, volumesChanged } from './volume-model';
+import { isVolumeName, VolumeRename, volumesChanged } from './volume-model';
+import { useUnmounted } from './volume-support';
 
 export type DriverMode = 'local' | 'custom';
 
 export function useCreateVolume(environmentID: EnvironmentID) {
 	const router = useRouter();
+	const unmounted = useUnmounted();
 	const [name, setName] = useState('');
 	const [driverMode, setDriverMode] = useState<DriverMode>('local');
 	const [customDriver, setCustomDriver] = useState('');
@@ -34,7 +36,7 @@ export function useCreateVolume(environmentID: EnvironmentID) {
 					await client.transport.rawRequest(path, { method: 'POST', body: { name, driver } });
 					volumesChanged(environmentID);
 					showToast(Toasts.success('Volume created'));
-					router.back();
+					if (!unmounted.current) router.back();
 				} catch (error) {
 					setErrorMessage(friendlyErrorMessage(error));
 				}
@@ -67,10 +69,11 @@ export function useRenameVolume(
 	popsDetail: boolean
 ) {
 	const router = useRouter();
+	const unmounted = useUnmounted();
 	const [newName, setNewName] = useState(currentName);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string>();
-	const isValid = resourceNameRegex.test(newName);
+	const isValid = isVolumeName(newName);
 	const hasChanged = newName !== currentName;
 
 	const submit = async () => {
@@ -79,6 +82,7 @@ export function useRenameVolume(
 		try {
 			await VolumeRename.perform(currentName, newName, environmentID);
 			setIsSubmitting(false);
+			if (unmounted.current) return;
 			if (popsDetail) router.dismiss(2);
 			else router.back();
 		} catch (error) {

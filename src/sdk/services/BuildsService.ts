@@ -1,21 +1,11 @@
 import type { ArcaneAuthorizedRequest } from '../client/ArcaneTransport';
 import type { EnvironmentID } from '../client/environment';
-import { q } from '../client/url';
+import { lastPathComponent, q } from '../client/url';
 import type { MultipartFile } from '../http/multipart';
 import type { RESTService } from '../http/RESTService';
 import { MessageResponse } from '../models/base/message';
 import type { BuildFileContent } from '../models/builds/BuildWorkspace';
 import type { FileEntry } from '../models/volume/Browse';
-
-function lastPathComponent(uri: string): string {
-	const path = uri.replace(/[?#].*$/, '').replace(/\/+$/, '');
-	const component = path.slice(path.lastIndexOf('/') + 1);
-	try {
-		return decodeURIComponent(component);
-	} catch {
-		return component;
-	}
-}
 
 export class BuildsService {
 	private readonly rest: RESTService;

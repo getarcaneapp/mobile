@@ -1,7 +1,7 @@
 import type { ArcaneClient } from '../client/ArcaneClient';
 import { parseURL } from '../client/url';
 import { encodeArcaneJSON, encodeUTF8, decodeUTF8 } from '../http/json';
-import type { FetchLike } from '../http/fetching';
+import { withNetworkErrors, type FetchLike } from '../http/fetching';
 import {
 	MFARequiredError,
 	type AuthenticationResult,
@@ -43,7 +43,7 @@ export interface ArcanePasskeyAuthenticatorOptions {
 	fetch?: FetchLike;
 }
 
-const manifestPath = '/arcane-mobile-passkey.json';
+const manifestPath = 'arcane-mobile-passkey.json';
 const bridgePath = '/mobile/passkey';
 const callbackScheme = 'arcane-mobile';
 const callbackHost = 'passkey-callback';
@@ -73,10 +73,11 @@ export class ArcanePasskeyAuthenticator {
 		this.presentAuthSession = options.presentAuthSession;
 		this.randomBytes = options.randomBytes;
 		this.sha256 = options.sha256;
-		this.fetchImpl =
+		this.fetchImpl = withNetworkErrors(
 			options.fetch ??
-			client.configuration.fetch ??
-			((input, init) => (globalThis.fetch as unknown as FetchLike)(input, init));
+				client.configuration.fetch ??
+				((input, init) => (globalThis.fetch as unknown as FetchLike)(input, init))
+		);
 	}
 
 	async isBridgeAvailable(): Promise<boolean> {
@@ -183,7 +184,11 @@ export class ArcanePasskeyAuthenticator {
 		const origin = ArcanePasskeyAuthenticator.serverOrigin(this.client.configuration.baseURL);
 		if (origin === undefined) throw CeremonyError.unsupportedOrigin();
 
-		const response = await this.fetchImpl(`${origin}${manifestPath.replace(/^\/+|\/+$/g, '')}`);
+		const manifestURL = `${origin}${manifestPath}`;
+		const response = await this.fetchImpl(manifestURL, {
+			headers: this.client.proxyHeaders(manifestURL),
+			redirect: 'manual'
+		});
 		const bytes = new Uint8Array(await response.arrayBuffer());
 		if (response.status < 200 || response.status >= 300 || bytes.length > maximumManifestBytes) {
 			throw CeremonyError.bridgeUnavailable();

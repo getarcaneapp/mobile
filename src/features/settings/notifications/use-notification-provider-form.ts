@@ -3,15 +3,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { withCleanup } from '@/core/with-cleanup';
 import { friendlyErrorMessage } from '@/core/errors';
-import {
-	NotificationTestType,
-	type NotificationProvider
-} from '@/sdk/models/notification/Notification';
+import { NotificationTestType, NotificationProvider } from '@/sdk/models/notification/Notification';
 import { useClientManager } from '@/stores/client-manager';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { settingsPayloads, useSettingsNavigation } from '../shared/settings-routes';
 import {
+	hasStoredCredential,
 	NotificationProviderFormState,
 	providerDisplayName,
 	StableHeaderRow,
@@ -33,11 +31,16 @@ export function useNotificationProviderForm() {
 		settingsPayloads.get<NotificationProviderFormPayload>(params.payload)
 	);
 	useEffect(() => () => settingsPayloads.delete(params.payload), [params.payload]);
-	const provider = (payload?.provider ?? params.provider ?? 'generic') as NotificationProvider;
+	const provider =
+		payload?.provider ??
+		NotificationProvider.allCases.find((known) => known === params.provider) ??
+		'generic';
 	const existing = payload?.existing;
 
 	const client = useClientManager((s) => s.client);
-	const activeEnvironmentID = useClientManager((s) => s.activeEnvironmentID);
+	const [environmentID] = useState(
+		() => payload?.environmentID ?? useClientManager.getState().activeEnvironmentID
+	);
 	const supportsPost26Features = useClientManager((s) => s.supportsPost26MobileFeatures);
 	const eventSupport = useNotificationEventSupport();
 	const navigation = useSettingsNavigation();
@@ -59,7 +62,9 @@ export function useNotificationProviderForm() {
 	});
 
 	const hasChanges = !NotificationProviderFormState.equals(state, originalState);
-	const isValid = !state.enabled || NotificationProviderFormState.isValid(state, provider);
+	const storedCredential = hasStoredCredential(existing);
+	const isValid =
+		!state.enabled || NotificationProviderFormState.isValid(state, provider, storedCredential);
 
 	const update = <Key extends keyof NotificationProviderFormState>(
 		key: Key,
@@ -113,9 +118,11 @@ export function useNotificationProviderForm() {
 	};
 
 	const save = async (dismissAfterSave: boolean): Promise<boolean> => {
+		if (isSaving) return false;
 		const current = latest.current.state;
 		const currentIsValid =
-			!current.enabled || NotificationProviderFormState.isValid(current, provider);
+			!current.enabled ||
+			NotificationProviderFormState.isValid(current, provider, storedCredential);
 		if (!client || !currentIsValid) return false;
 		setIsSaving(true);
 		setErrorMessage(undefined);
@@ -134,7 +141,7 @@ export function useNotificationProviderForm() {
 								supportsPost26Features
 							)
 						},
-						envID: activeEnvironmentID
+						envID: environmentID
 					});
 					setOriginalState(current);
 					await notifySaved();
@@ -167,7 +174,7 @@ export function useNotificationProviderForm() {
 					const response = await client.notifications.test({
 						provider,
 						type: selectedTestType,
-						envID: activeEnvironmentID
+						envID: environmentID
 					});
 					if (response.warning) {
 						showToast(Toasts.info(response.warning));

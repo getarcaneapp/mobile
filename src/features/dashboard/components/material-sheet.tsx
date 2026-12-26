@@ -1,4 +1,4 @@
-import { Host } from '@expo/ui';
+import { Host } from '@/ui/host';
 import { ModalBottomSheet, RNHostView } from '@expo/ui/jetpack-compose';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';

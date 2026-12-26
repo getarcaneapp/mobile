@@ -26,7 +26,11 @@ export const EnvironmentUpdateSceneKind = {
 				return 'green';
 			case 'failed':
 				return 'red';
-			default:
+			case 'loading':
+			case 'ready':
+			case 'starting':
+			case 'updating':
+			case 'restarting':
 				return 'accent';
 		}
 	},
@@ -106,16 +110,23 @@ export function makeEnvironmentUpdateSceneModel(args: {
 export const EnvironmentUpdateSceneModelHelpers = {
 	showsPercentage(m: EnvironmentUpdateSceneModel): boolean {
 		return (
-			m.kind === 'updating' && m.activeEnvironment == null && m.progress != null && m.totalCount > 0
+			m.kind === 'updating' &&
+			m.activeEnvironment === undefined &&
+			m.progress !== undefined &&
+			m.totalCount > 0
 		);
 	},
 
 	showsActiveEnvironment(m: EnvironmentUpdateSceneModel): boolean {
-		return m.activeEnvironment != null;
+		return m.activeEnvironment !== undefined;
 	},
 
 	ringFraction(m: EnvironmentUpdateSceneModel): number {
-		if (!EnvironmentUpdateSceneKind.isTerminal(m.kind) && m.totalCount > 0 && m.progress != null) {
+		if (
+			!EnvironmentUpdateSceneKind.isTerminal(m.kind) &&
+			m.totalCount > 0 &&
+			m.progress !== undefined
+		) {
 			return Math.min(Math.max(m.progress, 0), 1);
 		}
 		switch (m.kind) {
@@ -125,7 +136,11 @@ export const EnvironmentUpdateSceneModelHelpers = {
 			case 'starting':
 			case 'updating':
 				return 0.14;
-			default:
+			case 'restarting':
+			case 'reconnecting':
+			case 'completed':
+			case 'warning':
+			case 'failed':
 				return 1;
 		}
 	},
@@ -191,7 +206,7 @@ export const EnvironmentUpdateBubblePresentation = {
 	},
 
 	isTerminal(p: EnvironmentUpdateBubblePresentation): boolean {
-		return EnvironmentUpdateBubblePresentation.terminalSymbol(p) != null;
+		return EnvironmentUpdateBubblePresentation.terminalSymbol(p) !== undefined;
 	}
 } as const;
 

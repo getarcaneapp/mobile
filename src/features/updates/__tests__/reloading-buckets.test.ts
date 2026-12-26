@@ -3,7 +3,7 @@ import { describe, it, vi } from 'vite-plus/test';
 
 import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
 
-import { makeBucket, reloadingBuckets } from '../updates-logic';
+import { makeBucket, reloadingBuckets, withEnvironmentUpdates } from '../updates-logic';
 
 vi.mock('@/theme/colors', () => ({ systemColors: {} }));
 
@@ -26,5 +26,29 @@ describe('reloadingBuckets', () => {
 			result.map((b) => [b.id, b.loading, b.images.length]),
 			[['2', true, 0]]
 		);
+	});
+});
+
+describe('withEnvironmentUpdates', () => {
+	const updates = { images: [], byRef: {}, totalImages: 7 };
+
+	it('updates the matching environment after the list was reordered', () => {
+		const result = withEnvironmentUpdates(
+			[makeBucket(env('2'), true), makeBucket(env('1'), true)],
+			'1',
+			updates
+		);
+		assert.deepEqual(
+			result.map((b) => [b.id, b.totalImages, b.loading]),
+			[
+				['2', 0, true],
+				['1', 7, false]
+			]
+		);
+	});
+
+	it('ignores results for an environment that is gone', () => {
+		const buckets = [makeBucket(env('2'))];
+		assert.deepEqual(withEnvironmentUpdates(buckets, '1', updates), buckets);
 	});
 });

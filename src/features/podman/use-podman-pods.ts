@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
@@ -14,6 +14,7 @@ import { showToast, Toasts } from '@/ui/toast';
 
 import { useDebounced, useOnChange } from '@/features/containers/hooks';
 import { screenCache } from '@/features/networks/tab-routes';
+import { latestRun } from '@/features/swarm/latest-run';
 
 import {
 	plural,
@@ -192,28 +193,21 @@ export function usePodmanPodDetail() {
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [runningAction, setRunningAction] = useState<string>();
 	const [removed, setRemoved] = useState(false);
-	const loading = useRef(false);
+	const [beginLoad] = useState(latestRun);
 
 	const load = useCallback(async () => {
-		if (loading.current) return;
-		loading.current = true;
-		await withCleanup(
-			async () => {
-				try {
-					const fetched = await fetchPod(environmentID, id);
-					if (!fetched) return;
-					setInspect(fetched.inspect);
-					setTop(fetched.top);
-					setErrorMessage(undefined);
-				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
-				}
-			},
-			() => {
-				loading.current = false;
-			}
-		);
-	}, [environmentID, id]);
+		const isCurrent = beginLoad();
+		try {
+			const fetched = await fetchPod(environmentID, id);
+			if (!isCurrent()) return;
+			if (!fetched) return;
+			setInspect(fetched.inspect);
+			setTop(fetched.top);
+			setErrorMessage(undefined);
+		} catch (error) {
+			if (isCurrent()) setErrorMessage(friendlyErrorMessage(error));
+		}
+	}, [beginLoad, environmentID, id]);
 
 	useEffect(() => {
 		void load();

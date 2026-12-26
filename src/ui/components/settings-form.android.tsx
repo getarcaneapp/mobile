@@ -9,6 +9,7 @@ import { MaterialListGroup, MaterialSectionHeader } from '@/ui/material/list';
 
 import { ArcaneLoadingView } from './arcane-loading-view';
 import { FormNumberField, FormPicker, FormSecureField, FormTextField } from './form-fields';
+import { GroupedFlashList, groupPosition } from './grouped-flash-list';
 import { m3 } from './material-colors';
 import {
 	draftHasChanges,
@@ -445,10 +446,8 @@ export function SettingsSectionsView({
 	draftToken: string;
 	disabled?: boolean;
 }) {
-	const openContainerSelect = useOpenContainerMultiSelect(
-		draft.getState().environmentID,
-		draftToken
-	);
+	const environmentID = useDraft(draft, (s) => s.environmentID);
+	const openContainerSelect = useOpenContainerMultiSelect(environmentID, draftToken);
 	return (
 		<>
 			{sections.map((section) => (
@@ -601,53 +600,59 @@ export function ContainerMultiSelectView({
 					</Text>
 				</View>
 			) : (
-				<ScrollView
-					style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}
+				<GroupedFlashList
+					data={displayedRows.map((row, index) => ({
+						key: row.name,
+						type: 'container',
+						row,
+						grouped: groupPosition(index, displayedRows.length)
+					}))}
+					extraData={selection}
+					renderEntry={(entry) => (
+						<>
+							{!entry.grouped.isFirst ? <Divider /> : null}
+							<Pressable
+								onPress={() =>
+									onSelectionChange(toggleContainerSelection(selection, entry.row.name))
+								}
+								accessibilityRole="checkbox"
+								accessibilityState={{ checked: selected.has(entry.row.name) }}
+								android_ripple={{ color: colors.separator as string }}
+								style={{
+									flexDirection: 'row',
+									alignItems: 'center',
+									gap: 12,
+									minHeight: 56,
+									paddingHorizontal: 16,
+									paddingVertical: 8
+								}}
+							>
+								<View style={{ flex: 1, gap: 2 }}>
+									<Text style={[m3Type.bodyLarge, { color: colors.label }]}>{entry.row.name}</Text>
+									{!entry.row.isRunning ? (
+										<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
+											Not running
+										</Text>
+									) : null}
+								</View>
+								{selected.has(entry.row.name) ? (
+									<Icon name="checkmark" size={22} color={m3.primary} />
+								) : null}
+							</Pressable>
+						</>
+					)}
+					footer={
+						<Text
+							style={[
+								m3Type.bodySmall,
+								{ color: colors.secondaryLabel, paddingHorizontal: 32, paddingTop: 6 }
+							]}
+						>
+							Selected containers are skipped by this job. Names are matched exactly.
+						</Text>
+					}
 					contentContainerStyle={{ paddingVertical: 12 }}
-				>
-					<MaterialListGroup>
-						{displayedRows.map((row, index) => {
-							const isSelected = selected.has(row.name);
-							return (
-								<Fragment key={row.name}>
-									{index > 0 ? <Divider /> : null}
-									<Pressable
-										onPress={() => onSelectionChange(toggleContainerSelection(selection, row.name))}
-										accessibilityRole="checkbox"
-										accessibilityState={{ checked: isSelected }}
-										android_ripple={{ color: colors.separator as string }}
-										style={{
-											flexDirection: 'row',
-											alignItems: 'center',
-											gap: 12,
-											minHeight: 56,
-											paddingHorizontal: 16,
-											paddingVertical: 8
-										}}
-									>
-										<View style={{ flex: 1, gap: 2 }}>
-											<Text style={[m3Type.bodyLarge, { color: colors.label }]}>{row.name}</Text>
-											{!row.isRunning ? (
-												<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
-													Not running
-												</Text>
-											) : null}
-										</View>
-										{isSelected ? <Icon name="checkmark" size={22} color={m3.primary} /> : null}
-									</Pressable>
-								</Fragment>
-							);
-						})}
-					</MaterialListGroup>
-					<Text
-						style={[
-							m3Type.bodySmall,
-							{ color: colors.secondaryLabel, paddingHorizontal: 32, paddingTop: 6 }
-						]}
-					>
-						Selected containers are skipped by this job. Names are matched exactly.
-					</Text>
-				</ScrollView>
+				/>
 			)}
 		</>
 	);

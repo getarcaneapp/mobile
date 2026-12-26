@@ -1,4 +1,4 @@
-import { Host } from '@expo/ui';
+import { Host } from '@/ui/host';
 import { DropdownMenu, DropdownMenuItem, Text as ComposeText } from '@expo/ui/jetpack-compose';
 import { useState } from 'react';
 import { Pressable, Text, View, type ColorValue } from 'react-native';

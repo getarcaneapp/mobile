@@ -1,4 +1,4 @@
-import { parseAllDocuments } from 'yaml';
+import { LineCounter, parseAllDocuments } from 'yaml';
 
 import { ComposeDocument } from './compose-document';
 import {
@@ -13,15 +13,6 @@ export type ComposeValidationError = {
 	message: string;
 	location?: ComposeErrorLocation;
 };
-
-function cleanYAMLErrorMessage(message: string): string {
-	const firstLine = message
-		.split('\n')
-		.map((line) => line.trim())
-		.find((line) => line.length > 0);
-	if (!firstLine) return '';
-	return firstLine.replace(/\s+at line \d+(?:,\s*column \d+)?:?$/i, '').trim();
-}
 
 export const snapshotsEqual = (a: ProjectDraftSnapshot, b: ProjectDraftSnapshot) =>
 	a.compose === b.compose && a.environment === b.environment;
@@ -112,14 +103,23 @@ export const ProjectDraftReview = {
 	},
 
 	syntaxError(source: string): ComposeValidationError | undefined {
-		const documents = parseAllDocuments(source, { uniqueKeys: false });
+		const lineCounter = new LineCounter();
+		const documents = parseAllDocuments(source, {
+			uniqueKeys: false,
+			prettyErrors: false,
+			lineCounter
+		});
 		const list = Array.isArray(documents) ? documents : [documents];
 		for (const document of list) {
 			const error = document.errors[0];
 			if (!error) continue;
-			const pos = error.linePos?.[0];
+			const [offset] = error.pos;
+			const pos = offset === -1 ? undefined : lineCounter.linePos(offset);
 			const location = pos ? { line: pos.line, column: pos.col } : undefined;
-			const summary = cleanYAMLErrorMessage(error.message);
+			const summary = error.message
+				.split('\n')
+				.map((line) => line.trim())
+				.find((line) => line !== '');
 			const message = location
 				? summary
 					? `Invalid YAML at ${formatErrorLocation(location)}: ${summary}`

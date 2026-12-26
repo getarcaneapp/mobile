@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View, type ColorValue } from 'react-native';
 
+import { ActiveDemoBanner } from '@/features/navigation/active-demo-banner';
 import { withCleanup } from '@/core/with-cleanup';
 import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
 import { useClientManager } from '@/stores/client-manager';
@@ -328,6 +329,7 @@ export function DashboardScreen() {
 					/>
 				}
 			>
+				<ActiveDemoBanner />
 				<DashboardGreeting
 					userName={
 						model.currentUser
@@ -339,7 +341,7 @@ export function DashboardScreen() {
 					<StreamFailedBanner
 						message={model.dashboardWarning}
 						lastUpdatedAt={model.lastRefreshAt}
-						onRetry={model.refresh}
+						onRetry={() => void model.refresh()}
 					/>
 				) : null}
 				{model.showsArcaneUpgradeBanner ? (

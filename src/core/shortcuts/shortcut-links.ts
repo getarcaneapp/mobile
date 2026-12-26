@@ -1,3 +1,5 @@
+import { parseAppLink } from '@/core/app-link';
+
 export type ShortcutItemKind = 'container' | 'project';
 
 export type ShortcutCatalogItem = {
@@ -43,45 +45,22 @@ export type ShortcutLink =
 			token: string;
 	  };
 
-const linkPattern = /^(?:arcane-mobile:\/\/\/?|\/)(item|run)\/?(?:\?([^#]*))?(?:#.*)?$/i;
-
-function decoded(value: string): string | undefined {
-	try {
-		return decodeURIComponent(value.replace(/\+/g, ' '));
-	} catch {
-		return undefined;
-	}
-}
-
-function queryParams(query: string): Map<string, string> {
-	const params = new Map<string, string>();
-	for (const pair of query.split('&')) {
-		if (pair === '') continue;
-		const equals = pair.indexOf('=');
-		const name = decoded(equals < 0 ? pair : pair.slice(0, equals));
-		const value = decoded(equals < 0 ? '' : pair.slice(equals + 1));
-		if (name !== undefined && value !== undefined && !params.has(name))
-			params.set(name, value.trim());
-	}
-	return params;
-}
-
 function includes<T extends string>(values: readonly T[], value: string | undefined): value is T {
 	return value !== undefined && (values as readonly string[]).includes(value);
 }
 
 export function parseShortcutLink(path: string): ShortcutLink | undefined {
-	const match = linkPattern.exec(path);
-	if (!match) return undefined;
-	const params = queryParams(match[2] ?? '');
-	const kind = params.get('kind');
-	const id = params.get('id');
-	const environmentID = params.get('env');
+	const link = parseAppLink(path);
+	if (link?.action !== 'item' && link?.action !== 'run') return undefined;
+	const param = (key: string) => link.query.get(key)?.trim();
+	const kind = param('kind');
+	const id = param('id');
+	const environmentID = param('env');
 	if ((kind !== 'container' && kind !== 'project') || !id || !environmentID) return undefined;
-	const name = params.get('name') || undefined;
-	if (match[1]?.toLowerCase() === 'item') return { type: 'item', kind, id, environmentID, name };
-	const action = params.get('action');
-	const token = params.get('token') ?? '';
+	const name = param('name') || undefined;
+	if (link.action === 'item') return { type: 'item', kind, id, environmentID, name };
+	const action = param('action');
+	const token = param('token') ?? '';
 	if (kind === 'container' && includes(containerShortcutActions, action))
 		return { type: 'run', kind, action, id, name: name ?? id, environmentID, token };
 	if (kind === 'project' && includes(projectShortcutActions, action))

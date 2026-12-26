@@ -46,6 +46,7 @@ import {
 	resolveUpdateTargets,
 	rowKey,
 	updateCount,
+	withEnvironmentUpdates,
 	type EnvUpdateBucket,
 	type UpdateTarget
 } from './updates-logic';
@@ -62,29 +63,20 @@ export type ImageDetailState =
 	| { kind: 'image'; item: OutdatedImage; hasUpdate: boolean; bucket: EnvUpdateBucket }
 	| { kind: 'updatedAway' };
 
-type EnvLoadResult = EnvironmentUpdates & { index: number };
+type DeliverUpdates = (environmentID: EnvironmentID, updates: EnvironmentUpdates) => void;
 
-async function fetchEnv(
-	index: number,
-	envID: EnvironmentID,
-	client: ArcaneClient
-): Promise<EnvLoadResult> {
-	return { index, ...(await fetchEnvironmentUpdates(envID, client)) };
-}
-
-function failedEnv(index: number, error: string): EnvLoadResult {
-	return { index, images: [], byRef: {}, totalImages: 0, listFailed: true, error };
+function failedUpdates(error: string): EnvironmentUpdates {
+	return { images: [], byRef: {}, totalImages: 0, listFailed: true, error };
 }
 
 async function fetchSource(
 	source: EnvironmentSource<Environment>,
-	indexOf: (env: Environment) => number,
 	client: ArcaneClient,
-	deliver: (result: EnvLoadResult) => void
+	deliver: DeliverUpdates
 ): Promise<void> {
 	const [only] = source.environments;
 	if (source.environments.length === 1 && only) {
-		deliver(await fetchEnv(indexOf(only), only.id, client));
+		deliver(only.id, await fetchEnvironmentUpdates(only.id, client));
 		return;
 	}
 	let collected: EnvironmentImages;
@@ -92,7 +84,9 @@ async function fetchSource(
 		collected = await collectEnvironmentImages(source.key, client);
 	} catch {
 		await Promise.all(
-			source.environments.map(async (env) => deliver(await fetchEnv(indexOf(env), env.id, client)))
+			source.environments.map(async (env) =>
+				deliver(env.id, await fetchEnvironmentUpdates(env.id, client))
+			)
 		);
 		return;
 	}
@@ -100,12 +94,10 @@ async function fetchSource(
 		source.environments.map(async (env) => {
 			const failure = collected.failures.get(env.id);
 			deliver(
+				env.id,
 				failure === undefined
-					? {
-							index: indexOf(env),
-							...(await fetchEnvironmentUpdates(env.id, client, collected.images.get(env.id) ?? []))
-						}
-					: failedEnv(indexOf(env), failure)
+					? await fetchEnvironmentUpdates(env.id, client, collected.images.get(env.id) ?? [])
+					: failedUpdates(failure)
 			);
 		})
 	);
@@ -195,22 +187,8 @@ export function useImageUpdates({
 		setBuckets(next);
 	};
 
-	const apply = (result: EnvLoadResult) => {
-		const current = bucketsRef.current;
-		const bucket = current[result.index];
-		if (!bucket) return;
-		const next = [...current];
-		next[result.index] = {
-			...bucket,
-			summary: result.summary,
-			images: result.images,
-			byRef: result.byRef,
-			totalImages: result.totalImages,
-			error: result.error,
-			loading: false
-		};
-		commit(next);
-	};
+	const apply: DeliverUpdates = (environmentID, updates) =>
+		commit(withEnvironmentUpdates(bucketsRef.current, environmentID, updates));
 
 	const loadAll = useCallback(async () => {
 		const cached = cachedClient();
@@ -247,14 +225,9 @@ export function useImageUpdates({
 		const sources = await environmentSources(activeClient, envs);
 		await Promise.all(
 			sources.map((source) =>
-				fetchSource(
-					source,
-					(env) => envs.indexOf(env),
-					activeClient,
-					(result) => {
-						if (isCurrent()) apply(result);
-					}
-				)
+				fetchSource(source, activeClient, (environmentID, updates) => {
+					if (isCurrent()) apply(environmentID, updates);
+				})
 			)
 		);
 		if (isCurrent()) {
@@ -433,15 +406,16 @@ export function useImageUpdates({
 				const envID = bucket.env.id;
 				const postedMap = await activeClient.images
 					.checkAllUpdates({ envID })
-					.catch(() => undefined);
-				const index = bucketsRef.current.findIndex((b) => b.id === bucket.id);
-				if (index < 0) return;
-				const result = await fetchEnv(index, envID, activeClient);
+					.catch((error: unknown) => {
+						showToast(Toasts.error(friendlyErrorMessage(error)));
+						return undefined;
+					});
+				const updates = await fetchEnvironmentUpdates(envID, activeClient);
 				if (postedMap) {
 					for (const [ref, response] of Object.entries(postedMap))
-						if (response) result.byRef[ref] = response;
+						if (response) updates.byRef[ref] = response;
 				}
-				apply(result);
+				apply(envID, updates);
 				publishUpdateCount(bucketsRef.current);
 			},
 			() => setRescanningEnvID(undefined)

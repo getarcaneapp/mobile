@@ -22,28 +22,6 @@ export type DeploymentOperation = {
 	statusDetail?: string;
 };
 
-export function pillCaption(operation: DeploymentOperation) {
-	switch (operation.status.kind) {
-		case 'running': {
-			const phase = operation.currentPhase ?? 'Working';
-			return operation.progressFraction !== undefined
-				? `${phase} · ${Math.trunc(operation.progressFraction * 100)}%`
-				: `${phase}…`;
-		}
-		case 'success':
-			return 'Complete';
-		case 'failure':
-			return 'Failed — tap for details';
-	}
-}
-
-export function pillAccessibilityText(operation: DeploymentOperation) {
-	const parts = [operation.title, pillCaption(operation)];
-	if (operation.status.kind === 'running' && operation.progressFraction === undefined)
-		parts.push('in progress');
-	return parts.join(', ');
-}
-
 export function phaseLabel(operation: DeploymentOperation) {
 	switch (operation.status.kind) {
 		case 'running':
@@ -89,10 +67,4 @@ export type InstallStreamSheetProps = {
 	onDone: () => void;
 	onHide: () => void;
 	onRetry?: () => void;
-};
-
-export type DeploymentPillProps = {
-	operation: DeploymentOperation;
-	onTap: () => void;
-	onDismiss: () => void;
 };

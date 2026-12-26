@@ -85,7 +85,8 @@ describe('workspace folders on Arcane v3', () => {
 		});
 
 		expect(result).toBeUndefined();
-		const request = requests[0]!;
+		const [request] = requests;
+		if (!request) throw new Error('No request was sent');
 		expect(`${request.method} ${request.url}`).toBe(
 			`PATCH ${BASE}/api/agents/0/volumes/data/workspace`
 		);
@@ -104,7 +105,8 @@ describe('workspace folders on Arcane v3', () => {
 		});
 
 		expect(result).toBeUndefined();
-		const request = requests[0]!;
+		const [request] = requests;
+		if (!request) throw new Error('No request was sent');
 		expect(`${request.method} ${request.url}`).toBe(
 			`PATCH ${BASE}/api/agents/0/projects/p1/workspace`
 		);
@@ -151,7 +153,9 @@ describe('workspace folders on Arcane v2', () => {
 			`GET ${BASE}/api/environments/0/volumes/data/workspace`,
 			`PUT ${BASE}/api/environments/0/volumes/data/workspace`
 		]);
-		expect(JSON.parse((requests[1]!.body as FormData).get('manifest') as string)).toEqual({
+		const body = requests[1]?.body;
+		if (!(body instanceof FormData)) throw new Error('No form was sent');
+		expect(JSON.parse(body.get('manifest') as string)).toEqual({
 			fileTreeRevision: 'r1',
 			fileChanges: [{ operation: 'delete', relativePath: 'a/b' }]
 		});

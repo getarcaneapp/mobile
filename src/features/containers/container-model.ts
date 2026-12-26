@@ -1,3 +1,5 @@
+import { urlScheme } from '@/core/networking/url-scheme';
+import { trimSlashes } from '@/core/text';
 import { parseArcaneDate } from '@/sdk/models/base/date';
 import { localizedStandardCompare } from '@/core/list-sort-order';
 import { composeProjectLabel } from '@/features/images/image-usage';
@@ -20,9 +22,7 @@ export const containerIsRunning = (container: Pick<ContainerSummary, 'state'>) =
 export const containerHasAvailableUpdate = (container: Pick<ContainerSummary, 'updateInfo'>) =>
 	container.updateInfo?.hasUpdate === true;
 
-export function trimSlashes(value: string): string {
-	return value.replace(/^\/+|\/+$/g, '');
-}
+export { trimSlashes };
 
 function legacyIconUrl(labels: Record<string, string> | undefined): string | undefined {
 	return labels?.['com.getarcaneapp.arcane.icon'] ?? labels?.['arcane.icon'];
@@ -30,7 +30,7 @@ function legacyIconUrl(labels: Record<string, string> | undefined): string | und
 
 function isDirectURL(value: string): boolean {
 	if (value.startsWith('/')) return true;
-	const scheme = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(value)?.[1]?.toLowerCase();
+	const scheme = urlScheme(value);
 	return scheme === 'http' || scheme === 'https';
 }
 
@@ -67,11 +67,11 @@ export function containerHealth(status: string): ContainerRowHealth | undefined 
 }
 
 export function containerStatusText(status: string): string {
-	let result = status;
-	for (const token of healthTokens) {
-		result = result.replace(new RegExp(token.replace(/[()]/g, '\\$&'), 'gi'), '');
-	}
-	return result.replace(/^[ \t]+|[ \t]+$/g, '');
+	const lower = status.toLowerCase();
+	const token = healthTokens.find((candidate) => lower.includes(candidate));
+	if (token === undefined) return status.trim();
+	const start = lower.indexOf(token);
+	return containerStatusText(status.slice(0, start) + status.slice(start + token.length));
 }
 
 export type ImageUpdateState =
@@ -387,11 +387,7 @@ export const placeholderSummary = (id: string) =>
 
 export const percentText = (value: number) => `${value.toFixed(1)}%`;
 
-export function capitalized(value: string): string {
-	return value
-		.toLowerCase()
-		.replace(/(^|[^\p{L}\p{N}'])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase());
-}
+export { capitalizedParts as capitalized } from '@/core/title-case';
 
 export interface ContainerProcessList {
 	titles: string[];
@@ -417,12 +413,12 @@ export function processRow(
 ): ProcessRow {
 	const row: ProcessRow = { id, extras: [] };
 	values.forEach((value, index) => {
-		const title = index < titles.length ? titles[index]!.toUpperCase() : '';
+		const heading = titles[index] ?? '';
+		const title = heading.toUpperCase();
 		if (row.pid === undefined && pidTitles.has(title)) row.pid = value;
 		else if (row.user === undefined && userTitles.has(title)) row.user = value;
 		else if (row.command === undefined && commandTitles.has(title)) row.command = value;
-		else if (value !== '' && value !== '?')
-			row.extras.push({ title: index < titles.length ? titles[index]! : '', value });
+		else if (value !== '' && value !== '?') row.extras.push({ title: heading, value });
 	});
 	return row;
 }

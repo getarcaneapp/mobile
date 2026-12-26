@@ -44,6 +44,8 @@ export class AuthManager {
 	static readonly expirySkew = 45;
 	static readonly failedProactiveRefreshBackoff = 30;
 
+	private static readonly sharedRefreshes = new Map<string, Promise<TokenPair>>();
+
 	private readonly baseURL: string;
 	private readonly tokenStore: TokenStore;
 	private readonly apiKey: string | undefined;
@@ -345,7 +347,37 @@ export class AuthManager {
 		generation: number,
 		signal: AbortSignal
 	): Promise<TokenPair> {
-		const tokens = await this.performRefreshRequest(refreshToken, signal);
+		const shared = AuthManager.sharedRefreshes;
+		const key = `${this.baseURL}\n${refreshToken}`;
+		for (let other = shared.get(key); other !== undefined; other = shared.get(key)) {
+			const joined = await this.joinRefresh(other);
+			this.checkAuthenticationOperation(generation, signal);
+			if (joined) return this.acceptRefresh(joined, generation, signal);
+			if (shared.get(key) === other) shared.delete(key);
+		}
+		const request = this.performRefreshRequest(refreshToken, signal);
+		shared.set(key, request);
+		try {
+			return await this.acceptRefresh(await request, generation, signal);
+		} finally {
+			if (shared.get(key) === request) shared.delete(key);
+		}
+	}
+
+	private async joinRefresh(refresh: Promise<TokenPair>): Promise<TokenPair | undefined> {
+		try {
+			return await refresh;
+		} catch (error) {
+			if (isArcaneError(error, 'unauthorized') || isArcaneError(error, 'forbidden')) throw error;
+			return undefined;
+		}
+	}
+
+	private async acceptRefresh(
+		tokens: TokenPair,
+		generation: number,
+		signal: AbortSignal
+	): Promise<TokenPair> {
 		this.checkAuthenticationOperation(generation, signal);
 		await this.persist(tokens, generation);
 		this.checkAuthenticationOperation(generation, signal);
@@ -365,13 +397,14 @@ export class AuthManager {
 		};
 		try {
 			const delegate = await this.proxySupport.prepare(request);
-			const { response, info, release } = await send(this.fetchImpl, request, {
+			const sent = await send(this.fetchImpl, request, {
 				body: encodeArcaneJSON({ refreshToken }),
 				signal,
 				timeoutMs: this.timeoutMs
 			});
+			const { response, info } = sent;
 			try {
-				const text = await readText(response, signal);
+				const text = await readText(sent);
 				await delegate.receive(info);
 				this.proxySupport.check(info, text);
 				if (response.status < 200 || response.status >= 300) {
@@ -390,7 +423,7 @@ export class AuthManager {
 					expiresAt: refreshed.expiresAt
 				};
 			} finally {
-				release();
+				sent.release();
 			}
 		} catch (error) {
 			if (error instanceof ArcaneError) throw error;

@@ -1,3 +1,4 @@
+import { withoutPrefix } from '@/core/text';
 import { deepEqual } from '@/core/deep-equal';
 import { JSONValue } from '@/sdk/types/json';
 import type { DashboardSnapshot, DashboardStreamErrorCode } from '@/sdk/models/dashboard';
@@ -47,7 +48,8 @@ export type ArcaneUpgrade = {
 	newestVersion?: string;
 };
 
-const bareVersion = (value: string | undefined) => value?.trim().replace(/^v/, '') || undefined;
+const bareVersion = (value: string | undefined) =>
+	withoutPrefix(value?.trim() ?? '', 'v') || undefined;
 
 export function hasArcaneUpgrade(info: VersionInfo): boolean {
 	if (!info.updateAvailable) return false;

@@ -1,3 +1,5 @@
+import { isWhitespace } from '@/core/text';
+import { capitalizedWords } from '@/core/title-case';
 import { systemColors } from '@/theme/colors';
 
 export type StatusTint = string | undefined;
@@ -5,9 +7,7 @@ export type StatusTint = string | undefined;
 const normalize = (status?: string) => status?.trim().toLowerCase() ?? '';
 
 export function capitalized(text: string): string {
-	return text
-		.toLowerCase()
-		.replace(/(^|[\s-])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase());
+	return capitalizedWords(text, (character) => character === '-' || isWhitespace(character));
 }
 
 export type ResourceStatusBadgeProps = {

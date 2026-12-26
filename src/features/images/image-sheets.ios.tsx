@@ -1,3 +1,4 @@
+import { withoutPrefix } from '@/core/text';
 import { useAppAccentToolbarSymbol } from '@/ui/components/swiftui-toolbar';
 import { Host } from '@/ui/host';
 import {
@@ -47,7 +48,7 @@ import { sheetGlassModifiers } from '@/ui/components/swiftui-surfaces';
 type Params = { envID?: string; id?: string };
 
 const filePath = (uri: string) => {
-	const path = uri.replace(/^file:\/\//, '');
+	const path = withoutPrefix(uri, 'file://');
 	try {
 		return decodeURIComponent(path);
 	} catch {

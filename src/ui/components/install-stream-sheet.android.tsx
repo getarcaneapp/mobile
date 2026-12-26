@@ -6,7 +6,9 @@ import {
 	Pressable,
 	Text,
 	View,
-	type ListRenderItemInfo
+	type ListRenderItemInfo,
+	type NativeScrollEvent,
+	type NativeSyntheticEvent
 } from 'react-native';
 import Animated, {
 	cancelAnimation,
@@ -64,6 +66,13 @@ const StreamLineText = memo(function StreamLineText({
 	);
 });
 
+const followTolerance = 40;
+
+function isAtEnd({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>): boolean {
+	const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
+	return contentOffset.y + layoutMeasurement.height >= contentSize.height - followTolerance;
+}
+
 const streamLineKey = (line: InstallStreamLine) => line.id;
 
 function StreamLine({ line }: { line: InstallStreamLine }) {
@@ -89,6 +98,7 @@ export function InstallStreamSheet({
 	const isStatusMode = operation.presentation === 'status';
 	const tint = phaseTint(status) ?? accent;
 	const scroll = useRef<FlatList<InstallStreamLine>>(null);
+	const following = useRef(true);
 	const [width, setWidth] = useState(0);
 	const blink = useSharedValue(1);
 
@@ -294,7 +304,18 @@ export function InstallStreamSheet({
 				windowSize={11}
 				style={{ flex: 1 }}
 				contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 14, gap: 4 }}
-				onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
+				onScrollBeginDrag={() => {
+					following.current = false;
+				}}
+				onScrollEndDrag={(event) => {
+					following.current = isAtEnd(event);
+				}}
+				onMomentumScrollEnd={(event) => {
+					following.current = isAtEnd(event);
+				}}
+				onContentSizeChange={() => {
+					if (following.current) scroll.current?.scrollToEnd({ animated: false });
+				}}
 				ListHeaderComponent={statusBanner}
 				ListFooterComponent={
 					!terminal && !isStatusMode ? (

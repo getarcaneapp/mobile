@@ -1,5 +1,11 @@
+import { withoutQuery } from '../client/url';
 import { CancellationError } from '../errors/ArcaneError';
-import type { FetchInitLike, FetchLike, FetchResponseLike } from './fetching';
+import {
+	networkError,
+	type FetchInitLike,
+	type FetchLike,
+	type FetchResponseLike
+} from './fetching';
 import { encodeUTF8 } from './json';
 import { singleURIPartUpload } from './multipart';
 
@@ -9,7 +15,7 @@ const legacyFileSystem = () => require('expo-file-system/legacy') as ExpoFileSys
 const uploadMethods = new Set(['POST', 'PUT', 'PATCH']);
 
 function lastPathComponent(uri: string): string {
-	const path = uri.split(/[?#]/)[0] ?? uri;
+	const path = withoutQuery(uri);
 	const name = path.slice(path.lastIndexOf('/') + 1);
 	try {
 		return decodeURIComponent(name);
@@ -33,7 +39,7 @@ async function stagedFileURI(
 	};
 	try {
 		await makeDirectoryAsync(directory, { intermediates: true });
-		const staged = directory + encodeURIComponent(filename.replace(/\//g, '_'));
+		const staged = directory + encodeURIComponent(filename.replaceAll('/', '_'));
 		await copyAsync({ from: uri, to: staged });
 		if (!(await getInfoAsync(staged)).exists)
 			throw new Error(`Couldn't read "${filename}" for upload.`);
@@ -96,7 +102,7 @@ export function withStreamingUploads(base: FetchLike): FetchLike {
 			return response(input, result.status, result.headers, result.body);
 		} catch (error) {
 			if (signal?.aborted) throw new CancellationError();
-			throw error;
+			throw networkError(error);
 		} finally {
 			signal?.removeEventListener('abort', onAbort);
 			await staged.cleanup();

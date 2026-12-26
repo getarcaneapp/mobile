@@ -80,6 +80,10 @@ export class OIDCAuthenticator {
 
 	static parseCallback(url: string): { code: string; state: string } {
 		const items = urlComponents(url)?.queryItems;
+		const rejection =
+			items?.find((item) => item.name === 'error_description')?.value ??
+			items?.find((item) => item.name === 'error')?.value;
+		if (rejection !== undefined) throw SignInError.providerRejected(rejection);
 		const code = items?.find((item) => item.name === 'code')?.value;
 		const state = items?.find((item) => item.name === 'state')?.value;
 		if (code === undefined || state === undefined) {

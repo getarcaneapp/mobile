@@ -44,7 +44,7 @@ import {
 } from '../compose-session';
 import { composeErrorMessage } from '../model/compose-errors';
 import { capitalized } from '../model/compose-field-options';
-import { ComposeScalarField } from './compose-forms.ios';
+import { ComposeScalarField } from './compose-fields.ios';
 import { ComposeAddFieldsSheet } from './compose-native-fields.ios';
 import {
 	MenuPicker,
@@ -361,7 +361,7 @@ export function ComposeServiceForm({ destination }: { destination: ServiceDestin
 									{model.additionalFields.map((key) => (
 										<Route
 											key={key}
-											title={capitalized(key.replace(/_/g, ' '))}
+											title={capitalized(key.replaceAll('_', ' '))}
 											icon="slider.horizontal.3"
 											summary="Configured"
 											destination={nativeFieldsDestination(

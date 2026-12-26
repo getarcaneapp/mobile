@@ -4,6 +4,7 @@ import type { BackupHistoryEntry } from '@/sdk/models/backup/BackupHistoryEntry'
 import type { S3Destination } from '@/sdk/models/backup/S3Destination';
 
 import { settingsPayloads, useSettingsNavigation } from '../shared/settings-routes';
+import { decodeBackupHistoryEntry, decodeS3Destination } from './backup-params';
 import type { ProjectScheduleTarget } from './project-schedule-model';
 
 export const BackupRoutes = {
@@ -35,15 +36,6 @@ export type BackupFilesTarget = {
 	recoveryKey?: string;
 	canRestore: boolean;
 };
-
-function decodeJSON<T>(value: string | undefined): T | undefined {
-	if (!value) return undefined;
-	try {
-		return JSON.parse(value) as T;
-	} catch {
-		return undefined;
-	}
-}
 
 export function useBackupNavigation() {
 	const navigation = useSettingsNavigation();
@@ -83,12 +75,12 @@ export function useBackupNavigation() {
 
 export function useDetailEntryParam(): BackupHistoryEntry | undefined {
 	const { entry } = useLocalSearchParams<{ entry?: string }>();
-	return decodeJSON<BackupHistoryEntry>(entry);
+	return decodeBackupHistoryEntry(entry);
 }
 
 export function useS3DestinationParam(): S3Destination | undefined {
 	const { destination } = useLocalSearchParams<{ destination?: string }>();
-	return decodeJSON<S3Destination>(destination);
+	return decodeS3Destination(destination);
 }
 
 export function usePolicyEditorParam(): BackupPolicyEditorTarget {

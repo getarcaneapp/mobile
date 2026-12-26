@@ -35,12 +35,7 @@ export function jobBadge(job: JobStatus): { text: string; tint: string } | undef
 	return undefined;
 }
 
-export function capitalized(value: string): string {
-	return value.replace(
-		/[\p{L}\p{N}]+/gu,
-		(word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
-	);
-}
+export { capitalizedParts as capitalized } from '@/core/title-case';
 
 const standardCompare = localizedStandardCompare;
 

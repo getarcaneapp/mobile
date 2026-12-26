@@ -204,6 +204,19 @@ describe('ComposeSettingDraft', () => {
 });
 
 describe('EnvDocument', () => {
+	it('reads exported and padded names and counts invalid ones', () => {
+		const document = new EnvDocument('export A=1\n  B_2 =  two = 2\nexport=3\n9C=4\nA B=5\nD\n');
+		assert.deepEqual(
+			document.entries.map(({ name, value }) => [name, value]),
+			[
+				['A', '1'],
+				['B_2', 'two = 2'],
+				['export', '3']
+			]
+		);
+		assert.equal(document.unsupportedLines, 3);
+	});
+
 	it('preserves unicode, CRLF and comments', () => {
 		const source = "# 🐳\r\nexport TOKEN='café'\r\nOTHER=${KEEP}\r\n";
 		const document = new EnvDocument(source);

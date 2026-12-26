@@ -62,23 +62,25 @@ export function ResourceCountSectionHeader({
 
 export function SectionHeader({ title, systemImage, count, trailing }: SectionHeaderProps) {
 	return (
-		<View
-			accessible
-			accessibilityRole="header"
-			style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 }}
-		>
-			{systemImage ? <Icon name={systemImage} size={18} color={colors.secondaryLabel} /> : null}
-			<Text style={[m3Type.titleMedium, { color: colors.secondaryLabel }]}>{title}</Text>
-			{count !== undefined ? (
-				<Text
-					style={[
-						m3Type.titleMedium,
-						{ color: colors.tertiaryLabel, fontVariant: ['tabular-nums'] }
-					]}
-				>
-					{String(count)}
-				</Text>
-			) : null}
+		<View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 }}>
+			<View
+				accessible
+				accessibilityRole="header"
+				style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}
+			>
+				{systemImage ? <Icon name={systemImage} size={18} color={colors.secondaryLabel} /> : null}
+				<Text style={[m3Type.titleMedium, { color: colors.secondaryLabel }]}>{title}</Text>
+				{count !== undefined ? (
+					<Text
+						style={[
+							m3Type.titleMedium,
+							{ color: colors.tertiaryLabel, fontVariant: ['tabular-nums'] }
+						]}
+					>
+						{String(count)}
+					</Text>
+				) : null}
+			</View>
 			<View style={{ flex: 1, minWidth: 8 }} />
 			{trailing}
 		</View>

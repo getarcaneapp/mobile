@@ -23,6 +23,7 @@ import { withStreamingUploads } from '../http/streaming-upload';
 import { ArcaneRequestOptions } from '../http/requestOptions';
 import type { ArcaneHTTPResponseInfo, ArcaneProxySession } from '../types/proxySession';
 import { APIGenerationState, type APIGeneration } from './apiGeneration';
+import { isDigits } from './characters';
 import { RetryPolicy } from './environment';
 import {
 	ProxyRequestSupport,
@@ -218,20 +219,19 @@ export class ArcaneTransport {
 		const request = this.makeRequest('app/version', 'GET', [], 'application/json');
 		try {
 			const delegate = await this.proxySupport.prepare(request);
-			const { response, info, release } = await send(this.fetchImpl, request, {
-				timeoutMs: this.timeoutMs
-			});
+			const sent = await send(this.fetchImpl, request, { timeoutMs: this.timeoutMs });
+			const { response, info } = sent;
 			let text: string;
 			try {
-				text = await readText(response, undefined);
+				text = await readText(sent);
 			} finally {
-				release();
+				sent.release();
 			}
 			await delegate.receive(info);
 			if (response.status === 404 || response.status === 405) return 'legacy';
 			if (response.status < 200 || response.status >= 300) return undefined;
 			const raw = parseVersionProbe(text);
-			if (raw === undefined || typeof raw.currentVersion !== 'string') return 'legacy';
+			if (raw === undefined || typeof raw.currentVersion !== 'string') return undefined;
 			if (Array.isArray(raw.enabledFeatures)) {
 				this.authManager.recordEnabledFeatures(
 					raw.enabledFeatures.filter((feature): feature is string => typeof feature === 'string')
@@ -360,7 +360,7 @@ export class ArcaneTransport {
 				const generation = await this.applyAuthenticationHeaders(request, authorized);
 				try {
 					const delegate = await this.proxySupport.prepare(request);
-					const { response, info, release } = await send(this.fetchImpl, request, {
+					const { response, info, release, bodyError } = await send(this.fetchImpl, request, {
 						body: init.body,
 						signal: linked.signal,
 						timeoutMs: this.timeoutMs
@@ -369,8 +369,7 @@ export class ArcaneTransport {
 					try {
 						bytes = new Uint8Array(await response.arrayBuffer());
 					} catch (error) {
-						if (linked.signal?.aborted) throw new CancellationError();
-						throw error;
+						throw bodyError(error);
 					} finally {
 						release();
 					}
@@ -592,8 +591,7 @@ export class ArcaneTransport {
 				try {
 					for await (const chunk of bytes) yield chunk;
 				} catch (error) {
-					if (linked.signal?.aborted) throw new CancellationError();
-					throw normalizedTransportError(error);
+					throw normalizedTransportError(sent.bodyError(error));
 				} finally {
 					sent.release();
 					linked.dispose();
@@ -601,8 +599,9 @@ export class ArcaneTransport {
 			})();
 			return { http: info, bytes: guarded, cancel };
 		} catch (error) {
+			const failure = normalizedTransportError(sent.bodyError(error));
 			cancel();
-			throw error;
+			throw failure;
 		}
 	}
 
@@ -638,16 +637,17 @@ export class ArcaneTransport {
 				let headers: Headers;
 				try {
 					const body = makeMultipartFormData(init.fields ?? {}, init.files);
-					const { response, info, release } = await send(this.fetchImpl, request, {
+					const sent = await send(this.fetchImpl, request, {
 						body,
 						signal: linked.signal,
 						timeoutMs: singleURIPartUpload(body) ? undefined : this.timeoutMs,
 						timeoutUntilHeaders: true
 					});
+					const { response, info } = sent;
 					try {
-						text = await readText(response, linked.signal);
+						text = await readText(sent);
 					} finally {
-						release();
+						sent.release();
 					}
 					await delegate.receive(info);
 					this.proxySupport.check(info, text);
@@ -657,7 +657,14 @@ export class ArcaneTransport {
 					if (error instanceof ArcaneError) throw error;
 					throw normalizedTransportError(error);
 				}
-				if (await this.refreshAuthorizationIfNeeded(status, true, didRefresh)) {
+				if (
+					await this.refreshAuthorizationIfNeeded(
+						status,
+						true,
+						didRefresh,
+						getHeader(request.headers, 'Authorization')
+					)
+				) {
 					didRefresh = true;
 					continue;
 				}
@@ -726,7 +733,14 @@ export class ArcaneTransport {
 				init.signal,
 				true
 			);
-			if (await this.refreshAuthorizationIfNeeded(result.http.status, true, didRefresh)) {
+			if (
+				await this.refreshAuthorizationIfNeeded(
+					result.http.status,
+					true,
+					didRefresh,
+					getHeader(prepared.request.headers, 'Authorization')
+				)
+			) {
 				result.cancel();
 				didRefresh = true;
 				continue;
@@ -853,15 +867,20 @@ export function retryAfterMs(value: string | null, now = Date.now()): number | u
 	if (value === null) return undefined;
 	const trimmed = value.trim();
 	if (trimmed === '') return undefined;
-	if (/^\d+(\.\d+)?$/.test(trimmed)) return Number(trimmed) * 1000;
+	const parts = trimmed.split('.');
+	if (parts.length <= 2 && parts.every(isDigits)) return Number(trimmed) * 1000;
 	const date = Date.parse(trimmed);
 	if (Number.isNaN(date)) return undefined;
 	return Math.max(0, date - now);
 }
 
 function isRemoteEnvironmentPath(path: string): boolean {
-	const match = /^\/?(?:api\/)?(?:environments|agents)\/([^/?]+)\//.exec(path);
-	return match !== null && match[1] !== '0';
+	const segments = path.split('/');
+	if (segments[0] === '' && segments.length > 1) segments.shift();
+	if (segments[0] === 'api') segments.shift();
+	const [scope, id, next] = segments;
+	if (scope !== 'environments' && scope !== 'agents') return false;
+	return !!id && id !== '0' && !id.includes('?') && next !== undefined;
 }
 
 function concatBytes(chunks: Uint8Array[]): Uint8Array {

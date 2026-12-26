@@ -52,7 +52,8 @@ export function agentSettingGroups(entries: AgentSettings[], fields: SettingFiel
 			singleOnly.add(key);
 			continue;
 		}
-		if (groups.size === 1) values[key] = [...groups.keys()][0]!;
+		const [only, ...others] = groups.keys();
+		if (only !== undefined && others.length === 0) values[key] = only;
 		else
 			mixed[key] = [...groups].map(([value, agents]) => ({
 				value,

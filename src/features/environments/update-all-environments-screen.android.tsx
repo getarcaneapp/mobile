@@ -222,7 +222,12 @@ function sceneIcon(scene: EnvironmentUpdateSceneModel): string {
 			return 'xmark.circle.fill';
 		case 'warning':
 			return 'exclamationmark.triangle.fill';
-		default:
+		case 'loading':
+		case 'ready':
+		case 'starting':
+		case 'updating':
+		case 'restarting':
+		case 'reconnecting':
 			return EnvironmentUpdateSceneKind.symbol(scene.kind);
 	}
 }

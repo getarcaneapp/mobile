@@ -2,6 +2,8 @@ import { CryptoDigestAlgorithm, digestStringAsync, randomUUID } from 'expo-crypt
 import { Platform } from 'react-native';
 import { create } from 'zustand';
 
+import { isDigits } from '@/core/text';
+import { urlAuthority, urlScheme } from '@/core/networking/url-scheme';
 import type { AppTab } from '@/core/app-tab';
 import { canAccessTab, LoginCapabilities } from '@/core/auth/access';
 import {
@@ -50,6 +52,7 @@ import { ServerCapabilities } from '@/sdk/client/ServerCapabilities';
 import {
 	ArcaneError,
 	CancellationError,
+	isArcaneError,
 	isPasswordChangeRequiredError,
 	subscribeToArcaneResponseErrors
 } from '@/sdk/errors/ArcaneError';
@@ -361,6 +364,7 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 		oidcAbort?.abort();
 		oidcAbort = undefined;
 		clearPendingAuthentication();
+		isRetryingConnectionBootstrap = false;
 		set({ isLoading: false, isStartingDemo: false, isOIDCSigningIn: false });
 	};
 
@@ -615,7 +619,8 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 		clearSessionState();
 		setCacheSessionIdentity();
 		set({ authState: 'login', errorMessage: connectionAwareErrorMessage(error) });
-		needsConnectionBootstrapRetry = shouldRefreshNetworkSession(error);
+		needsConnectionBootstrapRetry =
+			shouldRefreshNetworkSession(error) || isArcaneError(error, 'server');
 		ResponseCache.invalidateAll();
 	};
 
@@ -749,7 +754,6 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 			retireAuthentication();
 			credentialLease = new CredentialLease();
 			needsConnectionBootstrapRetry = false;
-			isRetryingConnectionBootstrap = false;
 			storage.set(Keys.serverURL, normalized);
 			set({ serverURL: normalized, parsedServerURL: normalized });
 			clearSessionState();
@@ -1106,7 +1110,6 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 			setCacheSessionIdentity();
 			clearSessionState();
 			needsConnectionBootstrapRetry = false;
-			isRetryingConnectionBootstrap = false;
 			storage.set(Keys.serverURL, '');
 			configuredClientURL = undefined;
 			set((s) => ({
@@ -1236,7 +1239,11 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 			const controller = new AbortController();
 			const timer = setTimeout(() => controller.abort(), 30_000);
 			try {
-				const response = await fetch(urlString, { headers, signal: controller.signal });
+				const response = await fetch(urlString, {
+					headers,
+					signal: controller.signal,
+					redirect: sameOrigin ? 'manual' : 'follow'
+				});
 				if (response.url && !isAllowedImageURL(response.url, parsedServerURL)) return undefined;
 				if (response.status !== 200) return undefined;
 				const declared = Number(response.headers.get('content-length') ?? -1);
@@ -1261,16 +1268,18 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 });
 
 function isAllowedImageURL(url: string, serverURL: string | undefined): boolean {
-	const match = /^([A-Za-z][A-Za-z0-9+.-]*):\/\/([^/?#]*)/.exec(url);
-	if (!match) return false;
-	const [, rawScheme = '', authority = ''] = match;
-	if (authority.includes('@')) return false;
-	const scheme = rawScheme.toLowerCase();
+	const scheme = urlScheme(url);
+	const authority = urlAuthority(url);
+	if (authority === undefined || authority.includes('@')) return false;
 	const host = hostOf(url);
 	if (!host) return false;
 	if (serverURL && isSameOrigin(url, serverURL)) return scheme === 'http' || scheme === 'https';
-	const portMatch = /:(\d+)$/.exec(authority.replace(/^\[[^\]]*\]/, ''));
-	if (scheme !== 'https' || (portMatch && portMatch[1] !== '443')) return false;
+	const afterAddress = authority.startsWith('[')
+		? authority.slice(authority.indexOf(']') + 1)
+		: authority;
+	const port = afterAddress.slice(afterAddress.lastIndexOf(':') + 1);
+	const hasPort = afterAddress.includes(':') && isDigits(port);
+	if (scheme !== 'https' || (hasPort && port !== '443')) return false;
 	if (ipv4Octets(host) || host.includes(':')) return isPublicIPAddress(host);
 	return true;
 }

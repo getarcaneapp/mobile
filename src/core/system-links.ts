@@ -1,5 +1,6 @@
 import { router, type Href } from 'expo-router';
 
+import { isAuthCallbackLink } from '@/core/app-link';
 import { AppTabIDs, type AppTab } from '@/core/app-tab';
 import { enqueueShortcutAction } from '@/core/shortcuts/shortcut-actions';
 import { itemRoute, parseShortcutLink, type ShortcutLink } from '@/core/shortcuts/shortcut-links';
@@ -8,7 +9,6 @@ import { useClientManager } from '@/stores/client-manager';
 import { useEnvironmentsStore } from '@/stores/environments-store';
 import { resolveTabs, useNavTabsStore } from '@/stores/nav-tabs-store';
 
-const authCallback = /^arcane-mobile:\/\/\/?(?:oidc|passkey)-callback(?:[/?#]|$)/i;
 const pendingItemDelayMs = 400;
 
 let pendingItemRoute: string | undefined;
@@ -34,11 +34,13 @@ function widgetLinkPath(path: string, initial: boolean): string | null | undefin
 	const manager = useClientManager.getState();
 	if (manager.authState === 'login' || manager.authState === 'setup') return initial ? '/' : null;
 	if (link.environmentID && link.environmentID !== manager.activeEnvironmentID) {
-		const name =
-			useEnvironmentsStore.getState().displayName(link.environmentID) ??
-			link.environmentName ??
-			link.environmentID;
-		manager.setActiveEnvironment(link.environmentID, name);
+		const environments = useEnvironmentsStore.getState();
+		const known = environments.displayName(link.environmentID);
+		if (known !== undefined || !environments.hasLoaded)
+			manager.setActiveEnvironment(
+				link.environmentID,
+				known ?? link.environmentName ?? link.environmentID
+			);
 	}
 	if (manager.authState !== 'authenticated') {
 		PendingLaunchRoute.set(link.tab);
@@ -72,7 +74,7 @@ export function redirectSystemPath({
 	path: string;
 	initial: boolean;
 }): string | null {
-	if (authCallback.test(path)) return initial ? '/' : null;
+	if (isAuthCallbackLink(path)) return initial ? '/' : null;
 	const widgetPath = widgetLinkPath(path, initial);
 	if (widgetPath !== undefined) return widgetPath;
 	const shortcut = parseShortcutLink(path);

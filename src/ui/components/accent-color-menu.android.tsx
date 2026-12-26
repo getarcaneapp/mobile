@@ -1,4 +1,4 @@
-import { Host } from '@expo/ui';
+import { Host } from '@/ui/host';
 import {
 	Box,
 	DropdownMenu,
@@ -46,7 +46,7 @@ export function AccentColorMenu({
 					flexDirection: 'row',
 					alignItems: 'center',
 					gap: 8,
-					minHeight: 40,
+					minHeight: 48,
 					paddingHorizontal: 4
 				}}
 			>
@@ -131,6 +131,7 @@ export function CustomAccentColorPicker({
 						key={hex}
 						accessibilityRole="button"
 						accessibilityLabel={hex}
+						hitSlop={4}
 						accessibilityState={{ selected: hex.toLowerCase() === selection.toLowerCase() }}
 						onPress={() => {
 							setDraft(hex.slice(1));
@@ -161,6 +162,7 @@ export function CustomAccentColorPicker({
 			>
 				<Text style={[m3Type.bodyLarge, { color: colors.secondaryLabel }]}>#</Text>
 				<TextInput
+					accessibilityLabel="Hex color"
 					value={draft}
 					maxLength={6}
 					autoCapitalize="characters"

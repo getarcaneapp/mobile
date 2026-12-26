@@ -56,7 +56,13 @@ async function post(
 }
 
 function sessionCookie(header: string | null): string | undefined {
-	return header?.match(/(?:^|[;,]\s*)session-id=([^;,\s]+)/)?.[1];
+	return header
+		?.replaceAll(',', ';')
+		.split(';')
+		.map((part) => part.trim())
+		.filter((part) => part.startsWith('session-id='))
+		.map((part) => part.slice('session-id='.length).split(' ', 1)[0])
+		.find((value) => value !== '');
 }
 
 class DemoServiceImpl {

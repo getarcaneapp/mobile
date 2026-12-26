@@ -155,7 +155,7 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 	const loadRequest = useRef(0);
 	const [isActioning, setIsActioning] = useState(false);
 	const [runningActionID, setRunningActionID] = useState<string>();
-	const [selectedTab, setSelectedTab] = useState<DetailTab>('overview');
+	const [chosenTab, setSelectedTab] = useState<DetailTab>('overview');
 	const [autoUpdateEnabled, setAutoUpdateEnabled] = useState<boolean>();
 	const [isSavingAutoUpdate, setIsSavingAutoUpdate] = useState(false);
 	useClientManager((s) => s.accessGeneration);
@@ -261,9 +261,7 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 	const availableTabs = detailTabs().filter(
 		(tab) => tab.value !== 'processes' || (isRunning && !isPaused)
 	);
-	useEffect(() => {
-		if (!availableTabs.some((tab) => tab.value === selectedTab)) setSelectedTab('overview');
-	}, [availableTabs, selectedTab]);
+	const selectedTab = availableTabs.some((tab) => tab.value === chosenTab) ? chosenTab : 'overview';
 
 	const statusIndicatorColor =
 		statusString.toLowerCase() === 'running'

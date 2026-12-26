@@ -14,6 +14,7 @@ import {
 	type ComposeNativeKind
 } from './model/compose-native-field';
 import { ComposeFieldOptions } from './model/compose-field-options';
+import { swiftInt, validName } from './model/compose-text';
 import { EnvDocument, type EnvEntry } from './model/env-document';
 
 export function attempt(
@@ -27,7 +28,7 @@ export function attempt(
 	}
 }
 
-export const validName = (value: string) => value !== '' && /^[A-Za-z0-9_.-]+$/.test(value);
+export { validName };
 
 export const projectResourceKeys = [
 	'services',
@@ -216,7 +217,7 @@ export function settingScalar(
 		return text;
 	}
 	if (integer) {
-		const number = /^[+-]?[0-9]+$/.test(value) ? Number(value) : undefined;
+		const number = swiftInt(value);
 		if (number === undefined || number < 0)
 			throw ComposeFormError.invalid('Enter a nonnegative whole number.');
 	}
@@ -295,6 +296,15 @@ export function entryName(raw: string): string {
 	if (value.startsWith('=')) return value.slice(1);
 	const separator = value.indexOf('=');
 	return separator === -1 ? value : value.slice(0, separator);
+}
+
+export function occurrenceKeys(items: readonly string[]): string[] {
+	const seen = new Map<string, number>();
+	return items.map((item) => {
+		const count = seen.get(item) ?? 0;
+		seen.set(item, count + 1);
+		return `${count}:${item}`;
+	});
 }
 
 export type EntrySelection = { id: string; index?: number; raw: string };
@@ -438,9 +448,11 @@ export function removingAttachments(
 ): string {
 	let source = text;
 	for (const index of [...indices].sort((a, b) => b - a)) {
+		const name = names[index];
+		if (name === undefined) continue;
 		const current = ComposeDocument.parse(source);
 		if (current.items(path) !== undefined) source = current.removingItem(path, index);
-		else source = current.removingNative(keyPath([...path, names[index]!]));
+		else source = current.removingNative(keyPath([...path, name]));
 	}
 	return source;
 }
@@ -490,8 +502,10 @@ export function removingNativeFields(
 	indices: readonly number[]
 ): string {
 	let result = text;
-	for (const index of [...indices].sort((a, b) => b - a))
-		result = ComposeDocument.parse(result).removingNative(fields[index]!.path);
+	for (const index of [...indices].sort((a, b) => b - a)) {
+		const field = fields[index];
+		if (field) result = ComposeDocument.parse(result).removingNative(field.path);
+	}
 	return result;
 }
 
@@ -520,7 +534,9 @@ export function removingResources(text: string, kind: string, indices: readonly 
 		.map((field) => field.name);
 	let source = text;
 	for (const index of [...indices].sort((a, b) => b - a)) {
-		source = ComposeDocument.parse(source).removingNative([{ key: kind }, { key: names[index]! }]);
+		const name = names[index];
+		if (name === undefined) continue;
+		source = ComposeDocument.parse(source).removingNative([{ key: kind }, { key: name }]);
 	}
 	return source;
 }
@@ -538,7 +554,9 @@ export function removingEnvEntries(
 	indices: readonly number[]
 ): string {
 	let source = text;
-	for (const index of [...indices].sort((a, b) => b - a))
-		source = new EnvDocument(source).removing(entries[index]!);
+	for (const index of [...indices].sort((a, b) => b - a)) {
+		const entry = entries[index];
+		if (entry) source = new EnvDocument(source).removing(entry);
+	}
 	return source;
 }

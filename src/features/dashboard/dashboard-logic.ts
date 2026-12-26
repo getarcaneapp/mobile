@@ -1,3 +1,4 @@
+import { trimSlashes } from '@/core/text';
 import { formatFileBytes } from '@/core/networking/remote-data-limits';
 import { relativeTimeFormat, type RelativeTimeFormatter } from '@/core/relative-time';
 import { parseArcaneDate } from '@/sdk/models/base/date';
@@ -549,7 +550,7 @@ export function formatPruneResult(result: PruneAllResult): string {
 }
 
 export function containerDisplayName(container: { names: string[]; id: string }): string {
-	const first = (container.names[0] ?? '').replace(/^\/+|\/+$/g, '');
+	const first = trimSlashes(container.names[0] ?? '');
 	return first ? first : container.id.slice(0, 12);
 }
 
@@ -567,10 +568,7 @@ const runningProjectStatuses = new Set([
 export const projectIsRunning = (project: { status: string }) =>
 	runningProjectStatuses.has(project.status.toLowerCase());
 
-export const capitalized = (value: string) =>
-	value
-		.toLowerCase()
-		.replace(/(^|[^\p{L}\p{N}])(\p{L})/gu, (_, sep: string, c: string) => sep + c.toUpperCase());
+export { capitalizedParts as capitalized } from '@/core/title-case';
 
 export function containerHealth(
 	status: string
@@ -582,14 +580,6 @@ export function containerHealth(
 		return { icon: 'heart.fill', color: 'yellow', label: 'Health starting' };
 	if (lower.includes('(healthy)')) return { icon: 'heart.fill', color: 'green', label: 'Healthy' };
 	return undefined;
-}
-
-export function containerStatusText(status: string): string {
-	let text = status;
-	for (const token of ['(healthy)', '(unhealthy)', '(health: starting)']) {
-		text = text.replace(new RegExp(token.replace(/[()]/g, '\\$&'), 'gi'), '');
-	}
-	return text.trim();
 }
 
 export function containerIconURL(

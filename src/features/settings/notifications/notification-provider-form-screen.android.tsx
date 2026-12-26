@@ -57,9 +57,15 @@ function Field({
 const NumberField = (props: { title: string; value: string; onChange: Setter }) => (
 	<Field {...props} keyboardType="numeric" />
 );
-const URLField = (props: { title: string; value: string; onChange: Setter }) => (
-	<Field {...props} prompt="https://…" keyboardType="url" textContentType="URL" />
-);
+const URLField = ({
+	prompt = 'https://…',
+	...props
+}: {
+	title: string;
+	value: string;
+	onChange: Setter;
+	prompt?: string;
+}) => <Field {...props} prompt={prompt} keyboardType="url" textContentType="URL" />;
 const EmailField = (props: { title: string; value: string; onChange: Setter }) => (
 	<Field
 		{...props}
@@ -573,7 +579,12 @@ function ConfigurationSections({ model }: { model: NotificationProviderFormModel
 		case 'googlechat':
 			return (
 				<M3Section title="Google Chat">
-					<URLField title="Webhook URL" value={state.webhookURL} onChange={set('webhookURL')} />
+					<URLField
+						title="Webhook URL"
+						value={state.webhookURL}
+						onChange={set('webhookURL')}
+						prompt={model.isNew ? undefined : secretPlaceholder(model)}
+					/>
 				</M3Section>
 			);
 		case 'generic':

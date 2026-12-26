@@ -1,6 +1,7 @@
 import { usePathname, useRouter, useSegments, type Href } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 
+import { routeGroupName } from '@/core/paths';
 import { storage } from '@/core/storage';
 import { AppSettingsRoutes } from '@/features/settings/app/app-settings-routes';
 import {
@@ -32,21 +33,22 @@ export function useAutomaticWhatsNewPresentation() {
 	const presented = useRef<{ path: string; appeared: boolean } | null>(null);
 	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 	const group =
-		segments.find((segment, index) => index > 0 && /^\(.+\)$/.test(segment)) ?? '(more)';
+		segments.find((segment, index) => index > 0 && routeGroupName(segment) !== undefined) ??
+		'(more)';
 	const groupRef = useRef(group);
 	useEffect(() => {
 		groupRef.current = group;
 	}, [group]);
 
-	const present = (path: string, href: Href) => {
+	const present = useEffectEvent((path: string, href: Href) => {
 		presented.current = { path, appeared: false };
 		router.push(href);
-	};
+	});
 
-	const presentNextIntroduction = () => {
+	const presentNextIntroduction = useEffectEvent(() => {
 		const route = nextIntroduction();
 		if (route) present(`/${route}`, `/(tabs)/${groupRef.current}/${route}` as Href);
-	};
+	});
 
 	useEffect(() => {
 		if (isLaunchSplashPresented || didEvaluate.current) return;
@@ -75,7 +77,7 @@ export function useAutomaticWhatsNewPresentation() {
 		if (!current.appeared) return;
 		presented.current = null;
 		clearTimeout(timer.current);
-		timer.current = setTimeout(presentNextIntroduction, sheetDismissalDelay);
+		timer.current = setTimeout(() => presentNextIntroduction(), sheetDismissalDelay);
 	}, [pathname]);
 
 	useEffect(() => () => clearTimeout(timer.current), []);

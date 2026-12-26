@@ -21,10 +21,11 @@ export function UserAvatarCircle({ size }: { size: number }) {
 	const user = useClientManager((s) => s.currentUser);
 	const avatarURI = useClientManager((s) => s.currentUserAvatarURI);
 	const refreshAvatar = useClientManager((s) => s.refreshCurrentUserAvatar);
+	const userID = user?.id;
 	const updatedAt = user?.updatedAt;
 	useEffect(() => {
 		void refreshAvatar();
-	}, [refreshAvatar, updatedAt]);
+	}, [refreshAvatar, userID, updatedAt]);
 	const source = user?.displayName ? user.displayName : (user?.username ?? '?');
 	const initials = source.slice(0, 1).toUpperCase();
 

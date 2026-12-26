@@ -21,6 +21,7 @@ import {
 	chunk,
 	metadataAccessibilityLabel,
 	metadataItemID,
+	metadataRowID,
 	type ResourceMetadataItem
 } from './resource-detail.types';
 
@@ -38,8 +39,8 @@ export function AdaptiveMetadataGrid({ items }: { items: ResourceMetadataItem[] 
 				padding({ vertical: 4 })
 			]}
 		>
-			{chunk(items, columns).map((row, rowIndex) => (
-				<Grid.Row key={rowIndex}>
+			{chunk(items, columns).map((row) => (
+				<Grid.Row key={metadataRowID(row)}>
 					{row.map((item) => (
 						<HStack
 							key={metadataItemID(item)}

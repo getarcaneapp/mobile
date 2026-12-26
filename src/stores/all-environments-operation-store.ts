@@ -59,7 +59,7 @@ export const useAllEnvironmentsOperationStore = create<AllEnvironmentsOperationS
 					}));
 				set({ results, isRunning: true });
 				try {
-					for (let index = 0; index < results.length; index++) {
+					for (const [index, environment] of results.entries()) {
 						if (!isCurrent()) {
 							set((s) => ({
 								results: s.results.map((result, i) =>
@@ -77,7 +77,7 @@ export const useAllEnvironmentsOperationStore = create<AllEnvironmentsOperationS
 						}
 						updateResult(index, { status: 'Running…' });
 						try {
-							const status = await operation(results[index]!.id);
+							const status = await operation(environment.id);
 							updateResult(index, { status });
 						} catch (error) {
 							updateResult(index, { status: friendlyErrorMessage(error), failed: true });

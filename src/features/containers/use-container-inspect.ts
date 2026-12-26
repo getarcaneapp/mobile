@@ -1,6 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { prettySortedJSON } from '@/core/sorted-json';
 import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
 import type { EnvironmentID } from '@/sdk/client/environment';
@@ -12,22 +13,6 @@ import { boundedContainerInspect } from './container-inspect';
 import { useDebounced } from './hooks';
 
 const linesPerChunk = 40;
-
-export function prettySortedJSON(value: unknown): string {
-	const sort = (input: unknown): unknown => {
-		if (Array.isArray(input)) return input.map(sort);
-		if (input && typeof input === 'object') {
-			return Object.fromEntries(
-				Object.keys(input as object)
-					.sort()
-					.filter((key) => (input as Record<string, unknown>)[key] !== undefined)
-					.map((key) => [key, sort((input as Record<string, unknown>)[key])])
-			);
-		}
-		return input;
-	};
-	return JSON.stringify(sort(value), null, 2).replace(/^(\s*"(?:[^"\\]|\\.)*"): /gm, '$1 : ');
-}
 
 export function useContainerInspect(environmentID: EnvironmentID, containerID: string) {
 	const [rawJSON, setRawJSON] = useState('');

@@ -1,3 +1,5 @@
+import { trimCharacters } from '@/core/text';
+import { capitalizedWords as capitalized } from '@/core/title-case';
 import { formattedISO8601 } from '@/core/date-formatting';
 import { ListSortOrder } from '@/core/list-sort-order';
 import type { JSONValue } from '@/sdk/types/json';
@@ -56,11 +58,6 @@ export function partitionNetworks(
 	return { system, user };
 }
 
-const capitalized = (value: string) =>
-	value
-		.toLowerCase()
-		.replace(/(^|\s)(\S)/g, (_m, space: string, c: string) => space + c.toUpperCase());
-
 export { capitalized };
 
 export function networkDriverName(driver: string | undefined) {
@@ -111,7 +108,7 @@ export function networkMetadata(network: NetworkSummary): ResourceMetadataItem[]
 export type NetworkContainerRowData = { id: string; name?: string; ipv4?: string; ipv6?: string };
 
 export function containerRowDisplayName(row: NetworkContainerRowData) {
-	const trimmed = (row.name ?? '').replace(/^[/ ]+|[/ ]+$/g, '');
+	const trimmed = trimCharacters(row.name ?? '', '/ ');
 	return trimmed === '' ? row.id.slice(0, 12) : trimmed;
 }
 

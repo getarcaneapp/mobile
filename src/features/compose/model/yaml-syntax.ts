@@ -1,4 +1,4 @@
-import { parseAllDocuments, Parser, type CST } from 'yaml';
+import { parseAllDocuments, Parser, Schema, type CST } from 'yaml';
 
 export type SyntaxNodeType =
 	| 'stream'
@@ -139,18 +139,18 @@ const isSourceToken = (token: unknown): token is SourceToken =>
 	typeof (token as SourceToken).source === 'string' &&
 	!('items' in token);
 
+const coreTags = new Schema({ schema: 'core' }).tags;
+const scalarKinds = new Map<string, SyntaxNodeType>([
+	['tag:yaml.org,2002:null', 'null_scalar'],
+	['tag:yaml.org,2002:bool', 'boolean_scalar'],
+	['tag:yaml.org,2002:int', 'integer_scalar'],
+	['tag:yaml.org,2002:float', 'float_scalar']
+]);
+
 function plainScalarKind(text: string): SyntaxNodeType {
 	if (text.includes('\n')) return 'string_scalar';
-	if (/^(null|Null|NULL|~)$/.test(text)) return 'null_scalar';
-	if (/^(true|True|TRUE|false|False|FALSE)$/.test(text)) return 'boolean_scalar';
-	if (/^([-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+)$/.test(text)) return 'integer_scalar';
-	if (
-		/^([-+]?(\.[0-9]+|[0-9]+(\.[0-9]*)?)([eE][-+]?[0-9]+)?|[-+]?\.(inf|Inf|INF)|\.(nan|NaN|NAN))$/.test(
-			text
-		)
-	)
-		return 'float_scalar';
-	return 'string_scalar';
+	const match = coreTags.find((candidate) => candidate.test?.test(text));
+	return scalarKinds.get(match?.tag ?? '') ?? 'string_scalar';
 }
 
 class Builder {
@@ -184,13 +184,13 @@ class Builder {
 	}
 
 	wrap(content: SyntaxNode | null, props: SyntaxNode[]): SyntaxNode | null {
-		if (!content && props.length === 0) return null;
 		const block =
 			content !== null &&
 			['block_mapping', 'block_sequence', 'block_scalar'].includes(content.type);
 		const first = props[0] ?? content;
-		const last = content ?? props[props.length - 1];
-		const wrapper = new SyntaxNode(block ? 'block_node' : 'flow_node', first!.start, last!.end);
+		const last = content ?? props.at(-1);
+		if (!first || !last) return null;
+		const wrapper = new SyntaxNode(block ? 'block_node' : 'flow_node', first.start, last.end);
 		for (const prop of props) wrapper.append(prop);
 		if (content) wrapper.append(content);
 		return wrapper;
@@ -244,7 +244,7 @@ class Builder {
 		const start = header?.offset ?? token.offset;
 		const newline = props.find((prop) => prop.type === 'newline');
 		let headerEnd = newline ? newline.offset : start + (header?.source.length ?? 0);
-		while (headerEnd > start && /[ \t\r]/.test(this.source[headerEnd - 1]!)) headerEnd -= 1;
+		while (headerEnd > start && ' \t\r'.includes(this.source.charAt(headerEnd - 1))) headerEnd -= 1;
 		const bodyStart = newline ? newline.offset + newline.source.length : headerEnd;
 		let end = headerEnd;
 		let cursor = bodyStart;
@@ -252,7 +252,8 @@ class Builder {
 		while (cursor < bodyEnd) {
 			let lineEnd = this.source.indexOf('\n', cursor);
 			if (lineEnd === -1 || lineEnd > bodyEnd) lineEnd = bodyEnd;
-			const line = this.source.slice(cursor, lineEnd).replace(/\r$/, '');
+			const text = this.source.slice(cursor, lineEnd);
+			const line = text.endsWith('\r') ? text.slice(0, -1) : text;
 			if (line.trim() !== '') end = cursor + line.length;
 			cursor = lineEnd + 1;
 		}
@@ -267,13 +268,10 @@ class Builder {
 	}
 
 	trailingProps(start: readonly SourceToken[]): SyntaxNode[] {
-		let index = start.length;
-		while (index > 0) {
-			const type = start[index - 1]!.type;
-			if (type === 'seq-item-ind' || type === 'comma' || type === 'explicit-key-ind') break;
-			index -= 1;
-		}
-		return this.props(start.slice(index));
+		const indicator = start.findLastIndex(({ type }) =>
+			['seq-item-ind', 'comma', 'explicit-key-ind'].includes(type)
+		);
+		return this.props(start.slice(indicator + 1));
 	}
 
 	pair(type: 'block_mapping_pair' | 'flow_pair', item: CST.CollectionItem) {

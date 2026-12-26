@@ -1,4 +1,5 @@
 import type { FirebaseOptions } from '../../modules/arcane-firebase';
+import { consistsOf, isDigits, isLowercaseHexDigit } from './text';
 
 export type FirebaseSettings = FirebaseOptions;
 
@@ -13,7 +14,16 @@ export type FirebaseParseResult =
 	| { ok: true; settings: FirebaseSettings }
 	| { ok: false; message: string };
 
-const applicationIdPattern = /^\d+:(\d+):android:[0-9a-f]+$/;
+function applicationSenderId(applicationId: string): string | undefined {
+	const [version = '', senderId = '', platform, hash = '', ...rest] = applicationId.split(':');
+	const isValid =
+		rest.length === 0 &&
+		isDigits(version) &&
+		isDigits(senderId) &&
+		platform === 'android' &&
+		consistsOf(hash, isLowercaseHexDigit);
+	return isValid ? senderId : undefined;
+}
 
 function text(value: unknown): string {
 	return typeof value === 'string' ? value.trim() : '';
@@ -30,10 +40,10 @@ export function validateFirebaseSettings(settings: FirebaseSettings): string | u
 	if (!settings.applicationId.trim()) return 'Enter the app ID.';
 	if (!settings.apiKey.trim()) return 'Enter the API key.';
 	if (!settings.senderId.trim()) return 'Enter the sender ID.';
-	if (!/^\d+$/.test(settings.senderId.trim())) return 'The sender ID has digits only.';
-	const match = applicationIdPattern.exec(settings.applicationId.trim());
-	if (!match) return 'The app ID must look like 1:123456789:android:abc123.';
-	if (match[1] !== settings.senderId.trim()) return 'The app ID and the sender ID do not match.';
+	if (!isDigits(settings.senderId.trim())) return 'The sender ID has digits only.';
+	const senderId = applicationSenderId(settings.applicationId.trim());
+	if (senderId === undefined) return 'The app ID must look like 1:123456789:android:abc123.';
+	if (senderId !== settings.senderId.trim()) return 'The app ID and the sender ID do not match.';
 	return undefined;
 }
 

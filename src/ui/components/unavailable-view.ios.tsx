@@ -19,7 +19,8 @@ export function UnavailableView({
 	children,
 	modifiers = []
 }: UnavailableViewProps & { modifiers?: ModifierConfig[] }) {
-	const hasActions = actions.length > 0 || children != null;
+	const hasChildren = children !== undefined && children !== null;
+	const hasActions = actions.length > 0 || hasChildren;
 	return (
 		<VStack
 			spacing={hasActions ? actionsSpacing : 0}
@@ -51,7 +52,7 @@ export function UnavailableView({
 					)}
 				</VStack>
 			) : null}
-			{children != null ? (
+			{hasChildren ? (
 				<Group modifiers={[font({ textStyle: 'subheadline' })]}>{children}</Group>
 			) : null}
 		</VStack>

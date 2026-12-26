@@ -1,3 +1,4 @@
+import { isDigits } from '@/core/text';
 import type { ImageBuildRequest } from '@/sdk/models/image/ImageBuild';
 import type { PublicSetting, UpdateSettings } from '@/sdk/models/settings/Settings';
 
@@ -32,7 +33,7 @@ export function buildSettingsError(form: BuildSettingsFormState) {
 	if (form.buildProvider === 'depot' && (!form.depotProjectId.trim() || !form.depotToken.trim()))
 		return 'Enter a Depot project ID and token.';
 	const timeout = form.buildTimeout.trim();
-	if (timeout && (!/^\d+$/.test(timeout) || Number(timeout) < 60 || Number(timeout) > 14400))
+	if (timeout && (!isDigits(timeout) || Number(timeout) < 60 || Number(timeout) > 14400))
 		return 'Build Timeout must be between 60 and 14400 seconds.';
 	return undefined;
 }
@@ -49,6 +50,14 @@ export function buildSettingsBody(
 		body[key] = String(form[key]).trim();
 	}
 	return body;
+}
+
+export function savedBuildSettings(
+	form: BuildSettingsFormState,
+	original: BuildSettingsFormState
+): BuildSettingsFormState {
+	if (form.buildProvider === 'depot') return form;
+	return { ...form, depotProjectId: original.depotProjectId, depotToken: original.depotToken };
 }
 
 export function manualBuildDefaults(settings: BuildSettingsFormState) {
@@ -83,8 +92,7 @@ export function manualBuildRequest(
 export function manualBuildTargetName(request: ImageBuildRequest): string {
 	const firstTag = request.tags?.find((tag) => tag.trim() !== '');
 	if (firstTag) return firstTag.trim();
-	const normalized = request.contextDir.replace(/\/+$/, '');
-	const parts = normalized.split('/').filter(Boolean);
+	const parts = request.contextDir.split('/').filter(Boolean);
 	return parts[parts.length - 1] ?? request.contextDir;
 }
 

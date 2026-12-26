@@ -68,49 +68,54 @@ export function EnvironmentContextPicker({
 				>
 					<ZStack>
 						<List>
-							{filtered.map((environment) => {
-								const isActive = environment.id === activeEnvironmentID;
-								return (
-									<Button
-										key={environment.id}
-										onPress={() => onSelect(environment)}
-										modifiers={[
-											buttonStyle('plain'),
-											...(isActive ? [accessibilityAddTraits(['isSelected'])] : [])
-										]}
-									>
-										<HStack spacing={12} modifiers={[contentShape(shapes.rectangle())]}>
-											<Image
-												systemName="checkmark"
-												modifiers={[
-													font({ weight: 'semibold' }),
-													foregroundStyle(accent),
-													frame({ width: 18 }),
-													opacity(isActive ? 1 : 0),
-													accessibilityHidden(true)
-												]}
-											/>
-											<VStack alignment="leading" spacing={3}>
-												<Text modifiers={[foregroundStyle(colors.label)]}>
-													{environment.displayName}
-												</Text>
-												<Text
+							<List.ForEach
+								data={filtered}
+								keyExtractor={(environment) => environment.id}
+								estimatedItemSize={56}
+							>
+								{({ item: environment }) => {
+									const isActive = environment.id === activeEnvironmentID;
+									return (
+										<Button
+											onPress={() => onSelect(environment)}
+											modifiers={[
+												buttonStyle('plain'),
+												...(isActive ? [accessibilityAddTraits(['isSelected'])] : [])
+											]}
+										>
+											<HStack spacing={12} modifiers={[contentShape(shapes.rectangle())]}>
+												<Image
+													systemName="checkmark"
 													modifiers={[
-														font({ textStyle: 'caption' }),
-														foregroundStyle(colors.secondaryLabel),
-														lineLimit(1),
-														truncationMode('middle')
+														font({ weight: 'semibold' }),
+														foregroundStyle(accent),
+														frame({ width: 18 }),
+														opacity(isActive ? 1 : 0),
+														accessibilityHidden(true)
 													]}
-												>
-													{environment.apiUrl}
-												</Text>
-											</VStack>
-											<Spacer />
-											<ResourceStatusBadge status={environment.status} usesCardStyle />
-										</HStack>
-									</Button>
-								);
-							})}
+												/>
+												<VStack alignment="leading" spacing={3}>
+													<Text modifiers={[foregroundStyle(colors.label)]}>
+														{environment.displayName}
+													</Text>
+													<Text
+														modifiers={[
+															font({ textStyle: 'caption' }),
+															foregroundStyle(colors.secondaryLabel),
+															lineLimit(1),
+															truncationMode('middle')
+														]}
+													>
+														{environment.apiUrl}
+													</Text>
+												</VStack>
+												<Spacer />
+												<ResourceStatusBadge status={environment.status} usesCardStyle />
+											</HStack>
+										</Button>
+									);
+								}}
+							</List.ForEach>
 						</List>
 						{filtered.length === 0 ? (
 							<ContentUnavailableView

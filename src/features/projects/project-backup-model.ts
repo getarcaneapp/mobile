@@ -1,3 +1,9 @@
+import {
+	isAsciiAlphanumeric,
+	replaceRuns,
+	trimEndCharacters,
+	trimStartCharacters
+} from '@/core/text';
 import type { UpdateBackupPolicy } from '@/sdk/models/backup/UpdateBackupPolicy';
 import type {
 	ProjectBackup,
@@ -283,16 +289,22 @@ export function projectPolicySummary(policy: ProjectBackupPolicyDraft): string {
 
 const archiveExtensions = ['.arcane.tar.gz', '.tar.gz', '.tgz'];
 
+const withoutUnsafeCharacters = (value: string) =>
+	replaceRuns(
+		value,
+		(character) => !isAsciiAlphanumeric(character) && !'_.-'.includes(character),
+		() => '-'
+	);
+
 export function projectNameFromArchive(fileName: string): string {
 	const base = fileName.split('/').pop() ?? fileName;
 	const lower = base.toLowerCase();
 	const extension = archiveExtensions.find((ext) => lower.endsWith(ext));
 	const stem = extension ? base.slice(0, base.length - extension.length) : base;
-	return stem
-		.replace(/[^a-zA-Z0-9_.-]+/g, '-')
-		.replace(/^[^a-zA-Z0-9]+/, '')
-		.replace(/-+$/, '')
-		.toLowerCase();
+	return trimEndCharacters(
+		trimStartCharacters(withoutUnsafeCharacters(stem), '_.-'),
+		'-'
+	).toLowerCase();
 }
 
 export function isProjectArchiveName(fileName: string): boolean {
@@ -303,7 +315,7 @@ export function isProjectArchiveName(fileName: string): boolean {
 export function exportedArchiveFileName(sessionFileName: string, projectName: string): string {
 	const trimmed = sessionFileName.trim().split('/').pop() ?? '';
 	if (trimmed !== '' && isProjectArchiveName(trimmed)) return trimmed;
-	const safe = projectName.replace(/[^a-zA-Z0-9_.-]+/g, '-') || 'project';
+	const safe = withoutUnsafeCharacters(projectName) || 'project';
 	return `${safe}.arcane.tar.gz`;
 }
 

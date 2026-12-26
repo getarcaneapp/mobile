@@ -1,3 +1,6 @@
+import { matchPath, pathTemplate, type PathTemplate } from './pathTemplate';
+import { trimSlashes } from './slashes';
+
 export type ResponseNormalizer = (raw: unknown) => unknown;
 
 type JSONObject = Record<string, unknown>;
@@ -54,39 +57,44 @@ function environmentEnvelope(raw: unknown): unknown {
 
 interface ResponseRule {
 	methods: readonly string[];
-	pattern: RegExp;
+	paths: readonly PathTemplate[];
 	normalize: ResponseNormalizer;
 }
 
 const RESPONSE_RULES: readonly ResponseRule[] = [
 	{
 		methods: ['GET'],
-		pattern: /^environments\/[^/]+\/settings(\/public)?$/,
-		normalize: normalizeV3Settings
-	},
-	{
-		methods: ['GET'],
-		pattern: /^settings(\/authentication)?$/,
+		paths: [
+			'environments/:id/settings',
+			'environments/:id/settings/public',
+			'settings',
+			'settings/authentication'
+		].map(pathTemplate),
 		normalize: normalizeV3Settings
 	},
 	{
 		methods: ['PUT', 'PATCH'],
-		pattern: /^environments\/[^/]+\/settings$/,
+		paths: [pathTemplate('environments/:id/settings')],
 		normalize: settingsEnvelope
 	},
-	{ methods: ['GET', 'POST'], pattern: /^environments$/, normalize: environmentEnvelope },
 	{
-		methods: ['GET', 'PUT', 'PATCH'],
-		pattern: /^environments\/[^/,]+$/,
+		methods: ['GET', 'POST'],
+		paths: [pathTemplate('environments')],
 		normalize: environmentEnvelope
 	}
 ];
 
+const ENVIRONMENT_PATH = pathTemplate('environments/:id');
+const ENVIRONMENT_METHODS: readonly string[] = ['GET', 'PUT', 'PATCH'];
+
 export function v3ResponseNormalizer(method: string, path: string): ResponseNormalizer | undefined {
 	const upper = method.toUpperCase();
-	const trimmed = path.replace(/^\/+/, '').replace(/\/+$/, '');
-	for (const rule of RESPONSE_RULES) {
-		if (rule.methods.includes(upper) && rule.pattern.test(trimmed)) return rule.normalize;
+	const segments = trimSlashes(path).split('/');
+	for (const { methods, paths, normalize } of RESPONSE_RULES) {
+		if (!methods.includes(upper)) continue;
+		if (paths.some((template) => matchPath(template, segments))) return normalize;
 	}
-	return undefined;
+	const single = matchPath(ENVIRONMENT_PATH, segments);
+	if (!single || single.id?.includes(',') || !ENVIRONMENT_METHODS.includes(upper)) return undefined;
+	return environmentEnvelope;
 }

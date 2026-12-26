@@ -80,9 +80,9 @@ function JobDetailContent({ job, isRunning }: { job: JobStatus; isRunning: boole
 
 			{job.prerequisites.length > 0 ? (
 				<M3Section title="Prerequisites">
-					{job.prerequisites.map((prerequisite, index) => (
+					{job.prerequisites.map((prerequisite) => (
 						<View
-							key={index}
+							key={`${prerequisite.settingKey}:${prerequisite.label}`}
 							style={{
 								flexDirection: 'row',
 								alignItems: 'center',

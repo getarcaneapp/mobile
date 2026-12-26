@@ -1,5 +1,5 @@
 import { File } from 'expo-file-system';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
@@ -36,12 +36,14 @@ import type { CodeEditorJumpTarget } from '@/ui/components/code-editor';
 import { useDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import { showToast, Toasts } from '@/ui/toast';
 
+import { draftPersistence } from './project-files-model';
 import {
 	defaultComposeStarter,
 	projectDisplayName,
 	projectNameFromTemplate
 } from './project-model';
 import { routePayloads, useProjectNavigation, type CreateProjectPayload } from './project-routes';
+import { useDismissScreen } from './use-dismiss-screen';
 
 export const createProjectConfirmationHost = 'create-project';
 
@@ -131,7 +133,7 @@ async function pickComposeFile(isCurrent: () => boolean, onPicked: (text: string
 }
 
 export function useCreateProject() {
-	const router = useRouter();
+	const dismiss = useDismissScreen();
 	const nav = useProjectNavigation();
 	const { envID = '0', token } = useLocalSearchParams<{ envID?: string; token?: string }>();
 	const [payload] = useState<CreateProjectPayload>(
@@ -244,13 +246,17 @@ export function useCreateProject() {
 			return;
 		}
 		const snap = latest.current;
-		if (snap.hasDraftChanges) {
+		const action = draftPersistence({
+			hasPending: snap.pendingDraft !== undefined,
+			hasChanges: snap.hasDraftChanges
+		});
+		if (action === 'save') {
 			composeDraftStore.saveCreateProjectDraft(draftScope, {
 				name: snap.name,
 				compose: snap.draftSnapshot.compose,
 				environment: snap.draftSnapshot.environment
 			});
-		} else if (!snap.pendingDraft) {
+		} else if (action === 'remove') {
 			composeDraftStore.clearCreateProjectDraft(draftScope);
 		}
 	});
@@ -324,10 +330,6 @@ export function useCreateProject() {
 		jumpCounterRef.current += 1;
 		setComposeJump({ line: location.line, column: location.column, token: jumpCounterRef.current });
 		if (composeSession) requestComposeJump(composeSession, location.line, location.column);
-	};
-
-	const dismiss = () => {
-		if (router.canGoBack()) router.back();
 	};
 
 	const loadDefaultTemplate = async () => {

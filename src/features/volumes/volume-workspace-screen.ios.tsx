@@ -23,7 +23,6 @@ import {
 import { Stack, useLocalSearchParams } from 'expo-router';
 
 import type { ProjectFile } from '@/sdk/models/project/ProjectFiles';
-import type { VolumeWorkspaceOperation } from '@/sdk/models/volume/VolumeWorkspace';
 import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { AppToolbar } from '@/ui/components/toolbar';
@@ -36,6 +35,7 @@ import {
 	useWorkspaceAction,
 	type VolumeWorkspaceModel
 } from './use-volume-workspace';
+import { workspaceActionParam } from './workspace-action';
 import { sheetGlassModifiers } from '@/ui/components/swiftui-surfaces';
 
 function fileKey(file: ProjectFile) {
@@ -151,7 +151,7 @@ export function VolumeWorkspaceActionScreen() {
 	const model = useWorkspaceAction({
 		environmentID: params.envID ?? '0',
 		volumeName: params.name ?? '',
-		action: (params.action ?? 'create_file') as VolumeWorkspaceOperation,
+		action: workspaceActionParam(params.action),
 		relativePath: params.relativePath,
 		directory: params.directory ?? ''
 	});

@@ -37,7 +37,7 @@ struct UpdatesWidgetView: View {
             if entry.snapshot?.serverConfigured == true {
                 configured
             } else {
-                WidgetUnconfiguredView()
+                WidgetUnconfiguredView(hasSnapshot: entry.snapshot != nil)
             }
         }
         .widgetContainerBackground()
@@ -48,7 +48,7 @@ struct UpdatesWidgetView: View {
     private var configured: some View {
         switch family {
         case .accessoryInline:
-            Text("\(updates) updates · \(vulnerabilities) CVEs")
+            Text("\(updates) update\(updates == 1 ? "" : "s") · \(vulnerabilities) CVE\(vulnerabilities == 1 ? "" : "s")")
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 2) {
                 Text("Arcane").font(.headline)
@@ -97,6 +97,8 @@ struct UpdatesWidgetView: View {
                                     WidgetCountChip(
                                         count: env.updatesAvailable,
                                         systemImage: "arrow.triangle.2.circlepath",
+                                        label:
+                                            "\(env.updatesAvailable) update\(env.updatesAvailable == 1 ? "" : "s")",
                                         tint: accent
                                     )
                                     .widgetAccentable()
@@ -105,11 +107,13 @@ struct UpdatesWidgetView: View {
                                     WidgetCountChip(
                                         count: vulns,
                                         systemImage: "exclamationmark.shield.fill",
+                                        label: "\(vulns) CVE\(vulns == 1 ? "" : "s")",
                                         tint: .orange
                                     )
                                 }
                             }
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                            .accessibilityElement(children: .combine)
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -125,6 +129,7 @@ struct UpdatesWidgetView: View {
                 Image(systemName: icon)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(tint)
+                    .accessibilityHidden(true)
                 Text("\(count)")
                     .font(.system(.title2, design: .rounded).weight(.bold))
                     .monospacedDigit()
@@ -137,5 +142,6 @@ struct UpdatesWidgetView: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
+        .accessibilityElement(children: .combine)
     }
 }

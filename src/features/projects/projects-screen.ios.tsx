@@ -142,6 +142,7 @@ function ProjectsToolbar({ model }: { model: ProjectsListModel }) {
 			? 'line.3.horizontal.decrease.circle.fill'
 			: 'line.3.horizontal.decrease.circle';
 	const createEnvironments = model.createEnvironments;
+	const [singleEnvironment] = createEnvironments;
 	const canImport = useCanImportProjects(model.environmentID) && !model.allEnvironments;
 	const backupNav = useProjectBackupNavigation();
 	return (
@@ -222,12 +223,12 @@ function ProjectsToolbar({ model }: { model: ProjectsListModel }) {
 							</Stack.Toolbar.MenuAction>
 						))}
 					</Stack.Toolbar.Menu>
-				) : createEnvironments[0] ? (
+				) : singleEnvironment ? (
 					<Stack.Toolbar.Button
 						icon="plus"
 						separateBackground
 						accessibilityLabel="Create project"
-						onPress={() => model.presentCreateProject(createEnvironments[0]!.id)}
+						onPress={() => model.presentCreateProject(singleEnvironment.id)}
 					/>
 				) : null}
 			</AppToolbar>

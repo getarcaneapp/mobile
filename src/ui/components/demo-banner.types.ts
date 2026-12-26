@@ -1,22 +1,18 @@
 import { useEffect, useState } from 'react';
 
 export type DemoBannerProps = {
-	endsAt: Date;
+	endsAt: number;
 	onEnd: () => void;
+	placement?: 'accessory' | 'card';
 };
 
-function secondsUntil(endsAt: Date) {
-	return Math.max(0, (endsAt.getTime() - Date.now()) / 1000);
-}
-
-export function useRemainingSeconds(endsAt: Date) {
-	const [remaining, setRemaining] = useState(() => secondsUntil(endsAt));
+export function useRemainingSeconds(endsAt: number) {
+	const [now, setNow] = useState(Date.now);
 	useEffect(() => {
-		setRemaining(secondsUntil(endsAt));
-		const timer = setInterval(() => setRemaining(secondsUntil(endsAt)), 1000);
+		const timer = setInterval(() => setNow(Date.now()), 1000);
 		return () => clearInterval(timer);
-	}, [endsAt]);
-	return remaining;
+	}, []);
+	return Math.max(0, (endsAt - now) / 1000);
 }
 
 export function formatRemaining(seconds: number) {

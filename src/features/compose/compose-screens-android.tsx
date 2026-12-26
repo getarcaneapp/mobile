@@ -43,6 +43,7 @@ import {
 	entryName,
 	fieldNames,
 	mappingNativeFallback,
+	occurrenceKeys,
 	parseErrorDetail,
 	policyOptions,
 	projectResourceKeys,
@@ -99,7 +100,7 @@ import {
 import { ComposeDocument } from './model/compose-document';
 import { ComposeDisplayText } from './model/compose-display-text';
 import { composeErrorMessage } from './model/compose-errors';
-import { ComposeFieldOptions } from './model/compose-field-options';
+import { capitalized, ComposeFieldOptions } from './model/compose-field-options';
 import {
 	keyPath,
 	nativeKindTitle,
@@ -337,6 +338,7 @@ function EditorScreen({
 	const yaml = advanced && tab === 'source';
 	const document = yaml ? undefined : ComposeDocument.tryParse(binding.text);
 	const errorDetail = yaml || document ? undefined : parseErrorDetail(binding.text);
+	const errorLocation = errorDetail?.location;
 
 	useEffect(() => {
 		if (!sessionJump || sessionJump.token === lastSessionTokenRef.current || !advanced) return;
@@ -558,12 +560,11 @@ function EditorScreen({
 					description={errorDetail?.message}
 					actions={
 						advanced
-							? errorDetail?.location
+							? errorLocation
 								? [
 										{
 											title: 'Go to Error',
-											onPress: () =>
-												jumpToLine(errorDetail.location!.line, errorDetail.location!.column)
+											onPress: () => jumpToLine(errorLocation.line, errorLocation.column)
 										}
 									]
 								: [{ title: 'Edit YAML', onPress: () => setTab('source') }]
@@ -1244,12 +1245,7 @@ function ServiceScreen({
 							{model.additionalFields.map((key) => (
 								<Route
 									key={key}
-									title={key
-										.replace(/_/g, ' ')
-										.replace(
-											/[^\s]+/g,
-											(word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
-										)}
+									title={capitalized(key.replaceAll('_', ' '))}
 									icon="slider.horizontal.3"
 									summary="Configured"
 									onPress={() => push(nativeFieldsDestination(ref, [...path, key], key, readOnly))}
@@ -1504,7 +1500,9 @@ function NativeFieldsScreen({
 						}
 					/>
 				);
-			default: {
+			case 'string':
+			case 'number':
+			case 'null': {
 				const options = new ComposeFieldOptions(childSchema(field));
 				const isSimpleEditing =
 					simpleEditing !== undefined && pathID(simpleEditing.path) === pathID(field.path);
@@ -1700,12 +1698,7 @@ function MappingScreen({
 	if (mappingNativeFallback(document, path)) {
 		return (
 			<NativeFieldsScreen
-				destination={
-					nativeFieldsDestination(destination.binding, path, title, readOnly) as Extract<
-						ComposeDestination,
-						{ screen: 'nativeFields' }
-					>
-				}
+				destination={nativeFieldsDestination(destination.binding, path, title, readOnly)}
 			/>
 		);
 	}
@@ -1745,15 +1738,13 @@ function MappingScreen({
 			<Screen>
 				{keys !== undefined && document ? (
 					<>
-						{keys.map((key, index) => (
+						{keys.map((key) => (
 							<M3Section key={key} title={key}>
 								<LongPressMenu
 									items={
 										readOnly
 											? []
-											: deleteItem(() =>
-													mutate(() => removingKeys(binding.text, path, [keys[index]!]))
-												)
+											: deleteItem(() => mutate(() => removingKeys(binding.text, path, [key])))
 									}
 								>
 									{resource ? (
@@ -1853,16 +1844,12 @@ function CollectionScreen({
 	if (collectionNativeFallback(document, path)) {
 		return (
 			<NativeFieldsScreen
-				destination={
-					nativeFieldsDestination(destination.binding, path, title, readOnly) as Extract<
-						ComposeDestination,
-						{ screen: 'nativeFields' }
-					>
-				}
+				destination={nativeFieldsDestination(destination.binding, path, title, readOnly)}
 			/>
 		);
 	}
 	const items = collectionItems(document, path);
+	const itemKeys = occurrenceKeys(items ?? []);
 	const select = (index: number | undefined, raw: string) =>
 		setEditing({ id: nextInstanceKey('entry'), index, raw });
 
@@ -1890,7 +1877,7 @@ function CollectionScreen({
 						<>
 							{items.map((item, index) => (
 								<LongPressMenu
-									key={`${index}-${item}`}
+									key={itemKeys[index]}
 									items={
 										readOnly
 											? []
@@ -1991,12 +1978,7 @@ function StringListScreen({
 	if (stringListNeedsNativeFields(document, path)) {
 		return (
 			<NativeFieldsScreen
-				destination={
-					nativeFieldsDestination(destination.binding, path, title, readOnly) as Extract<
-						ComposeDestination,
-						{ screen: 'nativeFields' }
-					>
-				}
+				destination={nativeFieldsDestination(destination.binding, path, title, readOnly)}
 			/>
 		);
 	}
@@ -2248,6 +2230,7 @@ function NetworkAttachmentsScreen({
 	const { error, setError, mutate } = useMutate(binding, readOnly);
 	const document = ComposeDocument.tryParse(binding.text);
 	const names = attachmentNames(document, path);
+	const nameKeys = occurrenceKeys(names ?? []);
 	const attachmentRef: ComposeBindingRef = withTransform(destination.binding, {
 		kind: 'attachments',
 		path
@@ -2281,7 +2264,7 @@ function NetworkAttachmentsScreen({
 					<M3Section title="Network attachments">
 						{names.map((key, index) => (
 							<LongPressMenu
-								key={`${index}-${key}`}
+								key={nameKeys[index]}
 								items={
 									readOnly
 										? []
@@ -2547,7 +2530,7 @@ function ResourceListScreen({
 				title={kind === 'networks' ? 'Add network' : 'Add volume'}
 				onClose={() => setAdding(false)}
 				confirmTitle="Add"
-				confirmDisabled={!/^[A-Za-z0-9_.-]+$/.test(name)}
+				confirmDisabled={!validName(name)}
 				onConfirm={() => {
 					if (run(() => addingResource(binding.text, kind, name))) setAdding(false);
 				}}
@@ -2828,21 +2811,22 @@ export function ComposeDestinationScreen({ destination }: { destination: Compose
 export function DialogStack({ root }: { root: ComposeDestination }) {
 	const [stack, setStack] = useState<ComposeDestination[]>([]);
 	const top = stack[stack.length - 1] ?? root;
-	const back = stack.length > 0 ? () => setStack((current) => current.slice(0, -1)) : undefined;
+	const canGoBack = stack.length > 0;
+	const pop = () => setStack((current) => current.slice(0, -1));
 	useEffect(() => {
-		if (!back) return;
+		if (!canGoBack) return;
 		const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-			back();
+			setStack((current) => current.slice(0, -1));
 			return true;
 		});
 		return () => subscription.remove();
-	}, [back]);
+	}, [canGoBack]);
 	return (
 		<ComposeNavigationContext.Provider
 			value={{
 				push: (destination) => setStack((current) => [...current, destination]),
 				mode: 'dialog',
-				back
+				back: canGoBack ? pop : undefined
 			}}
 		>
 			<ComposeDestinationScreen key={stack.length} destination={top} />

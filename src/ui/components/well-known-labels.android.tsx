@@ -14,12 +14,17 @@ import {
 import { colors, systemColors } from '@/theme/colors';
 import { Icon } from '@/ui/Icon';
 import { MaterialListGroup } from '@/ui/material/list';
+import { showToast, Toasts } from '@/ui/toast';
 
 import { CachedAsyncImage } from './cached-async-image';
 import { m3 } from './material-colors';
 import { m3Type, monoFamily } from './type-scale';
 
 const rowStyle = { paddingHorizontal: 16, paddingVertical: 10, gap: 3 };
+
+function openLink(url: string) {
+	void Linking.openURL(url).catch(() => showToast(Toasts.error("Couldn't open the link.")));
+}
 
 function Separator() {
 	return <View style={{ height: 0.5, marginLeft: 16, backgroundColor: colors.separator }} />;
@@ -63,7 +68,7 @@ function ValueView({ value }: { value: LabelValue }) {
 	if (value.kind === 'url') {
 		return (
 			<Pressable
-				onPress={() => void Linking.openURL(value.href)}
+				onPress={() => openLink(value.href)}
 				accessibilityRole="link"
 				style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
 			>
@@ -196,7 +201,7 @@ function ResourceGroup({ resource, icon }: { resource: LabelResource; icon: stri
 									return href ? (
 										<Pressable
 											key={link.label}
-											onPress={() => void Linking.openURL(href)}
+											onPress={() => openLink(href)}
 											accessibilityRole="link"
 										>
 											<Text

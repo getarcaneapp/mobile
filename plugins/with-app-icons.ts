@@ -70,8 +70,8 @@ const DENSITIES = {
 	xxxhdpi: 4
 } as const;
 
-const resourceSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
-const aliasName = (name: string) => `.MainActivity_${name.replace(/[^A-Za-z0-9]+/g, '_')}`;
+const resourceSlug = (name: string) => name.toLowerCase().replaceAll('-', '_');
+const aliasName = (name: string) => `.MainActivity_${name.replaceAll('-', '_')}`;
 
 function appIconSource(appiconset: string): string {
 	const contents = JSON.parse(fs.readFileSync(path.join(appiconset, 'Contents.json'), 'utf8')) as {

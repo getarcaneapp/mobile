@@ -205,8 +205,8 @@ export function projectLinks(project: Pick<ProjectDetails, 'urls'>): ProjectLink
 		} catch {
 			continue;
 		}
-		const scheme = url.protocol.replace(/:$/, '').toLowerCase();
-		if (scheme !== 'http' && scheme !== 'https') continue;
+		const scheme = url.protocol.toLowerCase();
+		if (scheme !== 'http:' && scheme !== 'https:') continue;
 		if (url.hostname === '') continue;
 		if (seen.has(trimmed)) continue;
 		seen.add(trimmed);
@@ -269,12 +269,11 @@ export const defaultComposeStarter =
 
 export const projectNameFromTemplate = (name: string) => name.toLowerCase().replaceAll(' ', '-');
 
-const variableDefinitionPattern = /\$\{([A-Za-z_][A-Za-z0-9_]*)(?::?[-?]([^}]*))?\}/g;
-const variableReferencePattern = /\$\{([A-Za-z_][A-Za-z0-9_]*)(?::?[-?][^}]*)?\}/g;
+const variablePattern = /\$\{([A-Za-z_][A-Za-z0-9_]*)(?::?[-?]([^}]*))?\}/g;
 
 export function parseEnvDefaults(contents: string): Record<string, string> {
 	const result: Record<string, string> = {};
-	for (const rawLine of contents.split(/[\n\r]+/)) {
+	for (const rawLine of contents.replaceAll('\r', '\n').split('\n')) {
 		const line = rawLine.trim();
 		if (line === '' || line.startsWith('#')) continue;
 		const eq = line.indexOf('=');
@@ -301,7 +300,7 @@ export function scanComposeVariables(
 	const order: string[] = [];
 	const seen = new Set<string>();
 	const defaults: Record<string, string> = {};
-	for (const match of compose.matchAll(variableDefinitionPattern)) {
+	for (const match of compose.matchAll(variablePattern)) {
 		const name = match[1];
 		if (name === undefined) continue;
 		if (!seen.has(name)) {
@@ -320,7 +319,7 @@ export function substituteComposeVariables(
 	values: Record<string, string>,
 	defaults: Record<string, string>
 ): string {
-	return source.replace(variableReferencePattern, (_whole, name: string) => {
+	return source.replace(variablePattern, (_whole, name: string) => {
 		const value = values[name];
 		return (value !== undefined && value !== '' ? value : defaults[name]) ?? '';
 	});
