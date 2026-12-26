@@ -48,8 +48,8 @@ const withMaterialDependency: ConfigPlugin = (config) =>
 	withAppBuildGradle(config, (mod) => {
 		if (!mod.modResults.contents.includes('com.google.android.material:material')) {
 			mod.modResults.contents = mod.modResults.contents.replace(
-				/dependencies\s*\{/,
-				(match) => `${match}\n    ${MATERIAL_DEPENDENCY}`
+				'dependencies {',
+				`dependencies {\n    ${MATERIAL_DEPENDENCY}`
 			);
 		}
 		return mod;

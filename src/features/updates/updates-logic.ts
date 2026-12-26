@@ -5,6 +5,8 @@ import {
 	nonnegative,
 	RemoteDataLimits
 } from '@/core/networking/remote-data-limits';
+import { isDigit, isDigits, splitWhere } from '@/core/text';
+import { capitalizedParts as capitalized } from '@/core/title-case';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { parseArcaneJSON } from '@/sdk/http/json';
@@ -24,14 +26,7 @@ import { systemColors } from '@/theme/colors';
 import type { JSONValue } from '@/sdk/types/json';
 import { relativeTimeFormat } from '@/core/relative-time';
 
-export function capitalized(value: string): string {
-	return value
-		.toLowerCase()
-		.replace(
-			/(^|[^\p{L}\p{N}'])(\p{L})/gu,
-			(_, prefix: string, letter: string) => prefix + letter.toUpperCase()
-		);
-}
+export { capitalized };
 
 export function containsInsensitive(haystack: string, needle: string): boolean {
 	return haystack.toLocaleLowerCase().includes(needle.toLocaleLowerCase());
@@ -62,22 +57,29 @@ export function abbreviatedDuration(seconds: number): string {
 	return parts.join(' ');
 }
 
-const goDurationUnits: Record<string, number> = {
-	h: 3600,
-	m: 60,
-	s: 1,
-	ms: 0.001,
-	us: 0.000001,
-	µs: 0.000001,
-	ns: 0.000000001
-};
+const goDurationUnits = new Map([
+	['h', 3600],
+	['m', 60],
+	['s', 1],
+	['ms', 0.001],
+	['us', 0.000001],
+	['µs', 0.000001],
+	['ns', 0.000000001]
+]);
+
+const isAmountCharacter = (character: string) => isDigit(character) || character === '.';
 
 export function goDurationSeconds(text: string): number | undefined {
 	const trimmed = text.trim();
-	if (!/^(\d+(\.\d+)?(h|m|s|ms|us|µs|ns))+$/.test(trimmed)) return undefined;
+	const amounts = splitWhere(trimmed, (character) => !isAmountCharacter(character));
+	const units = splitWhere(trimmed, isAmountCharacter);
+	if (!isDigit(trimmed.charAt(0)) || amounts.length !== units.length) return undefined;
 	let total = 0;
-	for (const match of trimmed.matchAll(/(\d+(?:\.\d+)?)(ms|us|µs|ns|h|m|s)/g)) {
-		total += Number(match[1]) * (goDurationUnits[match[2] ?? ''] ?? 0);
+	for (const [index, amount] of amounts.entries()) {
+		const scale = goDurationUnits.get(units[index] ?? '');
+		const parts = amount.split('.');
+		if (scale === undefined || parts.length > 2 || !parts.every(isDigits)) return undefined;
+		total += Number(amount) * scale;
 	}
 	return total;
 }
@@ -336,7 +338,7 @@ export function updaterStatusText(item: StatusFields): string {
 		case 'update_available':
 			return 'Available';
 		default:
-			return capitalized(item.status.replace(/_/g, ' '));
+			return capitalized(item.status.replaceAll('_', ' '));
 	}
 }
 

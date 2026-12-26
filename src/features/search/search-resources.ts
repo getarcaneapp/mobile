@@ -1,3 +1,4 @@
+import { withoutPrefix } from '@/core/text';
 import { systemImage, type AppTab } from '@/core/app-tab';
 import type { ResourceSearchResult } from '@/sdk/models/search/ResourceSearch';
 
@@ -160,7 +161,7 @@ export function resourceSymbol(type: string): string {
 }
 
 export function resourceName(result: ResourceSearchResult): string {
-	return result.name || result.id.replace(/^sha256:/, '').slice(0, 12);
+	return result.name || withoutPrefix(result.id, 'sha256:').slice(0, 12);
 }
 
 export type SearchTarget = { kind: 'page'; tab: AppTab } | { kind: 'route'; route: SearchRoute };

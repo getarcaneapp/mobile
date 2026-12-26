@@ -1,3 +1,5 @@
+import { isWhitespace, splitWhere } from '@/core/text';
+import { capitalizedWords } from '@/core/title-case';
 import { formatFileBytes } from '@/core/networking/remote-data-limits';
 import { relativeTimeFormat } from '@/core/relative-time';
 import type { Activity } from '@/sdk/models/activity/Activity';
@@ -99,10 +101,8 @@ const userJobGroups: ReadonlySet<string> = new Set([
 export const overviewListLimit = 5;
 
 function displayName(raw: string): string {
-	return raw
-		.split(/[_\s]+/)
-		.filter((part) => part !== '')
-		.map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+	return splitWhere(raw, (character) => character === '_' || isWhitespace(character))
+		.map((part) => capitalizedWords(part))
 		.join(' ');
 }
 

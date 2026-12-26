@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
+import { deletingLastPathComponent, lastPathComponent } from '@/core/paths';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
@@ -16,20 +17,6 @@ import {
 	useBackupSessionScope,
 	useUnmounted
 } from './volume-support';
-
-export function lastPathComponent(path: string) {
-	const trimmed = path.replace(/\/+$/, '');
-	if (trimmed === '') return path.startsWith('/') ? '/' : '';
-	return trimmed.slice(trimmed.lastIndexOf('/') + 1);
-}
-
-export function deletingLastPathComponent(path: string) {
-	const trimmed = path.replace(/\/+$/, '');
-	const index = trimmed.lastIndexOf('/');
-	if (index < 0) return '';
-	if (index === 0) return '/';
-	return trimmed.slice(0, index);
-}
 
 type BackupFilesOutcome =
 	| { kind: 'stale' }

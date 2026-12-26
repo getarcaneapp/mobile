@@ -45,6 +45,11 @@ export function projectGitSync(
 	);
 }
 
+function isEnvironmentFile(path: string): boolean {
+	const lower = path.toLowerCase();
+	return lower.endsWith('.env') || lower.split('/').some((part) => part.startsWith('.env.'));
+}
+
 export function projectGitPaths(text: string, mode: ProjectGitMode, existing: string[] = []) {
 	const paths = [
 		...new Set(
@@ -60,11 +65,7 @@ export function projectGitPaths(text: string, mode: ProjectGitMode, existing: st
 			path.split('/').some((part) => !part || part === '.' || part === '..')
 		)
 			throw new Error('Enter project-relative paths, one per line.');
-		if (
-			mode === 'bidirectional' &&
-			/(^|\/)(\.env(\..*)?|[^/]+\.env)$/i.test(path) &&
-			!existing.includes(path)
-		)
+		if (mode === 'bidirectional' && isEnvironmentFile(path) && !existing.includes(path))
 			throw new Error('Environment files cannot be added to a two-way sync.');
 	}
 	return paths;

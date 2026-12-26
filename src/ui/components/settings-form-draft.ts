@@ -12,6 +12,7 @@ import {
 	settingsScopeOptions,
 	type SettingsScopeOption
 } from '@/features/environments/agent-settings-scope';
+import { parseWholeNumber, trimSlashes } from '@/core/text';
 import { useClientManager } from '@/stores/client-manager';
 import { friendlyErrorMessage } from '@/core/errors';
 import { PaginationLoader } from '@/core/networking/pagination-loader';
@@ -112,8 +113,8 @@ function validate(fields: SettingFieldDef[], values: Record<string, string>): st
 		if (field.type.kind !== 'number') continue;
 		const raw = (values[field.key] ?? '').trim();
 		if (raw === '') continue;
-		if (!/^[+-]?\d+$/.test(raw)) return `${field.label} must be a whole number.`;
-		const number = parseInt(raw, 10);
+		const number = parseWholeNumber(raw);
+		if (number === undefined) return `${field.label} must be a whole number.`;
 		if (field.minValue !== undefined && number < field.minValue)
 			return `${field.label} must be at least ${field.minValue}.`;
 		if (field.maxValue !== undefined && number > field.maxValue)
@@ -123,7 +124,7 @@ function validate(fields: SettingFieldDef[], values: Record<string, string>): st
 }
 
 const containerDisplayName = (container: ContainerSummary) => {
-	const first = (container.names[0] ?? '').replace(/^\/+|\/+$/g, '');
+	const first = trimSlashes(container.names[0] ?? '');
 	return first === '' ? container.id.slice(0, 12) : first;
 };
 

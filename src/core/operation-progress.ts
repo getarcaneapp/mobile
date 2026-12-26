@@ -1,3 +1,4 @@
+import { isDigits } from '@/core/text';
 import type { OperationStreamEvent } from '@/sdk/types/streaming/OperationStreamEvent';
 
 export type OperationProgress = { phase: string; progress?: number };
@@ -100,16 +101,25 @@ export function createPullProgress() {
 
 export type PullProgress = ReturnType<typeof createPullProgress>;
 
-const classicStep = /^Step (\d+)\/(\d+)\s*:/;
-const buildKitStep = /^#\d+ \[(?:[^\]]*\s)?(\d+)\/(\d+)\]/;
+function stepLabel(text: string): string | undefined {
+	if (text.startsWith('Step ')) {
+		const colon = text.indexOf(':');
+		return colon < 0 ? undefined : text.slice('Step '.length, colon).trimEnd();
+	}
+	if (!text.startsWith('#')) return undefined;
+	const open = text.indexOf(' [');
+	const close = text.indexOf(']', open);
+	if (open < 0 || close < 0 || !isDigits(text.slice(1, open))) return undefined;
+	const stage = text.slice(open + 2, close);
+	return stage.slice(stage.lastIndexOf(' ') + 1);
+}
 
 export function buildStepProgress(event: OperationStreamEvent): OperationProgress | undefined {
 	const text = (event.stream ?? event.log)?.trim();
 	if (!text) return undefined;
-	const match = classicStep.exec(text) ?? buildKitStep.exec(text);
-	if (!match) return undefined;
-	const step = Number(match[1]);
-	const total = Number(match[2]);
+	const parts = stepLabel(text)?.split('/') ?? [];
+	if (parts.length !== 2 || !parts.every(isDigits)) return undefined;
+	const [step = 0, total = 0] = parts.map(Number);
 	if (!Number.isInteger(step) || !Number.isInteger(total) || total <= 0 || step < 1)
 		return undefined;
 	const service = event.service?.trim();

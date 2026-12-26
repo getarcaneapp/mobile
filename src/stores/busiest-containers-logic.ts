@@ -1,3 +1,5 @@
+import { isLetterOrNumber } from '@/core/text';
+
 import type {
 	ContainerResourceSample,
 	ContainerResourceSort,
@@ -90,6 +92,6 @@ export function pruneRankings(
 
 export function busiestCacheFileName(cacheKey: string): string {
 	return `${Array.from(cacheKey)
-		.map((c) => (/^[\p{L}\p{N}]$/u.test(c) ? c : '_'))
+		.map((c) => (isLetterOrNumber(c) ? c : '_'))
 		.join('')}.json`;
 }

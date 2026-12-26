@@ -1,6 +1,8 @@
 import { randomUUID } from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
 
+import { isResourceName } from '@/core/text';
+import { capitalizedWords as capitalized } from '@/core/title-case';
 import { hasPermission } from '@/core/auth/permissions';
 import { ListSortOrder } from '@/core/list-sort-order';
 import { formatFileBytes } from '@/core/networking/remote-data-limits';
@@ -33,14 +35,7 @@ export function containsCaseInsensitive(value: string, query: string) {
 	return value.toLocaleLowerCase().includes(query.toLocaleLowerCase());
 }
 
-export function capitalized(value: string) {
-	return value
-		.toLocaleLowerCase()
-		.replace(
-			/(^|\s)(\S)/g,
-			(_m, space: string, letter: string) => space + letter.toLocaleUpperCase()
-		);
-}
+export { capitalized };
 
 export const byteString = formatFileBytes;
 
@@ -154,7 +149,7 @@ export const VolumeRename = {
 	}
 } as const;
 
-export const resourceNameRegex = /^[a-zA-Z0-9][a-zA-Z0-9_.-]+$/;
+export const isVolumeName = (value: string) => value.length > 1 && isResourceName(value);
 
 export function relativeNamed(value: string | undefined): string {
 	const date = parseArcaneDate(value);

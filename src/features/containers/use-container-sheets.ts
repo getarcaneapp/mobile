@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
+import { nonEmptyLines } from '@/core/text';
 import { hasPermission } from '@/core/auth/permissions';
 import { isCancellation } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
@@ -60,7 +61,7 @@ export function useContainerCommit(environmentID: EnvironmentID, containerID: st
 					tag,
 					comment,
 					author,
-					changes: changes.split(/\r\n|[\n\r]/).filter((line) => line !== ''),
+					changes: nonEmptyLines(changes),
 					noPause: !pause
 				}
 			});

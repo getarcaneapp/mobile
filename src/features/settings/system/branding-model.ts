@@ -1,3 +1,4 @@
+import { fileExtension } from '@/core/paths';
 import { appendingAPIPath } from '@/sdk/client/url';
 import { BrandImageSlot } from '@/sdk/models/settings/BrandImage';
 import type { PublicSetting } from '@/sdk/models/settings/Settings';
@@ -67,18 +68,13 @@ export function brandSlotFooter(def: BrandSlotDef): string {
 
 export type PickedBrandFile = { name: string; type?: string; size?: number };
 
-function extensionOf(name: string): string {
-	const match = /\.[A-Za-z0-9]+$/.exec(name);
-	return match ? match[0].toLowerCase() : '';
-}
-
 export function brandImageContentType(
 	def: BrandSlotDef,
 	file: PickedBrandFile
 ): string | undefined {
 	const type = file.type?.toLowerCase() ?? '';
 	if (def.mimeTypes.includes(type)) return type;
-	const extension = extensionOf(file.name);
+	const extension = fileExtension(file.name).toLowerCase();
 	if (!def.extensions.includes(extension)) return undefined;
 	return mimeByExtension[extension];
 }

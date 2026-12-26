@@ -1,3 +1,4 @@
+import { isDigits } from '@/core/text';
 import { parseArcaneDate } from '@/sdk/models/base/date';
 
 export type DateStyle = 'abbreviated' | 'numeric' | 'omitted';
@@ -61,9 +62,11 @@ export function formattedClockTime(value: string): string | undefined {
 const shortDayFormatter = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
 
 export function shortDayLabel(value: string): string {
-	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-	if (match) {
-		const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+	const parts = value.split('-');
+	const isDay = parts.map((part) => part.length).join() === '4,2,2' && parts.every(isDigits);
+	if (isDay) {
+		const [year = 0, month = 0, day = 0] = parts.map(Number);
+		const date = new Date(year, month - 1, day);
 		return Number.isNaN(date.getTime()) ? value : shortDayFormatter.format(date);
 	}
 	const date = parseArcaneDate(value);

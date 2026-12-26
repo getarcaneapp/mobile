@@ -72,10 +72,7 @@ export const severityFilterTint = (severity: EventSeverityFilter) =>
 export const severityCount = (counts: EventSeverityCounts, severity: EventSeverityFilter) =>
 	counts[severity];
 
-export const capitalized = (value: string) =>
-	value
-		.toLowerCase()
-		.replace(/(^|\s)(\S)/g, (_m, space: string, c: string) => space + c.toUpperCase());
+export { capitalizedWords as capitalized } from '@/core/title-case';
 
 export function metadataMap(event: Event): Record<string, string> {
 	const out: Record<string, string> = {};

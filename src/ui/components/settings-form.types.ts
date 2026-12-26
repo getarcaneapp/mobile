@@ -580,10 +580,6 @@ export function optionLabel(raw: string): string {
 
 export const settingBool = (raw: string) => raw.toLowerCase() === 'true';
 
-export function swiftInt(raw: string): number | undefined {
-	return /^[+-]?\d+$/.test(raw) ? Number(raw) : undefined;
-}
-
 export function normalizeContainerName(name: string): string {
 	let value = name;
 	while (value.startsWith('/')) value = value.slice(1);

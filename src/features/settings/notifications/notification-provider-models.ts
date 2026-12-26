@@ -1,3 +1,4 @@
+import { parseWholeNumber } from '@/core/text';
 import type { SystemColorName } from '@/theme/colors';
 import {
 	EmailAuthMode,
@@ -224,10 +225,6 @@ function headerDictionary(rows: StableHeaderRow[]): Record<string, string> {
 	return result;
 }
 
-function swiftInt(raw: string): number | undefined {
-	return /^[+-]?\d+$/.test(raw) ? Number(raw) : undefined;
-}
-
 const localizedStandardCompare = (lhs: string, rhs: string) =>
 	lhs.localeCompare(rhs, undefined, { numeric: true, sensitivity: 'base' });
 
@@ -428,7 +425,7 @@ export const NotificationProviderFormState = {
 			case 'email':
 				return NotificationConfiguration.email({
 					smtpHost: state.host,
-					smtpPort: swiftInt(state.port) ?? 0,
+					smtpPort: parseWholeNumber(state.port) ?? 0,
 					smtpUsername: state.smtpUsername,
 					smtpPassword: nilIfEmpty(state.password),
 					fromAddress: state.fromAddress,
@@ -450,7 +447,7 @@ export const NotificationProviderFormState = {
 			case 'signal':
 				return NotificationConfiguration.signal({
 					host: state.host,
-					port: swiftInt(state.port) ?? 0,
+					port: parseWholeNumber(state.port) ?? 0,
 					user: nilIfEmpty(state.user),
 					password: nilIfEmpty(state.password),
 					token: nilIfEmpty(state.token),
@@ -473,7 +470,7 @@ export const NotificationProviderFormState = {
 			case 'ntfy':
 				return NotificationConfiguration.ntfy({
 					host: state.host,
-					port: swiftInt(state.port) ?? 0,
+					port: parseWholeNumber(state.port) ?? 0,
 					topic: state.topic,
 					username: nilIfEmpty(state.username),
 					password: nilIfEmpty(state.password),
@@ -492,17 +489,17 @@ export const NotificationProviderFormState = {
 					token: nilIfEmpty(state.token),
 					user: state.user,
 					devices: listOrNil(rowValues(state.devices)),
-					priority: swiftInt(state.priority) ?? 0,
+					priority: parseWholeNumber(state.priority) ?? 0,
 					title: nilIfEmpty(state.title),
 					events
 				});
 			case 'gotify':
 				return NotificationConfiguration.gotify({
 					host: state.host,
-					port: swiftInt(state.port),
+					port: parseWholeNumber(state.port),
 					token: nilIfEmpty(state.token),
 					path: nilIfEmpty(state.path),
-					priority: swiftInt(state.priority),
+					priority: parseWholeNumber(state.priority),
 					title: nilIfEmpty(state.title),
 					disableTls: state.disableTLS,
 					insecureSkipVerify: state.insecureSkipVerify,
@@ -512,7 +509,7 @@ export const NotificationProviderFormState = {
 			case 'matrix':
 				return NotificationConfiguration.matrix({
 					host: state.host,
-					port: swiftInt(state.port),
+					port: parseWholeNumber(state.port),
 					rooms: state.rooms,
 					username: nilIfEmpty(state.username),
 					password: nilIfEmpty(state.password),
@@ -549,7 +546,7 @@ export const NotificationProviderFormState = {
 		provider: NotificationProvider,
 		hasStoredCredential = false
 	): boolean {
-		const hasPort = swiftInt(state.port) !== undefined;
+		const hasPort = parseWholeNumber(state.port) !== undefined;
 		switch (provider) {
 			case 'discord':
 				return state.webhookID !== '';

@@ -287,6 +287,6 @@ export const sfToMaterial: Record<string, string> = {
 export function materialSymbol(sf: string): string {
 	const direct = sfToMaterial[sf];
 	if (direct) return direct;
-	const base = sf.replace(/\.(fill|circle|square)$/g, '');
-	return sfToMaterial[base] ?? 'circle';
+	const variant = ['.fill', '.circle', '.square'].find((suffix) => sf.endsWith(suffix));
+	return (variant && sfToMaterial[sf.slice(0, -variant.length)]) ?? 'circle';
 }

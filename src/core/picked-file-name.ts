@@ -1,4 +1,6 @@
 import type { File } from 'expo-file-system';
+import { fileExtension } from './paths';
+import { isAsciiAlphanumeric, replaceRuns, trimCharacters } from './text';
 
 const extensionByType: Record<string, string> = {
 	'application/x-tar': '.tar',
@@ -16,9 +18,16 @@ const extensionByType: Record<string, string> = {
 	'text/plain': '.txt'
 };
 
+const isUnsafeCharacter = (character: string) =>
+	!isAsciiAlphanumeric(character) && !'._-'.includes(character);
+
 export function pickedFileName(file: Pick<File, 'name' | 'uri' | 'type'>): string {
 	const name = file.name;
-	if (!file.uri.startsWith('content://') || /\.[A-Za-z0-9]+$/.test(name)) return name;
-	const base = name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'file';
+	if (!file.uri.startsWith('content://') || fileExtension(name) !== '') return name;
+	const base =
+		trimCharacters(
+			replaceRuns(name, isUnsafeCharacter, () => '-'),
+			'-'
+		) || 'file';
 	return `${base}${extensionByType[file.type?.toLowerCase() ?? ''] ?? ''}`;
 }

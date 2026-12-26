@@ -2,6 +2,7 @@ import { File } from 'expo-file-system';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 
+import { capitalizedWords } from '@/core/title-case';
 import { useAdvancedFeatures } from '@/core/advanced-features';
 import { usePermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage } from '@/core/errors';
@@ -137,10 +138,7 @@ export type VolumeWorkspaceModel = ReturnType<typeof useVolumeWorkspace>;
 
 export function workspaceActionTitle(action: VolumeWorkspaceOperation | undefined) {
 	if (!action) return 'File';
-	return action
-		.replace(/_/g, ' ')
-		.toLowerCase()
-		.replace(/(^|\s)(\S)/g, (_m, space: string, letter: string) => space + letter.toUpperCase());
+	return capitalizedWords(action.replaceAll('_', ' '));
 }
 
 export function useWorkspaceAction({
