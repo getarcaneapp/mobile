@@ -2,6 +2,8 @@ import { CryptoDigestAlgorithm, digestStringAsync, randomUUID } from 'expo-crypt
 import { Platform } from 'react-native';
 import { create } from 'zustand';
 
+import { isDigits } from '@/core/text';
+import { urlAuthority, urlScheme } from '@/core/networking/url-scheme';
 import type { AppTab } from '@/core/app-tab';
 import { canAccessTab, LoginCapabilities } from '@/core/auth/access';
 import {
@@ -1266,16 +1268,18 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 });
 
 function isAllowedImageURL(url: string, serverURL: string | undefined): boolean {
-	const match = /^([A-Za-z][A-Za-z0-9+.-]*):\/\/([^/?#]*)/.exec(url);
-	if (!match) return false;
-	const [, rawScheme = '', authority = ''] = match;
-	if (authority.includes('@')) return false;
-	const scheme = rawScheme.toLowerCase();
+	const scheme = urlScheme(url);
+	const authority = urlAuthority(url);
+	if (authority === undefined || authority.includes('@')) return false;
 	const host = hostOf(url);
 	if (!host) return false;
 	if (serverURL && isSameOrigin(url, serverURL)) return scheme === 'http' || scheme === 'https';
-	const portMatch = /:(\d+)$/.exec(authority.replace(/^\[[^\]]*\]/, ''));
-	if (scheme !== 'https' || (portMatch && portMatch[1] !== '443')) return false;
+	const afterAddress = authority.startsWith('[')
+		? authority.slice(authority.indexOf(']') + 1)
+		: authority;
+	const port = afterAddress.slice(afterAddress.lastIndexOf(':') + 1);
+	const hasPort = afterAddress.includes(':') && isDigits(port);
+	if (scheme !== 'https' || (hasPort && port !== '443')) return false;
 	if (ipv4Octets(host) || host.includes(':')) return isPublicIPAddress(host);
 	return true;
 }
