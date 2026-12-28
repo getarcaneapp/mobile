@@ -65,18 +65,12 @@ export function useUnmounted() {
 
 export function useUnmountSignal() {
 	const controller = useRef<AbortController | undefined>(undefined);
-	useEffect(
-		() => () => {
-			controller.current?.abort();
-			controller.current = undefined;
-		},
-		[]
-	);
-	return useCallback(() => {
-		const current = controller.current ?? new AbortController();
+	useEffect(() => {
+		const current = new AbortController();
 		controller.current = current;
-		return current.signal;
+		return () => current.abort();
 	}, []);
+	return useCallback(() => controller.current?.signal, []);
 }
 
 export type BackupPolicyDraft = {

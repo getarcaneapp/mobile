@@ -103,7 +103,7 @@ async function downloadWorkspaceFile(
 	target: WorkspaceFileTarget,
 	directory: Directory,
 	targetName: string,
-	signal: AbortSignal
+	signal: AbortSignal | undefined
 ) {
 	const file = new File(directory, targetName);
 	const request = await target.client.volumes.downloadWorkspaceFileDownloadRequest({
