@@ -1,10 +1,11 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
+import { useAppIsActive } from '@/core/app-state';
 import { friendlyErrorMessage } from '@/core/errors';
 import { useClientManager } from '@/stores/client-manager';
 
-import { useAppIsActive, useIsScreenFocused } from '@/features/containers/hooks';
+import { useIsScreenFocused } from '@/features/containers/hooks';
 
 import {
 	hasActiveRun,

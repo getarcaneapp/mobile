@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
+import { useAppIsActive } from '@/core/app-state';
 import { usePermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
 import { formatFileBytes } from '@/core/networking/remote-data-limits';
@@ -11,7 +12,7 @@ import type { ProjectBackup, ProjectBackupPolicy } from '@/sdk/models/project/Pr
 import { useClientManager } from '@/stores/client-manager';
 import { showToast, Toasts } from '@/ui/toast';
 
-import { useAppIsActive, useIsScreenFocused } from '@/features/containers/hooks';
+import { useIsScreenFocused } from '@/features/containers/hooks';
 import { confirmationDialog } from '@/features/volumes/volume-support';
 
 import {

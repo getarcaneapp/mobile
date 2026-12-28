@@ -1,6 +1,5 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
-import { AppState } from 'react-native';
 
 import { useClientManager } from '@/stores/client-manager';
 import { useEnvironmentColorStore } from '@/stores/environment-color-store';
@@ -23,17 +22,6 @@ export function useOnChange<T>(value: T, effect: (value: T, previous: T) => void
 		previous.current = value;
 		onChange(value, old);
 	}, [value]);
-}
-
-export function useAppIsActive(): boolean {
-	const [active, setActive] = useState(AppState.currentState === 'active');
-	useEffect(() => {
-		const subscription = AppState.addEventListener('change', (state) =>
-			setActive(state === 'active')
-		);
-		return () => subscription.remove();
-	}, []);
-	return active;
 }
 
 export function useIsScreenFocused(): boolean {

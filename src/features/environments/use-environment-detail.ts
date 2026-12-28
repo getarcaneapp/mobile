@@ -1,8 +1,8 @@
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTabStackGroup } from '@/features/navigation/tab-stack-group';
-import { AppState } from 'react-native';
 
+import { useIsNotBackground } from '@/core/app-state';
 import { sleep } from '@/core/sleep';
 import { withCleanup } from '@/core/with-cleanup';
 import { usePermission } from '@/core/auth/permissions';
@@ -40,17 +40,6 @@ import { agentCategories, automationRows, comparisonSummary } from './environmen
 import { useAgentComparison } from './use-agent-comparison';
 
 const refreshIntervalMs = 30_000;
-
-function useIsNotBackground() {
-	const [value, setValue] = useState(AppState.currentState !== 'background');
-	useEffect(() => {
-		const subscription = AppState.addEventListener('change', (state) =>
-			setValue(state !== 'background')
-		);
-		return () => subscription.remove();
-	}, []);
-	return value;
-}
 
 export function useEnvironmentDetail(environmentID: string, environmentName: string) {
 	const router = useRouter();

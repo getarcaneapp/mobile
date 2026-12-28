@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
+import { useAppIsActive } from '@/core/app-state';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
 import { formatFileBytes } from '@/core/networking/remote-data-limits';
@@ -7,7 +8,7 @@ import { isArcaneError } from '@/sdk/errors/ArcaneError';
 import type { BackupHistoryEntry } from '@/sdk/models/backup/BackupHistoryEntry';
 import { parseArcaneDate } from '@/sdk/models/base/date';
 import { useClientManager } from '@/stores/client-manager';
-import { useAppIsActive, useDebounced, useIsScreenFocused } from '@/features/containers/hooks';
+import { useDebounced, useIsScreenFocused } from '@/features/containers/hooks';
 import { ListUX } from '@/ui/components/paginated-list.types';
 
 import { fetchLoadedSpan } from '../shared/fetch-loaded-span';

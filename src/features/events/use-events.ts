@@ -2,6 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
+import { useAppIsActive } from '@/core/app-state';
 import { usePermission } from '@/core/auth/permissions';
 import { formattedISO8601 } from '@/core/date-formatting';
 import { friendlyErrorMessage } from '@/core/errors';
@@ -14,7 +15,7 @@ import { useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import { ListUX } from '@/ui/components/paginated-list.types';
 import { showToast, Toasts } from '@/ui/toast';
 
-import { useAppIsActive, useDebounced } from '@/features/containers/hooks';
+import { useDebounced } from '@/features/containers/hooks';
 import { screenCache, useTabRouter } from '@/features/networks/tab-routes';
 
 import { EventsStore, type EventSeverityFilter } from './events-store';

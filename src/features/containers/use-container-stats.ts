@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useAppIsActive } from '@/core/app-state';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
@@ -12,7 +13,7 @@ import {
 	type ContainerStatsChartSeries,
 	type ContainerStatsFrame
 } from './container-stats-frame';
-import { useAppIsActive, useIsScreenFocused } from './hooks';
+import { useIsScreenFocused } from './hooks';
 
 async function streamStats(
 	client: ArcaneClient,

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { AppState, View } from 'react-native';
+import { useEffect } from 'react';
+import { useAppState, View } from 'react-native';
 import Animated, {
 	useAnimatedStyle,
 	useFrameCallback,
@@ -10,17 +10,6 @@ import { systemColors, withOpacity } from '@/theme/colors';
 import { useReduceMotion } from '@/ui/components/accessibility';
 
 import { directPacketDuration, edgePacketDuration } from './environment-connection-logic';
-
-function useAppIsActive() {
-	const [active, setActive] = useState(AppState.currentState === 'active');
-	useEffect(() => {
-		const subscription = AppState.addEventListener('change', (state) =>
-			setActive(state === 'active')
-		);
-		return () => subscription.remove();
-	}, []);
-	return active;
-}
 
 export function EnvironmentPacketTrack({
 	live,
@@ -34,7 +23,7 @@ export function EnvironmentPacketTrack({
 	legs?: number;
 }) {
 	const reduceMotion = useReduceMotion();
-	const isActive = useAppIsActive();
+	const isActive = useAppState() === 'active';
 	const animating = live && !reduceMotion && isActive;
 	const tint = leg === 0 ? systemColors.green : systemColors.blue;
 	const width = useSharedValue(0);

@@ -1,8 +1,8 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { AppState } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 
+import { useAppIsActive } from '@/core/app-state';
 import { sleep } from '@/core/sleep';
 import { EnvironmentID } from '@/sdk/client/environment';
 import type { ContainerResourceSort } from '@/sdk/models/container/ContainerSummary';
@@ -83,13 +83,7 @@ export function useAllEnvironmentsDashboard(
 		});
 	}, [client, onlineIDsKey, supportsV3]);
 
-	const [isActive, setIsActive] = useState(AppState.currentState === 'active');
-	useEffect(() => {
-		const subscription = AppState.addEventListener('change', (state) =>
-			setIsActive(state === 'active')
-		);
-		return () => subscription.remove();
-	}, []);
+	const isActive = useAppIsActive();
 	useFocusEffect(
 		useCallback(() => {
 			useBusiestContainersStore.getState().activate(`${serverURL}|${userID ?? ''}`);

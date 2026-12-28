@@ -1,3 +1,4 @@
+import { useAppIsActive } from '@/core/app-state';
 import { useAdvancedFeatures } from '@/core/advanced-features';
 import { File, Paths } from 'expo-file-system';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -28,7 +29,7 @@ import {
 	useUnmounted
 } from './volume-support';
 import { pickedFileName } from '@/core/picked-file-name';
-import { useAppIsActive, useIsScreenFocused } from '@/features/containers/hooks';
+import { useIsScreenFocused } from '@/features/containers/hooks';
 
 export type BackupCreateState = {
 	destination: string;

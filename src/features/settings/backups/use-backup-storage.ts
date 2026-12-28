@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useAppIsActive } from '@/core/app-state';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
-import { useAppIsActive, useIsScreenFocused } from '@/features/containers/hooks';
+import { useIsScreenFocused } from '@/features/containers/hooks';
 import { EnvironmentID } from '@/sdk/client/environment';
 import { isArcaneError } from '@/sdk/errors/ArcaneError';
 import type { BackupStorageStats } from '@/sdk/models/backup/BackupStorageStats';

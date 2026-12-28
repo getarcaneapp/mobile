@@ -13,6 +13,7 @@ import {
 	performAllEnvironmentsMaintenance,
 	performAllEnvironmentsPrune
 } from '@/core/all-environments-actions';
+import { useAppIsActive } from '@/core/app-state';
 import { useAdvancedFeatures } from '@/core/advanced-features';
 import { usePermissionCheck } from '@/core/auth/permissions';
 import { BulkActionRunner, type BulkResult } from '@/core/bulk-action-runner';
@@ -87,7 +88,7 @@ import { useContainerNavigation } from './container-routes';
 import { useResourceFilters } from '@/ui/components/use-resource-filters';
 import { useContainersFilter, useContainersFilterStore } from './containers-filter-store';
 import { SwarmTaskHostnameStore, type HostnameTarget } from './swarm-task-hostnames';
-import { useAppIsActive, useDebounced, useIsScreenFocused, useOnChange } from './hooks';
+import { useDebounced, useIsScreenFocused, useOnChange } from './hooks';
 import { useRowSelection } from './row-selection';
 
 const pageSize = 50;

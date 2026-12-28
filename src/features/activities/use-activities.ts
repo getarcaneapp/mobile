@@ -4,8 +4,8 @@ import { useFocusEffect } from 'expo-router';
 import { useOperationSheet } from '@/stores/operation-sheet';
 import { useOperationStore } from '@/stores/operation-store';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
-import { AppState } from 'react-native';
 
+import { useIsNotBackground } from '@/core/app-state';
 import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
 import type { Activity, ActivityMessage } from '@/sdk/models/activity/Activity';
@@ -27,17 +27,6 @@ import {
 	type ActivityStatusFilter
 } from './activity-display';
 import { useActivityNavigation } from './activity-routes';
-
-function useIsNotBackground(): boolean {
-	const [notBackground, setNotBackground] = useState(AppState.currentState !== 'background');
-	useEffect(() => {
-		const subscription = AppState.addEventListener('change', (state) =>
-			setNotBackground(state !== 'background')
-		);
-		return () => subscription.remove();
-	}, []);
-	return notBackground;
-}
 
 function useDebouncedEffect<T>(value: T, delayMs: number, apply: (value: T) => void) {
 	const onApply = useEffectEvent(apply);
