@@ -11,6 +11,7 @@ import {
 	background,
 	clip,
 	height,
+	padding,
 	Shapes,
 	size,
 	verticalScroll
@@ -49,7 +50,7 @@ function MenuItem({
 	if (item.selected === undefined) {
 		return (
 			<DropdownMenuItem
-				shape={position}
+				modifiers={[padding(4, 0, 4, 0), clip(Shapes.RoundedCorner(12))]}
 				enabled={!item.disabled}
 				elementColors={item.destructive ? { textColor: systemColors.red } : {}}
 				onClick={onClick}
@@ -98,7 +99,7 @@ export function MaterialMenu({
 				<DropdownMenuPopup
 					expanded={expanded}
 					onDismissRequest={onDismiss}
-					modifiers={scrollsAsOne ? [verticalScroll()] : []}
+					modifiers={scrollsAsOne ? [verticalScroll(), padding(0, 0, 0, 8)] : []}
 				>
 					{visibleGroups.map((items, groupIndex) => (
 						<Fragment key={items[0]?.id}>
