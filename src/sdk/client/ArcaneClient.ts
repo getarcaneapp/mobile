@@ -64,6 +64,7 @@ export interface ArcaneClientConfiguration {
 	timeoutMs?: number;
 	fetch?: FetchLike;
 	streamingFetch?: FetchLike;
+	wrapFetch?: (fetch: FetchLike) => FetchLike;
 	webSocket?: WebSocketStreamConfig;
 	apiGeneration?: APIGeneration;
 	fallbackAPIGeneration?: APIGeneration;
@@ -143,7 +144,8 @@ export class ArcaneClient {
 			retryPolicy: configuration.retryPolicy ?? RetryPolicy.default
 		};
 		this.configuration = resolved;
-		const fetchImpl = withNetworkErrors(resolved.fetch ?? globalFetch);
+		const wrapFetch = resolved.wrapFetch ?? ((fetch: FetchLike) => fetch);
+		const fetchImpl = withNetworkErrors(wrapFetch(resolved.fetch ?? globalFetch));
 		this.authManager =
 			shared?.authManager ??
 			new AuthManager({
@@ -161,7 +163,7 @@ export class ArcaneClient {
 				baseURL: resolved.baseURL,
 				authManager: this.authManager,
 				fetch: fetchImpl,
-				streamingFetch: withNetworkErrors(resolved.streamingFetch ?? expoStreamingFetch),
+				streamingFetch: withNetworkErrors(wrapFetch(resolved.streamingFetch ?? expoStreamingFetch)),
 				retryPolicy: resolved.retryPolicy,
 				additionalHeaders: resolved.additionalHeaders,
 				proxySession: resolved.proxySession,

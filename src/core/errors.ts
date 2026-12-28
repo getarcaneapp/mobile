@@ -33,6 +33,8 @@ function humanizeFieldName(name: string): string {
 }
 
 export const proxyAuthenticationMessage = 'Sign in to the proxy protecting this server';
+export const localNetworkAccessMessage =
+	'Allow "Nearby devices" for Arcane in Android Settings to reach this server.';
 
 export function friendlyErrorMessage(error: unknown): string {
 	if (error instanceof ArcaneError) {
@@ -71,6 +73,7 @@ export function friendlyErrorMessage(error: unknown): string {
 				return cleanErrorText((error as ArcaneServerError).serverMessage) ?? 'Server error';
 			case 'transport': {
 				const message = error.message;
+				if (message === localNetworkAccessMessage) return message;
 				const lower = message.toLowerCase();
 				if (lower.includes('cancel')) return 'Cancelled';
 				if (

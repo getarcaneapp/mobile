@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { create } from 'zustand';
 
 import { isDigits } from '@/core/text';
+import { withLocalNetworkAccess } from '@/core/networking/local-network-access';
 import { urlAuthority, urlScheme } from '@/core/networking/url-scheme';
 import type { AppTab } from '@/core/app-tab';
 import { canAccessTab, LoginCapabilities } from '@/core/auth/access';
@@ -320,9 +321,11 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 
 	const makeClient = (url: string, bootstrap: boolean, signal?: AbortSignal): ArcaneClient => {
 		const origin = canonicalServerOrigin(url) ?? url;
-		const demoHeaders = isSameOrigin(url, demoBaseURL) ? DemoService.cookieHeader : undefined;
+		const isDemo = isSameOrigin(url, demoBaseURL);
+		const demoHeaders = isDemo ? DemoService.cookieHeader : undefined;
 		const client = new ArcaneClient({
 			baseURL: url,
+			wrapFetch: isDemo ? undefined : withLocalNetworkAccess,
 			tokenStore: new OriginTokenStore(origin, credentialLease, credentialPersistence),
 			defaultEnvironmentID: EnvironmentID.localDocker,
 			fallbackAPIGeneration: rememberedAPIGeneration(url),

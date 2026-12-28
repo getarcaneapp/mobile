@@ -57,6 +57,7 @@ const config: ExpoConfig = {
 			foregroundImage: './assets/images/android-icon-foreground.png',
 			monochromeImage: './assets/images/android-icon-monochrome.png'
 		},
+		permissions: ['android.permission.ACCESS_LOCAL_NETWORK'],
 		predictiveBackGestureEnabled: false,
 		googleServicesFile
 	},
