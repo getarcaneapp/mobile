@@ -1,39 +1,41 @@
 import ExpoModulesCore
 import UIKit
 
-public class ArcaneAppIconModule: Module {
-  public func definition() -> ModuleDefinition {
-    Name("ArcaneAppIcon")
-
-    Constant("alternateIconNames") { () -> [String] in
-      guard
-        let icons = Bundle.main.object(forInfoDictionaryKey: "CFBundleIcons") as? [String: Any],
-        let alternates = icons["CFBundleAlternateIcons"] as? [String: Any]
-      else { return [] }
-      return alternates.keys.sorted()
-    }
-
-    AsyncFunction("getSupportsAlternateIcons") { () -> Bool in
-      MainActor.assumeIsolated { UIApplication.shared.supportsAlternateIcons }
-    }
-    .runOnQueue(.main)
-
-    AsyncFunction("getAlternateIconName") { () -> String? in
-      MainActor.assumeIsolated { UIApplication.shared.alternateIconName }
-    }
-    .runOnQueue(.main)
-
-    AsyncFunction("setAlternateIconName") { (name: String?, promise: Promise) in
-      MainActor.assumeIsolated {
-        UIApplication.shared.setAlternateIconName(name) { error in
-          if let error {
-            promise.reject("ERR_SET_ALTERNATE_ICON", error.localizedDescription)
-          } else {
-            promise.resolve(nil)
-          }
-        }
-      }
-    }
-    .runOnQueue(.main)
+@ExpoModule("ArcaneAppIcon")
+public final class ArcaneAppIconModule: Module {
+  @JS(.cached)
+  var alternateIconNames: [String] {
+    guard
+      let icons = Bundle.main.object(forInfoDictionaryKey: "CFBundleIcons") as? [String: Any],
+      let alternates = icons["CFBundleAlternateIcons"] as? [String: Any]
+    else { return [] }
+    return alternates.keys.sorted()
   }
+
+  @JS
+  @MainActor
+  func getSupportsAlternateIcons() async -> Bool {
+    UIApplication.shared.supportsAlternateIcons
+  }
+
+  @JS
+  @MainActor
+  func getAlternateIconName() async -> String? {
+    UIApplication.shared.alternateIconName
+  }
+
+  @JS
+  @MainActor
+  func setAlternateIconName(name: String?) async throws {
+    do {
+      try await UIApplication.shared.setAlternateIconName(name)
+    } catch {
+      throw SetAlternateIconException(error.localizedDescription)
+    }
+  }
+}
+
+private final class SetAlternateIconException: GenericException<String>, @unchecked Sendable {
+  override var code: String { "ERR_SET_ALTERNATE_ICON" }
+  override var reason: String { param }
 }

@@ -9,11 +9,20 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.messaging.FirebaseMessaging
 import expo.modules.kotlin.exception.CodedException
+import io.github.expo.modules.v2.Enumerable
+import io.github.expo.modules.v2.Record
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 
+enum class FirebaseApplyResult(val value: String) : Enumerable {
+  APPLIED("applied"),
+  RESTART("restart"),
+  FAILED("failed")
+}
+
+@Record
 data class ArcaneFirebaseOptions(
   val projectId: String,
   val applicationId: String,
@@ -22,13 +31,6 @@ data class ArcaneFirebaseOptions(
 ) {
   fun isComplete() =
     projectId.isNotBlank() && applicationId.isNotBlank() && apiKey.isNotBlank() && senderId.isNotBlank()
-
-  fun toMap() = mapOf(
-    "projectId" to projectId,
-    "applicationId" to applicationId,
-    "apiKey" to apiKey,
-    "senderId" to senderId
-  )
 
   fun toFirebaseOptions(): FirebaseOptions =
     FirebaseOptions.Builder()
@@ -83,13 +85,13 @@ object ArcaneFirebase {
       .isSuccess
   }
 
-  suspend fun apply(context: Context, options: ArcaneFirebaseOptions?): String {
+  suspend fun apply(context: Context, options: ArcaneFirebaseOptions?): FirebaseApplyResult {
     val running = isInitialized(context)
-    if (running && read(context) == options) return "applied"
+    if (running && read(context) == options) return FirebaseApplyResult.APPLIED
     if (running) deleteToken()
     write(context, options)
-    if (running) return "restart"
-    return if (options == null || initialize(context)) "applied" else "failed"
+    if (running) return FirebaseApplyResult.RESTART
+    return if (options == null || initialize(context)) FirebaseApplyResult.APPLIED else FirebaseApplyResult.FAILED
   }
 
   private suspend fun deleteToken() {

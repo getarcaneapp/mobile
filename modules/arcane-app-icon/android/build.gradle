@@ -6,6 +6,10 @@ plugins {
 group = 'app.getarcane'
 version = '1.0.0'
 
+expoModule {
+  v2 true
+}
+
 android {
   namespace "expo.modules.arcaneappicon"
   defaultConfig {

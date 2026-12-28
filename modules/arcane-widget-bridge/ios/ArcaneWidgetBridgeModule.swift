@@ -2,19 +2,30 @@ import ActivityKit
 import CoreSpotlight
 import ExpoModulesCore
 import Foundation
+import Synchronization
 import WidgetKit
 
-struct LiveActivityAttributesRecord: Record {
-    @Field var title: String = ""
-    @Field var symbolName: String = ""
-    @Field var environmentName: String = ""
+@Record
+struct LiveActivityAttributesRecord {
+    var title: String = ""
+    var symbolName: String = ""
+    var environmentName: String = ""
+
+    var activityAttributes: DeployActivityAttributes {
+        .init(
+            title: String(title.prefix(120)),
+            symbolName: symbolName,
+            environmentName: String(environmentName.prefix(120))
+        )
+    }
 }
 
-struct LiveActivityStateRecord: Record {
-    @Field var phase: String = ""
-    @Field var progress: Double?
-    @Field var state: String = "running"
-    @Field var detail: String?
+@Record
+struct LiveActivityStateRecord {
+    var phase: String = ""
+    var progress: Double?
+    var state: String = "running"
+    var detail: String?
 
     var contentState: DeployActivityAttributes.ContentState {
         .init(
@@ -26,14 +37,31 @@ struct LiveActivityStateRecord: Record {
     }
 }
 
-struct SpotlightItemRecord: Record {
-    @Field var id: String = ""
-    @Field var title: String = ""
-    @Field var subtitle: String = ""
-    @Field var kind: String = ""
+@Record
+struct SpotlightItemRecord {
+    var id: String = ""
+    var title: String = ""
+    var subtitle: String = ""
+    var kind: String = ""
+
+    func searchableItem(domain: String) -> CSSearchableItem {
+        let attributes = CSSearchableItemAttributeSet(contentType: .content)
+        attributes.title = String(title.prefix(200))
+        attributes.contentDescription = String(subtitle.prefix(200))
+        attributes.keywords = [kind == "project" ? "project" : "container", "arcane"]
+        return CSSearchableItem(uniqueIdentifier: id, domainIdentifier: domain, attributeSet: attributes)
+    }
 }
 
-public class ArcaneWidgetBridgeModule: Module, @unchecked Sendable {
+@Record
+struct LinkEvent {
+    var url: String
+}
+
+@ExpoModule("ArcaneWidgetBridge")
+public final class ArcaneWidgetBridgeModule: Module {
+    private typealias Deployment = Activity<DeployActivityAttributes>
+
     private static let appGroupIdentifier = "group.com.getarcaneapp.ios.mobile"
     private static let snapshotFileName = "widget-snapshot.json"
     private static let maximumSnapshotBytes = 512 * 1_024
@@ -41,142 +69,158 @@ public class ArcaneWidgetBridgeModule: Module, @unchecked Sendable {
     private static let sharedFileNames: Set<String> = ["shortcut-catalog.json"]
     private static let maximumSharedFileBytes = 1_024 * 1_024
     private static let spotlightDomain = "com.getarcaneapp.ios.mobile.items"
-    private var linkObserver: NSObjectProtocol?
-    private var tokenObserver: Task<Void, Never>?
 
-    public func definition() -> ModuleDefinition {
-        Name("ArcaneWidgetBridge")
+    private let fileQueue = DispatchQueue(label: "com.getarcaneapp.ios.mobile.shared-files", qos: .utility)
+    private let linkObserver = Synchronization.Mutex<LinkObserver?>(nil)
+    private let tokenObserver = Synchronization.Mutex<Task<Void, Never>?>(nil)
 
-        AsyncFunction("writeSnapshot") { (json: String, reload: Bool) in
-            try Self.write(json, to: Self.snapshotFileName, maximumBytes: Self.maximumSnapshotBytes)
-            if reload { WidgetCenter.shared.reloadAllTimelines() }
+    @Event("onLink")
+    var onLink: (LinkEvent) -> Void
+
+    @Event("onActivityToken")
+    var onActivityToken: ([String: String]) -> Void
+
+    public override func didStartListening(event: String) {
+        switch event {
+        case "onLink": observeLinks()
+        case "onActivityToken": observeTokens()
+        default: break
         }
+    }
 
-        Events("onLink", "onActivityToken")
-
-        OnStartObserving("onActivityToken") { self.observeTokens() }
-
-        OnStopObserving("onActivityToken") { self.stopObservingTokens() }
-
-        OnStartObserving("onLink") { self.observeLinks() }
-
-        OnStopObserving("onLink") { self.stopObservingLinks() }
-
-        OnDestroy {
-            self.stopObservingTokens()
-            self.stopObservingLinks()
+    public override func didStopListening(event: String) {
+        switch event {
+        case "onLink": stopObservingLinks()
+        case "onActivityToken": stopObservingTokens()
+        default: break
         }
+    }
 
-        Function("takePendingLink") { () -> String? in
-            ArcanePendingLink.take()
+    public override func willDestroy() {
+        stopObservingLinks()
+        stopObservingTokens()
+    }
+
+    @JS
+    func writeSnapshot(json: String, reload: Bool) async throws {
+        try await writeFile(json, to: Self.snapshotFileName, maximumBytes: Self.maximumSnapshotBytes)
+        if reload { WidgetCenter.shared.reloadAllTimelines() }
+    }
+
+    @JS
+    func writeSharedFile(name: String, json: String) async throws {
+        guard Self.sharedFileNames.contains(name) else { throw UnknownSharedFileException(name) }
+        try await writeFile(json, to: name, maximumBytes: Self.maximumSharedFileBytes)
+    }
+
+    @JS
+    func takePendingLink() -> String? {
+        ArcanePendingLink.take()
+    }
+
+    @JS(.concurrent)
+    func indexSpotlight(items: [SpotlightItemRecord]) async throws {
+        let index = CSSearchableIndex.default()
+        try await index.deleteSearchableItems(withDomainIdentifiers: [Self.spotlightDomain])
+        guard !items.isEmpty else { return }
+        try await index.indexSearchableItems(
+            items.prefix(2_000).map { $0.searchableItem(domain: Self.spotlightDomain) })
+    }
+
+    @JS(.concurrent)
+    func clearSpotlight() async throws {
+        try await CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [Self.spotlightDomain])
+    }
+
+    @JS
+    func areActivitiesEnabled() -> Bool {
+        ActivityAuthorizationInfo().areActivitiesEnabled
+    }
+
+    @JS(.concurrent)
+    func startActivity(attributes: LiveActivityAttributesRecord, state: LiveActivityStateRecord) async throws -> String?
+    {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return nil }
+        return try Deployment.request(
+            attributes: attributes.activityAttributes, content: Self.runningContent(state)
+        ).id
+    }
+
+    @JS(.concurrent)
+    func updateActivity(id: String, state: LiveActivityStateRecord) async {
+        await Self.activity(id: id)?.update(Self.runningContent(state))
+    }
+
+    @JS(.concurrent)
+    func endActivity(id: String, state: LiveActivityStateRecord?, lingerSeconds: Double) async {
+        guard let activity = Self.activity(id: id) else { return }
+        let content = state.map { ActivityContent(state: $0.contentState, staleDate: nil) }
+        let policy: ActivityUIDismissalPolicy =
+            lingerSeconds > 0 ? .after(Date().addingTimeInterval(lingerSeconds)) : .immediate
+        await activity.end(content ?? activity.content, dismissalPolicy: policy)
+    }
+
+    @JS(.concurrent)
+    func endLocalActivities() async {
+        for activity in Deployment.activities where activity.attributes.channelId == nil {
+            await activity.end(activity.content, dismissalPolicy: .immediate)
         }
+    }
 
-        AsyncFunction("writeSharedFile") { (name: String, json: String) in
-            guard Self.sharedFileNames.contains(name) else { throw UnknownSharedFileException(name) }
-            try Self.write(json, to: name, maximumBytes: Self.maximumSharedFileBytes)
-        }
-
-        AsyncFunction("indexSpotlight") { (items: [SpotlightItemRecord]) in
-            let index = CSSearchableIndex.default()
-            try await index.deleteSearchableItems(withDomainIdentifiers: [Self.spotlightDomain])
-            guard !items.isEmpty else { return }
-            let searchable = items.prefix(2_000).map { item in
-                let attributes = CSSearchableItemAttributeSet(contentType: .content)
-                attributes.title = String(item.title.prefix(200))
-                attributes.contentDescription = String(item.subtitle.prefix(200))
-                attributes.keywords = [item.kind == "project" ? "project" : "container", "arcane"]
-                return CSSearchableItem(
-                    uniqueIdentifier: item.id, domainIdentifier: Self.spotlightDomain, attributeSet: attributes)
-            }
-            try await index.indexSearchableItems(Array(searchable))
-        }
-
-        AsyncFunction("clearSpotlight") { () in
-            try await CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [
-                Self.spotlightDomain
-            ])
-        }
-
-        Function("areActivitiesEnabled") { () -> Bool in
-            ActivityAuthorizationInfo().areActivitiesEnabled
-        }
-
-        AsyncFunction("startActivity") {
-            (attributes: LiveActivityAttributesRecord, state: LiveActivityStateRecord) -> String? in
-            guard ActivityAuthorizationInfo().areActivitiesEnabled else { return nil }
-            let activity = try Activity<DeployActivityAttributes>.request(
-                attributes: DeployActivityAttributes(
-                    title: String(attributes.title.prefix(120)),
-                    symbolName: attributes.symbolName,
-                    environmentName: String(attributes.environmentName.prefix(120))
-                ),
-                content: .init(
-                    state: state.contentState,
-                    staleDate: Date().addingTimeInterval(Self.staleInterval)
-                )
-            )
-            return activity.id
-        }
-
-        AsyncFunction("updateActivity") { (id: String, state: LiveActivityStateRecord) in
-            guard let activity = Self.activity(id: id) else { return }
-            await activity.update(
-                .init(
-                    state: state.contentState,
-                    staleDate: Date().addingTimeInterval(Self.staleInterval)
-                ))
-        }
-
-        AsyncFunction("endActivity") { (id: String, state: LiveActivityStateRecord?, lingerSeconds: Double) in
-            guard let activity = Self.activity(id: id) else { return }
-            let content = state.map { ActivityContent(state: $0.contentState, staleDate: nil) }
-            let policy: ActivityUIDismissalPolicy =
-                lingerSeconds > 0 ? .after(Date().addingTimeInterval(lingerSeconds)) : .immediate
-            await activity.end(content ?? activity.content, dismissalPolicy: policy)
-        }
-
-        AsyncFunction("endLocalActivities") { () in
-            for activity in Activity<DeployActivityAttributes>.activities where activity.attributes.channelId == nil {
-                await activity.end(activity.content, dismissalPolicy: .immediate)
-            }
-        }
-
-        AsyncFunction("endUnpairedActivities") { (channelIds: [String]) in
-            for activity in Activity<DeployActivityAttributes>.activities {
-                guard let channelId = activity.attributes.channelId, !channelIds.contains(channelId) else { continue }
-                await activity.end(activity.content, dismissalPolicy: .immediate)
-            }
+    @JS(.concurrent)
+    func endUnpairedActivities(channelIds: [String]) async {
+        for activity in Deployment.activities {
+            guard let channelId = activity.attributes.channelId, !channelIds.contains(channelId) else { continue }
+            await activity.end(activity.content, dismissalPolicy: .immediate)
         }
     }
 
     private func observeTokens() {
-        stopObservingTokens()
-        tokenObserver = Task { [weak self] in
+        let task = Task { [weak self] in
             await LiveActivityTokens.observe { [weak self] event in
                 guard !Task.isCancelled else { return }
-                self?.sendEvent("onActivityToken", event)
+                self?.onActivityToken(event)
             }
+        }
+        tokenObserver.withLock { current in
+            current?.cancel()
+            current = task
         }
     }
 
     private func stopObservingTokens() {
-        tokenObserver?.cancel()
-        tokenObserver = nil
-    }
-
-    private func observeLinks() {
-        stopObservingLinks()
-        linkObserver = NotificationCenter.default.addObserver(
-            forName: ArcanePendingLink.notification, object: nil, queue: .main
-        ) { [weak self] _ in
-            guard let self, let url = ArcanePendingLink.take() else { return }
-            self.sendEvent("onLink", ["url": url])
+        tokenObserver.withLock { current in
+            current?.cancel()
+            current = nil
         }
     }
 
+    private func observeLinks() {
+        let observer = LinkObserver { [weak self] in
+            guard let self, let url = ArcanePendingLink.take() else { return }
+            self.onLink(LinkEvent(url: url))
+        }
+        linkObserver.withLock { $0 = observer }
+    }
+
     private func stopObservingLinks() {
-        if let linkObserver { NotificationCenter.default.removeObserver(linkObserver) }
-        linkObserver = nil
+        linkObserver.withLock { $0 = nil }
+    }
+
+    @JavaScriptActor
+    private func writeFile(_ json: String, to name: String, maximumBytes: Int) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+            fileQueue.async {
+                continuation.resume(
+                    with: Swift.Result { try Self.write(json, to: name, maximumBytes: maximumBytes) })
+            }
+        }
+    }
+
+    private static func runningContent(
+        _ state: LiveActivityStateRecord
+    ) -> ActivityContent<DeployActivityAttributes.ContentState> {
+        .init(state: state.contentState, staleDate: Date().addingTimeInterval(staleInterval))
     }
 
     private static func write(_ json: String, to name: String, maximumBytes: Int) throws {
@@ -196,9 +240,21 @@ public class ArcaneWidgetBridgeModule: Module, @unchecked Sendable {
         try? url.setResourceValues(values)
     }
 
-    private static func activity(id: String) -> Activity<DeployActivityAttributes>? {
-        Activity<DeployActivityAttributes>.activities.first { $0.id == id }
+    private static func activity(id: String) -> Deployment? {
+        Deployment.activities.first { $0.id == id }
     }
+}
+
+private final class LinkObserver: @unchecked Sendable {
+    private let token: any NSObjectProtocol
+
+    init(_ onLink: @escaping @Sendable () -> Void) {
+        token = NotificationCenter.default.addObserver(
+            forName: ArcanePendingLink.notification, object: nil, queue: .main
+        ) { _ in onLink() }
+    }
+
+    deinit { NotificationCenter.default.removeObserver(token) }
 }
 
 private final class AppGroupUnavailableException: Exception, @unchecked Sendable {

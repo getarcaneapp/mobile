@@ -3,19 +3,16 @@ import ExpoUI
 import SwiftUI
 import UIKit
 
-public class ArcaneSwiftUIExtrasModule: Module {
-  public func definition() -> ModuleDefinition {
-    Name("ArcaneSwiftUIExtras")
+@ExpoModule("ArcaneSwiftUIExtras")
+public final class ArcaneSwiftUIExtrasModule: Module {
+  public override func didCreate() {
+    ViewModifierRegistry.register("symbolRenderingMode", SymbolRenderingModeModifier.self)
+    ViewModifierRegistry.register("appAccentNavigationBar", AppAccentNavigationBarModifier.self)
+  }
 
-    OnCreate {
-      ViewModifierRegistry.register("symbolRenderingMode", SymbolRenderingModeModifier.self)
-      ViewModifierRegistry.register("appAccentNavigationBar", AppAccentNavigationBarModifier.self)
-    }
-
-    OnDestroy {
-      ViewModifierRegistry.unregister("symbolRenderingMode")
-      ViewModifierRegistry.unregister("appAccentNavigationBar")
-    }
+  public override func willDestroy() {
+    ViewModifierRegistry.unregister("symbolRenderingMode")
+    ViewModifierRegistry.unregister("appAccentNavigationBar")
   }
 }
 

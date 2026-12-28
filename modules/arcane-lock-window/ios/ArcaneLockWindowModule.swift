@@ -2,14 +2,27 @@ import ExpoModulesCore
 import SwiftUI
 import UIKit
 
-struct LockWindowOptions: Record {
-    @Field var enabled: Bool = false
-    @Field var locked: Bool = false
-    @Field var canRetry: Bool = false
-    @Field var buttonTitle: String = "Unlock"
-    @Field var symbol: String = "lock.open.fill"
-    @Field var tintHex: String?
-    @Field var colorScheme: String?
+enum LockWindowColorScheme: String, Enumerable {
+    case light
+    case dark
+
+    var interfaceStyle: UIUserInterfaceStyle {
+        switch self {
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+}
+
+@Record
+struct LockWindowOptions {
+    var enabled: Bool = false
+    var locked: Bool = false
+    var canRetry: Bool = false
+    var buttonTitle: String = "Unlock"
+    var symbol: String = "lock.open.fill"
+    var tintHex: String?
+    var colorScheme: LockWindowColorScheme?
 }
 
 @MainActor
@@ -59,35 +72,37 @@ struct LockWindowView: View {
     }
 }
 
-public class ArcaneLockWindowModule: Module, @unchecked Sendable {
+@ExpoModule("ArcaneLockWindow")
+public final class ArcaneLockWindowModule: Module {
     private let controller = LockWindowController()
 
-    public func definition() -> ModuleDefinition {
-        Name("ArcaneLockWindow")
+    @Event("onUnlockPress")
+    var onUnlockPress: () -> Void
 
-        Events("onUnlockPress")
+    public override func didCreate() {
+        DispatchQueue.main.async { self.start() }
+    }
 
-        OnCreate {
-            DispatchQueue.main.async { self.start() }
-        }
+    public override func willDestroy() {
+        let controller = controller
+        DispatchQueue.main.async { controller.stop() }
+    }
 
-        OnDestroy {
-            let controller = self.controller
-            DispatchQueue.main.async { controller.stop() }
-        }
+    @JS
+    @MainActor
+    func resume(locked: Bool) async {
+        controller.resume(locked: locked)
+    }
 
-        AsyncFunction("resume") { (locked: Bool) in
-            MainActor.assumeIsolated { self.controller.resume(locked: locked) }
-        }.runOnQueue(.main)
-
-        AsyncFunction("update") { (options: LockWindowOptions) in
-            MainActor.assumeIsolated { self.controller.update(options) }
-        }.runOnQueue(.main)
+    @JS
+    @MainActor
+    func update(options: LockWindowOptions) async {
+        controller.update(options)
     }
 
     @MainActor
     private func start() {
-        controller.start { [weak self] in self?.sendEvent("onUnlockPress") }
+        controller.start { [weak self] in self?.onUnlockPress() }
     }
 }
 
@@ -129,12 +144,7 @@ private final class LockWindowController {
         state.buttonTitle = options.buttonTitle
         state.symbol = options.symbol
         state.tint = options.tintHex.flatMap(Self.color(hex:))
-        interfaceStyle =
-            switch options.colorScheme {
-            case "light": .light
-            case "dark": .dark
-            default: .unspecified
-            }
+        interfaceStyle = options.colorScheme?.interfaceStyle ?? .unspecified
         window?.overrideUserInterfaceStyle = interfaceStyle
         render()
     }

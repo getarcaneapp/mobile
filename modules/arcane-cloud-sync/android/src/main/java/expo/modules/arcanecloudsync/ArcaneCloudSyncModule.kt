@@ -1,6 +1,5 @@
 package expo.modules.arcanecloudsync
 
-import android.content.Context
 import androidx.credentials.CreatePasswordRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
@@ -27,9 +26,12 @@ import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.tasks.Task
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
-import expo.modules.kotlin.functions.Coroutine
-import expo.modules.kotlin.modules.Module
-import expo.modules.kotlin.modules.ModuleDefinition
+import io.github.expo.modules.v2.ExpoModule
+import io.github.expo.modules.v2.JS
+import io.github.expo.modules.v2.Module
+import io.github.expo.modules.v2.Record
+import io.github.expo.modules.v2.react.androidContext
+import io.github.expo.modules.v2.react.currentActivity
 import java.security.MessageDigest
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -47,96 +49,110 @@ private class BlockStoreException(cause: ApiException) :
 private class TooLargeException(size: Int) :
   CodedException("ERR_TOO_LARGE", "Item is $size bytes; Block Store allows ${BlockstoreClient.MAX_SIZE}", null)
 
+@Record
+data class CloudSyncStatus(val available: Boolean, val cloudBackup: Boolean)
+
+@Record
+data class SavedPassword(val username: String, val password: String)
+
+@ExpoModule("ArcaneCloudSync")
 class ArcaneCloudSyncModule : Module() {
-  private val context: Context
-    get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-
-  override fun definition() = ModuleDefinition {
-    Name("ArcaneCloudSync")
-
-    AsyncFunction("getStatus") Coroutine { ->
-      if (!isPlayServicesAvailable()) {
-        return@Coroutine mapOf("available" to false, "cloudBackup" to false)
-      }
-      val cloudBackup = try {
-        blockStore { isEndToEndEncryptionAvailable }
-      } catch (_: BlockStoreException) {
-        false
-      }
-      mapOf("available" to true, "cloudBackup" to cloudBackup)
+  @JS
+  suspend fun getStatus(): CloudSyncStatus = withContext(Dispatchers.IO) {
+    if (!isPlayServicesAvailable()) return@withContext CloudSyncStatus(available = false, cloudBackup = false)
+    val cloudBackup = try {
+      blockStore { isEndToEndEncryptionAvailable }
+    } catch (_: BlockStoreException) {
+      false
     }
+    CloudSyncStatus(available = true, cloudBackup = cloudBackup)
+  }
 
-    AsyncFunction("getItem") Coroutine { service: String, account: String, _: String? ->
+  @JS
+  @Suppress("UNUSED_PARAMETER")
+  suspend fun getItem(service: String, account: String, accessGroup: String?): String? =
+    withContext(Dispatchers.IO) {
       val key = keyFor(service, account)
       val request = RetrieveBytesRequest.Builder().setKeys(listOf(key)).build()
       val data = blockStore { retrieveBytes(request) }.blockstoreDataMap[key]
       data?.let { decode(it.bytes) }?.takeIf { it.service == service && it.account == account }?.value
     }
 
-    AsyncFunction("setItem") Coroutine { service: String, account: String, value: String, _: String?, _: String? ->
-      val bytes = JSONObject()
-        .put("s", service)
-        .put("a", account)
-        .put("v", value)
-        .toString()
-        .toByteArray(Charsets.UTF_8)
-      if (bytes.size > BlockstoreClient.MAX_SIZE) throw TooLargeException(bytes.size)
-      val data = StoreBytesData.Builder()
-        .setKey(keyFor(service, account))
-        .setBytes(bytes)
-        .setShouldBackupToCloud(true)
-        .build()
-      blockStore { storeBytes(data) }
-      Unit
-    }
+  @JS
+  @Suppress("UNUSED_PARAMETER")
+  suspend fun setItem(
+    service: String,
+    account: String,
+    value: String,
+    accessGroup: String?,
+    accessible: String?
+  ): Unit = withContext(Dispatchers.IO) {
+    val bytes = JSONObject()
+      .put("s", service)
+      .put("a", account)
+      .put("v", value)
+      .toString()
+      .toByteArray(Charsets.UTF_8)
+    if (bytes.size > BlockstoreClient.MAX_SIZE) throw TooLargeException(bytes.size)
+    val data = StoreBytesData.Builder()
+      .setKey(keyFor(service, account))
+      .setBytes(bytes)
+      .setShouldBackupToCloud(true)
+      .build()
+    blockStore { storeBytes(data) }
+    Unit
+  }
 
-    AsyncFunction("deleteItem") Coroutine { service: String, account: String, _: String? ->
+  @JS
+  @Suppress("UNUSED_PARAMETER")
+  suspend fun deleteItem(service: String, account: String, accessGroup: String?): Unit =
+    withContext(Dispatchers.IO) {
       val request = DeleteBytesRequest.Builder().setKeys(listOf(keyFor(service, account))).build()
       blockStore { deleteBytes(request) }
       Unit
     }
 
-    AsyncFunction("getAllItems") Coroutine { service: String, _: String? ->
-      allItems(service).associate { it.account to it.value }
-    }
+  @JS
+  @Suppress("UNUSED_PARAMETER")
+  suspend fun getAllItems(service: String, accessGroup: String?): Map<String, String> =
+    withContext(Dispatchers.IO) { allItems(service).associate { it.account to it.value } }
 
-    AsyncFunction("listAccounts") Coroutine { service: String, _: String? ->
-      allItems(service).map { it.account }
-    }
+  @JS
+  @Suppress("UNUSED_PARAMETER")
+  suspend fun listAccounts(service: String, accessGroup: String?): List<String> =
+    withContext(Dispatchers.IO) { allItems(service).map { it.account } }
 
-    AsyncFunction("savePassword") Coroutine { username: String, password: String ->
-      val activity = appContext.currentActivity ?: throw Exceptions.MissingActivity()
-      try {
-        withContext(Dispatchers.Main) {
-          CredentialManager.create(activity).createCredential(activity, CreatePasswordRequest(username, password))
-        }
-        true
-      } catch (error: CreateCredentialException) {
-        when (error) {
-          is CreateCredentialCancellationException,
-          is CreateCredentialNoCreateOptionException,
-          is CreateCredentialProviderConfigurationException,
-          is CreateCredentialUnsupportedException -> false
-          else -> throw CodedException("ERR_SAVE_PASSWORD", error.message ?: error.type, error)
-        }
+  @JS
+  suspend fun savePassword(username: String, password: String): Boolean = withContext(Dispatchers.Main) {
+    val activity = currentActivity ?: throw Exceptions.MissingActivity()
+    try {
+      CredentialManager.create(activity).createCredential(activity, CreatePasswordRequest(username, password))
+      true
+    } catch (error: CreateCredentialException) {
+      when (error) {
+        is CreateCredentialCancellationException,
+        is CreateCredentialNoCreateOptionException,
+        is CreateCredentialProviderConfigurationException,
+        is CreateCredentialUnsupportedException -> false
+        else -> throw CodedException("ERR_SAVE_PASSWORD", error.message ?: error.type, error)
       }
     }
+  }
 
-    AsyncFunction("getPassword") Coroutine { ->
-      val activity = appContext.currentActivity ?: throw Exceptions.MissingActivity()
-      try {
-        val response = withContext(Dispatchers.Main) {
-          CredentialManager.create(activity).getCredential(activity, GetCredentialRequest(listOf(GetPasswordOption())))
-        }
-        (response.credential as? PasswordCredential)?.let { mapOf("username" to it.id, "password" to it.password) }
-      } catch (error: GetCredentialException) {
-        when (error) {
-          is GetCredentialCancellationException,
-          is NoCredentialException,
-          is GetCredentialProviderConfigurationException,
-          is GetCredentialUnsupportedException -> null
-          else -> throw CodedException("ERR_GET_PASSWORD", error.message ?: error.type, error)
-        }
+  @JS
+  suspend fun getPassword(): SavedPassword? = withContext(Dispatchers.Main) {
+    val activity = currentActivity ?: throw Exceptions.MissingActivity()
+    try {
+      val response =
+        CredentialManager.create(activity).getCredential(activity, GetCredentialRequest(listOf(GetPasswordOption())))
+      (response.credential as? PasswordCredential)?.let { SavedPassword(it.id, it.password) }
+    } catch (error: GetCredentialException) {
+      when (error) {
+        is GetCredentialCancellationException,
+        is NoCredentialException,
+        is GetCredentialProviderConfigurationException,
+        is GetCredentialUnsupportedException -> null
+        else -> throw CodedException("ERR_GET_PASSWORD", error.message ?: error.type, error)
       }
     }
   }
@@ -144,12 +160,12 @@ class ArcaneCloudSyncModule : Module() {
   private data class Item(val service: String, val account: String, val value: String)
 
   private fun isPlayServicesAvailable(): Boolean =
-    GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
+    GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(androidContext) == ConnectionResult.SUCCESS
 
   private suspend fun <T> blockStore(call: BlockstoreClient.() -> Task<T>): T {
     if (!isPlayServicesAvailable()) throw BlockStoreUnavailableException()
     return try {
-      Blockstore.getClient(context).call().await()
+      Blockstore.getClient(androidContext).call().await()
     } catch (error: ApiException) {
       throw BlockStoreException(error)
     }
