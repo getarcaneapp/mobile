@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { Platform } from 'react-native';
 
+import { sheetScreenLayout } from '@/features/navigation/sheet-screen-layout';
 import { useStackScreenOptions } from '@/features/navigation/stack-options';
 import { TabStackGroupContext } from '@/features/navigation/tab-stack-group';
 
@@ -23,7 +24,7 @@ export default function TabStackLayout({ segment }: { segment?: string }) {
 	const screenOptions = useStackScreenOptions();
 	return (
 		<TabStackGroupContext value={segment}>
-			<Stack screenOptions={screenOptions}>
+			<Stack screenOptions={screenOptions} screenLayout={sheetScreenLayout}>
 				<Stack.Screen name="containers-filter" options={sheetOptions} />
 				<Stack.Screen name="search" options={searchOptions} />
 				<Stack.Screen name="container-configuration" options={largeSheetOptions} />

@@ -21,7 +21,7 @@ Ports of the reference app's shared SwiftUI components. **SwiftUI-tree** = retur
 
 ## Presenters
 
-- `DeleteConfirmationHost`, `presentDeleteConfirmation`, `useDeleteConfirmation`, `useItemDeleteConfirmation`, `singleActionConfig` — `delete-confirmation/` — zustand store + Standalone host (card: SwiftUI on iOS, M3 dialog on Android) — Views/Components/DeleteConfirmation.swift
+- `DeleteConfirmationHost`, `SheetConfirmationHost`, `presentDeleteConfirmation`, `useDeleteConfirmation`, `useItemDeleteConfirmation`, `singleActionConfig` — `delete-confirmation/` — zustand store + Standalone host (card: SwiftUI on iOS, M3 dialog on Android) — Views/Components/DeleteConfirmation.swift
 - `useAllEnvironmentsMaintenanceConfirmation`, `AllEnvironmentsMaintenanceToolbarActions`, `maintenanceActionInfo` — `all-environments-maintenance.tsx` — Standalone (`Stack.Toolbar` items) — Views/Components/AllEnvironmentsMaintenanceConfirmation.swift, Types/AllEnvironmentsMaintenanceAction.swift
 - `AllEnvironmentsMaintenanceButtons` — `all-environments-maintenance-swiftui.ios.tsx` — SwiftUI-tree — Views/Components/AllEnvironmentsMaintenanceConfirmation.swift
 

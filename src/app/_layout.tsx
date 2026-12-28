@@ -14,6 +14,7 @@ import { startQuickActions } from '@/core/quick-actions';
 import { startShortcutPublisher } from '@/core/shortcuts/shortcut-publisher';
 import { startPodmanStatusWatcher } from '@/core/podman-status-watcher';
 import { startWidgetPublisher } from '@/core/widgets/widget-publisher';
+import { sheetScreenLayout } from '@/features/navigation/sheet-screen-layout';
 import { useClientManager } from '@/stores/client-manager';
 import { useLaunchSplash } from '@/stores/launch-splash-store';
 import { usePushNotificationCoordinator } from '@/stores/push-notification-coordinator';
@@ -70,7 +71,10 @@ export default function RootLayout() {
 					key={appearanceKey}
 					value={{ ...base, colors: { ...base.colors, primary: accent } }}
 				>
-					<Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
+					<Stack
+						screenOptions={{ headerShown: false, animation: 'fade' }}
+						screenLayout={sheetScreenLayout}
+					>
 						<Stack.Screen name="index" />
 						<Stack.Protected guard={authState === 'authenticated'}>
 							<Stack.Screen name="(tabs)" />

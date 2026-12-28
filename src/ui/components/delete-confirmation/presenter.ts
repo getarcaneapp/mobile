@@ -34,6 +34,15 @@ export const useDeleteConfirmationPresenter = create<PresenterState>(() => ({}))
 
 let nextID = 0;
 
+const sheetHostIDs: string[] = [];
+
+export function registerSheetConfirmationHost(hostID: string) {
+	sheetHostIDs.push(hostID);
+	return () => {
+		sheetHostIDs.splice(sheetHostIDs.lastIndexOf(hostID), 1);
+	};
+}
+
 export function presentDeleteConfirmation(
 	config: DeleteConfirmationConfig,
 	options: { hostID?: string; onConfirmDismiss?: () => void; onDismiss?: () => void } = {}
@@ -42,7 +51,7 @@ export function presentDeleteConfirmation(
 	useDeleteConfirmationPresenter.setState({
 		request: {
 			id: `confirm-${Date.now()}-${nextID++}`,
-			hostID: options.hostID ?? ROOT_CONFIRMATION_HOST,
+			hostID: options.hostID ?? sheetHostIDs.at(-1) ?? ROOT_CONFIRMATION_HOST,
 			config,
 			onConfirmDismiss: options.onConfirmDismiss ?? (() => {}),
 			onDismiss: options.onDismiss ?? (() => {})
@@ -54,6 +63,11 @@ export function clearDeleteConfirmation() {
 	const onDismiss = useDeleteConfirmationPresenter.getState().request?.onDismiss;
 	useDeleteConfirmationPresenter.setState({ request: undefined });
 	onDismiss?.();
+}
+
+export function releaseConfirmationHost(hostID: string) {
+	if (useDeleteConfirmationPresenter.getState().request?.hostID === hostID)
+		clearDeleteConfirmation();
 }
 
 function useDismiss() {
@@ -93,7 +107,7 @@ export function useDeleteConfirmation(
 	isPresented: boolean,
 	setIsPresented: (value: boolean) => void,
 	config: DeleteConfirmationConfig,
-	hostID: string = ROOT_CONFIRMATION_HOST
+	hostID?: string
 ) {
 	const dismiss = useDismiss();
 	const latest = useRef({ config, setIsPresented, dismiss });
@@ -114,7 +128,7 @@ export function useItemDeleteConfirmation<Item>(
 	item: Item | undefined,
 	setItem: (value: Item | undefined) => void,
 	config: (item: Item) => DeleteConfirmationConfig,
-	hostID: string = ROOT_CONFIRMATION_HOST
+	hostID?: string
 ) {
 	const dismiss = useDismiss();
 	const latest = useRef({ config, setItem, dismiss, item });

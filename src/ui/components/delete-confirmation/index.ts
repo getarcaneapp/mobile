@@ -1,4 +1,4 @@
-export { DeleteConfirmationHost } from './host';
+export { DeleteConfirmationHost, SheetConfirmationHost } from './host';
 export {
 	ROOT_CONFIRMATION_HOST,
 	clearDeleteConfirmation,
