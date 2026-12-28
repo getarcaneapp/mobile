@@ -78,6 +78,17 @@ export default function RootLayout() {
 						<Stack.Screen name="index" />
 						<Stack.Protected guard={authState === 'authenticated'}>
 							<Stack.Screen name="(tabs)" />
+							<Stack.Screen
+								name="whats-new"
+								options={{
+									presentation: 'formSheet',
+									contentStyle:
+										Platform.OS === 'ios' ? { backgroundColor: 'transparent' } : undefined,
+									sheetAllowedDetents: [1],
+									sheetGrabberVisible: false,
+									animation: Platform.OS === 'ios' ? 'default' : 'slide_from_bottom'
+								}}
+							/>
 						</Stack.Protected>
 						<Stack.Protected guard={authState === 'passwordChange'}>
 							<Stack.Screen name="change-password" options={{ gestureEnabled: false }} />
@@ -86,40 +97,29 @@ export default function RootLayout() {
 							guard={authState !== 'authenticated' && authState !== 'passwordChange'}
 						>
 							<Stack.Screen name="login" />
+							<Stack.Screen
+								name="connection-profiles"
+								options={{
+									presentation: 'formSheet',
+									contentStyle:
+										Platform.OS === 'ios' ? { backgroundColor: 'transparent' } : undefined,
+									sheetAllowedDetents: [0.5, 1],
+									sheetGrabberVisible: true,
+									animation: Platform.OS === 'ios' ? 'default' : 'slide_from_bottom'
+								}}
+							/>
+							<Stack.Screen
+								name="connection-profile-editor"
+								options={{
+									presentation: 'formSheet',
+									contentStyle:
+										Platform.OS === 'ios' ? { backgroundColor: 'transparent' } : undefined,
+									sheetAllowedDetents: [0.5, 1],
+									sheetGrabberVisible: true,
+									animation: Platform.OS === 'ios' ? 'default' : 'slide_from_bottom'
+								}}
+							/>
 						</Stack.Protected>
-						<Stack.Screen
-							name="connection-profiles"
-							options={{
-								presentation: 'formSheet',
-								contentStyle:
-									Platform.OS === 'ios' ? { backgroundColor: 'transparent' } : undefined,
-								sheetAllowedDetents: [0.5, 1],
-								sheetGrabberVisible: true,
-								animation: Platform.OS === 'ios' ? 'default' : 'slide_from_bottom'
-							}}
-						/>
-						<Stack.Screen
-							name="connection-profile-editor"
-							options={{
-								presentation: 'formSheet',
-								contentStyle:
-									Platform.OS === 'ios' ? { backgroundColor: 'transparent' } : undefined,
-								sheetAllowedDetents: [0.5, 1],
-								sheetGrabberVisible: true,
-								animation: Platform.OS === 'ios' ? 'default' : 'slide_from_bottom'
-							}}
-						/>
-						<Stack.Screen
-							name="whats-new"
-							options={{
-								presentation: 'formSheet',
-								contentStyle:
-									Platform.OS === 'ios' ? { backgroundColor: 'transparent' } : undefined,
-								sheetAllowedDetents: [1],
-								sheetGrabberVisible: false,
-								animation: Platform.OS === 'ios' ? 'default' : 'slide_from_bottom'
-							}}
-						/>
 					</Stack>
 					<StatusBar style="auto" />
 					<DeleteConfirmationHost />

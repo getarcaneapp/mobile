@@ -37,6 +37,7 @@ export function useWhatsNewPresentation(): {
 		whatsNew,
 		dismiss: () => {
 			if (router.canGoBack()) router.back();
+			else router.replace('/');
 		}
 	};
 }
