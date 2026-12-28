@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useAdvancedFeatures } from '@/core/advanced-features';
 import { usePermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
+import { downloadFile } from '@/core/networking/download-file';
 import { withCleanup } from '@/core/with-cleanup';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
@@ -17,11 +18,11 @@ import { showToast, Toasts } from '@/ui/toast';
 
 import { routePayloads, useVolumeNavigation, volumeCache } from './volume-routes';
 import {
-	downloadTo,
 	makeTemporaryDirectory,
 	removeItem,
 	shareFile,
 	useUnmounted,
+	useUnmountSignal,
 	VolumeWorkspaceDraft
 } from './volume-support';
 import { useWorkspaceEntry, workspaceIdentity, WorkspaceStore } from './workspace-store';
@@ -101,7 +102,8 @@ async function fetchConflictReview(target: WorkspaceFileTarget, includeTree: boo
 async function downloadWorkspaceFile(
 	target: WorkspaceFileTarget,
 	directory: Directory,
-	targetName: string
+	targetName: string,
+	signal: AbortSignal
 ) {
 	const file = new File(directory, targetName);
 	const request = await target.client.volumes.downloadWorkspaceFileDownloadRequest({
@@ -109,8 +111,7 @@ async function downloadWorkspaceFile(
 		name: target.volumeName,
 		relativePath: target.relativePath
 	});
-	await downloadTo(request, file);
-	return file;
+	return downloadFile(request, file, signal);
 }
 
 export function useVolumeWorkspaceFile(
@@ -121,6 +122,7 @@ export function useVolumeWorkspaceFile(
 	const router = useRouter();
 	const nav = useVolumeNavigation();
 	const unmounted = useUnmounted();
+	const unmountSignal = useUnmountSignal();
 	const workspace = useWorkspaceEntry(environmentID, volumeName).workspace;
 	const file: ProjectFile = volumeCache.workspaceFile(environmentID, volumeName, relativePath) ?? {
 		path: relativePath,
@@ -254,7 +256,7 @@ export function useVolumeWorkspaceFile(
 		setErrorMessage(friendlyErrorMessage(error));
 	};
 
-	const downloadFile = async () => {
+	const startDownload = async () => {
 		const client = useClientManager.getState().client;
 		if (!client) return;
 		const key = fileIdentity();
@@ -265,7 +267,8 @@ export function useVolumeWorkspaceFile(
 			const target = await downloadWorkspaceFile(
 				{ client, environmentID, volumeName, relativePath },
 				directory,
-				targetName
+				targetName,
+				unmountSignal()
 			);
 			if (isStale()) {
 				removeItem(directory);
@@ -293,7 +296,7 @@ export function useVolumeWorkspaceFile(
 		canSave: !loading && hasChanges && !draft.conflict,
 		save: () => void save(),
 		reviewConflict: () => void reviewConflict(),
-		download: () => void downloadFile(),
+		download: () => void startDownload(),
 		share: () => {
 			if (download)
 				void shareFile(download.file).catch((error: unknown) =>

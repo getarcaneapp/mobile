@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { usePermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
+import { downloadFile } from '@/core/networking/download-file';
 import { withCleanup } from '@/core/with-cleanup';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
@@ -16,7 +17,7 @@ import type {
 import { useClientManager } from '@/stores/client-manager';
 import { showToast, Toasts } from '@/ui/toast';
 
-import { downloadTo, makeTemporaryDirectory, removeItem } from '@/features/volumes/volume-support';
+import { makeTemporaryDirectory, removeItem } from '@/features/volumes/volume-support';
 
 import {
 	exportedArchiveFileName,
@@ -52,6 +53,7 @@ async function exportArchive(
 	projectID: string,
 	projectName: string,
 	request: ExportProjectArchive,
+	signal: AbortSignal,
 	onDownloading: () => void
 ): Promise<ExportOutcome> {
 	let directory: Directory | undefined;
@@ -68,7 +70,7 @@ async function exportArchive(
 		});
 		directory = makeTemporaryDirectory();
 		const target = new File(directory, exportedArchiveFileName(session.filename, projectName));
-		const file = await downloadTo(downloadRequest, target);
+		const file = await downloadFile(downloadRequest, target, signal);
 		void client.uploads
 			.delete({ envID: environmentID, kind: session.kind, id: session.id })
 			.catch(() => undefined);
@@ -162,6 +164,7 @@ export function useProjectExport() {
 					id,
 					name,
 					{ volumes: selected, stopProject },
+					controller.signal,
 					() => setPhase('downloading')
 				),
 			() => setPhase((p) => (p === 'ready' ? p : 'idle'))

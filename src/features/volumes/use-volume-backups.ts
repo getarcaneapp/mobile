@@ -5,6 +5,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import { hasPermission, usePermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
+import { downloadFile } from '@/core/networking/download-file';
 import { withCleanup } from '@/core/with-cleanup';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
@@ -21,11 +22,11 @@ import { routePayloads, useVolumeNavigation } from './volume-routes';
 import {
 	BackupRequestScope,
 	confirmationDialog,
-	downloadTo,
 	removeItem,
 	shareFile,
 	useBackupSessionScope,
-	useUnmounted
+	useUnmounted,
+	useUnmountSignal
 } from './volume-support';
 import { pickedFileName } from '@/core/picked-file-name';
 import { useAppIsActive, useIsScreenFocused } from '@/features/containers/hooks';
@@ -178,6 +179,7 @@ export function useVolumeBackups(environmentID: EnvironmentID, volumeName: strin
 	const nav = useVolumeNavigation();
 	useBackupSessionScope();
 	const unmounted = useUnmounted();
+	const unmountSignal = useUnmountSignal();
 	const generation = useClientManager((s) => s.clientGeneration);
 	const isFocused = useIsScreenFocused();
 	const isActive = useAppIsActive();
@@ -194,11 +196,11 @@ export function useVolumeBackups(environmentID: EnvironmentID, volumeName: strin
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [loadMoreError, setLoadMoreError] = useState<string>();
 	const [hasMore, setHasMore] = useState(false);
-	const [downloadFile, setDownloadFile] = useState<File>();
+	const [downloadedFile, setDownloadedFile] = useState<File>();
 	const downloadRef = useRef<File | undefined>(undefined);
 	useLayoutEffect(() => {
 		backupsRef.current = backups;
-		downloadRef.current = downloadFile;
+		downloadRef.current = downloadedFile;
 	});
 	const [discoverID, setDiscoverID] = useState('');
 	const [isDiscovering, setIsDiscovering] = useState(false);
@@ -428,10 +430,10 @@ export function useVolumeBackups(environmentID: EnvironmentID, volumeName: strin
 						envID: environmentID,
 						backupID: backup.id
 					});
-					await downloadTo(request, target);
+					await downloadFile(request, target, unmountSignal());
 					scope.check(() => unmounted.current);
 					removeItem(downloadRef.current);
-					setDownloadFile(target);
+					setDownloadedFile(target);
 				} catch (error) {
 					removeItem(target);
 					if (!isCancellation(error)) showToast(Toasts.error(friendlyErrorMessage(error)));
@@ -500,7 +502,7 @@ export function useVolumeBackups(environmentID: EnvironmentID, volumeName: strin
 		supportsPolicies,
 		showsPolicies: supportsPolicies && advanced,
 		destinations,
-		downloadFile,
+		downloadFile: downloadedFile,
 		discoverID,
 		setDiscoverID,
 		isDiscovering,
@@ -517,8 +519,8 @@ export function useVolumeBackups(environmentID: EnvironmentID, volumeName: strin
 		discover: () => void discover(),
 		download: (backup: BackupEntry) => void download(backup),
 		shareDownload: () => {
-			if (downloadFile)
-				void shareFile(downloadFile).catch((error: unknown) =>
+			if (downloadedFile)
+				void shareFile(downloadedFile).catch((error: unknown) =>
 					showToast(Toasts.error(friendlyErrorMessage(error)))
 				);
 		},

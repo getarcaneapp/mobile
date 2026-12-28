@@ -7,6 +7,7 @@ import { usePermission } from '@/core/auth/permissions';
 import { formattedISO8601 } from '@/core/date-formatting';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
+import { downloadFile } from '@/core/networking/download-file';
 import { cachedClient } from '@/core/networking/use-cached-client';
 import { useContainerNavigation } from '@/features/containers/container-routes';
 import { useOnChange } from '@/features/containers/hooks';
@@ -116,10 +117,7 @@ async function downloadImageArchive({
 			envID: environmentID,
 			imageID
 		});
-		const file = await File.downloadFileAsync(request.url, new File(directory, 'image.tar'), {
-			headers: request.headers,
-			idempotent: true
-		});
+		const file = await downloadFile(request, new File(directory, 'image.tar'), abort.signal);
 		if (abort.signal.aborted || startGeneration !== useClientManager.getState().clientGeneration) {
 			try {
 				directory.delete();
@@ -133,8 +131,7 @@ async function downloadImageArchive({
 		try {
 			directory.delete();
 		} catch {}
-		if (!abort.signal.aborted)
-			showToast(Toasts.error(error instanceof Error ? error.message : String(error)));
+		if (!abort.signal.aborted) showToast(Toasts.error(friendlyErrorMessage(error)));
 	}
 }
 

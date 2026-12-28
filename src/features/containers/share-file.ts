@@ -1,6 +1,7 @@
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
+import { downloadFile } from '@/core/networking/download-file';
 import type { ArcaneAuthorizedRequest } from '@/sdk/client/ArcaneTransport';
 
 export async function shareTextFile(filename: string, text: string) {
@@ -12,10 +13,6 @@ export async function shareTextFile(filename: string, text: string) {
 }
 
 export async function downloadAndShare(request: ArcaneAuthorizedRequest, filename: string) {
-	const file = new File(Paths.cache, filename);
-	const downloaded = await File.downloadFileAsync(request.url, file, {
-		headers: request.headers,
-		idempotent: true
-	});
+	const downloaded = await downloadFile(request, new File(Paths.cache, filename));
 	await Sharing.shareAsync(downloaded.uri, { mimeType: 'text/plain', UTI: 'public.plain-text' });
 }

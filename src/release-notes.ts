@@ -24,7 +24,9 @@ export const releaseNotes: ReleaseNote[] = [
 		],
 		fixed: [
 			{ text: 'List titles covering rows while scrolling on iOS.', appliesTo: 'both' },
-			{ text: 'Memory usage missing for containers that just started.', appliesTo: 'v3' }
+			{ text: 'Memory usage missing for containers that just started.', appliesTo: 'v3' },
+			{ text: 'Downloads continuing after leaving the screen.', appliesTo: 'both' },
+			{ text: 'Failed downloads showing a raw HTTP status.', appliesTo: 'both' }
 		]
 	},
 	{

@@ -1,7 +1,6 @@
-import { withoutQuery } from '../client/url';
-import { CancellationError } from '../errors/ArcaneError';
 import {
 	networkError,
+	throwIfAborted,
 	type FetchInitLike,
 	type FetchLike,
 	type FetchResponseLike
@@ -9,43 +8,36 @@ import {
 import { encodeUTF8 } from './json';
 import { singleURIPartUpload } from './multipart';
 
-type ExpoFileSystemLegacy = typeof import('expo-file-system/legacy');
-const legacyFileSystem = () => require('expo-file-system/legacy') as ExpoFileSystemLegacy;
+type ExpoFileSystem = typeof import('expo-file-system');
+type StagedFile = { file: InstanceType<ExpoFileSystem['File']>; cleanup: () => void };
 
 const uploadMethods = new Set(['POST', 'PUT', 'PATCH']);
 
-function lastPathComponent(uri: string): string {
-	const path = withoutQuery(uri);
-	const name = path.slice(path.lastIndexOf('/') + 1);
-	try {
-		return decodeURIComponent(name);
-	} catch {
-		return name;
-	}
-}
+let stagedUploads = 0;
 
-async function stagedFileURI(
+async function stagedFile(
+	{ Directory, File, Paths }: ExpoFileSystem,
 	uri: string,
 	filename: string
-): Promise<{ uri: string; cleanup: () => Promise<void> }> {
-	if (uri.startsWith('file:') && lastPathComponent(uri) === filename)
-		return { uri, cleanup: async () => undefined };
-	const { cacheDirectory, copyAsync, deleteAsync, getInfoAsync, makeDirectoryAsync } =
-		legacyFileSystem();
-	if (!cacheDirectory) throw new Error('No cache directory available to stage the upload.');
-	const directory = `${cacheDirectory}arcane-upload-${Date.now()}-${Math.random().toString(36).slice(2)}/`;
-	const cleanup = async () => {
-		await deleteAsync(directory, { idempotent: true }).catch(() => undefined);
+): Promise<StagedFile> {
+	const source = new File(uri);
+	if (uri.startsWith('file:') && source.name === filename)
+		return { file: source, cleanup: () => undefined };
+	stagedUploads += 1;
+	const directory = new Directory(Paths.cache, `arcane-upload-${Date.now()}-${stagedUploads}`);
+	const cleanup = () => {
+		try {
+			if (directory.exists) directory.delete();
+		} catch {}
 	};
 	try {
-		await makeDirectoryAsync(directory, { intermediates: true });
-		const staged = directory + encodeURIComponent(filename.replaceAll('/', '_'));
-		await copyAsync({ from: uri, to: staged });
-		if (!(await getInfoAsync(staged)).exists)
-			throw new Error(`Couldn't read "${filename}" for upload.`);
-		return { uri: staged, cleanup };
+		directory.create({ intermediates: true, idempotent: true });
+		const file = new File(directory, filename.replaceAll('/', '_'));
+		await source.copy(file);
+		if (!file.exists) throw new Error(`Couldn't read "${filename}" for upload.`);
+		return { file, cleanup };
 	} catch (error) {
-		await cleanup();
+		cleanup();
 		throw error;
 	}
 }
@@ -72,40 +64,40 @@ function response(
 	};
 }
 
-export function withStreamingUploads(base: FetchLike): FetchLike {
+export function withStreamingUploads(
+	base: FetchLike,
+	loadFileSystem: () => ExpoFileSystem = () => require('expo-file-system') as ExpoFileSystem
+): FetchLike {
 	return async (input: string, init?: FetchInitLike) => {
 		const method = (init?.method ?? 'GET').toUpperCase();
 		const upload = uploadMethods.has(method) ? singleURIPartUpload(init?.body) : undefined;
 		if (!upload) return base(input, init);
 
 		const signal = init?.signal;
-		if (signal?.aborted) throw new CancellationError();
+		throwIfAborted(signal);
 		const headers = Object.fromEntries(
 			Object.entries(init?.headers ?? {}).filter(([name]) => name.toLowerCase() !== 'content-type')
 		);
-		const { createUploadTask, FileSystemSessionType, FileSystemUploadType } = legacyFileSystem();
-		const staged = await stagedFileURI(upload.uri, upload.filename);
-		const task = createUploadTask(input, staged.uri, {
-			httpMethod: method as 'POST' | 'PUT' | 'PATCH',
-			uploadType: FileSystemUploadType.MULTIPART,
-			fieldName: upload.fieldName,
-			mimeType: upload.type,
-			parameters: upload.fields,
-			headers,
-			sessionType: FileSystemSessionType.FOREGROUND
-		} as Parameters<ExpoFileSystemLegacy['createUploadTask']>[2]);
-		const onAbort = () => void task.cancelAsync().catch(() => undefined);
-		signal?.addEventListener('abort', onAbort, { once: true });
+		const fileSystem = loadFileSystem();
+		const { file, cleanup } = await stagedFile(fileSystem, upload.uri, upload.filename);
 		try {
-			const result = await task.uploadAsync();
-			if (!result || signal?.aborted) throw new CancellationError();
+			const result = await file.upload(input, {
+				httpMethod: method as 'POST' | 'PUT' | 'PATCH',
+				uploadType: fileSystem.UploadType.MULTIPART,
+				fieldName: upload.fieldName,
+				mimeType: upload.type,
+				parameters: upload.fields,
+				headers,
+				sessionType: 'foreground',
+				signal
+			});
+			throwIfAborted(signal);
 			return response(input, result.status, result.headers, result.body);
 		} catch (error) {
-			if (signal?.aborted) throw new CancellationError();
+			throwIfAborted(signal);
 			throw networkError(error);
 		} finally {
-			signal?.removeEventListener('abort', onAbort);
-			await staged.cleanup();
+			cleanup();
 		}
 	};
 }
