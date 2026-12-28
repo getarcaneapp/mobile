@@ -51,7 +51,6 @@ import {
 	secondaryStyle,
 	SegmentedBar,
 	SegmentLegend,
-	StatusPill,
 	StatusSymbol
 } from './diagnostics-parts';
 import type { DiagnosticsStore } from './diagnostics-store';
@@ -74,35 +73,31 @@ function UptimeCard({ store }: { store: DiagnosticsStore }) {
 	const uptime = formatUptime(runtime.uptimeSeconds);
 	return (
 		<Card>
-			<HStack alignment="top">
-				<VStack
-					alignment="leading"
-					spacing={2}
-					modifiers={[accessibilityElement('ignore'), accessibilityLabel(`Uptime ${uptime}`)]}
+			<VStack
+				alignment="leading"
+				spacing={2}
+				modifiers={[accessibilityElement('ignore'), accessibilityLabel(`Uptime ${uptime}`)]}
+			>
+				<Text
+					modifiers={[
+						font({ textStyle: 'subheadline', weight: 'semibold' }),
+						foregroundStyle(secondaryStyle)
+					]}
 				>
-					<Text
-						modifiers={[
-							font({ textStyle: 'subheadline', weight: 'semibold' }),
-							foregroundStyle(secondaryStyle)
-						]}
-					>
-						Uptime
-					</Text>
-					<Text
-						modifiers={[
-							font({ size: 48, design: 'rounded', weight: 'bold' }),
-							lineLimit(1),
-							minimumScaleFactor(0.5),
-							contentTransition(reduceMotion ? 'identity' : 'numericText'),
-							...motionAwareAnimation(Motion.state, hashKey(uptime), reduceMotion)
-						]}
-					>
-						{uptime}
-					</Text>
-				</VStack>
-				<Spacer minLength={8} />
-				<StatusPill store={store} />
-			</HStack>
+					Uptime
+				</Text>
+				<Text
+					modifiers={[
+						font({ size: 48, design: 'rounded', weight: 'bold' }),
+						lineLimit(1),
+						minimumScaleFactor(0.5),
+						contentTransition(reduceMotion ? 'identity' : 'numericText'),
+						...motionAwareAnimation(Motion.state, hashKey(uptime), reduceMotion)
+					]}
+				>
+					{uptime}
+				</Text>
+			</VStack>
 			<Divider />
 			<HStack alignment="top" spacing={12}>
 				{hostFacts(runtime).map((fact) => (

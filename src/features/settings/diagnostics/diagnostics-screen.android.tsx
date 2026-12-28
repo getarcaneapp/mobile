@@ -32,7 +32,6 @@ import {
 	PauseChart,
 	SegmentedBar,
 	SegmentLegend,
-	StatusPill,
 	useRefreshControl
 } from './android-parts';
 import type { DiagnosticsStore } from './diagnostics-store';
@@ -64,18 +63,15 @@ function UptimeCard({ store }: { store: DiagnosticsStore }) {
 				backgroundColor: m3.primaryContainer
 			}}
 		>
-			<View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
-				<View accessible accessibilityLabel={`Uptime ${uptime}`} style={{ flex: 1, gap: 4 }}>
-					<Text style={[m3Type.titleSmall, { color: ink }]}>Uptime</Text>
-					<Text
-						numberOfLines={1}
-						adjustsFontSizeToFit
-						style={{ fontSize: 45, lineHeight: 52, color: ink }}
-					>
-						{uptime}
-					</Text>
-				</View>
-				<StatusPill store={store} color={ink} />
+			<View accessible accessibilityLabel={`Uptime ${uptime}`} style={{ gap: 4 }}>
+				<Text style={[m3Type.titleSmall, { color: ink }]}>Uptime</Text>
+				<Text
+					numberOfLines={1}
+					adjustsFontSizeToFit
+					style={{ fontSize: 45, lineHeight: 52, color: ink }}
+				>
+					{uptime}
+				</Text>
 			</View>
 			<View style={{ flexDirection: 'row', gap: 12 }}>
 				{hostFacts(runtime).map((fact) => (

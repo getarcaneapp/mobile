@@ -16,7 +16,6 @@ import {
 	accessibilityElement,
 	accessibilityHidden,
 	accessibilityLabel,
-	background,
 	buttonStyle,
 	clipped,
 	contentShape,
@@ -29,8 +28,7 @@ import {
 	monospacedDigit,
 	onGeometryChange,
 	padding,
-	shapes,
-	symbolEffect
+	shapes
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
 import { useState, type ReactNode } from 'react';
@@ -50,7 +48,6 @@ import { DisclosureChevron } from '@/ui/settings-row';
 
 import {
 	diagnosticsSections,
-	diagnosticsStatusStyle,
 	pauseBars,
 	segmentSummary,
 	type BarSegment,
@@ -58,7 +55,7 @@ import {
 	type DiagnosticsSection,
 	type Measurement
 } from './diagnostics-model';
-import { diagnosticsStatus, type DiagnosticsStore } from './diagnostics-store';
+import type { DiagnosticsStore } from './diagnostics-store';
 import { LiveChart, type LiveChartProps } from './live-chart';
 import { useDiagnosticsValue } from './use-diagnostics';
 
@@ -333,34 +330,6 @@ export function SegmentLegend({ segments }: { segments: readonly BarSegment[] })
 				</HStack>
 			))}
 		</VStack>
-	);
-}
-
-export function StatusPill({ store }: { store: DiagnosticsStore }) {
-	const status = useDiagnosticsValue(store, diagnosticsStatus);
-	const reduceMotion = useReduceMotion();
-	const { title, tint } = diagnosticsStatusStyle[status];
-	return (
-		<HStack
-			spacing={6}
-			modifiers={[
-				padding({ horizontal: 10, vertical: 5 }),
-				background(withOpacity(systemColors[tint], 0.15), shapes.capsule()),
-				accessibilityElement('ignore'),
-				accessibilityLabel(title)
-			]}
-		>
-			<Image
-				key={status}
-				systemName="circle.fill"
-				modifiers={[
-					font({ size: 7 }),
-					foregroundStyle(systemColors[tint]),
-					...(status === 'live' && !reduceMotion ? [symbolEffect({ effect: 'pulse' })] : [])
-				]}
-			/>
-			<Text modifiers={[font({ textStyle: 'caption', weight: 'semibold' })]}>{title}</Text>
-		</HStack>
 	);
 }
 

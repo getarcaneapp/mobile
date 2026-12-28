@@ -20,8 +20,7 @@ import {
 	attrsText,
 	diagnosticsSample,
 	type DiagnosticLogRow,
-	type DiagnosticsSample,
-	type DiagnosticsStatus
+	type DiagnosticsSample
 } from './diagnostics-model';
 
 export type DiagnosticsChannel = 'snapshot' | 'actors' | 'logs' | 'goroutines';
@@ -66,12 +65,6 @@ const emptyData = {
 	goroutinesError: undefined,
 	isLoadingGoroutines: false
 } satisfies Partial<DiagnosticsState>;
-
-export function diagnosticsStatus(state: DiagnosticsState): DiagnosticsStatus {
-	if (state.isPaused) return 'paused';
-	if (state.snapshotError !== undefined) return 'reconnecting';
-	return state.snapshot ? 'live' : 'connecting';
-}
 
 export function shareConnections(
 	previous: readonly WebSocketConnectionInfo[] | undefined,

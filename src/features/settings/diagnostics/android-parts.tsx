@@ -1,5 +1,5 @@
 import { useState, type ReactElement, type ReactNode } from 'react';
-import { Pressable, RefreshControl, Text, View, type ColorValue } from 'react-native';
+import { Pressable, RefreshControl, Text, View } from 'react-native';
 
 import { colors, systemColors, withOpacity } from '@/theme/colors';
 import { m3 } from '@/ui/components/material-colors';
@@ -10,14 +10,13 @@ import { Icon } from '@/ui/Icon';
 import { AndroidToolbar, type AndroidToolbarItem } from '../shared/android-toolbar';
 import {
 	diagnosticsSections,
-	diagnosticsStatusStyle,
 	pauseBars,
 	segmentSummary,
 	type BarSegment,
 	type DiagnosticsSection,
 	type Measurement
 } from './diagnostics-model';
-import { diagnosticsStatus, type DiagnosticsStore } from './diagnostics-store';
+import type { DiagnosticsStore } from './diagnostics-store';
 import { useDiagnosticsValue } from './use-diagnostics';
 
 const cardRadius = 28;
@@ -192,30 +191,6 @@ export function SegmentLegend({ segments }: { segments: readonly BarSegment[] })
 					</Text>
 				</View>
 			))}
-		</View>
-	);
-}
-
-export function StatusPill({ store, color }: { store: DiagnosticsStore; color: ColorValue }) {
-	const status = useDiagnosticsValue(store, diagnosticsStatus);
-	const { title, tint } = diagnosticsStatusStyle[status];
-	return (
-		<View
-			accessible
-			accessibilityLabel={title}
-			style={{
-				flexDirection: 'row',
-				alignItems: 'center',
-				gap: 8,
-				height: 32,
-				paddingHorizontal: 12,
-				borderRadius: 16,
-				borderWidth: 1,
-				borderColor: color
-			}}
-		>
-			<View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: systemColors[tint] }} />
-			<Text style={[m3Type.labelLarge, { color }]}>{title}</Text>
 		</View>
 	);
 }

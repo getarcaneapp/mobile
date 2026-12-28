@@ -36,18 +36,6 @@ export function diagnosticsSection(value: string | undefined): DiagnosticsSectio
 		: 'memory';
 }
 
-export type DiagnosticsStatus = 'connecting' | 'live' | 'paused' | 'reconnecting';
-
-export const diagnosticsStatusStyle: Record<
-	DiagnosticsStatus,
-	{ title: string; tint: SystemColorName }
-> = {
-	connecting: { title: 'Connecting', tint: 'gray' },
-	live: { title: 'Live', tint: 'green' },
-	paused: { title: 'Paused', tint: 'gray' },
-	reconnecting: { title: 'Reconnecting', tint: 'orange' }
-};
-
 export type DiagnosticRow = { label: string; value: string };
 
 const countFormatter = new Intl.NumberFormat();

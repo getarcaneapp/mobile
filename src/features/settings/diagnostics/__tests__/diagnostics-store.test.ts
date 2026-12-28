@@ -4,7 +4,7 @@ import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import { DiagnosticsSnapshot, type DiagnosticsMessage } from '@/sdk/models/diagnostics/Diagnostics';
 import type { WebSocketConnectionInfo } from '@/sdk/models/system/WebSocketMetrics';
 
-import { createDiagnosticsStore, diagnosticsStatus, shareConnections } from '../diagnostics-store';
+import { createDiagnosticsStore, shareConnections } from '../diagnostics-store';
 
 const connection = (id: string, clientIp = '10.0.0.1'): WebSocketConnectionInfo => ({
 	id,
@@ -58,7 +58,6 @@ describe('diagnostics store', () => {
 	it('records history and keeps unchanged connections identical', async () => {
 		const store = createDiagnosticsStore();
 		const { client, send } = fakeClient();
-		expect(diagnosticsStatus(store.getState())).toBe('connecting');
 		disconnects.push(store.getState().connectSnapshot(client));
 		await send(snapshotMessage(0, 10));
 		const [first] = store.getState().snapshot?.websocket.connections ?? [];
@@ -66,7 +65,6 @@ describe('diagnostics store', () => {
 		const state = store.getState();
 		expect(state.history.map((sample) => sample.heapInUse)).toEqual([10, 20]);
 		expect(state.snapshot?.websocket.connections[0]).toBe(first);
-		expect(diagnosticsStatus(state)).toBe('live');
 	});
 
 	it('holds the last snapshot while paused', async () => {
@@ -78,7 +76,6 @@ describe('diagnostics store', () => {
 		await send(snapshotMessage(2, 20));
 		expect(store.getState().history).toHaveLength(1);
 		expect(store.getState().snapshot?.memory.heapInuse).toBe(10);
-		expect(diagnosticsStatus(store.getState())).toBe('paused');
 	});
 
 	it('clears the previous server when the client changes', async () => {
