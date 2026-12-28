@@ -5,6 +5,8 @@ import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { colors, systemColors } from '@/theme/colors';
 import { Radius } from '@/theme/tokens';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
+import { indexedPoints } from '@/ui/charts/chart-math';
+import { LineChart } from '@/ui/charts/line-chart';
 import { ErrorBanner } from '@/ui/components/error-banner';
 import { m3 } from '@/ui/components/material-colors';
 import { DashboardCard } from '@/ui/components/surfaces';
@@ -12,7 +14,7 @@ import { m3Type } from '@/ui/components/type-scale';
 import { UnavailableView } from '@/ui/components/unavailable-view';
 import { Icon } from '@/ui/Icon';
 
-import { StatsLineChart } from '@/features/containers/stats-chart';
+import { statsAxisLabel } from '@/features/containers/container-stats-frame';
 import { MaterialSegmentedButtons } from '@/features/images/security/material-segmented';
 
 import { metricsRangeOptions, type DiskRow, type MetricsChart } from './host-metrics-logic';
@@ -54,12 +56,13 @@ function ChartCard({ chart }: { chart: MetricsChart }) {
 					))}
 				</View>
 			) : null}
-			<StatsLineChart
-				unit={chart.unit}
-				series={chart.series.map((series) => ({
-					values: series.values,
-					color: systemColors[series.tint],
-					fillOpacity: chart.filled ? 0.2 : undefined
+			<LineChart
+				height={140}
+				formatTick={(value, step) => statsAxisLabel(value, step, chart.unit)}
+				lines={chart.series.map((series) => ({
+					id: series.name,
+					tint: systemColors[series.tint],
+					points: indexedPoints(series.values)
 				}))}
 			/>
 			{chart.summary ? (

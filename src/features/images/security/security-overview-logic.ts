@@ -6,6 +6,8 @@ import { systemColors } from '@/theme/colors';
 
 import { capitalized, riskBandColor } from './vulnerability-model';
 
+export const riskDomain = [0, 100] as const;
+
 export type RiskPanel = 'score' | 'trend';
 
 export const RiskPanels: { value: RiskPanel; title: string }[] = [

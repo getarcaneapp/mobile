@@ -197,7 +197,7 @@ private struct ProgressRing: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(.tertiary, lineWidth: 2.5)
+                .stroke(tint.opacity(0.18), lineWidth: 2.5)
             Circle()
                 .trim(from: 0, to: fraction)
                 .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))

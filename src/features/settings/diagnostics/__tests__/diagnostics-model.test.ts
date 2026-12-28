@@ -14,7 +14,6 @@ import {
 	appendLogRows,
 	appendSample,
 	attrsText,
-	chartScale,
 	connectionKindStyle,
 	connectionLines,
 	connectionSegments,
@@ -28,7 +27,6 @@ import {
 	heapSegments,
 	hostFacts,
 	leakedGoroutinesValue,
-	liveWindow,
 	liveWindowMs,
 	logTone,
 	measureBytes,
@@ -187,31 +185,6 @@ describe('live history', () => {
 		const history = [sample(10_000)];
 		expect(appendSample(history, sample(10_000))).toBe(history);
 		expect(appendSample(history, sample(5_000))).toEqual([sample(5_000)]);
-	});
-
-	it('stretches the window until it is full', () => {
-		const at = (...times: number[]) => times.map((time) => ({ at: time, value: 1 }));
-		expect(liveWindow(at(100_000))).toEqual({ start: 94_000, length: 6_000 });
-		expect(liveWindow(at(100_000, 120_000))).toEqual({ start: 100_000, length: 20_000 });
-		expect(liveWindow(at(100_000, 165_000))).toEqual({ start: 105_000, length: liveWindowMs });
-		expect(liveWindow([]).length).toBeGreaterThan(0);
-	});
-
-	it('fits a rounded scale around the values', () => {
-		const { low, high, ticks } = chartScale([80_000_000, 86_000_000]);
-		expect(low).toBeLessThanOrEqual(80_000_000);
-		expect(high).toBeGreaterThanOrEqual(86_000_000);
-		expect(low).toBeGreaterThan(60_000_000);
-		expect(ticks[0]).toBe(low);
-		expect(ticks.at(-1)).toBe(high);
-	});
-
-	it('keeps a usable scale for flat, zero and missing values', () => {
-		for (const values of [[], [0], [0, 0], [500, 500]]) {
-			const { low, high } = chartScale(values);
-			expect(high).toBeGreaterThan(low);
-			expect(low).toBeGreaterThanOrEqual(0);
-		}
 	});
 });
 

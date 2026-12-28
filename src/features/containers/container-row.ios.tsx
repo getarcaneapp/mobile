@@ -1,4 +1,5 @@
 import { Circle, HStack, RNHostView, Spacer, Text, VStack, ZStack } from '@expo/ui/swift-ui';
+import { MetricRing } from '@/ui/charts/metric-ring';
 import { Image } from '@/ui/components/swiftui-image';
 import {
 	accessibilityElement,
@@ -43,7 +44,6 @@ import {
 	percentText,
 	themedIconUrl
 } from './container-model';
-import { MetricRing } from './metric-ring';
 import { useLifecycleProgress } from './container-actions';
 import type { ContainerRowMetrics } from './use-containers-list';
 

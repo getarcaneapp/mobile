@@ -48,6 +48,17 @@ Ports of the reference app's shared SwiftUI components. **SwiftUI-tree** = retur
 - `ScrollableTabBar` — `scrollable-tab-bar.{ios,android}.tsx` — Standalone (`ScrollableTabBarContent`: SwiftUI-tree, iOS only) — Views/Components/ScrollableTabBar.swift
 - `RowPreviewCard` — `row-preview-card.{ios,android}.tsx` — SwiftUI-tree (`ContextMenu.Preview`) / Standalone — Views/RowPreviewCard.swift
 
+## Charts
+
+Every chart, ring and usage bar comes from `src/ui/charts/`. Don't draw one with `react-native-svg` in a feature.
+
+- `LineChart` — `line-chart.tsx` — Standalone — gradient lines with a trailing axis; `domain` is `'zero'`, `'fit'` or a fixed range, and `liveWindowMs` makes it scroll with new samples
+- `LineChartSwiftUI` — `line-chart-swiftui.ios.tsx` — SwiftUI-tree (RNHostView) — `LineChart` in a fixed-height frame
+- `MetricRing`, `RingShape` — `metric-ring.tsx`, `ring-shape.tsx` — Standalone — progress ring; `RingShape` takes a shared value for custom animations
+- `SegmentedBar`, `SegmentLegend`, `SegmentDot` — `segmented-bar.{ios,android}.tsx` — SwiftUI-tree / Standalone — one whole split into labelled parts
+- `Meter` — `meter.tsx` — Standalone — thin usage bar
+- `chartScale`, `chartWindow`, `indexedPoints` — `chart-math.ts` — pure helpers
+
 ## Lists, forms, loading
 
 - `StableSectionedList`, `bulkListSelection` — `stable-sectioned-list.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Components/StableSectionedList.swift
@@ -65,8 +76,6 @@ Ports of the reference app's shared SwiftUI components. **SwiftUI-tree** = retur
 - `CodeEditor` — `code-editor.tsx` — Standalone (host in `RNHostView` inside SwiftUI trees) — Views/Main/CodeEditorView.swift (YAML/.env coloring, YAML auto-indent, quick-keys bar)
 - `SkeletonShimmer`, `SkeletonRect`, `SkeletonCircle` — `skeleton.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Components/SkeletonViews.swift
 - `ArcaneProgressBar` — `arcane-progress-bar.tsx` — Standalone — web `loading-indicator.svelte`
-- `Sparkline` — `sparkline.tsx` — Standalone — Views/Components/Sparkline.swift
-- `SparklineSwiftUI` — `sparkline-swiftui.ios.tsx` — SwiftUI-tree (RNHostView) — Views/Components/Sparkline.swift
 - `CachedAsyncImage`, `clearImageCache`, `useImageCacheGeneration`, `resolveImageURL` — `cached-async-image.tsx` — Standalone — Views/Main/CachedAsyncImage.swift
 - `CachedAsyncImageSwiftUI` — `cached-async-image-swiftui.ios.tsx` — SwiftUI-tree (RNHostView) — Views/Main/CachedAsyncImage.swift
 

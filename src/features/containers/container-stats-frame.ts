@@ -1,4 +1,5 @@
 import { formatFileBytes, nonnegative, saturatingAdd } from '@/core/networking/remote-data-limits';
+import type { ChartPoint } from '@/ui/charts/chart-math';
 
 export interface ContainerStatsFrame {
 	timestamp: number;
@@ -129,29 +130,37 @@ export function parseContainerStatsFrame(
 }
 
 export interface ContainerStatsChartSeries {
-	cpu: number[];
-	memoryBytes: number[];
-	networkReceive: number[];
-	networkTransmit: number[];
-	blockRead: number[];
-	blockWrite: number[];
+	cpu: ChartPoint[];
+	memoryBytes: ChartPoint[];
+	networkReceive: ChartPoint[];
+	networkTransmit: ChartPoint[];
+	blockRead: ChartPoint[];
+	blockWrite: ChartPoint[];
 }
+
+const statPoints = (
+	frames: readonly ContainerStatsFrame[],
+	read: (frame: ContainerStatsFrame) => number
+): ChartPoint[] => frames.map((frame) => ({ timestamp: frame.timestamp, value: read(frame) }));
 
 export function chartSeries(frames: readonly ContainerStatsFrame[]): ContainerStatsChartSeries {
 	return {
-		cpu: frames.map((f) => f.cpuPercent),
-		memoryBytes: frames.map((f) => f.memoryUsed),
-		networkReceive: frames.map((f) => f.netRxPerSec),
-		networkTransmit: frames.map((f) => f.netTxPerSec),
-		blockRead: frames.map((f) => f.blockReadPerSec),
-		blockWrite: frames.map((f) => f.blockWritePerSec)
+		cpu: statPoints(frames, (f) => f.cpuPercent),
+		memoryBytes: statPoints(frames, (f) => f.memoryUsed),
+		networkReceive: statPoints(frames, (f) => f.netRxPerSec),
+		networkTransmit: statPoints(frames, (f) => f.netTxPerSec),
+		blockRead: statPoints(frames, (f) => f.blockReadPerSec),
+		blockWrite: statPoints(frames, (f) => f.blockWritePerSec)
 	};
 }
+
+export const statsWindowMs = 60_000;
+const statsFrameLimit = 66;
 
 export function appendFrame(
 	frames: readonly ContainerStatsFrame[],
 	frame: ContainerStatsFrame,
-	windowSize = 60
+	windowSize = statsFrameLimit
 ) {
 	const next = [...frames, frame];
 	return next.length > windowSize ? next.slice(next.length - windowSize) : next;

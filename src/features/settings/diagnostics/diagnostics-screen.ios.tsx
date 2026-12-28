@@ -20,6 +20,8 @@ import { Stack } from 'expo-router';
 
 import { colors, systemColors, withOpacity } from '@/theme/colors';
 import { Motion, Radius } from '@/theme/tokens';
+import { SegmentLegend, SegmentedBar } from '@/ui/charts/segmented-bar';
+import { segmentTotal } from '@/ui/charts/segmented-bar.types';
 import { useReduceMotion } from '@/ui/components/accessibility';
 import { ErrorBanner } from '@/ui/components/error-banner';
 import { RowIcon } from '@/ui/components/row-icon';
@@ -38,7 +40,6 @@ import {
 	leakedGoroutinesTitle,
 	measureBytes,
 	measurePause,
-	segmentTotal,
 	type DiagnosticsSection
 } from './diagnostics-model';
 import {
@@ -49,8 +50,6 @@ import {
 	PauseChart,
 	PauseToolbar,
 	secondaryStyle,
-	SegmentedBar,
-	SegmentLegend,
 	StatusSymbol
 } from './diagnostics-parts';
 import type { DiagnosticsStore } from './diagnostics-store';

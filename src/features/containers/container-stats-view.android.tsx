@@ -3,16 +3,22 @@ import { ScrollView, Text, View } from 'react-native';
 
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { useAccentColor } from '@/theme/accent';
-import { colors, systemColors, withOpacity } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { Radius } from '@/theme/tokens';
+import type { ChartLine } from '@/ui/charts/chart-math';
+import { LineChart } from '@/ui/charts/line-chart';
 import { ErrorBanner } from '@/ui/components/error-banner';
 import { SkeletonRect, SkeletonShimmer } from '@/ui/components/skeleton';
 import { DashboardCard } from '@/ui/components/surfaces';
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 
-import { StatsText, type StatsAxisUnit } from './container-stats-frame';
-import { StatsLineChart, type ChartSeries } from './stats-chart';
+import {
+	statsAxisLabel,
+	StatsText,
+	statsWindowMs,
+	type StatsAxisUnit
+} from './container-stats-frame';
 import { useContainerStats } from './use-container-stats';
 
 function Card({ children }: { children: ReactNode }) {
@@ -33,7 +39,7 @@ function ChartCard({
 	title: string;
 	legend?: { name: string; color: string }[];
 	trailing?: string;
-	series: ChartSeries[];
+	series: ChartLine[];
 	unit: StatsAxisUnit;
 }) {
 	return (
@@ -53,7 +59,12 @@ function ChartCard({
 					</View>
 				))}
 			</View>
-			<StatsLineChart series={series} unit={unit} />
+			<LineChart
+				lines={series}
+				height={140}
+				liveWindowMs={statsWindowMs}
+				formatTick={(value, step) => statsAxisLabel(value, step, unit)}
+			/>
 		</Card>
 	);
 }
@@ -180,7 +191,11 @@ export function ContainerStatsView({
 							tint={accent}
 						/>
 					</View>
-					<ChartCard title="CPU" unit="percent" series={[{ values: series.cpu, color: accent }]} />
+					<ChartCard
+						title="CPU"
+						unit="percent"
+						series={[{ id: 'cpu', points: series.cpu, tint: accent }]}
+					/>
 					<ChartCard
 						title="Memory"
 						unit="bytes"
@@ -189,7 +204,7 @@ export function ContainerStatsView({
 								? `${StatsText.memory(latest.memoryUsed)} / ${StatsText.memory(latest.memoryLimit)}`
 								: undefined
 						}
-						series={[{ values: series.memoryBytes, color: systemColors.indigo, fillOpacity: 0.25 }]}
+						series={[{ id: 'memoryBytes', points: series.memoryBytes, tint: systemColors.indigo }]}
 					/>
 					<ChartCard
 						title="Network I/O"
@@ -199,20 +214,20 @@ export function ContainerStatsView({
 							{ name: 'TX', color: systemColors.orange }
 						]}
 						series={[
-							{ values: series.networkReceive, color: systemColors.green },
-							{ values: series.networkTransmit, color: systemColors.orange }
+							{ id: 'networkReceive', points: series.networkReceive, tint: systemColors.green },
+							{ id: 'networkTransmit', points: series.networkTransmit, tint: systemColors.orange }
 						]}
 					/>
 					<ChartCard
 						title="Block I/O"
 						unit="bytesPerSecond"
 						legend={[
-							{ name: 'Read', color: accent },
-							{ name: 'Write', color: withOpacity(accent, 0.5) }
+							{ name: 'Read', color: systemColors.teal },
+							{ name: 'Write', color: systemColors.pink }
 						]}
 						series={[
-							{ values: series.blockRead, color: accent },
-							{ values: series.blockWrite, color: withOpacity(accent, 0.5) }
+							{ id: 'blockRead', points: series.blockRead, tint: systemColors.teal },
+							{ id: 'blockWrite', points: series.blockWrite, tint: systemColors.pink }
 						]}
 					/>
 				</>

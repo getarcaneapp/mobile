@@ -1,12 +1,9 @@
 import assert from 'node:assert/strict';
-import { describe, it, vi } from 'vite-plus/test';
+import { describe, it } from 'vite-plus/test';
 
 import type { VulnerabilityRiskOverview } from '../../../sdk/types/VulnerabilityRiskOverview';
-import { segmentGap, segmentWidths, severitySegments } from '../severity-bar.types';
-
-vi.mock('@/theme/colors', () => ({
-	systemColors: { red: 'red', orange: 'orange', yellow: 'yellow', blue: 'blue', gray: 'gray' }
-}));
+import { segmentGap, segmentWidths } from '../../charts/segmented-bar.types';
+import { severitySegments } from '../severity-bar.types';
 
 const payload = `{
   "riskScore": 70,
@@ -22,7 +19,7 @@ describe('severitySegments', () => {
 
 	it('keeps every severity, in SeverityBar.swift order, labels and colors', () => {
 		assert.deepEqual(
-			result.segments.map((segment) => [segment.label, segment.count, segment.color]),
+			result.segments.map((segment) => [segment.label, segment.value, segment.tint]),
 			[
 				['Critical', 52, 'red'],
 				['High', 1089, 'orange'],
@@ -48,7 +45,7 @@ describe('severitySegments', () => {
 	it('gives each visible segment a proportional width of at least 6pt that fits the bar', () => {
 		const width = 338;
 		const widths = segmentWidths(
-			result.segments.map((segment) => segment.count),
+			result.segments.map((segment) => segment.value),
 			width
 		);
 		const gaps = segmentGap * (widths.length - 1);
@@ -79,7 +76,7 @@ describe('severitySegments', () => {
 			unknown: 0
 		});
 		assert.deepEqual(
-			clamped.segments.map((segment) => segment.count),
+			clamped.segments.map((segment) => segment.value),
 			[0, 0, 2, 0, 0]
 		);
 		assert.equal(clamped.total, 2);

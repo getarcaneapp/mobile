@@ -6,6 +6,7 @@ import { useStore } from 'zustand';
 import { createRoutePayloads } from '@/core/route-payloads';
 import type { GoroutineGroup } from '@/sdk/models/diagnostics/Diagnostics';
 import { useClientManager } from '@/stores/client-manager';
+import type { ChartPoint } from '@/ui/charts/chart-math';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useSettingsNavigation } from '../shared/settings-routes';
@@ -13,7 +14,6 @@ import {
 	diagnosticsSection,
 	stackText,
 	type DiagnosticsSection,
-	type LivePoint,
 	type LogLevelFilter
 } from './diagnostics-model';
 import {
@@ -49,9 +49,9 @@ export function useDiagnosticsValue<T>(
 export function useLivePoints(
 	store: DiagnosticsStore,
 	metric: 'heapInUse' | 'goroutines'
-): LivePoint[] {
+): ChartPoint[] {
 	const history = useStore(store, (s) => s.history);
-	return history.map((sample) => ({ at: sample.at, value: sample[metric] }));
+	return history.map((sample) => ({ timestamp: sample.at, value: sample[metric] }));
 }
 
 function useSnapshotStream(store: DiagnosticsStore, isEnabled: boolean) {

@@ -15,6 +15,7 @@ import type {
 import { springConfig } from '@/theme/motion';
 import { colors, systemColors } from '@/theme/colors';
 import { Motion } from '@/theme/tokens';
+import { MetricRing } from '@/ui/charts/metric-ring';
 import { useIsDark, useReduceMotion } from '@/ui/components/accessibility';
 import { CachedAsyncImage } from '@/ui/components/cached-async-image';
 import { EnvironmentLabel } from '@/ui/components/environment-label';
@@ -34,7 +35,6 @@ import {
 	percentText,
 	themedIconUrl
 } from './container-model';
-import { MetricRing } from './metric-ring';
 import { useLifecycleProgress } from './container-actions';
 import type { ContainerRowMetrics } from './use-containers-list';
 

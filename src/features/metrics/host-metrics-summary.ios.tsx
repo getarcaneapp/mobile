@@ -1,15 +1,5 @@
+import { Button, Circle, Divider, HStack, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import {
-	Button,
-	Circle,
-	Divider,
-	HStack,
-	RNHostView,
-	Spacer,
-	Text,
-	VStack
-} from '@expo/ui/swift-ui';
-import {
-	accessibilityHidden,
 	accessibilityLabel,
 	buttonStyle,
 	contentShape,
@@ -20,14 +10,15 @@ import {
 	padding,
 	shapes
 } from '@expo/ui/swift-ui/modifiers';
-import { View } from 'react-native';
 
 import { systemColors } from '@/theme/colors';
 import { Radius } from '@/theme/tokens';
+import { indexedPoints } from '@/ui/charts/chart-math';
+import { LineChartSwiftUI } from '@/ui/charts/line-chart-swiftui';
 import { DashboardCardBackground } from '@/ui/components/swiftui-surfaces';
 import { DisclosureChevron } from '@/ui/settings-row';
 
-import { StatsLineChart } from '@/features/containers/stats-chart';
+import { statsAxisLabel } from '@/features/containers/container-stats-frame';
 
 import { temperatureLevelTint } from './host-metrics-logic';
 import type { HostMetricsSummaryProps } from './host-metrics-summary.types';
@@ -86,25 +77,15 @@ export function HostMetricsSummary({ environmentID, onOpen }: HostMetricsSummary
 							<DisclosureChevron />
 						</HStack>
 						{model.showsChart ? (
-							<HStack
-								modifiers={[
-									frame({ maxWidth: Infinity, minHeight: chartHeight, maxHeight: chartHeight }),
-									accessibilityHidden(true)
-								]}
-							>
-								<RNHostView>
-									<View style={{ flex: 1, height: chartHeight }}>
-										<StatsLineChart
-											unit="percent"
-											height={chartHeight}
-											series={model.usage.map((chart) => ({
-												values: chart.series[0]?.values ?? [],
-												color: systemColors[chart.series[0]?.tint ?? 'blue']
-											}))}
-										/>
-									</View>
-								</RNHostView>
-							</HStack>
+							<LineChartSwiftUI
+								height={chartHeight}
+								formatTick={(value, step) => statsAxisLabel(value, step, 'percent')}
+								lines={model.usage.map((chart) => ({
+									id: chart.id,
+									tint: systemColors[chart.series[0]?.tint ?? 'blue'],
+									points: indexedPoints(chart.series[0]?.values ?? [])
+								}))}
+							/>
 						) : null}
 						{model.temperatures.length > 0 ? (
 							<VStack spacing={0}>

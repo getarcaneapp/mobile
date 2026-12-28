@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { colors, parseHex, systemColors } from '@/theme/colors';
 import { Radius } from '@/theme/tokens';
+import { MetricRing } from '@/ui/charts/metric-ring';
 import { Icon } from '@/ui/Icon';
 import { monoFamily, m3Type } from '@/ui/components/type-scale';
 import { GlassCard } from '@/ui/components/surfaces';
@@ -17,7 +18,6 @@ import {
 	useEnvironmentRow
 } from '../use-environment-row';
 import type { EnvironmentRowProps } from './environment-row.types';
-import { MetricRing } from './metric-ring';
 
 const statusColors = () =>
 	({
@@ -87,7 +87,13 @@ function RingGauge({
 			accessibilityValue={{ text: spoken }}
 			style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1, minWidth: 0 }}
 		>
-			<MetricRing progress={(revealed ? value : 0) / 100} tint={tint} size={18} lineWidth={3} />
+			<MetricRing
+				motion="follow"
+				progress={(revealed ? value : 0) / 100}
+				tint={tint}
+				size={18}
+				lineWidth={3}
+			/>
 			<Text
 				numberOfLines={1}
 				style={[m3Type.bodySmall, { flexShrink: 1, color: colors.secondaryLabel }]}

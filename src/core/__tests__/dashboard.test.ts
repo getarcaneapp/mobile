@@ -37,8 +37,7 @@ import {
 	retainingActiveActivities,
 	smoothed,
 	smoothedSeries,
-	usageHeadline,
-	windowEnd
+	usageHeadline
 } from '@/features/dashboard/dashboard-logic';
 import {
 	buildOverviewAttentionItems,
@@ -272,7 +271,7 @@ describe('stats history', () => {
 		assert.equal(usageHeadline('CPU', []), undefined);
 	});
 
-	it('smooths and snaps the chart window', () => {
+	it('smooths the chart samples', () => {
 		assert.deepEqual(
 			smoothed([
 				{ timestamp: 0, value: 0 },
@@ -280,7 +279,6 @@ describe('stats history', () => {
 			]).map((s) => s.value),
 			[0, 35]
 		);
-		assert.equal(windowEnd(5_999), 4_000);
 	});
 });
 

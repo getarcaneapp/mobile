@@ -1,17 +1,7 @@
 import { Host } from '@/ui/host';
-import {
-	Circle,
-	HStack,
-	Picker,
-	RNHostView,
-	ScrollView,
-	Spacer,
-	Text,
-	VStack
-} from '@expo/ui/swift-ui';
+import { Circle, HStack, Picker, ScrollView, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import { Image } from '@/ui/components/swiftui-image';
 import {
-	accessibilityHidden,
 	background,
 	font,
 	foregroundStyle,
@@ -24,18 +14,19 @@ import {
 	tag
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
-import { View } from 'react-native';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import type { MetricsRange } from '@/sdk/models/metrics/Metrics';
 import { colors, systemColors } from '@/theme/colors';
 import { Radius } from '@/theme/tokens';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
+import { indexedPoints } from '@/ui/charts/chart-math';
+import { LineChartSwiftUI } from '@/ui/charts/line-chart-swiftui';
 import { ErrorBanner } from '@/ui/components/error-banner';
 import { DashboardCardBackground } from '@/ui/components/swiftui-surfaces';
 import { UnavailableView } from '@/ui/components/unavailable-view';
 
-import { StatsLineChart } from '@/features/containers/stats-chart';
+import { statsAxisLabel } from '@/features/containers/container-stats-frame';
 
 import { metricsRangeOptions, type DiskRow, type MetricsChart } from './host-metrics-logic';
 import { useHostMetricsScreen, type ProjectMetricsTarget } from './use-host-metrics';
@@ -44,26 +35,15 @@ const chartHeight = 140;
 
 function ChartView({ chart }: { chart: MetricsChart }) {
 	return (
-		<HStack
-			modifiers={[
-				frame({ maxWidth: Infinity, minHeight: chartHeight, maxHeight: chartHeight }),
-				accessibilityHidden(true)
-			]}
-		>
-			<RNHostView>
-				<View style={{ flex: 1, height: chartHeight }}>
-					<StatsLineChart
-						unit={chart.unit}
-						height={chartHeight}
-						series={chart.series.map((series) => ({
-							values: series.values,
-							color: systemColors[series.tint],
-							fillOpacity: chart.filled ? 0.2 : undefined
-						}))}
-					/>
-				</View>
-			</RNHostView>
-		</HStack>
+		<LineChartSwiftUI
+			height={chartHeight}
+			formatTick={(value, step) => statsAxisLabel(value, step, chart.unit)}
+			lines={chart.series.map((series) => ({
+				id: series.name,
+				tint: systemColors[series.tint],
+				points: indexedPoints(series.values)
+			}))}
+		/>
 	);
 }
 

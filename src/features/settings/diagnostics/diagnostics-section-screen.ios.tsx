@@ -40,6 +40,8 @@ import { useAccentColor } from '@/theme/accent';
 import { systemColors } from '@/theme/colors';
 import { Motion } from '@/theme/tokens';
 import { AppToolbar } from '@/ui/app-toolbar';
+import { SegmentDot, SegmentedBar } from '@/ui/charts/segmented-bar';
+import { segmentTotal, type BarSegment } from '@/ui/charts/segmented-bar.types';
 import { useReduceMotion } from '@/ui/components/accessibility';
 import { RowIcon } from '@/ui/components/row-icon';
 import { Image } from '@/ui/components/swiftui-image';
@@ -76,10 +78,8 @@ import {
 	measurePause,
 	pauseRows,
 	processRows,
-	segmentTotal,
 	splitFunctionName,
 	stackFrames,
-	type BarSegment,
 	type DiagnosticLogRow,
 	type GoroutineGroupRow
 } from './diagnostics-model';
@@ -89,8 +89,6 @@ import {
 	PauseChart,
 	PauseToolbar,
 	secondaryStyle,
-	SegmentDot,
-	SegmentedBar,
 	StatusSymbol,
 	tertiaryStyle,
 	ValueRows

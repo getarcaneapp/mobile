@@ -1,94 +1,55 @@
-import { Capsule, HStack, Rectangle, Text, VStack, ZStack } from '@expo/ui/swift-ui';
+import { HStack, Text, VStack } from '@expo/ui/swift-ui';
 import {
 	accessibilityElement,
 	accessibilityLabel,
-	clipped,
 	contentTransition,
 	font,
 	foregroundStyle,
 	frame,
-	onGeometryChange
+	monospacedDigit
 } from '@expo/ui/swift-ui/modifiers';
-import { useState } from 'react';
 
 import { Motion } from '@/theme/tokens';
+import { SegmentDot, SegmentedBar } from '@/ui/charts/segmented-bar';
 
 import { useReduceMotion } from './accessibility';
-import {
-	segmentGap,
-	segmentWidths,
-	severitySegments,
-	type SeverityBarProps
-} from './severity-bar.types';
+import { severitySegments, type SeverityBarProps } from './severity-bar.types';
 import { motionAwareAnimation } from './swiftui-motion';
 
 export function SeverityBar(props: SeverityBarProps) {
 	const reduceMotion = useReduceMotion();
-	const { segments, total, summary } = severitySegments(props);
-	const [width, setWidth] = useState(0);
-	const visible = segments.filter((segment) => segment.count > 0);
-	const widths = segmentWidths(
-		visible.map((segment) => segment.count),
-		width
-	);
-
+	const { segments, summary } = severitySegments(props);
 	return (
 		<VStack spacing={8} modifiers={[accessibilityElement('ignore'), accessibilityLabel(summary)]}>
-			<ZStack
-				alignment="leading"
-				modifiers={[
-					frame({ height: 8 }),
-					...motionAwareAnimation(Motion.gauge, total, reduceMotion)
-				]}
-			>
-				<Rectangle
-					modifiers={[
-						foregroundStyle('#00000000'),
-						frame({ maxWidth: Infinity }),
-						onGeometryChange((frameInfo) => setWidth(frameInfo.width))
-					]}
-				/>
-				{width > 0 ? (
-					<HStack
-						spacing={total > 0 ? segmentGap : 0}
-						modifiers={[frame({ width, height: 8, alignment: 'leading' }), clipped()]}
-					>
-						{total > 0 ? (
-							visible.map((segment, index) => (
-								<Capsule
-									key={segment.label}
-									modifiers={[foregroundStyle(segment.color), frame({ width: widths[index] ?? 0 })]}
-								/>
-							))
-						) : (
-							<Capsule modifiers={[foregroundStyle('#8E8E9326')]} />
-						)}
-					</HStack>
-				) : null}
-			</ZStack>
+			<SegmentedBar segments={segments} height={10} label={summary} />
 			<HStack spacing={12}>
 				{segments.map((segment) => (
-					<VStack key={segment.label} spacing={1} modifiers={[frame({ maxWidth: Infinity })]}>
+					<VStack key={segment.id} spacing={2} modifiers={[frame({ maxWidth: Infinity })]}>
 						<Text
 							modifiers={[
-								font({ textStyle: 'caption', weight: 'bold' }),
-								foregroundStyle(
-									segment.count > 0 ? segment.color : { type: 'hierarchical', style: 'secondary' }
-								),
+								font({ textStyle: 'caption', weight: 'semibold' }),
+								monospacedDigit(),
+								foregroundStyle({
+									type: 'hierarchical',
+									style: segment.value > 0 ? 'primary' : 'secondary'
+								}),
 								contentTransition('numericText'),
-								...motionAwareAnimation(Motion.state, segment.count, reduceMotion)
+								...motionAwareAnimation(Motion.state, segment.value, reduceMotion)
 							]}
 						>
-							{String(segment.count)}
+							{segment.text}
 						</Text>
-						<Text
-							modifiers={[
-								font({ textStyle: 'caption2' }),
-								foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-							]}
-						>
-							{segment.label}
-						</Text>
+						<HStack spacing={4}>
+							<SegmentDot segment={segment} size={7} />
+							<Text
+								modifiers={[
+									font({ textStyle: 'caption2' }),
+									foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+								]}
+							>
+								{segment.label}
+							</Text>
+						</HStack>
 					</VStack>
 				))}
 			</HStack>

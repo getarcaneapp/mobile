@@ -1,7 +1,7 @@
+import { MetricRing } from '@/ui/charts/metric-ring';
 import { Host } from '@/ui/host';
 import {
 	Button,
-	Gauge,
 	HStack,
 	LabeledContent,
 	List,
@@ -9,22 +9,24 @@ import {
 	NavigationLink,
 	NavigationStack,
 	ProgressView,
+	RNHostView,
 	Section,
 	Spacer,
 	Text,
 	Toolbar,
 	ToolbarItem,
-	VStack
+	VStack,
+	ZStack
 } from '@expo/ui/swift-ui';
 import { Image } from '@/ui/components/swiftui-image';
 import {
+	accessibilityElement,
 	accessibilityLabel,
 	background,
 	contentTransition,
 	font,
 	foregroundStyle,
 	frame,
-	gaugeStyle,
 	lineLimit,
 	listRowSeparator,
 	listStyle,
@@ -226,21 +228,22 @@ function SummaryRow({ scene }: { scene: EnvironmentUpdateSceneModel }) {
 						modifiers={[font({ size: 40 }), foregroundStyle(color)]}
 					/>
 				) : (
-					<Gauge
-						value={percent / 100}
-						currentValueLabel={
-							<Text
-								modifiers={[font({ textStyle: 'caption', weight: 'semibold' }), monospacedDigit()]}
-							>
-								{`${percent}%`}
-							</Text>
-						}
-						modifiers={[
-							gaugeStyle('circularCapacity'),
-							tint(color),
-							accessibilityLabel(`${percent}% complete`)
-						]}
-					/>
+					<ZStack
+						modifiers={[accessibilityElement('ignore'), accessibilityLabel(`${percent}% complete`)]}
+					>
+						<HStack modifiers={[frame({ width: 52, height: 52 })]}>
+							<RNHostView matchContents>
+								<View style={{ width: 52, height: 52 }}>
+									<MetricRing progress={percent / 100} tint={color} size={52} lineWidth={6} />
+								</View>
+							</RNHostView>
+						</HStack>
+						<Text
+							modifiers={[font({ textStyle: 'caption', weight: 'semibold' }), monospacedDigit()]}
+						>
+							{`${percent}%`}
+						</Text>
+					</ZStack>
 				)}
 			</VStack>
 			<VStack alignment="leading" spacing={3}>

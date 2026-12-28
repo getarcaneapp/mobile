@@ -13,6 +13,8 @@ import {
 	VStack
 } from '@expo/ui/swift-ui';
 import { shortDayLabel } from '@/core/date-formatting';
+import { indexedPoints } from '@/ui/charts/chart-math';
+import { LineChartSwiftUI } from '@/ui/charts/line-chart-swiftui';
 import { Image } from '@/ui/components/swiftui-image';
 import {
 	accessibilityElement,
@@ -46,12 +48,12 @@ import { SeverityBar } from '@/ui/components/severity-bar';
 import { DisclosureChevron } from '@/ui/settings-row';
 
 import { releaseRiskScoreMemory, RiskScoreRing } from './risk-score-ring';
-import { RiskTrendChart } from './risk-trend-chart';
 import {
 	deltaPresentation,
 	driverChange,
 	findingValue,
 	overviewPresentation,
+	riskDomain,
 	RiskPanels,
 	TrendRanges,
 	trendPoints,
@@ -355,16 +357,18 @@ function TrendCard({
 			</HStack>
 			{points.length > 1 ? (
 				<>
-					<HStack modifiers={[frame({ maxWidth: Infinity, minHeight: 130, maxHeight: 130 })]}>
-						<RNHostView>
-							<View style={{ flex: 1, height: 130 }}>
-								<RiskTrendChart
-									values={points.map((point) => point.riskScore)}
-									color={p.scoreColor ?? systemColors.gray}
-								/>
-							</View>
-						</RNHostView>
-					</HStack>
+					<LineChartSwiftUI
+						lines={[
+							{
+								id: 'risk',
+								tint: p.scoreColor ?? systemColors.gray,
+								points: indexedPoints(points.map((point) => point.riskScore))
+							}
+						]}
+						height={130}
+						domain={riskDomain}
+						formatTick={String}
+					/>
 					<HStack
 						modifiers={[
 							font({ textStyle: 'caption2' }),

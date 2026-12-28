@@ -11,6 +11,9 @@ import {
 	VStack,
 	ZStack
 } from '@expo/ui/swift-ui';
+import { LineChartSwiftUI } from '@/ui/charts/line-chart-swiftui';
+import { Meter } from '@/ui/charts/meter';
+import { MetricRing } from '@/ui/charts/metric-ring';
 import { Image } from '@/ui/components/swiftui-image';
 import {
 	accessibilityAddTraits,
@@ -71,7 +74,9 @@ import {
 	displayName,
 	percent0,
 	ResourceMetricsText,
-	type UsageMetric
+	type UsageMetric,
+	usageDomain,
+	usageWindowSeconds
 } from '../dashboard-logic';
 import {
 	activityEnvironmentID,
@@ -108,10 +113,8 @@ import { AgentFieldsMenu } from './agent-fields-menu';
 import type { AllEnvironmentsDashboardProps } from './all-environments-dashboard.types';
 import { DashboardRowChevron, DashboardSectionTitle } from './dashboard-parts';
 import { useEnvironmentCounts } from '../use-environment-counts';
-import { MetricRing } from './metric-ring';
-import { UsageChart } from './usage-chart';
 
-function Meter({ fraction, fill }: { fraction: number; fill: string | undefined }) {
+function MeterView({ fraction, tint }: { fraction: number; tint: string }) {
 	return (
 		<HStack
 			modifiers={[
@@ -120,23 +123,8 @@ function Meter({ fraction, fill }: { fraction: number; fill: string | undefined 
 			]}
 		>
 			<RNHostView>
-				<View
-					style={{
-						flex: 1,
-						height: 4,
-						borderRadius: 2,
-						backgroundColor: withOpacity('#8E8E93', 0.15),
-						overflow: 'hidden'
-					}}
-				>
-					<View
-						style={{
-							width: `${fraction * 100}%`,
-							height: 4,
-							borderRadius: 2,
-							backgroundColor: fill ?? 'transparent'
-						}}
-					/>
+				<View style={{ flex: 1, height: 4 }}>
+					<Meter fraction={fraction} tint={tint} />
 				</View>
 			</RNHostView>
 		</HStack>
@@ -186,7 +174,7 @@ function HostStatColumn({
 				{value ?? '—'}
 			</Text>
 			<VStack modifiers={[opacity(meter ? 1 : 0)]}>
-				<Meter fraction={fraction} fill={fill} />
+				<MeterView fraction={fraction} tint={fill ?? systemColors.gray} />
 			</VStack>
 		</VStack>
 	);
@@ -216,7 +204,7 @@ function BusiestContainerRow({
 			<HStack modifiers={[frame({ width: 14, height: 14 })]}>
 				<RNHostView matchContents>
 					<View>
-						<MetricRing progress={progress} tint={tint} size={14} lineWidth={2.5} motion="gauge" />
+						<MetricRing progress={progress} tint={tint} size={14} lineWidth={2.5} />
 					</View>
 				</RNHostView>
 			</HStack>
@@ -347,13 +335,15 @@ function UsageCard({ model }: { model: AllEnvironmentsDashboardModel }) {
 						<ArcaneLoadingViewSwiftUI label="Waiting for live stats…" variant="inline" />
 					</VStack>
 				) : (
-					<HStack modifiers={[frame({ maxWidth: Infinity, minHeight: 150, maxHeight: 150 })]}>
-						<RNHostView>
-							<View style={{ flex: 1, height: 150 }}>
-								<UsageChart lines={usage.usageLines} metric={model.usageMetric} />
-							</View>
-						</RNHostView>
-					</HStack>
+					<LineChartSwiftUI
+						lines={usage.usageLines}
+						height={150}
+						domain={usageDomain}
+						formatTick={(value) => `${value}%`}
+						liveWindowMs={usageWindowSeconds * 1000}
+						showsTime
+						label={`${model.usageMetric} usage over time for each agent`}
+					/>
 				)}
 
 				{usage.usageLines.length > 0 ? (
@@ -367,7 +357,7 @@ function UsageCard({ model }: { model: AllEnvironmentsDashboardModel }) {
 										modifiers={[font({ textStyle: 'caption' }), frame({ maxWidth: Infinity })]}
 									>
 										<Circle
-											modifiers={[foregroundStyle(line.color), frame({ width: 8, height: 8 })]}
+											modifiers={[foregroundStyle(line.tint), frame({ width: 8, height: 8 })]}
 										/>
 										<Text modifiers={[lineLimit(1)]}>{line.name}</Text>
 										<Spacer minLength={4} />

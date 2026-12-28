@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
-import Animated, {
+import {
 	cancelAnimation,
 	Easing,
-	useAnimatedProps,
+	useDerivedValue,
 	useAnimatedReaction,
 	useSharedValue,
 	withTiming
 } from 'react-native-reanimated';
-import Svg, { Circle } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { colors } from '@/theme/colors';
-import { secondaryHex, useIsDark, useReduceMotion } from '@/ui/components/accessibility';
+import { colors, systemColors } from '@/theme/colors';
+import { RingShape } from '@/ui/charts/ring-shape';
+import { useReduceMotion } from '@/ui/components/accessibility';
 
 export const riskScoreReveal = { duration: 1100, x1: 0.22, y1: 1, x2: 0.36, y2: 1 } as const;
 
@@ -22,8 +22,6 @@ const easing = Easing.bezier(
 	riskScoreReveal.x2,
 	riskScoreReveal.y2
 );
-
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 type RevealState = { displayed: number; hasAnimated: boolean };
 
@@ -57,7 +55,6 @@ export function RiskScoreRing({
 	size?: number;
 	lineWidth?: number;
 }) {
-	const isDark = useIsDark();
 	const reduceMotion = useReduceMotion();
 	const value = useSharedValue(revealState(memoryKey).displayed);
 	const [displayed, setDisplayed] = useState(() => Math.round(revealState(memoryKey).displayed));
@@ -89,47 +86,19 @@ export function RiskScoreRing({
 		};
 	}, [target, reduceMotion, memoryKey, value]);
 
-	const scheme = isDark ? 'dark' : 'light';
-	const secondary = secondaryHex[scheme];
-	const track = isDark ? 'rgba(235,235,245,0.16)' : 'rgba(60,60,67,0.18)';
-	const radius = (size - lineWidth) / 2;
-	const circumference = 2 * Math.PI * radius;
-	const animatedProps = useAnimatedProps(() => {
-		const fraction = Math.min(Math.max(value.value / 100, 0), 1);
-		return {
-			strokeDashoffset: circumference * (1 - fraction),
-			strokeOpacity: fraction > 0 ? (color ? 1 : 0.6) : 0
-		};
-	});
+	const fraction = useDerivedValue(() => value.value / 100);
 	const rounded = Platform.OS === 'ios' ? 'ui-rounded' : undefined;
 
 	return (
 		<View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-			<Svg
-				width={size}
-				height={size}
-				style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}
-			>
-				<Circle
-					cx={size / 2}
-					cy={size / 2}
-					r={radius}
-					stroke={track}
-					strokeWidth={lineWidth}
-					fill="none"
+			<View style={{ position: 'absolute' }}>
+				<RingShape
+					value={fraction}
+					tint={color ?? systemColors.gray}
+					size={size}
+					lineWidth={lineWidth}
 				/>
-				<AnimatedCircle
-					cx={size / 2}
-					cy={size / 2}
-					r={radius}
-					stroke={color ?? secondary}
-					strokeWidth={lineWidth}
-					strokeLinecap="round"
-					strokeDasharray={`${circumference} ${circumference}`}
-					animatedProps={animatedProps}
-					fill="none"
-				/>
-			</Svg>
+			</View>
 			<View style={{ alignItems: 'center', gap: 2 }}>
 				{unavailable ? (
 					<Text

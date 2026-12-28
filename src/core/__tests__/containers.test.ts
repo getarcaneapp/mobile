@@ -335,7 +335,10 @@ describe('container stats frame', () => {
 		assert.equal(first.blockWriteBytes, 4);
 		const second = parseContainerStatsFrame(raw(50, 100, 3000), first, 3_000)!;
 		assert.equal(second.netRxPerSec, 1000);
-		assert.deepEqual(chartSeries([first, second]).networkReceive, [0, 1000]);
+		assert.deepEqual(
+			chartSeries([first, second]).networkReceive.map((point) => point.value),
+			[0, 1000]
+		);
 		assert.equal(parseContainerStatsFrame('nope', undefined), undefined);
 	});
 

@@ -2,8 +2,8 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
 
 import { colors, systemColors, withOpacity } from '@/theme/colors';
+import { LineChart } from '@/ui/charts/line-chart';
 import { m3 } from '@/ui/components/material-colors';
-import { segmentGap, segmentWidths } from '@/ui/components/severity-bar.types';
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 
@@ -11,12 +11,11 @@ import { AndroidToolbar, type AndroidToolbarItem } from '../shared/android-toolb
 import {
 	diagnosticsSections,
 	pauseBars,
-	segmentSummary,
-	type BarSegment,
 	type DiagnosticsSection,
 	type Measurement
 } from './diagnostics-model';
 import type { DiagnosticsStore } from './diagnostics-store';
+import { liveChartProps, type LiveChartProps } from './live-chart';
 import { useDiagnosticsValue } from './use-diagnostics';
 
 const cardRadius = 28;
@@ -97,6 +96,10 @@ export function BigValue({
 	);
 }
 
+export function LiveChart(props: LiveChartProps) {
+	return <LineChart {...liveChartProps(props)} />;
+}
+
 export function PauseChart({ pauses, height }: { pauses: readonly number[]; height: number }) {
 	const tint = systemColors[diagnosticsSections.gc.tint];
 	const bars = pauseBars(pauses);
@@ -118,77 +121,6 @@ export function PauseChart({ pauses, height }: { pauses: readonly number[]; heig
 							backgroundColor: bar.isLatest ? tint : withOpacity(tint, 0.4)
 						}}
 					/>
-				</View>
-			))}
-		</View>
-	);
-}
-
-const segmentColor = (segment: BarSegment) =>
-	withOpacity(systemColors[segment.tint], segment.opacity);
-
-export function SegmentedBar({
-	segments,
-	height = 12
-}: {
-	segments: readonly BarSegment[];
-	height?: number;
-}) {
-	const [width, setWidth] = useState(0);
-	const visible = segments.filter((segment) => segment.value > 0);
-	const widths = segmentWidths(
-		visible.map((segment) => segment.value),
-		width
-	);
-	return (
-		<View
-			accessible
-			accessibilityLabel={segmentSummary(segments)}
-			onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-			style={{ height, flexDirection: 'row', gap: segmentGap }}
-		>
-			{visible.length > 0 ? (
-				visible.map((segment, index) => (
-					<View
-						key={segment.id}
-						style={{
-							width: widths[index] ?? 0,
-							height,
-							borderRadius: height / 2,
-							backgroundColor: segmentColor(segment)
-						}}
-					/>
-				))
-			) : (
-				<View style={{ flex: 1, height, borderRadius: height / 2, backgroundColor: '#8E8E9326' }} />
-			)}
-		</View>
-	);
-}
-
-export function SegmentDot({ segment }: { segment: BarSegment }) {
-	return (
-		<View
-			style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: segmentColor(segment) }}
-		/>
-	);
-}
-
-export function SegmentLegend({ segments }: { segments: readonly BarSegment[] }) {
-	return (
-		<View
-			importantForAccessibility="no-hide-descendants"
-			style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 8 }}
-		>
-			{segments.map((segment) => (
-				<View key={segment.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-					<SegmentDot segment={segment} />
-					<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>{segment.label}</Text>
-					<Text
-						style={[m3Type.labelMedium, { color: colors.label, fontVariant: ['tabular-nums'] }]}
-					>
-						{segment.text}
-					</Text>
 				</View>
 			))}
 		</View>

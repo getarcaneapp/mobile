@@ -8,6 +8,7 @@ import { EnvironmentID } from '@/sdk/client/environment';
 import type { ContainerResourceSort } from '@/sdk/models/container/ContainerSummary';
 import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
 import type { VersionInfo } from '@/sdk/models/version/VersionInfo';
+import type { ChartLine } from '@/ui/charts/chart-math';
 import {
 	busiestRefreshIntervalMs,
 	useBusiestContainersStore
@@ -44,7 +45,6 @@ import {
 } from './dashboard-overview-logic';
 import { groupVisibleWidgets } from './dashboard-widgets';
 import { useDashboardLayout } from './use-dashboard-layout';
-import type { UsageLine } from './components/usage-chart';
 
 const busiestLimit = 5;
 const diskWarningPercent = 85;
@@ -284,6 +284,8 @@ export function useTopMemory(model: AllEnvironmentsDashboardModel) {
 	};
 }
 
+export type UsageLine = ChartLine & { name: string; current?: number };
+
 export function useUsageCard(model: AllEnvironmentsDashboardModel) {
 	const { environments, usageMetric, colorFor } = model;
 	const seriesList = useSystemStatsHistoryStore(
@@ -297,14 +299,14 @@ export function useUsageCard(model: AllEnvironmentsDashboardModel) {
 			{
 				id: environment.id,
 				name: displayName(environment),
-				color: colorFor(environment, index),
-				samples: smoothedSeries(samples),
+				tint: colorFor(environment, index),
+				points: smoothedSeries(samples),
 				current: samples[samples.length - 1]?.value
 			}
 		];
 	});
 	const live = seriesList.flatMap((series) => (series?.latest ? [series.latest] : []));
-	const waitingForStats = usageLines.every((line) => line.samples.length < 2);
+	const waitingForStats = usageLines.every((line) => line.points.length < 2);
 	const statsError =
 		waitingForStats && live.length === 0
 			? seriesList.find((series) => series?.error !== undefined)?.error

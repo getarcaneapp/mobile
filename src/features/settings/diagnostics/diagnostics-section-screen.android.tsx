@@ -6,7 +6,10 @@ import { pluralCount } from '@/core/plural';
 import { SectionTitle } from '@/features/networks/android-parts';
 import type { ActorDiagnostics, ActorTypeInfo } from '@/sdk/models/diagnostics/Diagnostics';
 import type { WebSocketConnectionInfo } from '@/sdk/models/system/WebSocketMetrics';
-import { colors, systemColors, withOpacity } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
+import { Meter } from '@/ui/charts/meter';
+import { SegmentDot, SegmentedBar } from '@/ui/charts/segmented-bar';
+import { segmentTotal, type BarSegment } from '@/ui/charts/segmented-bar.types';
 import { ErrorBanner } from '@/ui/components/error-banner';
 import {
 	GroupedFlashList,
@@ -50,10 +53,8 @@ import {
 	measurePause,
 	pauseRows,
 	processRows,
-	segmentTotal,
 	splitFunctionName,
 	stackFrames,
-	type BarSegment,
 	type DiagnosticLogRow,
 	type DiagnosticRow,
 	type GoroutineGroupRow
@@ -61,12 +62,10 @@ import {
 import {
 	BigValue,
 	DiagnosticsToolbar,
+	LiveChart,
 	PauseChart,
-	SegmentDot,
-	SegmentedBar,
 	useRefreshControl
 } from './android-parts';
-import { LiveChart } from './live-chart';
 import {
 	copyStack,
 	useDiagnosticsSection,
@@ -392,7 +391,6 @@ function GoroutineRow({
 }) {
 	const { group } = row;
 	const { name, package: packageName } = splitFunctionName(group.label);
-	const tint = systemColors.teal;
 	return (
 		<View>
 			<Pressable
@@ -433,19 +431,7 @@ function GoroutineRow({
 						color={colors.secondaryLabel}
 					/>
 				</View>
-				<View
-					importantForAccessibility="no-hide-descendants"
-					style={{ height: 4, borderRadius: 2, backgroundColor: withOpacity(tint, 0.18) }}
-				>
-					<View
-						style={{
-							width: `${Math.max(1, share * 100)}%`,
-							height: 4,
-							borderRadius: 2,
-							backgroundColor: tint
-						}}
-					/>
-				</View>
+				<Meter fraction={share} tint={systemColors.teal} />
 			</Pressable>
 			{isExpanded && group.frames.length > 0 ? (
 				<View style={{ paddingHorizontal: 16, paddingBottom: 8, gap: 12 }}>

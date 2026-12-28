@@ -10,18 +10,20 @@ import type {
 } from '@/sdk/types/VulnerabilityRiskOverview';
 import { nextInstanceKey } from '@/core/with-cleanup';
 import { colors, systemColors } from '@/theme/colors';
+import { indexedPoints } from '@/ui/charts/chart-math';
+import { LineChart } from '@/ui/charts/line-chart';
 import { SeverityBar } from '@/ui/components/severity-bar';
 import { m3Type, monoFamily } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 
 import { MaterialSegmentedButtons } from './material-segmented';
 import { releaseRiskScoreMemory, RiskScoreRing } from './risk-score-ring';
-import { RiskTrendChart } from './risk-trend-chart';
 import {
 	deltaPresentation,
 	driverChange,
 	findingValue,
 	overviewPresentation,
+	riskDomain,
 	RiskPanels,
 	TrendRanges,
 	trendPoints,
@@ -274,9 +276,17 @@ function TrendCard({
 			</View>
 			{points.length > 1 ? (
 				<>
-					<RiskTrendChart
-						values={points.map((point) => point.riskScore)}
-						color={p.scoreColor ?? systemColors.gray}
+					<LineChart
+						lines={[
+							{
+								id: 'risk',
+								tint: p.scoreColor ?? systemColors.gray,
+								points: indexedPoints(points.map((point) => point.riskScore))
+							}
+						]}
+						height={130}
+						domain={riskDomain}
+						formatTick={String}
 					/>
 					<View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
 						<Text style={[m3Type.labelSmall, { color: colors.secondaryLabel }]}>

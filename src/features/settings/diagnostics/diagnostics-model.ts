@@ -14,6 +14,7 @@ import {
 } from '@/sdk/models/diagnostics/Diagnostics';
 import type { WebSocketConnectionInfo } from '@/sdk/models/system/WebSocketMetrics';
 import type { SystemColorName } from '@/theme/colors';
+import type { BarSegment } from '@/ui/charts/segmented-bar.types';
 
 export const diagnosticsSections = {
 	memory: { title: 'Memory', systemImage: 'memorychip', tint: 'indigo' },
@@ -92,10 +93,7 @@ export function measurePause(nanoseconds: number | undefined): Measurement {
 
 export type DiagnosticsSample = { at: number; heapInUse: number; goroutines: number };
 
-export type LivePoint = { at: number; value: number };
-
 export const liveWindowMs = 60_000;
-const minimumWindowMs = 6_000;
 const liveOverlapMs = 5_000;
 
 export function diagnosticsSample(snapshot: DiagnosticsSnapshot, now: number): DiagnosticsSample {
@@ -115,40 +113,6 @@ export function appendSample(
 	if (last && sample.at < last.at) return [sample];
 	const oldest = sample.at - liveWindowMs - liveOverlapMs;
 	return [...history.filter((entry) => entry.at >= oldest), sample];
-}
-
-export type LiveWindow = { start: number; length: number };
-
-export function liveWindow(points: readonly LivePoint[]): LiveWindow {
-	const end = points.at(-1)?.at ?? 0;
-	const elapsed = end - (points[0]?.at ?? end);
-	const length = Math.min(Math.max(elapsed, minimumWindowMs), liveWindowMs);
-	return { start: end - length, length };
-}
-
-export type ChartScale = { low: number; high: number; ticks: number[] };
-
-function niceStep(rough: number): number {
-	const magnitude = 10 ** Math.floor(Math.log10(rough));
-	return (
-		[1, 2, 2.5, 5, 10].map((multiple) => multiple * magnitude).find((step) => step >= rough) ??
-		10 * magnitude
-	);
-}
-
-export function chartScale(values: readonly number[]): ChartScale {
-	if (values.length === 0) return { low: 0, high: 1, ticks: [0, 1] };
-	const smallest = values.reduce((low, value) => Math.min(low, value));
-	const largest = values.reduce((high, value) => Math.max(high, value));
-	const span = Math.max(largest - smallest, largest * 0.1, 1);
-	const middle = (smallest + largest) / 2;
-	const step = niceStep((span * 1.3) / 3);
-	const first = Math.max(0, Math.floor((middle - span * 0.65) / step));
-	const last = Math.max(first + 1, Math.ceil((middle + span * 0.65) / step));
-	const ticks = Array.from({ length: last - first + 1 }, (_, index) =>
-		Number(((first + index) * step).toPrecision(12))
-	);
-	return { low: first * step, high: last * step, ticks };
 }
 
 export function leakedGoroutinesValue(runtime: DiagnosticsRuntime): string {
@@ -235,16 +199,6 @@ export function pauseBars(pauses: readonly number[]): PauseBar[] {
 		}))
 		.reverse();
 }
-
-export type BarSegment = {
-	id: string;
-	label: string;
-	value: number;
-	text: string;
-	tint: SystemColorName;
-	opacity: number;
-	systemImage?: string;
-};
 
 export function heapSegments(memory: DiagnosticsMemory): BarSegment[] {
 	if (memory.heapSys <= 0) return [];
@@ -368,14 +322,6 @@ export function connectionSegments(counts: DiagnosticsWebSocketCounts): BarSegme
 				]
 			: [];
 	});
-}
-
-export function segmentTotal(segments: readonly BarSegment[]): number {
-	return segments.reduce((sum, segment) => sum + segment.value, 0);
-}
-
-export function segmentSummary(segments: readonly BarSegment[]): string {
-	return segments.map((segment) => `${segment.label} ${segment.text}`).join(', ');
 }
 
 export function connectionLines(connection: WebSocketConnectionInfo): string[] {

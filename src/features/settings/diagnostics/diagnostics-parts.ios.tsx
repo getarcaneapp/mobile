@@ -1,23 +1,9 @@
-import {
-	Button,
-	Capsule,
-	Chart,
-	Circle,
-	HStack,
-	LabeledContent,
-	Rectangle,
-	RNHostView,
-	Spacer,
-	Text,
-	VStack,
-	ZStack
-} from '@expo/ui/swift-ui';
+import { Button, Chart, HStack, LabeledContent, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import {
 	accessibilityElement,
 	accessibilityHidden,
 	accessibilityLabel,
 	buttonStyle,
-	clipped,
 	contentShape,
 	contentTransition,
 	font,
@@ -26,21 +12,19 @@ import {
 	lineLimit,
 	minimumScaleFactor,
 	monospacedDigit,
-	onGeometryChange,
 	padding,
 	shapes
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import type { ReactNode } from 'react';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import { useAccentColor } from '@/theme/accent';
 import { systemColors, withOpacity } from '@/theme/colors';
 import { Motion } from '@/theme/tokens';
 import { AppToolbar } from '@/ui/app-toolbar';
+import { LineChartSwiftUI } from '@/ui/charts/line-chart-swiftui';
 import { useReduceMotion } from '@/ui/components/accessibility';
-import { segmentGap, segmentWidths } from '@/ui/components/severity-bar.types';
 import { Image } from '@/ui/components/swiftui-image';
 import { hashKey, motionAwareAnimation } from '@/ui/components/swiftui-motion';
 import { DashboardCardBackground } from '@/ui/components/swiftui-surfaces';
@@ -49,14 +33,12 @@ import { DisclosureChevron } from '@/ui/settings-row';
 import {
 	diagnosticsSections,
 	pauseBars,
-	segmentSummary,
-	type BarSegment,
 	type DiagnosticRow,
 	type DiagnosticsSection,
 	type Measurement
 } from './diagnostics-model';
 import type { DiagnosticsStore } from './diagnostics-store';
-import { LiveChart, type LiveChartProps } from './live-chart';
+import { liveChartProps, type LiveChartProps } from './live-chart';
 import { useDiagnosticsValue } from './use-diagnostics';
 
 export const secondaryStyle = { type: 'hierarchical', style: 'secondary' } as const;
@@ -169,20 +151,7 @@ export function BigValue({
 }
 
 export function LiveChartView(props: LiveChartProps) {
-	return (
-		<HStack
-			modifiers={[
-				frame({ maxWidth: Infinity, minHeight: props.height, maxHeight: props.height }),
-				accessibilityHidden(true)
-			]}
-		>
-			<RNHostView>
-				<View style={{ flex: 1, height: props.height }}>
-					<LiveChart {...props} />
-				</View>
-			</RNHostView>
-		</HStack>
-	);
+	return <LineChartSwiftUI {...liveChartProps(props)} />;
 }
 
 export function PauseChart({ pauses, height }: { pauses: readonly number[]; height: number }) {
@@ -212,124 +181,6 @@ export function PauseChart({ pauses, height }: { pauses: readonly number[]; heig
 				<Spacer />
 			)}
 		</HStack>
-	);
-}
-
-const segmentColor = (segment: BarSegment) =>
-	withOpacity(systemColors[segment.tint], segment.opacity);
-
-export function SegmentedBar({
-	segments,
-	height = 12
-}: {
-	segments: readonly BarSegment[];
-	height?: number;
-}) {
-	const reduceMotion = useReduceMotion();
-	const [width, setWidth] = useState(0);
-	const visible = segments.filter((segment) => segment.value > 0);
-	const widths = segmentWidths(
-		visible.map((segment) => segment.value),
-		width
-	);
-	return (
-		<ZStack
-			alignment="leading"
-			modifiers={[
-				frame({ height }),
-				accessibilityElement('ignore'),
-				accessibilityLabel(segmentSummary(segments)),
-				...motionAwareAnimation(
-					Motion.gauge,
-					hashKey(widths.map((segment) => Math.round(segment)).join()),
-					reduceMotion
-				)
-			]}
-		>
-			<Rectangle
-				modifiers={[
-					foregroundStyle('#00000000'),
-					frame({ maxWidth: Infinity }),
-					onGeometryChange((geometry) => setWidth(geometry.width))
-				]}
-			/>
-			{width > 0 ? (
-				<HStack
-					spacing={segmentGap}
-					modifiers={[frame({ width, height, alignment: 'leading' }), clipped()]}
-				>
-					{visible.length > 0 ? (
-						visible.map((segment, index) => (
-							<Capsule
-								key={segment.id}
-								modifiers={[
-									foregroundStyle(segmentColor(segment)),
-									frame({ width: widths[index] ?? 0 })
-								]}
-							/>
-						))
-					) : (
-						<Capsule modifiers={[foregroundStyle('#8E8E9326')]} />
-					)}
-				</HStack>
-			) : null}
-		</ZStack>
-	);
-}
-
-export function SegmentDot({ segment }: { segment: BarSegment }) {
-	return (
-		<Circle
-			modifiers={[
-				foregroundStyle(segmentColor(segment)),
-				frame({ width: 9, height: 9 }),
-				accessibilityHidden(true)
-			]}
-		/>
-	);
-}
-
-export function SegmentLegend({ segments }: { segments: readonly BarSegment[] }) {
-	const rows = segments.flatMap((_, index) =>
-		index % 2 === 0 ? [segments.slice(index, index + 2)] : []
-	);
-	return (
-		<VStack alignment="leading" spacing={8} modifiers={[accessibilityHidden(true)]}>
-			{rows.map((row) => (
-				<HStack key={row[0]?.id} spacing={16}>
-					{row.map((segment) => (
-						<HStack
-							key={segment.id}
-							spacing={6}
-							modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' })]}
-						>
-							<SegmentDot segment={segment} />
-							<Text
-								modifiers={[
-									font({ textStyle: 'footnote' }),
-									foregroundStyle(secondaryStyle),
-									lineLimit(1),
-									minimumScaleFactor(0.8)
-								]}
-							>
-								{segment.label}
-							</Text>
-							<Spacer minLength={4} />
-							<Text
-								modifiers={[
-									font({ textStyle: 'footnote', weight: 'semibold' }),
-									monospacedDigit(),
-									lineLimit(1)
-								]}
-							>
-								{segment.text}
-							</Text>
-						</HStack>
-					))}
-					{row.length === 1 ? <Spacer modifiers={[frame({ maxWidth: Infinity })]} /> : null}
-				</HStack>
-			))}
-		</VStack>
 	);
 }
 

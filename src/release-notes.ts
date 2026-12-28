@@ -24,6 +24,7 @@ export const releaseNotes: ReleaseNote[] = [
 		],
 		changed: [
 			{ text: 'Redesigned Diagnostics with live charts and detail pages.', appliesTo: 'both' },
+			{ text: 'Matching charts, rings and usage bars across the app.', appliesTo: 'both' },
 			{ text: 'Material 3 Expressive menus on Android.', appliesTo: 'both' },
 			{ text: 'Local network permission prompt on Android 17.', appliesTo: 'both' },
 			{ text: 'Progress messages use the loading bar from Arcane on the web.', appliesTo: 'both' }

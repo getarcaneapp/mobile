@@ -1,14 +1,5 @@
 import { Host } from '@/ui/host';
-import {
-	Circle,
-	Grid,
-	HStack,
-	RNHostView,
-	ScrollView,
-	Spacer,
-	Text,
-	VStack
-} from '@expo/ui/swift-ui';
+import { Circle, Grid, HStack, ScrollView, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import { Image } from '@/ui/components/swiftui-image';
 import {
 	accessibilityHidden,
@@ -20,20 +11,25 @@ import {
 	padding
 } from '@expo/ui/swift-ui/modifiers';
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { useAccentColor } from '@/theme/accent';
-import { systemColors, withOpacity } from '@/theme/colors';
+import { systemColors } from '@/theme/colors';
 import { Radius } from '@/theme/tokens';
+import type { ChartLine } from '@/ui/charts/chart-math';
+import { LineChartSwiftUI } from '@/ui/charts/line-chart-swiftui';
 import { ErrorBanner } from '@/ui/components/error-banner';
 import { SkeletonRect, SkeletonShimmer } from '@/ui/components/skeleton';
 import { DashboardCardBackground } from '@/ui/components/swiftui-surfaces';
 import { LoadingCrossfade } from '@/ui/components/swiftui-motion';
 
-import { StatsText, type StatsAxisUnit } from './container-stats-frame';
-import { StatsLineChart, type ChartSeries } from './stats-chart';
+import {
+	statsAxisLabel,
+	StatsText,
+	statsWindowMs,
+	type StatsAxisUnit
+} from './container-stats-frame';
 import { useContainerStats } from './use-container-stats';
 
 function Card({ children }: { children: ReactNode }) {
@@ -50,20 +46,14 @@ function Card({ children }: { children: ReactNode }) {
 	);
 }
 
-function Chart({ series, unit }: { series: ChartSeries[]; unit: StatsAxisUnit }) {
+function Chart({ series, unit }: { series: ChartLine[]; unit: StatsAxisUnit }) {
 	return (
-		<HStack
-			modifiers={[
-				frame({ maxWidth: Infinity, minHeight: 140, maxHeight: 140 }),
-				accessibilityHidden(true)
-			]}
-		>
-			<RNHostView>
-				<View style={{ flex: 1, height: 140 }}>
-					<StatsLineChart series={series} unit={unit} />
-				</View>
-			</RNHostView>
-		</HStack>
+		<LineChartSwiftUI
+			lines={series}
+			height={140}
+			liveWindowMs={statsWindowMs}
+			formatTick={(value, step) => statsAxisLabel(value, step, unit)}
+		/>
 	);
 }
 
@@ -75,7 +65,7 @@ function ChartCard({
 }: {
 	title: string;
 	legend?: { name: string; color: string }[];
-	series: ChartSeries[];
+	series: ChartLine[];
 	unit: StatsAxisUnit;
 }) {
 	return (
@@ -266,7 +256,7 @@ export function ContainerStatsView({
 								<ChartCard
 									title="CPU"
 									unit="percent"
-									series={[{ values: series.cpu, color: accent }]}
+									series={[{ id: 'cpu', points: series.cpu, tint: accent }]}
 								/>
 								<Card>
 									<HStack>
@@ -286,11 +276,7 @@ export function ContainerStatsView({
 									<Chart
 										unit="bytes"
 										series={[
-											{
-												values: series.memoryBytes,
-												color: systemColors.indigo,
-												fillOpacity: 0.25
-											}
+											{ id: 'memoryBytes', points: series.memoryBytes, tint: systemColors.indigo }
 										]}
 									/>
 								</Card>
@@ -302,20 +288,28 @@ export function ContainerStatsView({
 										{ name: 'TX', color: systemColors.orange }
 									]}
 									series={[
-										{ values: series.networkReceive, color: systemColors.green },
-										{ values: series.networkTransmit, color: systemColors.orange }
+										{
+											id: 'networkReceive',
+											points: series.networkReceive,
+											tint: systemColors.green
+										},
+										{
+											id: 'networkTransmit',
+											points: series.networkTransmit,
+											tint: systemColors.orange
+										}
 									]}
 								/>
 								<ChartCard
 									title="Block I/O"
 									unit="bytesPerSecond"
 									legend={[
-										{ name: 'Read', color: accent },
-										{ name: 'Write', color: withOpacity(accent, 0.5) }
+										{ name: 'Read', color: systemColors.teal },
+										{ name: 'Write', color: systemColors.pink }
 									]}
 									series={[
-										{ values: series.blockRead, color: accent },
-										{ values: series.blockWrite, color: withOpacity(accent, 0.5) }
+										{ id: 'blockRead', points: series.blockRead, tint: systemColors.teal },
+										{ id: 'blockWrite', points: series.blockWrite, tint: systemColors.pink }
 									]}
 								/>
 							</VStack>

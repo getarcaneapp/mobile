@@ -10,6 +10,7 @@ import {
 	Text,
 	VStack
 } from '@expo/ui/swift-ui';
+import { MetricRing } from '@/ui/charts/metric-ring';
 import { Image } from '@/ui/components/swiftui-image';
 import {
 	accessibilityElement,
@@ -45,7 +46,6 @@ import { DestructiveLabel } from '@/ui/components/labels';
 import { GlassCardBackground } from '@/ui/components/swiftui-surfaces';
 
 import type { EnvironmentRowProps } from './environment-row.types';
-import { MetricRing } from './metric-ring';
 import { environmentCardFields } from '../agent-card-fields';
 import { useAgentCardFields } from '../use-agent-card-fields';
 import {
@@ -137,6 +137,7 @@ function RingGauge({
 				<RNHostView matchContents>
 					<View>
 						<MetricRing
+							motion="follow"
 							progress={(revealed ? value : 0) / 100}
 							tint={tint}
 							size={18}

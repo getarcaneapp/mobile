@@ -2,6 +2,8 @@ import { Stack } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { colors, systemColors } from '@/theme/colors';
+import { SegmentLegend, SegmentedBar } from '@/ui/charts/segmented-bar';
+import { segmentTotal } from '@/ui/charts/segmented-bar.types';
 import { ErrorBanner } from '@/ui/components/error-banner';
 import { m3 } from '@/ui/components/material-colors';
 import { CardEntranceView } from '@/ui/components/motion-views';
@@ -21,7 +23,6 @@ import {
 	leakedGoroutinesTitle,
 	measureBytes,
 	measurePause,
-	segmentTotal,
 	type DiagnosticsSection
 } from './diagnostics-model';
 import {
@@ -29,13 +30,11 @@ import {
 	Card,
 	CardHeader,
 	DiagnosticsToolbar,
+	LiveChart,
 	PauseChart,
-	SegmentedBar,
-	SegmentLegend,
 	useRefreshControl
 } from './android-parts';
 import type { DiagnosticsStore } from './diagnostics-store';
-import { LiveChart } from './live-chart';
 import {
 	useDiagnosticsOverview,
 	useDiagnosticsValue,

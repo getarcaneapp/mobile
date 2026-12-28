@@ -10,6 +10,9 @@ import type { DockerInfo } from '@/sdk/models/system/DockerInfo';
 import type { BusiestEntry } from '@/stores/busiest-containers-logic';
 import { environmentIsOnline } from '@/stores/dashboard-stream-logic';
 import { colors, systemColors, withOpacity } from '@/theme/colors';
+import { LineChart } from '@/ui/charts/line-chart';
+import { Meter } from '@/ui/charts/meter';
+import { MetricRing } from '@/ui/charts/metric-ring';
 import { Icon } from '@/ui/Icon';
 import { useIsDark } from '@/ui/components/accessibility';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
@@ -28,7 +31,9 @@ import {
 	containerIsRunning,
 	displayName,
 	percent0,
-	ResourceMetricsText
+	ResourceMetricsText,
+	usageDomain,
+	usageWindowSeconds
 } from '../dashboard-logic';
 import {
 	activityEnvironmentID,
@@ -65,8 +70,6 @@ import { useAgentCardFields } from '../use-agent-card-fields';
 import { AgentFieldsMenu } from './agent-fields-menu';
 import type { AllEnvironmentsDashboardProps } from './all-environments-dashboard.types';
 import { DashboardRowChevron, DashboardSectionTitle } from './dashboard-parts';
-import { MetricRing } from './metric-ring';
-import { UsageChart } from './usage-chart';
 
 function Segmented<T extends string>({
 	options,
@@ -123,28 +126,6 @@ function Segmented<T extends string>({
 	);
 }
 
-function Meter({ fraction, fill }: { fraction: number; fill: string | undefined }) {
-	return (
-		<View
-			style={{
-				height: 4,
-				borderRadius: 2,
-				backgroundColor: withOpacity('#8E8E93', 0.15),
-				overflow: 'hidden'
-			}}
-		>
-			<View
-				style={{
-					width: `${Math.min(Math.max(fraction, 0), 1) * 100}%`,
-					height: 4,
-					borderRadius: 2,
-					backgroundColor: fill ?? 'transparent'
-				}}
-			/>
-		</View>
-	);
-}
-
 function HostStat({
 	title,
 	value,
@@ -173,7 +154,7 @@ function HostStat({
 				{value ?? '—'}
 			</Text>
 			<View style={{ opacity: meter ? 1 : 0 }}>
-				<Meter fraction={meter?.fraction ?? 0} fill={fill} />
+				<Meter fraction={meter?.fraction ?? 0} tint={fill ?? systemColors.gray} />
 			</View>
 		</View>
 	);
@@ -194,7 +175,7 @@ function BusiestRow({
 			<Text style={[m3Type.labelMedium, { color: colors.label, fontVariant: ['tabular-nums'] }]}>
 				{value}
 			</Text>
-			<MetricRing progress={progress} tint={tint} size={14} lineWidth={2.5} motion="gauge" />
+			<MetricRing progress={progress} tint={tint} size={14} lineWidth={2.5} />
 		</View>
 	);
 	return (
@@ -277,7 +258,15 @@ function UsageCard({ model }: { model: AllEnvironmentsDashboardModel }) {
 					<ArcaneLoadingView label="Waiting for live stats…" variant="inline" />
 				</View>
 			) : (
-				<UsageChart lines={usage.usageLines} metric={model.usageMetric} />
+				<LineChart
+					lines={usage.usageLines}
+					height={150}
+					domain={usageDomain}
+					formatTick={(value) => `${value}%`}
+					liveWindowMs={usageWindowSeconds * 1000}
+					showsTime
+					label={`${model.usageMetric} usage over time for each agent`}
+				/>
 			)}
 			{usage.usageLines.length > 0 ? (
 				<View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 8 }}>
@@ -292,7 +281,7 @@ function UsageCard({ model }: { model: AllEnvironmentsDashboardModel }) {
 								gap: 6
 							}}
 						>
-							<View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: line.color }} />
+							<View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: line.tint }} />
 							<Text numberOfLines={1} style={[m3Type.bodySmall, { flex: 1, color: colors.label }]}>
 								{line.name}
 							</Text>

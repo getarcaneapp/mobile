@@ -403,11 +403,7 @@ export type AllEnvironmentsCounts = {
 export type UsageMetric = 'CPU' | 'Memory';
 
 export const usageWindowSeconds = 300;
-
-export function windowEnd(newest: number, stepSeconds = 2): number {
-	const step = stepSeconds * 1000;
-	return Math.floor(newest / step) * step;
-}
+export const usageDomain = [0, 100] as const;
 
 export function smoothed(samples: readonly SparklineSample[], weight = 0.35): SparklineSample[] {
 	let average: number | undefined;

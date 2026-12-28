@@ -1,12 +1,14 @@
 import { Pressable, Text, View } from 'react-native';
 
 import { colors, systemColors } from '@/theme/colors';
+import { indexedPoints } from '@/ui/charts/chart-math';
+import { LineChart } from '@/ui/charts/line-chart';
 import { Radius } from '@/theme/tokens';
 import { DashboardCard } from '@/ui/components/surfaces';
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 
-import { StatsLineChart } from '@/features/containers/stats-chart';
+import { statsAxisLabel } from '@/features/containers/container-stats-frame';
 
 import { temperatureLevelTint } from './host-metrics-logic';
 import type { HostMetricsSummaryProps } from './host-metrics-summary.types';
@@ -59,12 +61,13 @@ export function HostMetricsSummary({ environmentID, onOpen }: HostMetricsSummary
 						<Icon name="chevron.right" size={18} color={colors.secondaryLabel} />
 					</View>
 					{model.showsChart ? (
-						<StatsLineChart
-							unit="percent"
+						<LineChart
 							height={90}
-							series={model.usage.map((chart) => ({
-								values: chart.series[0]?.values ?? [],
-								color: systemColors[chart.series[0]?.tint ?? 'blue']
+							formatTick={(value, step) => statsAxisLabel(value, step, 'percent')}
+							lines={model.usage.map((chart) => ({
+								id: chart.id,
+								tint: systemColors[chart.series[0]?.tint ?? 'blue'],
+								points: indexedPoints(chart.series[0]?.values ?? [])
 							}))}
 						/>
 					) : null}
