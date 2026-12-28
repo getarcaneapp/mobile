@@ -14,6 +14,7 @@ import {
 	type ConnectionProfile
 } from '@/core/connection-profiles/connection-profile-sync';
 import { ConnectionProfileCopy } from '@/core/connection-profiles/connection-profile-copy';
+import { closeScreen } from '@/features/navigation/close-screen';
 import { useClientManager } from '@/stores/client-manager';
 import { useConnectionProfileSelection } from '@/stores/connection-profile-selection';
 import { syncStateDescription, useConnectionProfileStore } from '@/stores/connection-profile-store';
@@ -270,7 +271,7 @@ export function useConnectionProfileEditor() {
 					ConnectionHeaders.make(headers)
 				);
 			showToast(Toasts.success(savedMessage));
-			router.back();
+			closeScreen(router);
 		} catch (error) {
 			setValidationMessage(errorText(error));
 		}
@@ -367,7 +368,7 @@ export function useConnectionProfileEditor() {
 		removeSavedSignIn: () => clearCredential('The saved sign-in will be removed when you save.'),
 		loadCredential,
 		save,
-		cancel: () => router.back()
+		cancel: () => closeScreen(router)
 	};
 }
 

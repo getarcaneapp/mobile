@@ -108,18 +108,18 @@ export default function RootLayout() {
 									animation: Platform.OS === 'ios' ? 'default' : 'slide_from_bottom'
 								}}
 							/>
-							<Stack.Screen
-								name="connection-profile-editor"
-								options={{
-									presentation: 'formSheet',
-									contentStyle:
-										Platform.OS === 'ios' ? { backgroundColor: 'transparent' } : undefined,
-									sheetAllowedDetents: [0.5, 1],
-									sheetGrabberVisible: true,
-									animation: Platform.OS === 'ios' ? 'default' : 'slide_from_bottom'
-								}}
-							/>
 						</Stack.Protected>
+						<Stack.Screen
+							name="connection-profile-editor"
+							options={{
+								presentation: 'formSheet',
+								contentStyle:
+									Platform.OS === 'ios' ? { backgroundColor: 'transparent' } : undefined,
+								sheetAllowedDetents: [0.5, 1],
+								sheetGrabberVisible: true,
+								animation: Platform.OS === 'ios' ? 'default' : 'slide_from_bottom'
+							}}
+						/>
 					</Stack>
 					<StatusBar style="auto" />
 					<DeleteConfirmationHost />

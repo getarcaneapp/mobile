@@ -1,6 +1,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo } from 'react';
 
+import { closeScreen } from '@/features/navigation/close-screen';
+
 import {
 	latestWhatsNew,
 	WhatsNewVersionStore,
@@ -35,9 +37,6 @@ export function useWhatsNewPresentation(): {
 
 	return {
 		whatsNew,
-		dismiss: () => {
-			if (router.canGoBack()) router.back();
-			else router.replace('/');
-		}
+		dismiss: () => closeScreen(router)
 	};
 }
