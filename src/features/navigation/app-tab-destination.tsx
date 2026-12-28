@@ -35,7 +35,7 @@ import { RolesDestination } from '@/features/settings/rbac/roles-screen';
 import { ContainerRegistriesDestination } from '@/features/settings/registries/container-registries-destination';
 import { AuthenticationDestination } from '@/features/settings/system/authentication-settings-screen';
 import { BrandingDestination } from '@/features/settings/system/branding-settings-screen';
-import { DiagnosticsDestination } from '@/features/settings/system/diagnostics-screen';
+import { DiagnosticsDestination } from '@/features/settings/diagnostics/diagnostics-screen';
 import {
 	TimeoutsDestination,
 	TunnelDestination

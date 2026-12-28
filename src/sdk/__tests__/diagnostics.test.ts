@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test';
 
+import { AuthManager } from '../auth/AuthManager';
+import { InMemoryTokenStore } from '../auth/TokenStore';
+import { APIGenerationState } from '../client/apiGeneration';
+import { ArcaneTransport } from '../client/ArcaneTransport';
+import { EnvironmentID, RetryPolicy } from '../client/environment';
 import { translateRouteForV3 } from '../client/v3Routes';
 import { parseArcaneJSON } from '../http/json';
+import { RESTService } from '../http/RESTService';
 import {
 	ActorDiagnostics,
 	DiagnosticsMessage,
@@ -10,6 +16,8 @@ import {
 	ServerLogEntry
 } from '../models/diagnostics/Diagnostics';
 import { BrandImageSlot } from '../models/settings/BrandImage';
+import { DiagnosticsService } from '../services/DiagnosticsService';
+import { isoIn, mockFetch } from './helpers';
 
 describe('DiagnosticsSnapshot.decode', () => {
 	it('decodes a full snapshot', () => {
@@ -166,5 +174,40 @@ describe('diagnostics and branding routes', () => {
 				query: []
 			});
 		}
+	});
+});
+
+describe('DiagnosticsService.goroutines', () => {
+	const baseURL = 'https://arcane.test';
+	const profile = {
+		total: 3,
+		groups: [{ count: 3, label: 'net/http.(*conn).serve', frames: [] }],
+		capturedAt: '2026-12-28T12:00:00Z'
+	};
+
+	it.each([
+		['bare', profile],
+		['wrapped', { success: true, data: profile }]
+	])('reads a %s profile', async (_, body) => {
+		const { fetch, requests } = mockFetch(() => ({ status: 200, body }));
+		const tokenStore = new InMemoryTokenStore({
+			accessToken: 'access',
+			refreshToken: 'refresh',
+			expiresAt: isoIn(3600)
+		});
+		const transport = new ArcaneTransport({
+			baseURL,
+			apiGeneration: new APIGenerationState('legacy'),
+			authManager: new AuthManager({ baseURL, tokenStore, fetch }),
+			fetch,
+			streamingFetch: fetch,
+			retryPolicy: RetryPolicy.default
+		});
+		const service = new DiagnosticsService(new RESTService(transport, EnvironmentID.localDocker));
+		const result = await service.goroutines();
+		expect(result.total).toBe(3);
+		expect(result.groups[0]?.label).toBe('net/http.(*conn).serve');
+		expect(requests).toHaveLength(1);
+		expect(requests[0]?.method).toBe('GET');
 	});
 });

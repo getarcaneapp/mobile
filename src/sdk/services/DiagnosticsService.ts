@@ -17,9 +17,10 @@ export class DiagnosticsService {
 	}
 
 	goroutines(args: { envID?: EnvironmentID } = {}): Promise<GoroutineProfile> {
-		return this.rest.get(this.rest.environmentPath(args.envID, 'diagnostics/goroutines'), {
-			decode: GoroutineProfile.decode
-		});
+		return this.rest.requestPayload(
+			this.rest.environmentPath(args.envID, 'diagnostics/goroutines'),
+			{ method: 'GET', decode: GoroutineProfile.decode }
+		);
 	}
 
 	snapshotStream(): StatsStream<DiagnosticsMessage> {
