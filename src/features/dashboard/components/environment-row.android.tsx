@@ -6,6 +6,7 @@ import { Radius } from '@/theme/tokens';
 import { Icon } from '@/ui/Icon';
 import { monoFamily, m3Type } from '@/ui/components/type-scale';
 import { GlassCard } from '@/ui/components/surfaces';
+import { MaterialMenu } from '@/ui/material/menu.android';
 
 import { environmentCardFields } from '../agent-card-fields';
 import { useAgentCardFields } from '../use-agent-card-fields';
@@ -16,7 +17,6 @@ import {
 	useEnvironmentRow
 } from '../use-environment-row';
 import type { EnvironmentRowProps } from './environment-row.types';
-import { MaterialMenu } from './material-menu';
 import { MetricRing } from './metric-ring';
 
 const statusColors = () =>
@@ -229,62 +229,60 @@ export function EnvironmentRow(props: EnvironmentRowProps) {
 			<MaterialMenu
 				expanded={menuOpen}
 				onDismiss={() => setMenuOpen(false)}
-				entries={[
-					...(allEnvironmentsPreview
-						? [
-								{
-									kind: 'item' as const,
-									id: 'color',
-									title: 'Agent Color',
-									onPress: () => props.onColor(environment)
-								}
-							]
-						: []),
-					...(!isActive && !allEnvironmentsPreview
-						? [
-								{
-									kind: 'item' as const,
-									id: 'use',
-									title: 'Use Agent',
-									onPress: () => props.onUseEnvironment(environment)
-								}
-							]
-						: []),
-					{
-						kind: 'item',
-						id: 'details',
-						title: 'View Details',
-						onPress: () => onOpen(environment)
-					},
-					{ kind: 'divider', id: 'divider' },
-					{
-						kind: 'item',
-						id: 'sync',
-						title: 'Sync',
-						disabled: row.isSyncing,
-						onPress: () => void row.sync()
-					},
-					...(row.canUpgrade
-						? [
-								{
-									kind: 'item' as const,
-									id: 'upgrade',
-									title: 'Upgrade Arcane',
-									onPress: () => props.onUpgrade(environment.id)
-								}
-							]
-						: []),
-					...(row.canPrune
-						? [
-								{
-									kind: 'item' as const,
-									id: 'prune',
-									title: 'System Prune',
-									destructive: true,
-									onPress: () => props.onPrune(environment.id)
-								}
-							]
-						: [])
+				style={{ left: 16 }}
+				groups={[
+					[
+						...(allEnvironmentsPreview
+							? [
+									{
+										id: 'color',
+										title: 'Agent Color',
+										onPress: () => props.onColor(environment)
+									}
+								]
+							: []),
+						...(!isActive && !allEnvironmentsPreview
+							? [
+									{
+										id: 'use',
+										title: 'Use Agent',
+										onPress: () => props.onUseEnvironment(environment)
+									}
+								]
+							: []),
+						{
+							id: 'details',
+							title: 'View Details',
+							onPress: () => onOpen(environment)
+						}
+					],
+					[
+						{
+							id: 'sync',
+							title: 'Sync',
+							disabled: row.isSyncing,
+							onPress: () => void row.sync()
+						},
+						...(row.canUpgrade
+							? [
+									{
+										id: 'upgrade',
+										title: 'Upgrade Arcane',
+										onPress: () => props.onUpgrade(environment.id)
+									}
+								]
+							: []),
+						...(row.canPrune
+							? [
+									{
+										id: 'prune',
+										title: 'System Prune',
+										destructive: true,
+										onPress: () => props.onPrune(environment.id)
+									}
+								]
+							: [])
+					]
 				]}
 			/>
 		</View>

@@ -1,13 +1,11 @@
-import { Host } from '@/ui/host';
-import { DropdownMenu, DropdownMenuItem, Text as ComposeText } from '@expo/ui/jetpack-compose';
 import { useState } from 'react';
 import { Pressable, Text, View, type ColorValue } from 'react-native';
 
 import { colors } from '@/theme/colors';
 import { m3 } from '@/ui/components/material-colors';
-import { MenuSelectedIcon, useMenuCheckIcon } from '@/ui/components/menu-selected-icon.android';
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
+import { MaterialMenu } from '@/ui/material/menu.android';
 import { M3Switch } from '@/ui/material/switch';
 
 export function MenuValueRow<Value extends string | number>({
@@ -26,7 +24,6 @@ export function MenuValueRow<Value extends string | number>({
 	onSelect: (value: Value) => void;
 }) {
 	const [expanded, setExpanded] = useState(false);
-	const checkIcon = useMenuCheckIcon();
 	const selected = options.find((option) => option.value === selection);
 	return (
 		<View>
@@ -48,26 +45,19 @@ export function MenuValueRow<Value extends string | number>({
 				<Text style={[m3Type.bodyMedium, { color: m3.primary }]}>{selected?.title}</Text>
 				<Icon name="chevron.up.chevron.down" size={24} color={m3.onSurfaceVariant} />
 			</Pressable>
-			<Host matchContents style={{ position: 'absolute', right: 16, bottom: 0 }}>
-				<DropdownMenu expanded={expanded} onDismissRequest={() => setExpanded(false)}>
-					<DropdownMenu.Items>
-						{options.map((option) => (
-							<DropdownMenuItem
-								key={String(option.value)}
-								onClick={() => {
-									setExpanded(false);
-									onSelect(option.value);
-								}}
-							>
-								<DropdownMenuItem.Text>
-									<ComposeText>{option.title}</ComposeText>
-								</DropdownMenuItem.Text>
-								<MenuSelectedIcon selected={option.value === selection} source={checkIcon} />
-							</DropdownMenuItem>
-						))}
-					</DropdownMenu.Items>
-				</DropdownMenu>
-			</Host>
+			<MaterialMenu
+				expanded={expanded}
+				onDismiss={() => setExpanded(false)}
+				style={{ right: 16 }}
+				groups={[
+					options.map((option) => ({
+						id: String(option.value),
+						title: option.title,
+						selected: option.value === selection,
+						onPress: () => onSelect(option.value)
+					}))
+				]}
+			/>
 		</View>
 	);
 }

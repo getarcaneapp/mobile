@@ -1,10 +1,5 @@
 import { Host } from '@/ui/host';
-import {
-	Checkbox,
-	DropdownMenu,
-	DropdownMenuItem,
-	Text as ComposeText
-} from '@expo/ui/jetpack-compose';
+import { Checkbox } from '@expo/ui/jetpack-compose';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -16,6 +11,7 @@ import {
 import { colors } from '@/theme/colors';
 import { Icon } from '@/ui/Icon';
 import { MaterialListGroup, MaterialListItem, MaterialSectionHeader } from '@/ui/material/list';
+import { MaterialMenu } from '@/ui/material/menu.android';
 
 import {
 	environmentActionIsMenu,
@@ -142,25 +138,18 @@ export function EnvironmentActionButton({
 				trailing={<Icon name="chevron.right" size={20} color={colors.secondaryLabel} />}
 				onPress={() => setExpanded(true)}
 			/>
-			<Host matchContents style={{ position: 'absolute', right: 16, bottom: 0 }}>
-				<DropdownMenu expanded={expanded} onDismissRequest={() => setExpanded(false)}>
-					<DropdownMenu.Items>
-						{environments.map((environment) => (
-							<DropdownMenuItem
-								key={environment.id}
-								onClick={() => {
-									setExpanded(false);
-									action(environment.id);
-								}}
-							>
-								<DropdownMenuItem.Text>
-									<ComposeText>{environmentTitle(environment)}</ComposeText>
-								</DropdownMenuItem.Text>
-							</DropdownMenuItem>
-						))}
-					</DropdownMenu.Items>
-				</DropdownMenu>
-			</Host>
+			<MaterialMenu
+				expanded={expanded}
+				onDismiss={() => setExpanded(false)}
+				style={{ right: 16 }}
+				groups={[
+					environments.map((environment) => ({
+						id: environment.id,
+						title: environmentTitle(environment),
+						onPress: () => action(environment.id)
+					}))
+				]}
+			/>
 		</View>
 	);
 }

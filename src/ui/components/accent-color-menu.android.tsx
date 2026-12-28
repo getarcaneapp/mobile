@@ -1,18 +1,10 @@
-import { Host } from '@/ui/host';
-import {
-	Box,
-	DropdownMenu,
-	DropdownMenuItem,
-	HorizontalDivider,
-	Text as ComposeText
-} from '@expo/ui/jetpack-compose';
-import { background, clip, Shapes, size } from '@expo/ui/jetpack-compose/modifiers';
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { AccentColorOptions } from '@/theme/accent';
 import { colors, parseHex } from '@/theme/colors';
 import { Icon } from '@/ui/Icon';
+import { MaterialMenu } from '@/ui/material/menu.android';
 
 import {
 	accentMenuColor,
@@ -21,7 +13,6 @@ import {
 	type CustomAccentColorPickerProps
 } from './accent-color-menu.types';
 import { m3 } from './material-colors';
-import { MenuSelectedIcon, useMenuCheckIcon } from './menu-selected-icon.android';
 import { m3Type } from './type-scale';
 
 export function AccentColorMenu({
@@ -33,7 +24,6 @@ export function AccentColorMenu({
 	accessibilityLabel: label = 'Accent color'
 }: AccentColorMenuProps) {
 	const [expanded, setExpanded] = useState(false);
-	const checkIcon = useMenuCheckIcon();
 	const selected = selectedAccentOption(selection);
 	const color = accentMenuColor(selection);
 	return (
@@ -54,45 +44,22 @@ export function AccentColorMenu({
 				<Text style={[m3Type.bodyMedium, { color }]}>{selected?.displayName ?? unnamedTitle}</Text>
 				<Icon name="chevron.up.chevron.down" size={24} color={m3.onSurfaceVariant} />
 			</Pressable>
-			<Host matchContents style={{ position: 'absolute', right: 0, bottom: 0 }}>
-				<DropdownMenu expanded={expanded} onDismissRequest={() => setExpanded(false)}>
-					<DropdownMenu.Items>
-						{AccentColorOptions.map((option) => (
-							<DropdownMenuItem
-								key={option.id}
-								enabled={isAvailable(option.hex)}
-								onClick={() => {
-									setExpanded(false);
-									onSelectionChange(option.hex);
-								}}
-							>
-								<DropdownMenuItem.LeadingIcon>
-									<Box modifiers={[size(12, 12), clip(Shapes.Circle), background(option.hex)]} />
-								</DropdownMenuItem.LeadingIcon>
-								<DropdownMenuItem.Text>
-									<ComposeText>{option.displayName}</ComposeText>
-								</DropdownMenuItem.Text>
-								<MenuSelectedIcon selected={selected?.id === option.id} source={checkIcon} />
-							</DropdownMenuItem>
-						))}
-						{onCustom ? (
-							<>
-								<HorizontalDivider />
-								<DropdownMenuItem
-									onClick={() => {
-										setExpanded(false);
-										onCustom();
-									}}
-								>
-									<DropdownMenuItem.Text>
-										<ComposeText>Custom…</ComposeText>
-									</DropdownMenuItem.Text>
-								</DropdownMenuItem>
-							</>
-						) : null}
-					</DropdownMenu.Items>
-				</DropdownMenu>
-			</Host>
+			<MaterialMenu
+				expanded={expanded}
+				onDismiss={() => setExpanded(false)}
+				style={{ right: 0 }}
+				groups={[
+					AccentColorOptions.map((option) => ({
+						id: option.id,
+						title: option.displayName,
+						selected: selected?.id === option.id,
+						dotColor: option.hex,
+						disabled: !isAvailable(option.hex),
+						onPress: () => onSelectionChange(option.hex)
+					})),
+					onCustom ? [{ id: 'custom', title: 'Custom…', onPress: onCustom }] : []
+				]}
+			/>
 		</View>
 	);
 }

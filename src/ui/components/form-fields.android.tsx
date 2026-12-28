@@ -1,5 +1,3 @@
-import { Host } from '@/ui/host';
-import { DropdownMenu, DropdownMenuItem, Text as ComposeText } from '@expo/ui/jetpack-compose';
 import { useState, type ReactNode } from 'react';
 import {
 	Pressable,
@@ -12,6 +10,7 @@ import {
 
 import { colors } from '@/theme/colors';
 import { Icon } from '@/ui/Icon';
+import { MaterialMenu } from '@/ui/material/menu.android';
 
 import {
 	adjustNumber,
@@ -24,7 +23,6 @@ import {
 	type FormValueRowProps
 } from './form-fields.types';
 import { m3 } from './material-colors';
-import { MenuSelectedIcon, useMenuCheckIcon } from './menu-selected-icon.android';
 import { m3Type, monoFamily } from './type-scale';
 
 const keyboard: Record<FormKeyboardType, KeyboardTypeOptions> = {
@@ -297,7 +295,6 @@ export function FormPicker<Value extends string | number>({
 	helper
 }: FormPickerProps<Value>) {
 	const [expanded, setExpanded] = useState(false);
-	const checkIcon = useMenuCheckIcon();
 	const current = options.find((o) => o.value === selection);
 	return (
 		<View>
@@ -316,26 +313,19 @@ export function FormPicker<Value extends string | number>({
 					</View>
 				</InlineRow>
 			</Pressable>
-			<Host matchContents style={{ position: 'absolute', right: 16, bottom: 0 }}>
-				<DropdownMenu expanded={expanded} onDismissRequest={() => setExpanded(false)}>
-					<DropdownMenu.Items>
-						{options.map((option) => (
-							<DropdownMenuItem
-								key={String(option.value)}
-								onClick={() => {
-									setExpanded(false);
-									onSelectionChange(option.value);
-								}}
-							>
-								<DropdownMenuItem.Text>
-									<ComposeText>{option.label}</ComposeText>
-								</DropdownMenuItem.Text>
-								<MenuSelectedIcon selected={option.value === selection} source={checkIcon} />
-							</DropdownMenuItem>
-						))}
-					</DropdownMenu.Items>
-				</DropdownMenu>
-			</Host>
+			<MaterialMenu
+				expanded={expanded}
+				onDismiss={() => setExpanded(false)}
+				style={{ right: 16 }}
+				groups={[
+					options.map((option) => ({
+						id: String(option.value),
+						title: option.label,
+						selected: option.value === selection,
+						onPress: () => onSelectionChange(option.value)
+					}))
+				]}
+			/>
 			<Helper helper={helper} />
 		</View>
 	);
