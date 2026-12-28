@@ -64,6 +64,7 @@ Ports of the reference app's shared SwiftUI components. **SwiftUI-tree** = retur
 - `SettingsSaveBar` — lives in `src/features/settings/shared/settings-save-bar.{ios,android}.tsx` — Standalone overlay — Views/Settings/SettingsSaveBar.swift
 - `CodeEditor` — `code-editor.tsx` — Standalone (host in `RNHostView` inside SwiftUI trees) — Views/Main/CodeEditorView.swift (YAML/.env coloring, YAML auto-indent, quick-keys bar)
 - `SkeletonShimmer`, `SkeletonRect`, `SkeletonCircle` — `skeleton.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Components/SkeletonViews.swift
+- `ArcaneProgressBar` — `arcane-progress-bar.tsx` — Standalone — web `loading-indicator.svelte`
 - `Sparkline` — `sparkline.tsx` — Standalone — Views/Components/Sparkline.swift
 - `SparklineSwiftUI` — `sparkline-swiftui.ios.tsx` — SwiftUI-tree (RNHostView) — Views/Components/Sparkline.swift
 - `CachedAsyncImage`, `clearImageCache`, `useImageCacheGeneration`, `resolveImageURL` — `cached-async-image.tsx` — Standalone — Views/Main/CachedAsyncImage.swift

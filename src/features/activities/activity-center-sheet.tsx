@@ -23,7 +23,7 @@ export function ActivityCenterSheet() {
 				confirmationHostID={activityCenterConfirmationHost}
 			/>
 			<DeleteConfirmationHost hostID={activityCenterConfirmationHost} />
-			<ToastHost reservesTabBarSpace={false} />
+			<ToastHost reservesTabBarSpace={false} alignsWithSearchBar />
 		</View>
 	);
 }

@@ -7,10 +7,9 @@ import { router, useSegments } from 'expo-router';
 
 import { useNavigationLayout } from '@/features/navigation/use-navigation-layout';
 import { useClientManager } from '@/stores/client-manager';
-import { colors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { useAccentColor } from '@/theme/accent';
-import { Motion } from '@/theme/tokens';
-import { useReduceMotion } from '@/ui/components/accessibility';
+import { ArcaneProgressBar } from '@/ui/components/arcane-progress-bar';
 import { GlassSurface } from '@/ui/glass';
 import { Icon } from '@/ui/Icon';
 
@@ -18,56 +17,35 @@ import { dismissToast, useToastPresenter, type Toast } from './presenter';
 
 const barClearance = 60;
 const demoAccessoryClearance = 56;
-const dockInset = Platform.OS === 'ios' ? 21 : 15;
+const edgeInset = 15;
+const dockInset = Platform.OS === 'ios' ? 21 : edgeInset;
+const searchBarInset = Platform.OS === 'ios' ? 28 : edgeInset;
 const capsule = { borderRadius: 999, borderCurve: 'continuous' } as const;
 
 function ToastProgress({ toast }: { toast: Toast }) {
-	const reduceMotion = useReduceMotion();
-	const fraction = toast.activityProgress;
-	const running = toast.activityState === 'running' || (toast.isPersistent && !toast.activityState);
-	if (fraction === undefined && !running) return null;
-
-	return (
-		<Animated.View
-			pointerEvents="none"
-			style={[
-				{
-					position: 'absolute',
-					top: 0,
-					bottom: 0,
-					left: 0,
-					backgroundColor: toast.symbolTint ?? colors.secondaryLabel,
-					opacity: 0.18
-				},
-				fraction === undefined && !reduceMotion
-					? {
-							width: '50%',
-							animationName: {
-								from: { transform: [{ translateX: '-100%' }] },
-								to: { transform: [{ translateX: '200%' }] }
-							},
-							animationDuration: 1800,
-							animationTimingFunction: 'linear',
-							animationIterationCount: 'infinite'
-						}
-					: {
-							width: '100%',
-							transformOrigin: 'left center',
-							transform: [{ scaleX: fraction ?? 1 }],
-							transitionProperty: 'transform',
-							transitionDuration: reduceMotion ? 0 : Motion.state.duration
-						}
-			]}
-		/>
-	);
+	const accent = useAccentColor();
+	const progress = toast.activityProgress;
+	const isWorking =
+		toast.activityState === 'running' || (toast.isPersistent && !toast.activityState);
+	if (progress === undefined && !isWorking) return null;
+	const stateColor =
+		isWorking && toast.symbolTint !== systemColors.red ? undefined : toast.symbolTint;
+	return <ArcaneProgressBar color={stateColor ?? accent} progress={progress} />;
 }
 
-export function ToastHost({ reservesTabBarSpace = true }: { reservesTabBarSpace?: boolean }) {
+export function ToastHost({
+	reservesTabBarSpace = true,
+	alignsWithSearchBar = false
+}: {
+	reservesTabBarSpace?: boolean;
+	alignsWithSearchBar?: boolean;
+}) {
 	const toast = useToastPresenter((s) => s.activeToast);
 	const insets = useSafeAreaInsets();
 	const showsTabBar = useNavigationLayout() === 'tabBar';
 	const showsDemo = useClientManager((s) => s.isDemoActive) && Platform.OS === 'ios';
 	const tabBarClearance = barClearance + (showsDemo ? demoAccessoryClearance : 0);
+	const freeInset = alignsWithSearchBar ? searchBarInset : edgeInset;
 	return (
 		<View
 			pointerEvents="box-none"
@@ -82,7 +60,7 @@ export function ToastHost({ reservesTabBarSpace = true }: { reservesTabBarSpace?
 				<ToastCapsule
 					key={toast.id}
 					toast={toast}
-					inset={reservesTabBarSpace && showsTabBar ? dockInset : 15}
+					inset={reservesTabBarSpace && showsTabBar ? dockInset : freeInset}
 				/>
 			) : null}
 		</View>
@@ -121,17 +99,19 @@ function ToastCapsule({ toast, inset }: { toast: Toast; inset: number }) {
 					size={isActivity ? 17 : 20}
 				/>
 			) : null}
-			<Text
-				numberOfLines={isActivity ? 1 : 2}
-				style={{
-					flex: 1,
-					color: colors.label,
-					fontSize: isActivity ? 15 : 17,
-					fontWeight: isActivity ? '500' : '400'
-				}}
-			>
-				{toast.title}
-			</Text>
+			<View style={{ flex: 1, gap: 6, paddingVertical: 8 }}>
+				<Text
+					numberOfLines={isActivity ? 1 : 2}
+					style={{
+						color: colors.label,
+						fontSize: isActivity ? 15 : 17,
+						fontWeight: isActivity ? '500' : '400'
+					}}
+				>
+					{toast.title}
+				</Text>
+				<ToastProgress toast={toast} />
+			</View>
 			{toast.activityProgress !== undefined ? (
 				<Text style={{ fontSize: 12, color: colors.secondaryLabel, fontVariant: ['tabular-nums'] }}>
 					{`${Math.round(toast.activityProgress * 100)}%`}
@@ -161,7 +141,6 @@ function ToastCapsule({ toast, inset }: { toast: Toast; inset: number }) {
 			>
 				<GlassSurface style={capsule}>
 					<View style={{ ...capsule, overflow: 'hidden' }}>
-						<ToastProgress toast={toast} />
 						{tapAction ? (
 							<Pressable
 								accessibilityRole="button"

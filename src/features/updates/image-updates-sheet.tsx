@@ -10,7 +10,7 @@ export function ImageUpdatesSheet() {
 	return (
 		<View style={{ flex: 1 }}>
 			<ImageUpdatesView dismissOnOperationStart onDismiss={() => router.dismiss()} />
-			<ToastHost reservesTabBarSpace={false} />
+			<ToastHost reservesTabBarSpace={false} alignsWithSearchBar />
 		</View>
 	);
 }
