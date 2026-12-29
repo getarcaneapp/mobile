@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import {
 	Pressable,
 	Text,
@@ -15,6 +15,7 @@ import { MaterialMenu } from '@/ui/material/menu.android';
 import {
 	adjustNumber,
 	resolvedLayout,
+	stepperRange,
 	type FormKeyboardType,
 	type FormNumberFieldProps,
 	type FormPickerProps,
@@ -60,7 +61,15 @@ function Helper({ helper }: { helper?: string }) {
 	);
 }
 
-function InlineRow({ title, children }: { title: string; children: ReactNode }) {
+function InlineRow({
+	title,
+	wrapsTitle = false,
+	children
+}: {
+	title: string;
+	wrapsTitle?: boolean;
+	children: ReactNode;
+}) {
 	return (
 		<View
 			style={{
@@ -71,8 +80,10 @@ function InlineRow({ title, children }: { title: string; children: ReactNode }) 
 				gap: 16
 			}}
 		>
-			<Text style={[m3Type.bodyLarge, { color: colors.label }]}>{title}</Text>
-			<View style={{ flex: 1, alignItems: 'flex-end' }}>{children}</View>
+			<Text style={[m3Type.bodyLarge, { color: colors.label }, wrapsTitle && { flex: 1 }]}>
+				{title}
+			</Text>
+			<View style={[{ alignItems: 'flex-end' }, !wrapsTitle && { flex: 1 }]}>{children}</View>
 		</View>
 	);
 }
@@ -185,20 +196,34 @@ export function FormSecureField({
 	);
 }
 
+const stepRepeatInterval = 100;
+
 function StepButton({
 	icon,
 	label,
 	disabled,
-	onPress
+	onStep
 }: {
 	icon: string;
 	label: string;
 	disabled: boolean;
-	onPress: () => void;
+	onStep: () => void;
 }) {
+	const [isHeld, setIsHeld] = useState(false);
+	const repeatStep = useEffectEvent(onStep);
+	useEffect(() => {
+		if (!isHeld) return;
+		const timer = setInterval(() => repeatStep(), stepRepeatInterval);
+		return () => clearInterval(timer);
+	}, [isHeld]);
 	return (
 		<Pressable
-			onPress={onPress}
+			onPress={onStep}
+			onLongPress={() => {
+				onStep();
+				setIsHeld(true);
+			}}
+			onPressOut={() => setIsHeld(false)}
 			disabled={disabled}
 			accessibilityRole="button"
 			accessibilityLabel={label}
@@ -223,13 +248,13 @@ export function FormNumberField({
 	onChangeText,
 	minValue,
 	maxValue,
-	step = 1,
 	helper,
 	disabled = false
 }: FormNumberFieldProps) {
+	const range = stepperRange(minValue, maxValue);
 	return (
 		<View>
-			<InlineRow title={title}>
+			<InlineRow title={title} wrapsTitle>
 				<View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
 					<TextInput
 						accessibilityLabel={title}
@@ -243,23 +268,33 @@ export function FormNumberField({
 							m3Type.bodyLarge,
 							{
 								textAlign: 'right',
-								minWidth: 64,
+								minWidth: 96,
+								minHeight: 48,
+								borderWidth: 1,
+								borderColor: m3.outline,
+								borderRadius: 4,
+								paddingHorizontal: 12,
+								paddingVertical: 8,
 								color: disabled ? colors.secondaryLabel : colors.label
 							}
 						]}
 					/>
-					<StepButton
-						icon="minus"
-						label={`Decrease ${title}`}
-						disabled={disabled}
-						onPress={() => onChangeText(adjustNumber(text, -step, minValue, maxValue))}
-					/>
-					<StepButton
-						icon="plus"
-						label={`Increase ${title}`}
-						disabled={disabled}
-						onPress={() => onChangeText(adjustNumber(text, step, minValue, maxValue))}
-					/>
+					{range ? (
+						<>
+							<StepButton
+								icon="minus"
+								label={`Decrease ${title}`}
+								disabled={disabled}
+								onStep={() => onChangeText(adjustNumber(text, -1, range.min, range.max))}
+							/>
+							<StepButton
+								icon="plus"
+								label={`Increase ${title}`}
+								disabled={disabled}
+								onStep={() => onChangeText(adjustNumber(text, 1, range.min, range.max))}
+							/>
+						</>
+					) : null}
 				</View>
 			</InlineRow>
 			<Helper helper={helper} />
