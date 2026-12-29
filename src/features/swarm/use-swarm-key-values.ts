@@ -13,6 +13,7 @@ import { systemColors } from '@/theme/colors';
 import { useFormError } from '@/ui/components/form-error-state';
 import { useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import type { ActionButtonItem } from '@/ui/components/toolbar';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useOnChange } from '@/features/containers/hooks';
@@ -265,6 +266,7 @@ export function useSwarmKeyValueCreate() {
 	const [isSaving, setIsSaving] = useState(false);
 	const [formError, setFormError] = useFormError();
 	const trimmedName = name.trim();
+	const leave = useUnsavedChanges(name !== '' || data !== '');
 	const dismiss = () => {
 		if (router.canGoBack()) router.back();
 	};
@@ -283,7 +285,7 @@ export function useSwarmKeyValueCreate() {
 					else await client.swarm.createSecret({ request: { spec }, envID: environmentID });
 					swarmChanged(environmentID);
 					showToast(Toasts.success(`${KeyValueKind.singular(kind)} created`));
-					dismiss();
+					leave();
 				} catch (error) {
 					setFormError(friendlyErrorMessage(error));
 				}
@@ -304,7 +306,6 @@ export function useSwarmKeyValueCreate() {
 		namePlaceholder: kind === 'config' ? 'nginx.conf' : 'db_password',
 		footer: `${KeyValueKind.title(kind)} can't be changed after they're created.`,
 		canCreate: !isSaving && trimmedName !== '' && data !== '',
-		dismissDisabled: isSaving || data !== '',
 		cancel: dismiss,
 		create: () => void create()
 	};

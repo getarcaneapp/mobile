@@ -6,6 +6,7 @@ import { friendlyErrorMessage } from '@/core/errors';
 import type { TemplateRegistry } from '@/sdk/models/template/Template';
 import { useClientManager } from '@/stores/client-manager';
 import { useFormError } from '@/ui/components/form-error-state';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useRoutePayload, type TemplateRegistryFormPayload } from './template-routes';
@@ -41,6 +42,7 @@ export function useTemplateRegistryForm() {
 			draft.enabled !== registry.enabled
 		: draft.name !== '' || draft.url !== '' || draft.description !== '' || !draft.enabled;
 
+	const leave = useUnsavedChanges(hasChanges);
 	const dismiss = () => {
 		if (router.canGoBack()) router.back();
 	};
@@ -67,7 +69,7 @@ export function useTemplateRegistryForm() {
 					}
 					showToast(Toasts.success(successMessage));
 					if (payload) await payload.onSuccess();
-					dismiss();
+					leave();
 				} catch (error) {
 					setFormError(friendlyErrorMessage(error));
 				}

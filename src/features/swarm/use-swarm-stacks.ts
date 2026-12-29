@@ -15,12 +15,10 @@ import { useClientManager } from '@/stores/client-manager';
 import { useAccentColor } from '@/theme/accent';
 import { systemColors } from '@/theme/colors';
 import { useFormError } from '@/ui/components/form-error-state';
-import {
-	useDeleteConfirmation,
-	useItemDeleteConfirmation
-} from '@/ui/components/delete-confirmation';
+import { useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import type { ScrollableTabOption } from '@/ui/components/scrollable-tab-bar.types';
 import type { ActionButtonItem } from '@/ui/components/toolbar';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useDebounced } from '@/features/containers/hooks';
@@ -233,8 +231,6 @@ export function validationSummary(result: SwarmStackRenderConfigResponse) {
 	);
 }
 
-export const stackEditorConfirmationHost = 'swarm-stack-editor';
-
 function sourceEnvironment(source: SwarmStackSource): string {
 	return source.envContent ?? '';
 }
@@ -258,13 +254,13 @@ export function useSwarmStackEditor() {
 	const [isValidating, setIsValidating] = useState(false);
 	const [validation, setValidation] = useState<SwarmStackRenderConfigResponse>();
 	const [formError, setFormError] = useFormError();
-	const [confirmDiscard, setConfirmDiscard] = useState(false);
 
 	const isEditing = stackName !== undefined;
 	const hasChanges =
 		compose !== originalCompose ||
 		environment !== originalEnvironment ||
 		(!isEditing && name !== '');
+	const leave = useUnsavedChanges(hasChanges);
 	const trimmedName = name.trim();
 	const canSave =
 		isLoaded &&
@@ -360,7 +356,7 @@ export function useSwarmStackEditor() {
 					}
 					swarmChanged(environmentID);
 					showToast(Toasts.success(successMessage));
-					dismiss();
+					leave();
 				} catch (error) {
 					setFormError(friendlyErrorMessage(error));
 				}
@@ -368,18 +364,6 @@ export function useSwarmStackEditor() {
 			() => setIsSaving(false)
 		);
 	};
-
-	useDeleteConfirmation(
-		confirmDiscard,
-		setConfirmDiscard,
-		{
-			title: 'Discard stack changes?',
-			actions: [{ title: 'Discard Changes', action: dismiss }],
-			cancelTitle: 'Keep Editing',
-			dismissOnConfirm: false
-		},
-		stackEditorConfirmationHost
-	);
 
 	return {
 		isEditing,
@@ -410,10 +394,7 @@ export function useSwarmStackEditor() {
 		load: () => void load(),
 		validate: () => void validate(),
 		save: () => void save(),
-		cancel: () => {
-			if (hasChanges) setConfirmDiscard(true);
-			else dismiss();
-		}
+		cancel: dismiss
 	};
 }
 

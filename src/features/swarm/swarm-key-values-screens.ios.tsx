@@ -221,7 +221,7 @@ function SwarmKeyValueCreateScreenContent() {
 	const model = useSwarmKeyValueCreate();
 	return (
 		<>
-			<Stack.Screen options={{ gestureEnabled: !model.dismissDisabled }} />
+			<Stack.Screen options={{ gestureEnabled: !model.isSaving }} />
 			<Host style={{ flex: 1 }}>
 				<NavigationStack>
 					<Toolbar>

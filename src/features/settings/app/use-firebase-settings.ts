@@ -2,6 +2,7 @@ import * as Application from 'expo-application';
 import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
 
+import { deepEqual } from '@/core/deep-equal';
 import {
 	emptyFirebaseSettings,
 	parseGoogleServices,
@@ -9,6 +10,7 @@ import {
 	type FirebaseSettings
 } from '@/core/firebase-config';
 import { usePushNotificationCoordinator } from '@/stores/push-notification-coordinator';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { ArcaneFirebase, type FirebaseApplyResult } from '../../../../modules/arcane-firebase';
@@ -56,6 +58,7 @@ export function useFirebaseSettings() {
 	const [saved, setSaved] = useState(() => ArcaneFirebase.getOptions());
 	const [settings, setSettings] = useState<FirebaseSettings>(saved ?? emptyFirebaseSettings);
 	const [busy, setBusy] = useState(false);
+	useUnsavedChanges(!deepEqual(settings, saved ?? emptyFirebaseSettings));
 
 	const setField = (field: keyof FirebaseSettings, value: string) =>
 		setSettings((current) => ({ ...current, [field]: value }));
@@ -81,7 +84,9 @@ export function useFirebaseSettings() {
 				showToast(Toasts.error(problem));
 				return;
 			}
-			setSaved(ArcaneFirebase.getOptions());
+			const next = ArcaneFirebase.getOptions();
+			setSaved(next);
+			setSettings(next ?? settings);
 			showToast(Toasts.success('Firebase settings saved'));
 		})();
 	};

@@ -35,6 +35,7 @@ import { useResourceMutationStore } from '@/stores/resource-mutation-store';
 import { noFormError, useFormError } from '@/ui/components/form-error-state';
 import type { CodeEditorJumpTarget } from '@/ui/components/code-editor';
 import { useDeleteConfirmation } from '@/ui/components/delete-confirmation';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import type { ProjectDraftFile } from './project-draft-files';
@@ -194,7 +195,6 @@ export function useCreateProject() {
 	});
 	const draftsSuppressedRef = useRef(false);
 	const jumpCounterRef = useRef(0);
-	const [showDiscard, setShowDiscard] = useState(false);
 	const [pendingTemplateID, setPendingTemplateID] = useState<string>();
 	const [showReplaceTemplate, setShowReplaceTemplate] = useState(false);
 	const [importedCompose, setImportedCompose] = useState('');
@@ -218,9 +218,7 @@ export function useCreateProject() {
 	const selectedTemplate = templates.find((template) => template.id === selectedTemplateID);
 	const draftSnapshot: ProjectDraftSnapshot = { compose: composeContent, environment: envContent };
 	const hasDraftChanges =
-		name !== (payload.prefilledName ?? '') ||
-		composeContent !== (payload.prefilledCompose ?? defaultComposeStarter) ||
-		envContent !== (payload.prefilledEnv ?? '');
+		name !== (payload.prefilledName ?? '') || !snapshotsEqual(draftSnapshot, baseline);
 
 	const latest = useRef({
 		name,
@@ -283,6 +281,16 @@ export function useCreateProject() {
 		};
 	}, []);
 
+	const clearPersistedDraft = () => {
+		draftsSuppressedRef.current = true;
+		if (draftScope) composeDraftStore.clearCreateProjectDraft(draftScope);
+		setPendingDraft(undefined);
+	};
+	const leave = useUnsavedChanges(hasDraftChanges, {
+		isValid: sessionIdentity === currentSession && acceptsEnvironmentContext,
+		onDiscard: clearPersistedDraft
+	});
+
 	const updateName = (value: string) => {
 		draftsSuppressedRef.current = false;
 		setName(value);
@@ -310,12 +318,6 @@ export function useCreateProject() {
 		draftsSuppressedRef.current = false;
 		setEnvContent(value);
 		if (latest.current.pendingDraft) setPendingDraft(undefined);
-	};
-
-	const clearPersistedDraft = () => {
-		draftsSuppressedRef.current = true;
-		if (draftScope) composeDraftStore.clearCreateProjectDraft(draftScope);
-		setPendingDraft(undefined);
 	};
 
 	const restoreDraft = () => {
@@ -501,7 +503,7 @@ export function useCreateProject() {
 					invalidateProjectsCache(client, envID);
 					useResourceMutationStore.getState().markChanged('projects', envID);
 					await notifyCreated(payload);
-					dismiss();
+					leave(dismiss);
 				} catch (error) {
 					setFormError(friendlyErrorMessage(error));
 					if (error instanceof ComposeDocumentError) {
@@ -576,24 +578,6 @@ export function useCreateProject() {
 		);
 	};
 
-	useDeleteConfirmation(
-		showDiscard,
-		setShowDiscard,
-		{
-			title: 'Discard project draft?',
-			actions: [
-				{
-					title: 'Discard',
-					action: () => {
-						clearPersistedDraft();
-						dismiss();
-					}
-				}
-			],
-			dismissOnConfirm: false
-		},
-		createProjectConfirmationHost
-	);
 	useDeleteConfirmation(
 		showReplaceTemplate,
 		setShowReplaceTemplate,
@@ -675,8 +659,7 @@ export function useCreateProject() {
 			sessionIdentity === currentSession &&
 			acceptsEnvironmentContext &&
 			canCreatePermission,
-		dismissDisabled: hasDraftChanges,
-		cancel: () => (hasDraftChanges ? setShowDiscard(true) : dismiss()),
+		cancel: dismiss,
 		create: () => (previewEnabled ? review() : void createProject()),
 		openVariables: () =>
 			nav.openRenderCompose(envID, {

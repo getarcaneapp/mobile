@@ -2,18 +2,24 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { parseWholeNumber } from '@/core/text';
 import { friendlyErrorMessage } from '@/core/errors';
+import { keepEdits } from '@/core/edited-values';
 import { withCleanup } from '@/core/with-cleanup';
 import { EnvironmentID } from '@/sdk/client/environment';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { PublicSetting } from '@/sdk/models/settings/Settings';
 import { useClientManager } from '@/stores/client-manager';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
+
+type UserSettingsForm = { enableGravatar: boolean; avatarMaxUploadSizeMb: string };
+
+const initialForm: UserSettingsForm = { enableGravatar: false, avatarMaxUploadSizeMb: '2' };
 
 function isEnabledValue(value: string | undefined): boolean {
 	return value?.toLowerCase() === 'true';
 }
 
-async function fetchUserSettings(client: ArcaneClient): Promise<Map<string, string>> {
+async function fetchSettingValues(client: ArcaneClient): Promise<Map<string, string>> {
 	const settings = await client.settings.getSettings({ envID: EnvironmentID.localDocker });
 	const values = new Map(settings.map((setting) => [setting.key, setting.value]));
 	if ((await client.apiGeneration()) !== 'v3') return values;
@@ -22,6 +28,16 @@ async function fetchUserSettings(client: ArcaneClient): Promise<Map<string, stri
 		.catch((): PublicSetting[] => []);
 	for (const setting of manager) values.set(setting.key, setting.value);
 	return values;
+}
+
+async function fetchUserSettings(client: ArcaneClient) {
+	const settings = await fetchSettingValues(client);
+	const uploadLimit = settings.get('avatarMaxUploadSizeMb');
+	const loaded: UserSettingsForm = {
+		enableGravatar: isEnabledValue(settings.get('enableGravatar')),
+		avatarMaxUploadSizeMb: uploadLimit ?? initialForm.avatarMaxUploadSizeMb
+	};
+	return { loaded, supportsUploadLimit: uploadLimit !== undefined };
 }
 
 async function writeUserSettings(
@@ -44,10 +60,8 @@ async function writeUserSettings(
 }
 
 export function useUserSettings() {
-	const [enableGravatar, setEnableGravatar] = useState(false);
-	const [originalEnableGravatar, setOriginalEnableGravatar] = useState(false);
-	const [avatarMaxUploadSizeMb, setAvatarMaxUploadSizeMb] = useState('2');
-	const [originalAvatarMaxUploadSizeMb, setOriginalAvatarMaxUploadSizeMb] = useState('2');
+	const [{ values, original }, setForm] = useState({ values: initialForm, original: initialForm });
+	const { enableGravatar, avatarMaxUploadSizeMb } = values;
 	const [supportsAvatarUploadLimit, setSupportsAvatarUploadLimit] = useState(false);
 	const [isLoading, setIsLoading] = useState(false);
 	const [isSaving, setIsSaving] = useState(false);
@@ -62,8 +76,12 @@ export function useUserSettings() {
 	);
 
 	const hasChanges =
-		enableGravatar !== originalEnableGravatar ||
-		(supportsAvatarUploadLimit && avatarMaxUploadSizeMb !== originalAvatarMaxUploadSizeMb);
+		enableGravatar !== original.enableGravatar ||
+		(supportsAvatarUploadLimit && avatarMaxUploadSizeMb !== original.avatarMaxUploadSizeMb);
+	useUnsavedChanges(hasChanges);
+
+	const update = (patch: Partial<UserSettingsForm>) =>
+		setForm((form) => ({ ...form, values: { ...form.values, ...patch } }));
 
 	const loadSettings = useCallback(async () => {
 		const client = useClientManager.getState().client;
@@ -73,23 +91,13 @@ export function useUserSettings() {
 		await withCleanup(
 			async () => {
 				try {
-					const values = await fetchUserSettings(client);
+					const { loaded, supportsUploadLimit } = await fetchUserSettings(client);
 					if (!mounted.current) return;
-
-					const gravatarEnabled = isEnabledValue(values.get('enableGravatar'));
-					setEnableGravatar(gravatarEnabled);
-					setOriginalEnableGravatar(gravatarEnabled);
-
-					const uploadLimit = values.get('avatarMaxUploadSizeMb');
-					if (uploadLimit !== undefined) {
-						setAvatarMaxUploadSizeMb(uploadLimit);
-						setOriginalAvatarMaxUploadSizeMb(uploadLimit);
-						setSupportsAvatarUploadLimit(true);
-					} else {
-						setAvatarMaxUploadSizeMb('2');
-						setOriginalAvatarMaxUploadSizeMb('2');
-						setSupportsAvatarUploadLimit(false);
-					}
+					setForm((form) => ({
+						values: keepEdits(form.values, form.original, loaded),
+						original: loaded
+					}));
+					setSupportsAvatarUploadLimit(supportsUploadLimit);
 				} catch (error) {
 					if (!mounted.current) return;
 					setErrorMessage(friendlyErrorMessage(error));
@@ -106,8 +114,7 @@ export function useUserSettings() {
 	}, [loadSettings]);
 
 	const revertChanges = () => {
-		setEnableGravatar(originalEnableGravatar);
-		setAvatarMaxUploadSizeMb(originalAvatarMaxUploadSizeMb);
+		setForm({ values: original, original });
 		setErrorMessage(undefined);
 	};
 
@@ -125,13 +132,13 @@ export function useUserSettings() {
 				return;
 			}
 			limit = String(uploadLimit);
-			setAvatarMaxUploadSizeMb(limit);
+			update({ avatarMaxUploadSizeMb: limit });
 		}
 
 		const changedSettings: Record<string, string> = {};
-		if (enableGravatar !== originalEnableGravatar)
+		if (enableGravatar !== original.enableGravatar)
 			changedSettings.enableGravatar = String(enableGravatar);
-		if (supportsAvatarUploadLimit && limit !== originalAvatarMaxUploadSizeMb)
+		if (supportsAvatarUploadLimit && limit !== original.avatarMaxUploadSizeMb)
 			changedSettings.avatarMaxUploadSizeMb = limit;
 		if (Object.keys(changedSettings).length === 0) return;
 
@@ -144,8 +151,10 @@ export function useUserSettings() {
 					if (!mounted.current) return;
 
 					const gravatarChanged = changedSettings.enableGravatar !== undefined;
-					setOriginalEnableGravatar(enableGravatar);
-					setOriginalAvatarMaxUploadSizeMb(limit);
+					setForm((form) => ({
+						...form,
+						original: { enableGravatar, avatarMaxUploadSizeMb: limit }
+					}));
 					showToast(Toasts.success('User settings saved'));
 
 					if (gravatarChanged) await manager.refreshCurrentUserAvatar(true);
@@ -162,9 +171,9 @@ export function useUserSettings() {
 
 	return {
 		enableGravatar,
-		setEnableGravatar,
+		setEnableGravatar: (enabled: boolean) => update({ enableGravatar: enabled }),
 		avatarMaxUploadSizeMb,
-		setAvatarMaxUploadSizeMb,
+		setAvatarMaxUploadSizeMb: (limit: string) => update({ avatarMaxUploadSizeMb: limit }),
 		supportsAvatarUploadLimit,
 		isLoading,
 		isSaving,

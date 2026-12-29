@@ -14,6 +14,7 @@ import type { ProjectFile } from '@/sdk/models/project/ProjectFiles';
 import { Permission } from '@/sdk/models/role/Permission';
 import type { VolumeWorkspaceFileContent } from '@/sdk/models/volume/VolumeWorkspace';
 import { useClientManager } from '@/stores/client-manager';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { routePayloads, useVolumeNavigation, volumeCache } from './volume-routes';
@@ -149,6 +150,7 @@ export function useVolumeWorkspaceFile(
 	const canEdit =
 		advanced && content?.editable === true && content.readOnlyReason === undefined && canUpload;
 	const hasChanges = VolumeWorkspaceDraft.hasChanges(draft);
+	useUnsavedChanges(hasChanges);
 
 	const load = useCallback(async () => {
 		const client = useClientManager.getState().client;

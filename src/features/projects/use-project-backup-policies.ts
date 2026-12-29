@@ -3,6 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useEffectEvent, useState } from 'react';
 
 import { usePermission } from '@/core/auth/permissions';
+import { deepEqual } from '@/core/deep-equal';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
@@ -11,6 +12,7 @@ import type { S3Destination } from '@/sdk/models/backup/S3Destination';
 import type { ProjectVolume } from '@/sdk/models/project/ProjectBackup';
 import { useClientManager } from '@/stores/client-manager';
 import { formErrorOr, useFormError } from '@/ui/components/form-error-state';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { ProjectBackupPolicyDraft } from './project-backup-model';
@@ -20,6 +22,7 @@ import { useDismissScreen } from './use-dismiss-screen';
 type Loaded = {
 	key: string;
 	policies: ProjectBackupPolicyDraft[];
+	savedPolicies: ProjectBackupPolicyDraft[];
 	volumes: ProjectVolume[];
 	destinations: S3Destination[];
 	errorMessage?: string;
@@ -40,8 +43,10 @@ async function loadPolicyEditor(
 				? client.s3Destinations.options().catch(() => [] as S3Destination[])
 				: Promise.resolve([] as S3Destination[])
 		]);
+		const policies = collection.policies.map(ProjectBackupPolicyDraft.fromPolicy);
 		return {
-			policies: collection.policies.map(ProjectBackupPolicyDraft.fromPolicy),
+			policies,
+			savedPolicies: policies,
 			volumes: options.volumes,
 			destinations,
 			ready: true
@@ -49,6 +54,7 @@ async function loadPolicyEditor(
 	} catch (error) {
 		return {
 			policies: [],
+			savedPolicies: [],
 			volumes: [],
 			destinations: [],
 			ready: false,
@@ -105,6 +111,7 @@ export function useProjectBackupPolicies() {
 	const current = loaded?.key === key ? loaded : undefined;
 	const policies = current?.policies ?? [];
 	const volumes = current?.volumes ?? [];
+	const leave = useUnsavedChanges(!deepEqual(policies, current?.savedPolicies ?? []));
 
 	const setPolicies = (
 		next: (policies: ProjectBackupPolicyDraft[]) => ProjectBackupPolicyDraft[]
@@ -124,7 +131,7 @@ export function useProjectBackupPolicies() {
 		if (error === undefined) {
 			showToast(Toasts.success('Backup schedules saved'));
 			useProjectBackupVersions.getState().bump(envID, id);
-			dismiss();
+			leave(dismiss);
 		} else if (error !== '') {
 			setSaveError(error);
 		}

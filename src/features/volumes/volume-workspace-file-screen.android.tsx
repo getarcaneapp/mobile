@@ -50,22 +50,8 @@ export function VolumeWorkspaceFileScreen() {
 
 	return (
 		<View style={{ flex: 1, backgroundColor: colors.systemBackground }}>
-			<Stack.Screen options={{ title: model.file.name, gestureEnabled: !model.hasChanges }} />
+			<Stack.Screen options={{ title: model.file.name }} />
 			<AndroidToolbar items={toolbar} />
-			{model.hasChanges ? (
-				<AndroidToolbar
-					placement="left"
-					items={[
-						{
-							kind: 'button',
-							id: 'discard',
-							icon: 'xmark',
-							label: 'Discard',
-							onPress: model.dismiss
-						}
-					]}
-				/>
-			) : null}
 			{model.errorMessage !== undefined ? (
 				<Text
 					style={[

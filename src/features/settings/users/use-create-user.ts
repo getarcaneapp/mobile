@@ -7,6 +7,7 @@ import { Role } from '@/sdk/models/role/Role';
 import type { CreateUser } from '@/sdk/models/user/User';
 import { useClientManager } from '@/stores/client-manager';
 import { useFormError } from '@/ui/components/form-error-state';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { collectAllRoles } from '../rbac/rbac-models';
@@ -30,6 +31,7 @@ export function useCreateUser() {
 	const [isLoading, setIsLoading] = useState(false);
 	const [formError, setFormError] = useFormError();
 
+	const leave = useUnsavedChanges(username !== '' || password !== '' || email !== '');
 	const canCreate = username !== '' && password !== '' && !isLoading && selectedRoleId !== '';
 
 	useEffect(() => {
@@ -84,12 +86,12 @@ export function useCreateUser() {
 							)
 						);
 						if (payload) await payload.onSuccess();
-						nav.back();
+						leave();
 						return;
 					}
 					showToast(Toasts.success('User created'));
 					if (payload) await payload.onSuccess();
-					nav.back();
+					leave();
 				} catch (error) {
 					setFormError(friendlyErrorMessage(error));
 				}

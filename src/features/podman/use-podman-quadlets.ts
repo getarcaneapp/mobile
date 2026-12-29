@@ -19,6 +19,7 @@ import { systemColors } from '@/theme/colors';
 import { useFormError } from '@/ui/components/form-error-state';
 import { useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import type { ActionButtonItem } from '@/ui/components/toolbar';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useDebounced, useOnChange } from '@/features/containers/hooks';
@@ -450,6 +451,7 @@ export function usePodmanQuadletEditor() {
 	const hasChanges = isEditing
 		? content !== original
 		: trimmedName !== '' || content !== quadletTemplate;
+	const leave = useUnsavedChanges(hasChanges);
 
 	const dismiss = () => {
 		if (router.canGoBack()) router.back();
@@ -463,7 +465,7 @@ export function usePodmanQuadletEditor() {
 				try {
 					const outcome = await saveQuadlet(environmentID, existingName, trimmedName, content);
 					if (outcome.failure !== undefined) setFormError(outcome.failure);
-					else if (outcome.saved) dismiss();
+					else if (outcome.saved) leave();
 				} catch (error) {
 					setFormError(friendlyErrorMessage(error));
 				}

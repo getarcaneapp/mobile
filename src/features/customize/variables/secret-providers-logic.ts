@@ -1,3 +1,5 @@
+import { deepEqual } from '@/core/deep-equal';
+import { sameEntries } from '@/core/edited-values';
 import type {
 	SecretProvider,
 	SecretProviderDefinition,
@@ -51,6 +53,34 @@ export function initialDraft(provider: SecretProvider | undefined): SecretProvid
 			: true,
 		environmentIDs: [...(provider?.environmentIds ?? [])]
 	};
+}
+
+export function providerDraftHasChanges({
+	draft,
+	choice,
+	provider,
+	presets
+}: {
+	draft: SecretProviderDraft;
+	choice: string;
+	provider: SecretProvider | undefined;
+	presets: SecretProviderPreset[];
+}): boolean {
+	const initial = initialDraft(provider);
+	return (
+		choice !== initialChoice(provider, presets) ||
+		(choice === customDefinitionChoice && draft.customYAML !== initial.customYAML) ||
+		draft.name !== initial.name ||
+		draft.path !== initial.path ||
+		draft.keyPrefix !== initial.keyPrefix ||
+		draft.enabled !== initial.enabled ||
+		draft.injectIntoContainers !== initial.injectIntoContainers ||
+		draft.allEnvironments !== initial.allEnvironments ||
+		!sameEntries(draft.inputs, initial.inputs) ||
+		!sameEntries(draft.credentials, initial.credentials) ||
+		!sameEntries(draft.clearedCredentials, initial.clearedCredentials) ||
+		!deepEqual([...draft.environmentIDs].sort(), [...initial.environmentIDs].sort())
+	);
 }
 
 export function activeDefinition(args: {

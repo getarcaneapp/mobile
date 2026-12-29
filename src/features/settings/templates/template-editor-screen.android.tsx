@@ -1,14 +1,14 @@
 import { Stack } from 'expo-router';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { colors, systemColors } from '@/theme/colors';
 import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
-import { DeleteConfirmationHost } from '@/ui/components/delete-confirmation';
 import { FormTextField } from '@/ui/components/form-fields';
 import { m3 } from '@/ui/components/material-colors';
 import { m3Type } from '@/ui/components/type-scale';
+import { useHardwareBack } from '@/ui/components/use-hardware-back';
 import { Icon } from '@/ui/Icon';
 import { ToastHost } from '@/ui/toast';
 
@@ -16,7 +16,7 @@ import { M3Section } from '../shared/android-material';
 import { AndroidToolbar } from '../shared/android-toolbar';
 
 import { CodeEditor } from '@/ui/components/code-editor';
-import { templateEditorConfirmationHost, useTemplateEditor } from './use-template-editor';
+import { useTemplateEditor } from './use-template-editor';
 
 type OpenFile = 'compose' | 'env';
 
@@ -46,24 +46,7 @@ function FileLink({ title, onPress }: { title: string; onPress: () => void }) {
 export function TemplateEditorScreen() {
 	const model = useTemplateEditor();
 	const [openFile, setOpenFile] = useState<OpenFile>();
-
-	const latest = useRef({ openFile, model });
-	useLayoutEffect(() => {
-		latest.current = { openFile, model };
-	});
-	useEffect(() => {
-		const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-			const { openFile: file, model: current } = latest.current;
-			if (file) {
-				setOpenFile(undefined);
-				return true;
-			}
-			if (!current.dismissDisabled) return false;
-			if (!current.isSaving) current.cancel();
-			return true;
-		});
-		return () => subscription.remove();
-	}, []);
+	useHardwareBack(openFile !== undefined, () => setOpenFile(undefined));
 
 	if (openFile) {
 		const isEnvironment = openFile === 'env';
@@ -98,7 +81,7 @@ export function TemplateEditorScreen() {
 
 	return (
 		<View style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}>
-			<Stack.Screen options={{ title: model.title, gestureEnabled: !model.dismissDisabled }} />
+			<Stack.Screen options={{ title: model.title }} />
 			<AndroidToolbar
 				placement="left"
 				items={[
@@ -182,7 +165,6 @@ export function TemplateEditorScreen() {
 				</ScrollView>
 			</FormErrorLayout>
 			<ToastHost reservesTabBarSpace={false} />
-			<DeleteConfirmationHost hostID={templateEditorConfirmationHost} />
 		</View>
 	);
 }

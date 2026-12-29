@@ -4,6 +4,7 @@ import { authenticationSettingsBody, formFromSettings } from '../use-authenticat
 
 vi.mock('@/core/networking/use-cached-client', () => ({}));
 vi.mock('@/stores/client-manager', () => ({}));
+vi.mock('@/ui/components/use-unsaved-changes', () => ({}));
 vi.mock('@/ui/toast', () => ({}));
 vi.mock('@/ui/components/settings-form.types', () => ({}));
 vi.mock('../../shared/settings-routes', () => ({}));

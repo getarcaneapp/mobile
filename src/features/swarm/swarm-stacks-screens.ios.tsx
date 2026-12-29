@@ -53,7 +53,6 @@ import type { SwarmStackSummary } from '@/sdk/models/swarm/SwarmStack';
 import { useAccentColor } from '@/theme/accent';
 import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
-import { DeleteConfirmationHost } from '@/ui/components/delete-confirmation';
 import { FormTextField } from '@/ui/components/form-fields';
 import { DestructiveLabel, ResourceCountSectionHeader } from '@/ui/components/labels';
 import { PaginatedListFooter } from '@/ui/components/paginated-list';
@@ -72,7 +71,6 @@ import { EmbeddedSwarmServices } from './swarm-services-view';
 import { SwarmTasksList } from './swarm-tasks-view';
 import {
 	resolveImageOptions,
-	stackEditorConfirmationHost,
 	useSwarmStackDetail,
 	useSwarmStackEditor,
 	useSwarmStacks,
@@ -353,7 +351,7 @@ function SwarmStackEditorScreenContent() {
 	const validation = model.validation;
 	return (
 		<>
-			<Stack.Screen options={{ gestureEnabled: !(model.hasChanges || model.isSaving) }} />
+			<Stack.Screen options={{ gestureEnabled: !model.isSaving }} />
 			<Host style={{ flex: 1 }}>
 				<NavigationStack>
 					<Toolbar>
@@ -493,7 +491,6 @@ function SwarmStackEditorScreenContent() {
 					</NavigationDestination>
 				</NavigationStack>
 			</Host>
-			<DeleteConfirmationHost hostID={stackEditorConfirmationHost} />
 		</>
 	);
 }

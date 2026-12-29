@@ -4,6 +4,7 @@ import { ScrollView, Text, View } from 'react-native';
 import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { m3Type } from '@/ui/components/type-scale';
+import { useHardwareBack } from '@/ui/components/use-hardware-back';
 
 import { AndroidToolbar } from './android-toolbar';
 import {
@@ -28,6 +29,7 @@ function ContainerConfigurationScreenContent() {
 	const set = (key: keyof ContainerConfigurationDraft) => (text: string) =>
 		update({ [key]: text } as Partial<ContainerConfigurationDraft>);
 	const editable = !model.review;
+	useHardwareBack(model.review, model.cancel);
 	const field = (
 		label: string,
 		key: keyof ContainerConfigurationDraft,

@@ -237,7 +237,7 @@ function CreateProjectScreenContent() {
 
 	return (
 		<View style={{ flex: 1 }}>
-			<Stack.Screen options={{ gestureEnabled: !model.dismissDisabled }} />
+			<Stack.Screen options={{ gestureEnabled: !model.isLoading }} />
 			<Host style={{ flex: 1 }}>
 				<NavigationStack path={path} onPathChange={changePath}>
 					<Toolbar>

@@ -7,6 +7,7 @@ import type { Group, GroupIdpMapping } from '@/sdk/models/group/Group';
 import { useClientManager } from '@/stores/client-manager';
 import { useFormError } from '@/ui/components/form-error-state';
 import { singleActionConfig, useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { settingsPayloads, useSettingsNavigation } from '../shared/settings-routes';
@@ -71,6 +72,7 @@ export function useGroupDetail() {
 		canManage &&
 		group !== undefined &&
 		(name.trim() !== group.name || description.trim() !== (group.description ?? ''));
+	useUnsavedChanges(hasChanges);
 
 	const revertChanges = () => {
 		if (!group) return;

@@ -315,7 +315,7 @@ function PodmanQuadletEditorScreenContent() {
 	const model = usePodmanQuadletEditor();
 	return (
 		<>
-			<Stack.Screen options={{ gestureEnabled: !(model.hasChanges || model.isSaving) }} />
+			<Stack.Screen options={{ gestureEnabled: !model.isSaving }} />
 			<Host style={{ flex: 1 }}>
 				<NavigationStack>
 					<Toolbar>

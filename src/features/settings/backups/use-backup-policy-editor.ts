@@ -2,10 +2,12 @@ import { useFormError } from '@/ui/components/form-error-state';
 import type { FormPickerOption } from '@/ui/components/form-fields.types';
 import { useCallback, useEffect, useState } from 'react';
 
+import { deepEqual } from '@/core/deep-equal';
 import { withCleanup } from '@/core/with-cleanup';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
 import type { S3Destination } from '@/sdk/models/backup/S3Destination';
 import { useClientManager } from '@/stores/client-manager';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import {
@@ -22,7 +24,6 @@ import {
 	useBackupSessionScope,
 	useGlobalPermissions
 } from './backup-scope';
-import { useDismiss } from './use-backup-forms';
 
 export const policyVolumeSelectionOptions: FormPickerOption<BackupPolicyDraft['selectionMode']>[] =
 	[
@@ -36,11 +37,11 @@ export function useBackupPolicyEditor(target: BackupPolicyEditorTarget) {
 	const clientGeneration = useClientManager((s) => s.clientGeneration);
 	const permissions = useGlobalPermissions();
 	const canListDestinations = permissions.has('s3-destinations:list');
-	const dismiss = useDismiss();
 	const alive = useAliveRef();
-	useBackupSessionScope();
+	const isCurrent = useBackupSessionScope();
 
 	const [policies, setPolicies] = useState<BackupPolicyDraft[]>([]);
+	const [savedPolicies, setSavedPolicies] = useState<BackupPolicyDraft[]>([]);
 	const [destinations, setDestinations] = useState<S3Destination[]>([]);
 	const [loaded, setLoaded] = useState(false);
 	const [busy, setBusy] = useState(false);
@@ -50,12 +51,20 @@ export function useBackupPolicyEditor(target: BackupPolicyEditorTarget) {
 	const environmentID = target.kind === 'volume' ? target.environmentID : undefined;
 	const systemVolumes = target.kind === 'systemVolumes';
 
+	const leave = useUnsavedChanges(loaded && !deepEqual(policies, savedPolicies), {
+		isValid: isCurrent
+	});
+
 	const load = useCallback(async () => {
 		const scope = backupRequestScope(() => alive.current);
 		if (!client) return;
 		setLoaded(false);
 		setPolicies([]);
 		setFormError(undefined);
+		const showSaved = (saved: BackupPolicyDraft[]) => {
+			setPolicies(saved);
+			setSavedPolicies(saved);
+		};
 		try {
 			if (volumeName !== undefined) {
 				const result = await client.volumes.backupPolicies({
@@ -63,7 +72,7 @@ export function useBackupPolicyEditor(target: BackupPolicyEditorTarget) {
 					name: volumeName
 				});
 				scope.check();
-				setPolicies(
+				showSaved(
 					result.policies.map((p) =>
 						newPolicyDraft({
 							id: p.id,
@@ -81,7 +90,7 @@ export function useBackupPolicyEditor(target: BackupPolicyEditorTarget) {
 			} else if (systemVolumes) {
 				const result = await client.systemBackups.volumePolicies();
 				scope.check();
-				setPolicies(
+				showSaved(
 					result.policies.map((p) =>
 						newPolicyDraft({
 							id: p.id,
@@ -102,7 +111,7 @@ export function useBackupPolicyEditor(target: BackupPolicyEditorTarget) {
 			} else {
 				const result = await client.systemBackups.policies();
 				scope.check();
-				setPolicies(
+				showSaved(
 					result.policies.map((p) =>
 						newPolicyDraft({
 							id: p.id,
@@ -157,7 +166,7 @@ export function useBackupPolicyEditor(target: BackupPolicyEditorTarget) {
 					}
 					scope.check();
 					showToast(Toasts.success('Backup policies saved'));
-					dismiss();
+					leave();
 				} catch (error) {
 					if (!isCancellation(error)) setFormError(friendlyErrorMessage(error));
 				}

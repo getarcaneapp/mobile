@@ -6,6 +6,7 @@ import { User } from '@/sdk/models/user/User';
 import { useClientManager } from '@/stores/client-manager';
 import { useFormError } from '@/ui/components/form-error-state';
 import { useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useSettingsNavigation } from '../shared/settings-routes';
@@ -46,6 +47,7 @@ export function useProfile() {
 		newPassword.length >= minimumPasswordLength &&
 		newPassword === confirmPassword;
 	const hasChanges = profileChanged || wantsPasswordChange;
+	const leave = useUnsavedChanges(hasChanges);
 	const canSave = hasChanges && (!wantsPasswordChange || passwordValid);
 
 	const passwordFooter =
@@ -106,7 +108,12 @@ export function useProfile() {
 					title: 'Sign Out',
 					message: "You'll be signed out of this server.",
 					icon: 'rectangle.portrait.and.arrow.right',
-					actions: [{ title: 'Sign Out', action: () => void useClientManager.getState().logout() }]
+					actions: [
+						{
+							title: 'Sign Out',
+							action: () => leave(() => void useClientManager.getState().logout())
+						}
+					]
 				}
 			: {
 					title: 'Change Server',
@@ -116,10 +123,13 @@ export function useProfile() {
 						{
 							title: 'Sign Out & Change Server',
 							action: () =>
-								void (async () => {
-									await useClientManager.getState().logout();
-									useClientManager.setState({ authState: 'setup' });
-								})()
+								leave(
+									() =>
+										void (async () => {
+											await useClientManager.getState().logout();
+											useClientManager.setState({ authState: 'setup' });
+										})()
+								)
 						}
 					]
 				}

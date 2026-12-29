@@ -42,6 +42,18 @@ describe('confirmation hosts', () => {
 		close();
 	});
 
+	it('returns a way to dismiss its own request only', () => {
+		const onDismiss = vi.fn();
+		const dismiss = presentDeleteConfirmation(config, { onDismiss });
+		presentDeleteConfirmation(config);
+		expect(onDismiss).toHaveBeenCalledOnce();
+		dismiss();
+		expect(request()).toBeDefined();
+		presentDeleteConfirmation(config, { onDismiss })();
+		expect(request()).toBeUndefined();
+		expect(onDismiss).toHaveBeenCalledTimes(2);
+	});
+
 	it('dismisses the request of a released host only', () => {
 		const onDismiss = vi.fn();
 		presentDeleteConfirmation(config, { hostID: 'sheet', onDismiss });

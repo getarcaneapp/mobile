@@ -36,11 +36,12 @@ export class BackupRequestScope {
 	}
 }
 
-export function useBackupSessionScope() {
+export function useBackupSessionScope(): boolean {
 	const router = useRouter();
 	const generation = useClientManager((s) => s.clientGeneration);
 	const activeEnvironmentID = useClientManager((s) => s.activeEnvironmentID);
-	const initial = useRef({ generation, activeEnvironmentID });
+	const [opened] = useState({ generation, activeEnvironmentID });
+	const initial = useRef(opened);
 	useEffect(() => {
 		if (
 			generation !== initial.current.generation ||
@@ -50,6 +51,7 @@ export function useBackupSessionScope() {
 			if (router.canGoBack()) router.back();
 		}
 	}, [generation, activeEnvironmentID, router]);
+	return opened.generation === generation && opened.activeEnvironmentID === activeEnvironmentID;
 }
 
 export function useUnmounted() {

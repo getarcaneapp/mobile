@@ -11,7 +11,7 @@ import { Permission } from '@/sdk/models/role/Permission';
 import type { TemplateContent } from '@/sdk/models/template/Template';
 import { useClientManager } from '@/stores/client-manager';
 import { useFormError } from '@/ui/components/form-error-state';
-import { useDeleteConfirmation } from '@/ui/components/delete-confirmation';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import {
@@ -19,8 +19,6 @@ import {
 	type TemplateEditorMode,
 	type TemplateEditorPayload
 } from './template-routes';
-
-export const templateEditorConfirmationHost = 'template-editor';
 
 type Fields = { name: string; description: string; compose: string; environment: string };
 const emptyFields: Fields = { name: '', description: '', compose: '', environment: '' };
@@ -153,7 +151,6 @@ export function useTemplateEditor() {
 	const [isLoaded, setIsLoaded] = useState(false);
 	const [isSaving, setIsSaving] = useState(false);
 	const [formError, setFormError] = useFormError();
-	const [confirmDiscard, setConfirmDiscard] = useState(false);
 
 	const isDefaults = mode.kind === 'defaults';
 	const title =
@@ -168,6 +165,7 @@ export function useTemplateEditor() {
 		fields.compose !== original.compose ||
 		fields.environment !== original.environment;
 	const sessionChanged = isLoaded && sessionIdentity !== cacheSessionIdentity;
+	const leave = useUnsavedChanges(hasChanges, { isValid: !sessionChanged });
 	const canSave =
 		isLoaded &&
 		sessionIdentity === cacheSessionIdentity &&
@@ -177,9 +175,9 @@ export function useTemplateEditor() {
 
 	const update = (patch: Partial<Fields>) => setFields((current) => ({ ...current, ...patch }));
 
-	const dismiss = useCallback(() => {
+	const cancel = () => {
 		if (router.canGoBack()) router.back();
-	}, [router]);
+	};
 
 	const load = useCallback(async () => {
 		if (!client) return;
@@ -229,30 +227,13 @@ export function useTemplateEditor() {
 					if (!sessionStillCurrent()) return;
 					showToast(Toasts.success('Template saved'));
 					if (payload) await payload.onSuccess();
-					dismiss();
+					leave();
 				} catch (error) {
 					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setIsSaving(false)
 		);
-	};
-
-	useDeleteConfirmation(
-		confirmDiscard,
-		setConfirmDiscard,
-		{
-			title: 'Discard template changes?',
-			actions: [{ title: 'Discard Changes', action: dismiss }],
-			cancelTitle: 'Keep Editing',
-			dismissOnConfirm: false
-		},
-		templateEditorConfirmationHost
-	);
-
-	const cancel = () => {
-		if (hasChanges) setConfirmDiscard(true);
-		else dismiss();
 	};
 
 	return {
@@ -267,7 +248,6 @@ export function useTemplateEditor() {
 		hasChanges,
 		canSave,
 		readOnly,
-		dismissDisabled: hasChanges || isSaving,
 		saveDisabled: !canSave || !hasChanges || isSaving,
 		retry: () => void load(),
 		save: () => void save(),
