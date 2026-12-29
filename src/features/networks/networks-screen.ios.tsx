@@ -25,9 +25,10 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
 import { AppToolbar } from '@/ui/app-toolbar';
+import { View } from 'react-native';
 
 import { useAccentColor } from '@/theme/accent';
-import { systemColors } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import {
 	EnvironmentActionButton,
 	EnvironmentLabel,
@@ -38,6 +39,7 @@ import { PaginatedListFooter, ResourceListContainer } from '@/ui/components/pagi
 import { RowIcon } from '@/ui/components/row-icon';
 import { RowPreviewCard } from '@/ui/components/row-preview-card';
 import { environmentTitle } from '@/ui/components/environment-label.types';
+import { ScrollableTabBar } from '@/ui/components/scrollable-tab-bar';
 import { stableItemKey } from '@/ui/components/stable-sectioned-list.types';
 import { DisclosureChevron } from '@/ui/settings-row';
 import { useToolbarIcons } from '@/ui/toolbar-icon';
@@ -51,11 +53,9 @@ import {
 	networkPreview,
 	type NetworkItem
 } from './network-model';
-import {
-	useNetworksList,
-	type NetworksListModel,
-	type NetworksListProps
-} from './use-networks-list';
+import { NetworkTopologyView } from './network-topology-screen';
+import { networksViewOptions, type NetworksScreenProps, type NetworksView } from './networks-view';
+import { useNetworksList, type NetworksListModel } from './use-networks-list';
 
 export function NetworkRow({
 	network,
@@ -224,7 +224,7 @@ function NetworksToolbar({ model }: { model: NetworksListModel }) {
 	);
 }
 
-export function NetworksScreen(props: NetworksListProps) {
+export function NetworksScreen({ view, onViewChange, ...props }: NetworksScreenProps) {
 	const model = useNetworksList(props);
 	const { snapshot, networks, systemNetworks, userNetworks } = model;
 
@@ -317,30 +317,76 @@ export function NetworksScreen(props: NetworksListProps) {
 		);
 	}
 
+	const list = (
+		<Host style={{ flex: 1 }}>
+			<ResourceListContainer
+				isLoading={snapshot.isLoading && networks.length === 0}
+				label="Loading networks…"
+				compact
+			>
+				{content}
+			</ResourceListContainer>
+		</Host>
+	);
+	const showsTopology = view === 'topology';
+	const changeView = (next: NetworksView) => {
+		if (next === 'topology') model.setSearchText('');
+		onViewChange(next);
+	};
+	const headerOptions =
+		view === undefined
+			? {
+					headerLargeTitleEnabled: true,
+					headerTransparent: true,
+					headerShadowVisible: undefined,
+					headerStyle: undefined
+				}
+			: {
+					headerLargeTitleEnabled: false,
+					headerTransparent: false,
+					headerShadowVisible: false,
+					headerStyle: { backgroundColor: colors.systemGroupedBackground }
+				};
+
 	return (
 		<>
 			<Stack.Screen
 				options={{
 					title: 'Networks',
-					headerSearchBarOptions: {
-						ref: model.searchBar,
-						placeholder: 'Search networks',
-						hideWhenScrolling: false,
-						onChangeText: (event) => model.setSearchText(event.nativeEvent.text),
-						onCancelButtonPress: () => model.setSearchText('')
-					}
+					...headerOptions,
+					headerSearchBarOptions: showsTopology
+						? undefined
+						: {
+								ref: model.searchBar,
+								placeholder: 'Search networks',
+								hideWhenScrolling: false,
+								onChangeText: (event) => model.setSearchText(event.nativeEvent.text),
+								onCancelButtonPress: () => model.setSearchText('')
+							}
 				}}
 			/>
-			<NetworksToolbar model={model} />
-			<Host style={{ flex: 1 }}>
-				<ResourceListContainer
-					isLoading={snapshot.isLoading && networks.length === 0}
-					label="Loading networks…"
-					compact
-				>
-					{content}
-				</ResourceListContainer>
-			</Host>
+			{showsTopology ? null : <NetworksToolbar model={model} />}
+			{view === undefined ? (
+				list
+			) : (
+				<View style={{ flex: 1 }}>
+					<ScrollableTabBar
+						selection={view}
+						onSelectionChange={changeView}
+						options={networksViewOptions}
+						accessibilityLabel="Networks views"
+					/>
+					{showsTopology ? (
+						<NetworkTopologyView
+							environmentID={props.environmentID}
+							allEnvironments={model.allEnvironments}
+							embedded
+						/>
+					) : (
+						list
+					)}
+				</View>
+			)}
 		</>
 	);
 }

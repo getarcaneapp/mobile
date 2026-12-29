@@ -61,6 +61,7 @@ export function useNetworkDetail() {
 		hasPermission('networks:connect', environmentID)
 	);
 	const canConnect = allowsConnect(network.name) && hasConnectPermission;
+	const canViewTopology = useClientManager((s) => s.canAccess('networkTopology'));
 	const canDisconnect = useClientManager(() => hasPermission('networks:disconnect', environmentID));
 
 	const loadInspect = useCallback(async () => {
@@ -158,6 +159,7 @@ export function useNetworkDetail() {
 		isBuiltIn,
 		canConnect,
 		canDisconnect,
+		canViewTopology,
 		connectedRows,
 		title: network.name === '' ? network.id : network.name,
 		loadInspect,

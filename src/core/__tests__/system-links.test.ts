@@ -57,3 +57,10 @@ it('opens the dashboard for links to removed pages and still opens builds', () =
 	}
 	expect(openTab('builds', false)).toBe('/(tabs)/(more)/builds');
 });
+
+it('still opens pages that moved in the menus', () => {
+	for (const tab of ['networkTopology', 'gitRepositories', 'webhooks'])
+		expect(redirectSystemPath({ path: `arcane-mobile://open?tab=${tab}`, initial: false })).toBe(
+			`/(tabs)/(more)/${tab}`
+		);
+});

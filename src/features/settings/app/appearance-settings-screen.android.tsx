@@ -49,6 +49,12 @@ export function AppearanceSettingsScreen() {
 						selection={model.colorSchemeMode}
 						onSelect={model.setColorSchemeMode}
 					/>
+					<MaterialListItem
+						headline="Agent Colors"
+						icon="server.rack"
+						iconColor={systemColors.teal}
+						onPress={model.openEnvironmentColors}
+					/>
 				</M3Section>
 
 				<M3Section title="Motion">
