@@ -118,7 +118,8 @@ export function useProfile() {
 							title: 'Sign Out',
 							action: () => leave(signOut)
 						}
-					]
+					],
+					dismissOnConfirm: false
 				}
 			: {
 					title: 'Change Server',
@@ -136,7 +137,8 @@ export function useProfile() {
 										})()
 								)
 						}
-					]
+					],
+					dismissOnConfirm: false
 				}
 	);
 
