@@ -19,10 +19,12 @@ import {
 	imageBuildDedupeKey,
 	imageBuildRequest,
 	imageBuildTargetName,
+	isDepotBuild,
 	unknownBuildSettings,
 	type BuildDraft,
 	type BuildSettings
 } from './build-image';
+import { useImagePush } from './use-image-push';
 
 type LoadedSettings = { attempt: number; settings?: BuildSettings; errorMessage?: string };
 
@@ -45,9 +47,15 @@ export function useBuildImage(environmentID: EnvironmentID) {
 	const [buildError, setBuildError] = useFormError();
 	const current = loaded?.attempt === attempt ? loaded : undefined;
 	const settings = canReadSettings ? current?.settings : unknownBuildSettings;
-	const loadError = canReadSettings ? current?.errorMessage : undefined;
+	const settingsError = canReadSettings ? current?.errorMessage : undefined;
 	const draft = buildDraft(settings ?? unknownBuildSettings, edits);
-	const canBuild = hasBuildPermission && !!settings && draft.contextDir.trim() !== '';
+	const push = useImagePush(environmentID, draft, isDepotBuild(draft));
+	const loadError = settingsError ?? push?.errorMessage;
+	const canBuild =
+		hasBuildPermission &&
+		!!settings &&
+		draft.contextDir.trim() !== '' &&
+		(!push || !!push.destination);
 
 	useEffect(() => {
 		if (!client || !canReadSettings) return;
@@ -67,10 +75,10 @@ export function useBuildImage(environmentID: EnvironmentID) {
 
 	const build = () => {
 		if (!client || !settings || !canBuild) return;
-		const error = buildDraftError(draft, settings);
+		const error = buildDraftError(draft, settings, push?.destination);
 		setBuildError(error);
 		if (error) return;
-		const request = imageBuildRequest(draft);
+		const request = imageBuildRequest(draft, push?.destination);
 		const targetName = imageBuildTargetName(request);
 		const environmentName =
 			useEnvironmentsStore.getState().displayName(environmentID) ??
@@ -106,16 +114,35 @@ export function useBuildImage(environmentID: EnvironmentID) {
 		});
 	};
 
+	const edit = (changes: Partial<BuildDraft>) =>
+		setEdits((previous) => ({ ...previous, ...changes }));
+
 	return {
 		draft,
-		edit: (changes: Partial<BuildDraft>) => setEdits((previous) => ({ ...previous, ...changes })),
+		push,
+		edit,
+		selectProvider: (provider: string) => {
+			edit({ provider });
+			setBuildError(undefined);
+		},
+		selectRegistry: (registryId: string) => {
+			if (registryId !== push?.destination?.registryId) edit({ registryId, repository: '' });
+		},
 		isLoading: canReadSettings && !current,
 		canBuild,
 		build,
 		formError: formErrorOr(buildError, loadError),
 		errorAction:
 			loadError !== undefined && buildError.message === undefined
-				? { title: 'Retry', onPress: () => setAttempt((previous) => previous + 1) }
+				? {
+						title: 'Retry',
+						onPress: () => {
+							if (settingsError !== undefined) setAttempt((previous) => previous + 1);
+							else push?.retry();
+						}
+					}
 				: undefined
 	};
 }
+
+export type BuildImageModel = ReturnType<typeof useBuildImage>;

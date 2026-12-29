@@ -341,7 +341,7 @@ export function FormPicker<Value extends string | number>({
 			>
 				<InlineRow title={title}>
 					<View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-						<Text style={[m3Type.bodyLarge, { color: colors.secondaryLabel }]}>
+						<Text style={[m3Type.bodyLarge, { color: colors.secondaryLabel, flexShrink: 1 }]}>
 							{current?.label ?? ''}
 						</Text>
 						<Icon name="chevron.up.chevron.down" size={24} color={colors.secondaryLabel} />
