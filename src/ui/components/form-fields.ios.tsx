@@ -244,7 +244,36 @@ export function FormNumberField({
 	);
 }
 
-export function FormValueRow({ title, value, helper, monospaced }: FormValueRowProps) {
+export function FormValueRow({
+	title,
+	value,
+	helper,
+	monospaced,
+	layout = 'inline'
+}: FormValueRowProps) {
+	if (layout === 'stacked')
+		return (
+			<VStack alignment="leading" spacing={6} modifiers={[padding({ vertical: 3 })]}>
+				<Text
+					modifiers={[
+						font({ textStyle: 'caption', weight: 'semibold' }),
+						foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+					]}
+				>
+					{title}
+				</Text>
+				<Text
+					modifiers={[
+						bodyFont(monospaced),
+						fixedSize({ horizontal: false, vertical: true }),
+						textSelection(true)
+					]}
+				>
+					{value}
+				</Text>
+				<HelperCaption helper={helper} />
+			</VStack>
+		);
 	return (
 		<VStack alignment="trailing" spacing={4}>
 			<LabeledContent label={title}>

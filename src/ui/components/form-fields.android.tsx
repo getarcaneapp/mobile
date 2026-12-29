@@ -302,7 +302,32 @@ export function FormNumberField({
 	);
 }
 
-export function FormValueRow({ title, value, helper, monospaced }: FormValueRowProps) {
+export function FormValueRow({
+	title,
+	value,
+	helper,
+	monospaced,
+	layout = 'inline'
+}: FormValueRowProps) {
+	if (layout === 'stacked')
+		return (
+			<View style={{ paddingHorizontal: 16, paddingVertical: 8, gap: 4 }}>
+				<Text style={[m3Type.labelMedium, { color: colors.secondaryLabel }]}>{title}</Text>
+				<Text
+					selectable
+					style={[
+						m3Type.bodyLarge,
+						{ color: colors.label },
+						monospaced && { fontFamily: monoFamily }
+					]}
+				>
+					{value}
+				</Text>
+				{helper ? (
+					<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>{helper}</Text>
+				) : null}
+			</View>
+		);
 	return (
 		<View>
 			<InlineRow title={title}>
@@ -341,7 +366,7 @@ export function FormPicker<Value extends string | number>({
 			>
 				<InlineRow title={title}>
 					<View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-						<Text style={[m3Type.bodyLarge, { color: colors.secondaryLabel }]}>
+						<Text style={[m3Type.bodyLarge, { color: colors.secondaryLabel, flexShrink: 1 }]}>
 							{current?.label ?? ''}
 						</Text>
 						<Icon name="chevron.up.chevron.down" size={24} color={colors.secondaryLabel} />
