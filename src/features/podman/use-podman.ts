@@ -43,7 +43,6 @@ export function usePodmanHub(environmentID: EnvironmentID) {
 
 	const canPods = can(Permission.Podman.podsList);
 	const canQuadlets = status?.quadletsSupported === true && can(Permission.Podman.quadletsList);
-	const canKube = can(Permission.Podman.kubeCreate) || can(Permission.Podman.kubeDelete);
 	const canSecrets = can(Permission.Podman.secretsList);
 	const canAutoUpdate =
 		status !== undefined &&
@@ -74,12 +73,10 @@ export function usePodmanHub(environmentID: EnvironmentID) {
 		systemdReason: status?.systemdAvailable ? undefined : status?.systemdReason,
 		canPods,
 		canQuadlets,
-		canKube,
 		canSecrets,
 		canAutoUpdate,
 		openPods: () => podman.openPods(environmentID),
 		openQuadlets: () => podman.openQuadlets(environmentID),
-		openKube: () => podman.openKube(environmentID),
 		openSecrets: () => podman.openSecrets(environmentID),
 		openAutoUpdate: () => podman.openAutoUpdate(environmentID)
 	};

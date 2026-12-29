@@ -1,25 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { friendlyErrorMessage } from '@/core/errors';
-import { withCleanup } from '@/core/with-cleanup';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import type { SwarmInfo } from '@/sdk/models/swarm/SwarmInfo';
-import { Permission } from '@/sdk/models/role/Permission';
 import { useClientManager } from '@/stores/client-manager';
-import { useFormError } from '@/ui/components/form-error-state';
-import { showToast, Toasts } from '@/ui/toast';
 
 import { useOnChange } from '@/features/containers/hooks';
 
 import { latestRun } from './latest-run';
 import { loadHub } from './load-swarm-hub';
-import { optionalTrimmed, swarmChanged, useCan, useSwarmVersion } from './swarm-common';
+import { useSwarmVersion } from './swarm-common';
 
 export function useSwarmHub(environmentID: EnvironmentID) {
 	const client = useClientManager((s) => s.client);
 	const [isActive, setIsActive] = useState<boolean>();
 	const [info, setInfo] = useState<SwarmInfo>();
 	const [errorMessage, setErrorMessage] = useState<string>();
+	const [isChecking, setIsChecking] = useState(false);
 	const [beginLoad] = useState(latestRun);
 	const swarmVersion = useSwarmVersion(environmentID);
 
@@ -41,109 +37,10 @@ export function useSwarmHub(environmentID: EnvironmentID) {
 	}, [load, client]);
 	useOnChange(swarmVersion, () => void load());
 
-	return { isActive, info, errorMessage, load };
+	const checkAgain = () => {
+		setIsChecking(true);
+		void load().finally(() => setIsChecking(false));
+	};
+
+	return { isActive, info, errorMessage, isChecking, load, checkAgain };
 }
-
-export function useSwarmSetup(environmentID: EnvironmentID) {
-	const can = useCan(environmentID);
-	const [listenAddress, setListenAddress] = useState('');
-	const [advertiseAddress, setAdvertiseAddress] = useState('');
-	const [autoLock, setAutoLock] = useState(false);
-	const [forceNewCluster, setForceNewCluster] = useState(false);
-	const [joinAddresses, setJoinAddresses] = useState('');
-	const [joinToken, setJoinToken] = useState('');
-	const [joinListenAddress, setJoinListenAddress] = useState('');
-	const [joinAdvertiseAddress, setJoinAdvertiseAddress] = useState('');
-	const [runningAction, setRunningAction] = useState<'init' | 'join'>();
-	const [formError, setFormError] = useFormError();
-
-	const remoteAddresses = joinAddresses
-		.split(',')
-		.map((address) => address.trim())
-		.filter((address) => address !== '');
-
-	const initialize = async () => {
-		const client = useClientManager.getState().client;
-		if (!client) return;
-		setRunningAction('init');
-		setFormError(undefined);
-		const request = {
-			listenAddr: optionalTrimmed(listenAddress),
-			advertiseAddr: optionalTrimmed(advertiseAddress),
-			forceNewCluster: forceNewCluster ? true : undefined,
-			spec: {},
-			autoLockManagers: autoLock ? true : undefined
-		};
-		await withCleanup(
-			async () => {
-				try {
-					await client.swarm.initSwarm({
-						request,
-						envID: environmentID
-					});
-					swarmChanged(environmentID);
-					showToast(Toasts.success('Swarm initialized'));
-				} catch (error) {
-					setFormError(friendlyErrorMessage(error));
-				}
-			},
-			() => setRunningAction(undefined)
-		);
-	};
-
-	const join = async () => {
-		const client = useClientManager.getState().client;
-		if (!client) return;
-		setRunningAction('join');
-		setFormError(undefined);
-		await withCleanup(
-			async () => {
-				try {
-					await client.swarm.join({
-						request: {
-							listenAddr: optionalTrimmed(joinListenAddress),
-							advertiseAddr: optionalTrimmed(joinAdvertiseAddress),
-							remoteAddrs: remoteAddresses,
-							joinToken: joinToken.trim()
-						},
-						envID: environmentID
-					});
-					swarmChanged(environmentID);
-					showToast(Toasts.success('Joined the swarm'));
-				} catch (error) {
-					setFormError(friendlyErrorMessage(error));
-				}
-			},
-			() => setRunningAction(undefined)
-		);
-	};
-
-	return {
-		canInitialize: can(Permission.Swarm.initialize),
-		canJoin: can(Permission.Swarm.join),
-		listenAddress,
-		setListenAddress,
-		advertiseAddress,
-		setAdvertiseAddress,
-		autoLock,
-		setAutoLock,
-		forceNewCluster,
-		setForceNewCluster,
-		joinAddresses,
-		setJoinAddresses,
-		joinToken,
-		setJoinToken,
-		joinListenAddress,
-		setJoinListenAddress,
-		joinAdvertiseAddress,
-		setJoinAdvertiseAddress,
-		runningAction,
-		formError,
-		isBusy: runningAction !== undefined,
-		canSubmitJoin: remoteAddresses.length > 0 && joinToken.trim() !== '',
-		initialize: () => void initialize(),
-		join: () => void join()
-	};
-}
-
-export type SwarmSetupModel = ReturnType<typeof useSwarmSetup>;

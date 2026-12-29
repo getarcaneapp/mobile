@@ -194,7 +194,6 @@ export const sfToMaterial: Record<string, string> = {
 	'person.3.fill': 'groups',
 	'person.badge.key': 'passkey',
 	'person.badge.key.fill': 'passkey',
-	'person.badge.plus': 'person_add',
 	'person.crop.circle': 'account_circle',
 	'person.crop.circle.badge.minus': 'person_remove',
 	'person.crop.circle.badge.questionmark': 'person_search',

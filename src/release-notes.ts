@@ -36,6 +36,10 @@ export const releaseNotes: ReleaseNote[] = [
 				appliesTo: 'both'
 			}
 		],
+		removed: [
+			{ text: 'Initializing or joining a swarm.', appliesTo: 'both' },
+			{ text: 'Podman Kube page and Generate Kube YAML.', appliesTo: 'v3' }
+		],
 		fixed: [
 			{ text: 'List titles covering rows while scrolling on iOS.', appliesTo: 'both' },
 			{ text: 'Goroutines not loading in Diagnostics.', appliesTo: 'both' },
