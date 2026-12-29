@@ -20,7 +20,7 @@ import { FormTextField, FormValueRow } from '@/ui/components/form-fields';
 import { DisclosureChevron, SettingsRow } from '@/ui/settings-row';
 
 import { ActionErrorAlert } from '../shared/action-error-alert';
-import { SettingsSaveBar, SettingsSaveBarSpacer } from '../shared/settings-save-bar';
+import { DiscardChangesRow, SaveToolbar } from '../shared/save-toolbar';
 
 import { useGroupDetail, type GroupDetailModel } from './use-group-detail';
 
@@ -84,10 +84,12 @@ export function GroupDetailScreen() {
 	const model = useGroupDetail();
 	const accent = useAccentColor();
 	const { group } = model;
+	const action = { hasChanges: model.hasChanges, isSaving: model.isSaving };
 
 	return (
 		<View style={{ flex: 1 }}>
 			<Stack.Screen options={{ title: model.title, headerLargeTitleEnabled: false }} />
+			<SaveToolbar {...action} onSave={model.save} />
 			<Host style={{ flex: 1 }}>
 				<FormErrorLayout error={model.formError}>
 					<Form>
@@ -109,6 +111,7 @@ export function GroupDetailScreen() {
 										axis="vertical"
 										lineLimit={{ min: 1, max: 4 }}
 									/>
+									<DiscardChangesRow {...action} onDiscard={model.revertChanges} />
 								</>
 							) : (
 								<>
@@ -156,7 +159,6 @@ export function GroupDetailScreen() {
 								/>
 							</Section>
 						) : null}
-						{model.canManage ? <SettingsSaveBarSpacer /> : null}
 					</Form>
 				</FormErrorLayout>
 				<ActionErrorAlert
@@ -165,14 +167,6 @@ export function GroupDetailScreen() {
 					onDismiss={model.dismissActionError}
 				/>
 			</Host>
-			{model.canManage ? (
-				<SettingsSaveBar
-					hasChanges={model.hasChanges}
-					isSaving={model.isSaving}
-					onSave={model.save}
-					onRevert={model.revertChanges}
-				/>
-			) : null}
 		</View>
 	);
 }

@@ -8,15 +8,21 @@ import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { FormNumberField } from '@/ui/components/form-fields';
 
 import { FormErrorSection } from '../shared/form-error-section';
-import { SettingsSaveBar, SettingsSaveBarSpacer } from '../shared/settings-save-bar';
+import { DiscardChangesRow, SaveToolbar } from '../shared/save-toolbar';
 
 import { useUserSettings } from './use-user-settings';
 
 export function UserSettingsScreen() {
 	const model = useUserSettings();
+	const action = {
+		hasChanges: model.hasChanges,
+		isSaving: model.isSaving,
+		isInteractionDisabled: model.isLoading
+	};
 	return (
 		<View style={{ flex: 1 }}>
 			<Stack.Screen options={{ title: 'User Settings', headerLargeTitleEnabled: false }} />
+			<SaveToolbar {...action} onSave={model.save} />
 			<Host style={{ flex: 1 }}>
 				<Form modifiers={[refreshable(model.load)]}>
 					<Section
@@ -44,9 +50,9 @@ export function UserSettingsScreen() {
 								helper="Megabytes (1–50)"
 							/>
 						) : null}
+						<DiscardChangesRow {...action} onDiscard={model.revertChanges} />
 					</Section>
 					<FormErrorSection message={model.errorMessage} />
-					<SettingsSaveBarSpacer />
 				</Form>
 			</Host>
 			{model.isLoading ? (
@@ -65,13 +71,6 @@ export function UserSettingsScreen() {
 					<ArcaneLoadingView label="Loading…" />
 				</View>
 			) : null}
-			<SettingsSaveBar
-				hasChanges={model.hasChanges}
-				isSaving={model.isSaving}
-				isInteractionDisabled={model.isLoading}
-				onSave={model.save}
-				onRevert={model.revertChanges}
-			/>
 		</View>
 	);
 }

@@ -10,8 +10,8 @@ import { Icon } from '@/ui/Icon';
 import { ToastHost } from '@/ui/toast';
 
 import { M3Section, SwitchRow } from '../shared/android-material';
+import { AndroidSaveToolbar } from '../shared/android-save-toolbar';
 import { AndroidToolbar } from '../shared/android-toolbar';
-import { SettingsSaveBar, settingsSaveBarHeight } from '../shared/settings-save-bar';
 
 import { useRegistryForm } from './use-registry-form';
 
@@ -28,9 +28,17 @@ export function RegistryFormScreen() {
 					{ kind: 'button', id: 'cancel', icon: 'xmark', label: 'Cancel', onPress: model.cancel }
 				]}
 			/>
+			<AndroidSaveToolbar
+				title={model.saveTitle}
+				hasChanges={model.hasChanges}
+				isSaving={model.isLoading}
+				canSave={model.canSave}
+				alwaysVisible
+				onSave={model.save}
+			/>
 			<FormErrorLayout error={model.formError}>
 				<ScrollView
-					contentContainerStyle={{ paddingBottom: settingsSaveBarHeight + 24 }}
+					contentContainerStyle={{ paddingBottom: 48 }}
 					keyboardShouldPersistTaps="handled"
 				>
 					<M3Section
@@ -184,15 +192,6 @@ export function RegistryFormScreen() {
 					) : null}
 				</ScrollView>
 			</FormErrorLayout>
-			<SettingsSaveBar
-				hasChanges={model.hasChanges}
-				isSaving={model.isLoading}
-				canSave={model.canSave}
-				saveAccessibilityLabel={model.saveAccessibilityLabel}
-				onSave={model.save}
-				onRevert={model.revertChanges}
-				reservesTabBarSpace={false}
-			/>
 			<ToastHost reservesTabBarSpace={false} />
 		</View>
 	);

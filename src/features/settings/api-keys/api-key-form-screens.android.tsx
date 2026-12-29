@@ -12,9 +12,9 @@ import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 
 import { M3Section, M3TextField, SwitchRow, ValueRow } from '../shared/android-material';
+import { AndroidSaveToolbar } from '../shared/android-save-toolbar';
 import { AndroidToolbar } from '../shared/android-toolbar';
 import { DatePickerRow } from '../shared/date-picker-row';
-import { SettingsSaveBar, settingsSaveBarHeight } from '../shared/settings-save-bar';
 import { PermissionPicker } from './permission-picker';
 import { useCreateAPIKey, useEditAPIKey } from './use-api-key-form';
 
@@ -176,10 +176,17 @@ function EditAPIKeyScreenContent() {
 	return (
 		<View style={{ flex: 1 }}>
 			<Stack.Screen options={{ title: 'Edit API Key', headerBackVisible: !model.isSaving }} />
+			<AndroidSaveToolbar
+				hasChanges={model.hasChanges}
+				isSaving={model.isSaving}
+				canSave={model.canSave}
+				alwaysVisible
+				onSave={model.save}
+			/>
 			<FormErrorLayout error={model.formError}>
 				<ScrollView
 					style={{ backgroundColor: colors.systemGroupedBackground }}
-					contentContainerStyle={{ paddingBottom: settingsSaveBarHeight + 24 }}
+					contentContainerStyle={{ paddingBottom: 48 }}
 					keyboardShouldPersistTaps="handled"
 					pointerEvents={model.isSaving ? 'none' : 'auto'}
 				>
@@ -246,14 +253,6 @@ function EditAPIKeyScreenContent() {
 					)}
 				</ScrollView>
 			</FormErrorLayout>
-			<SettingsSaveBar
-				hasChanges={model.hasChanges}
-				isSaving={model.isSaving}
-				canSave={model.canSave}
-				onSave={model.save}
-				onRevert={model.revertChanges}
-				reservesTabBarSpace={false}
-			/>
 		</View>
 	);
 }

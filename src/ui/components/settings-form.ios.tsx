@@ -53,10 +53,7 @@ import {
 	useOpenContainerMultiSelect,
 	type ContainerMultiSelectParams
 } from './settings-form-navigation';
-import {
-	SettingsSaveBar,
-	SettingsSaveBarSpacer
-} from '@/features/settings/shared/settings-save-bar';
+import { DiscardChangesSection, SaveToolbar } from '@/features/settings/shared/save-toolbar';
 import {
 	containerSelectRows,
 	excludedCountLabel,
@@ -426,14 +423,6 @@ export function SettingsErrorLayout({
 	return <FormErrorLayout error={error}>{children}</FormErrorLayout>;
 }
 
-export function SaveBarClearanceSection({
-	afterFooterlessSection = false
-}: {
-	afterFooterlessSection?: boolean;
-}) {
-	return <SettingsSaveBarSpacer afterFooterlessSection={afterFooterlessSection} />;
-}
-
 export function SettingsCategoryView({
 	category,
 	environmentID,
@@ -447,9 +436,16 @@ export function SettingsCategoryView({
 }) {
 	const model = useSettingsCategory(category, environmentID, environmentName);
 	const { draft } = model;
+	const action = {
+		hasChanges: model.hasChanges,
+		isSaving: model.isSaving,
+		canSave: !readOnly,
+		isInteractionDisabled: model.isLoading
+	};
 	return (
 		<>
 			<Stack.Screen options={{ title: category.title, headerLargeTitleEnabled: false }} />
+			<SaveToolbar {...action} onSave={model.save} />
 			<View style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}>
 				<Host style={{ flex: 1 }}>
 					<SettingsErrorLayout draft={draft}>
@@ -461,7 +457,7 @@ export function SettingsCategoryView({
 								draft={draft}
 								draftToken={model.draftToken}
 							/>
-							<SaveBarClearanceSection afterFooterlessSection />
+							<DiscardChangesSection {...action} onDiscard={model.revert} />
 						</Form>
 					</SettingsErrorLayout>
 				</Host>
@@ -481,14 +477,6 @@ export function SettingsCategoryView({
 						<ArcaneLoadingView label="Loading…" />
 					</View>
 				) : null}
-				<SettingsSaveBar
-					hasChanges={model.hasChanges}
-					canSave={!readOnly}
-					isSaving={model.isSaving}
-					isInteractionDisabled={model.isLoading}
-					onSave={model.save}
-					onRevert={model.revert}
-				/>
 			</View>
 		</>
 	);

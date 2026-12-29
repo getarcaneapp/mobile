@@ -11,7 +11,7 @@ import {
 } from '@/ui/components/form-fields';
 
 import { M3Section, SwitchRow } from '../shared/android-material';
-import { SettingsSaveBar, settingsSaveBarHeight } from '../shared/settings-save-bar';
+import { AndroidSaveToolbar, DiscardChangesSection } from '../shared/android-save-toolbar';
 import {
 	AuthenticationSettingsValidation,
 	passwordPolicyOptions,
@@ -23,13 +23,19 @@ export function AuthenticationDestination() {
 	const { form, update, oidcEnvForced } = model;
 	const { lowerBound, upperBound } = AuthenticationSettingsValidation.sessionTimeoutMinutes;
 	const passwordLength = AuthenticationSettingsValidation.passwordMinLength;
+	const action = {
+		hasChanges: model.hasChanges,
+		isSaving: model.isSaving,
+		isInteractionDisabled: model.isLoading
+	};
 
 	return (
 		<View style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}>
 			<Stack.Screen options={{ title: 'Authentication' }} />
+			<AndroidSaveToolbar {...action} onSave={() => void model.save()} />
 			<FormErrorLayout error={model.formError}>
 				<ScrollView
-					contentContainerStyle={{ paddingBottom: settingsSaveBarHeight + 24 }}
+					contentContainerStyle={{ paddingBottom: 24 }}
 					keyboardShouldPersistTaps="handled"
 				>
 					<M3Section
@@ -199,15 +205,9 @@ export function AuthenticationDestination() {
 							onValueChange={(isOn) => update('oidcMergeAccounts', isOn)}
 						/>
 					</M3Section>
+					<DiscardChangesSection {...action} onDiscard={model.revertChanges} />
 				</ScrollView>
 			</FormErrorLayout>
-			<SettingsSaveBar
-				hasChanges={model.hasChanges}
-				isSaving={model.isSaving}
-				isInteractionDisabled={model.isLoading}
-				onSave={() => void model.save()}
-				onRevert={model.revertChanges}
-			/>
 		</View>
 	);
 }
