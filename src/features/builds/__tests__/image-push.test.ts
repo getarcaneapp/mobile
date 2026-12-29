@@ -55,6 +55,15 @@ describe('push destination', () => {
 		expect(reference('')).toBe('docker.io/acme/app:1.0');
 	});
 
+	it('rejects a one-word host, which Docker would read as a Docker Hub name', () => {
+		const push = (url: string) =>
+			pushDestination(draft({ repository: 'acme/app' }), [registry({ url })]);
+		for (const url of ['registry', 'https://registry', 'http://registry/team'])
+			expect(push(url)).toMatchObject({ error: expect.stringContaining('registry:5000') });
+		expect(push('registry:5000').reference).toBe('registry:5000/acme/app:1.0');
+		expect(push('http://localhost').reference).toBe('localhost/acme/app:1.0');
+	});
+
 	it('offers the configured repository names and takes no other', () => {
 		const registries = [registry({ repositoryNames: ['acme/app', 'acme/web'] })];
 		const unset = pushDestination(draft({ repository: 'other' }), registries);
@@ -103,8 +112,12 @@ describe('push destination', () => {
 	it('rejects names and tags no registry accepts', () => {
 		const error = (changes: object) =>
 			pushDestination(draft({ repository: 'acme/app', ...changes }), [registry()]).error;
-		for (const repository of ['Acme/app', 'acme//app', 'app:1.0', '-app', 'my app', '/app'])
+		const malformed = ['Acme/app', 'acme//app', 'app:1.0', '-app', 'my app', '/app'];
+		const badSeparators = ['acme/my..app', 'acme/my___app', 'acme/my._app', 'acme/app-'];
+		for (const repository of malformed.concat(badSeparators))
 			expect(error({ repository })).toContain('not a valid repository');
+		for (const repository of ['acme/my__app', 'acme/my---app', 'a/b.c_d-e'])
+			expect(error({ repository })).toBeUndefined();
 		for (const pushTag of ['.1', '-1', 'a/b', '1 0', 'a'.repeat(129)])
 			expect(error({ pushTag })).toContain('not a valid tag');
 		expect(error({ pushTag: ' ' })).toBe('Enter a tag.');

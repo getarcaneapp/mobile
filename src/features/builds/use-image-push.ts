@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 
 import { usePermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage } from '@/core/errors';
+import { PaginationLoader, resourcePage } from '@/core/networking/pagination-loader';
 import { useSettingsNavigation } from '@/features/settings/shared/settings-routes';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import type { ContainerRegistry } from '@/sdk/models/containerRegistry/ContainerRegistry';
@@ -13,8 +14,6 @@ import { useClientManager } from '@/stores/client-manager';
 import { noEnabledRegistries, pushBlocker, pushDestination, type PushDraft } from './image-push';
 
 type LoadedRegistries = { registries?: ContainerRegistry[]; errorMessage?: string };
-
-const registryLimit = 100;
 
 export function useImagePush(environmentID: EnvironmentID, draft: PushDraft, enabled: boolean) {
 	const client = useClientManager((s) => s.client);
@@ -31,9 +30,11 @@ export function useImagePush(environmentID: EnvironmentID, draft: PushDraft, ena
 	const load = useCallback(() => {
 		if (!client || !canLoad) return;
 		let cancelled = false;
-		client.registries.listPaginated({ limit: registryLimit }).then(
-			({ data }) => {
-				if (!cancelled) setLoaded({ registries: data.filter((registry) => registry.enabled) });
+		PaginationLoader.collect(async (start, limit) =>
+			resourcePage(await client.registries.listPaginated({ start, limit }))
+		).then(
+			(all) => {
+				if (!cancelled) setLoaded({ registries: all.filter((registry) => registry.enabled) });
 			},
 			(error: unknown) => {
 				if (!cancelled) setLoaded({ errorMessage: friendlyErrorMessage(error) });

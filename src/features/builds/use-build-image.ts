@@ -10,7 +10,7 @@ import { useClientManager } from '@/stores/client-manager';
 import { useEnvironmentsStore } from '@/stores/environments-store';
 import { useOperationSheet } from '@/stores/operation-sheet';
 import { streamOperationEvents, useOperationStore } from '@/stores/operation-store';
-import { formErrorOr, useFormError } from '@/ui/components/form-error-state';
+import { formErrorOr, noFormError, useFormError } from '@/ui/components/form-error-state';
 
 import {
 	buildDraft,
@@ -131,9 +131,9 @@ export function useBuildImage(environmentID: EnvironmentID) {
 		isLoading: canReadSettings && !current,
 		canBuild,
 		build,
-		formError: formErrorOr(buildError, loadError),
+		formError: loadError === undefined ? buildError : formErrorOr(noFormError, loadError),
 		errorAction:
-			loadError !== undefined && buildError.message === undefined
+			loadError !== undefined
 				? {
 						title: 'Retry',
 						onPress: () => {

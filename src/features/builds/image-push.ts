@@ -1,4 +1,4 @@
-import { consistsOf, isAsciiAlphanumeric, isDigit, trimSlashes } from '@/core/text';
+import { consistsOf, isAsciiAlphanumeric, trimSlashes } from '@/core/text';
 import type { APIGeneration } from '@/sdk/client/apiGeneration';
 import type { ContainerRegistry } from '@/sdk/models/containerRegistry/ContainerRegistry';
 import type { FormPickerOption } from '@/ui/components/form-fields.types';
@@ -40,16 +40,10 @@ function splitRegistryURL(url: string): { host: string; namespace: string[] } {
 	return { host: dockerHub, namespace: namespace[0] === 'v1' ? namespace.slice(1) : namespace };
 }
 
-const isRepositoryCharacter = (character: string) =>
-	(character >= 'a' && character <= 'z') || isDigit(character);
+const repositoryComponent = /^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*$/;
 
-const isRepositoryComponent = (component: string) =>
-	isRepositoryCharacter(component.charAt(0)) &&
-	isRepositoryCharacter(component.charAt(component.length - 1)) &&
-	consistsOf(
-		component,
-		(character) => isRepositoryCharacter(character) || '._-'.includes(character)
-	);
+const isRegistryHost = (host: string) =>
+	host === 'localhost' || host.includes('.') || host.includes(':');
 
 const isTag = (tag: string) =>
 	tag.length <= maximumTagLength &&
@@ -70,8 +64,10 @@ function pushReference(
 			error: registry.repositoryNames.length ? 'Select a repository.' : 'Enter a repository.'
 		};
 	const { host, namespace } = splitRegistryURL(registry.url);
+	if (!isRegistryHost(host))
+		return { error: `Add a port to the registry URL, such as ${host}:5000.` };
 	const path = [...namespace, ...repository.split('/')];
-	if (!path.every(isRepositoryComponent))
+	if (!path.every((component) => repositoryComponent.test(component)))
 		return { error: `“${path.join('/')}” is not a valid repository name.` };
 	if (tag === '') return { error: 'Enter a tag.' };
 	if (!isTag(tag)) return { error: `“${tag}” is not a valid tag.` };
