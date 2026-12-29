@@ -7,6 +7,8 @@ import { Motion } from '@/theme/tokens';
 
 import { useReduceMotion } from './accessibility';
 
+const trackOpacity = 0.18;
+const progressOpacity = 0.45;
 const waveDuration = 1800;
 const waveDelays = [0, 600, 1200];
 const waveEasing = cubicBezier(0.2, 0.6, 0.35, 1);
@@ -84,15 +86,7 @@ function Waves({ color }: { color: string }) {
 	return waveDelays.map((delay) => <Wave key={delay} color={color} delay={delay} />);
 }
 
-export function ArcaneProgressBar({
-	color,
-	progress,
-	height = 4
-}: {
-	color: string;
-	progress?: number;
-	height?: number;
-}) {
+export function ArcaneProgressFill({ color, progress }: { color: string; progress?: number }) {
 	const reduceMotion = useReduceMotion();
 	return (
 		<View
@@ -101,12 +95,7 @@ export function ArcaneProgressBar({
 			accessibilityValue={
 				progress === undefined ? undefined : { min: 0, max: 100, now: Math.round(progress * 100) }
 			}
-			style={{
-				height,
-				borderRadius: height / 2,
-				overflow: 'hidden',
-				backgroundColor: withOpacity(color, 0.18)
-			}}
+			style={[fill, { overflow: 'hidden', backgroundColor: withOpacity(color, trackOpacity) }]}
 		>
 			{progress === undefined ? (
 				<Waves color={color} />
@@ -115,8 +104,7 @@ export function ArcaneProgressBar({
 					style={[
 						fill,
 						{
-							borderRadius: height / 2,
-							backgroundColor: color,
+							backgroundColor: withOpacity(color, progressOpacity),
 							transform: [{ translateX: `${(progress - 1) * 100}%` }],
 							transitionProperty: 'transform',
 							transitionDuration: reduceMotion ? 0 : Motion.state.duration

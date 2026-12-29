@@ -30,7 +30,10 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Matching charts, rings and usage bars across the app.', appliesTo: 'both' },
 			{ text: 'Material 3 Expressive menus on Android.', appliesTo: 'both' },
 			{ text: 'Local network permission prompt on Android 17.', appliesTo: 'both' },
-			{ text: 'Progress messages use the loading bar from Arcane on the web.', appliesTo: 'both' },
+			{
+				text: 'Progress messages fill with the loading animation from Arcane on the web.',
+				appliesTo: 'both'
+			},
 			{
 				text: 'Activity History settings moved to Server Settings as Activity Retention.',
 				appliesTo: 'both'
@@ -39,9 +42,9 @@ export const releaseNotes: ReleaseNote[] = [
 		],
 		removed: [
 			{ text: 'Timeouts page.', appliesTo: 'both' },
-			{ text: 'Agent Tunnel and Branding pages.', appliesTo: 'v3' }
+			{ text: 'Agent Tunnel and Branding pages.', appliesTo: 'v3' },
+			{ text: 'Goroutines, GC Pauses and Actors in Diagnostics.', appliesTo: 'both' }
 		],
-		removed: [{ text: 'Goroutines, GC Pauses and Actors in Diagnostics.', appliesTo: 'both' }],
 		fixed: [
 			{ text: 'List titles covering rows while scrolling on iOS.', appliesTo: 'both' },
 			{ text: 'Demo time left hard to read and off center on iOS.', appliesTo: 'both' },

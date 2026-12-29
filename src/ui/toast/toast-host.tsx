@@ -9,7 +9,7 @@ import { useNavigationLayout } from '@/features/navigation/use-navigation-layout
 import { useClientManager } from '@/stores/client-manager';
 import { colors, systemColors } from '@/theme/colors';
 import { useAccentColor } from '@/theme/accent';
-import { ArcaneProgressBar } from '@/ui/components/arcane-progress-bar';
+import { ArcaneProgressFill } from '@/ui/components/arcane-progress-fill';
 import { GlassSurface } from '@/ui/glass';
 import { Icon } from '@/ui/Icon';
 
@@ -30,7 +30,7 @@ function ToastProgress({ toast }: { toast: Toast }) {
 	if (progress === undefined && !isWorking) return null;
 	const stateColor =
 		isWorking && toast.symbolTint !== systemColors.red ? undefined : toast.symbolTint;
-	return <ArcaneProgressBar color={stateColor ?? accent} progress={progress} />;
+	return <ArcaneProgressFill color={stateColor ?? accent} progress={progress} />;
 }
 
 export function ToastHost({
@@ -99,19 +99,18 @@ function ToastCapsule({ toast, inset }: { toast: Toast; inset: number }) {
 					size={isActivity ? 17 : 20}
 				/>
 			) : null}
-			<View style={{ flex: 1, gap: 6, paddingVertical: 8 }}>
-				<Text
-					numberOfLines={isActivity ? 1 : 2}
-					style={{
-						color: colors.label,
-						fontSize: isActivity ? 15 : 17,
-						fontWeight: isActivity ? '500' : '400'
-					}}
-				>
-					{toast.title}
-				</Text>
-				<ToastProgress toast={toast} />
-			</View>
+			<Text
+				numberOfLines={isActivity ? 1 : 2}
+				style={{
+					flex: 1,
+					paddingVertical: 8,
+					color: colors.label,
+					fontSize: isActivity ? 15 : 17,
+					fontWeight: isActivity ? '500' : '400'
+				}}
+			>
+				{toast.title}
+			</Text>
 			{toast.activityProgress !== undefined ? (
 				<Text style={{ fontSize: 12, color: colors.secondaryLabel, fontVariant: ['tabular-nums'] }}>
 					{`${Math.round(toast.activityProgress * 100)}%`}
@@ -141,6 +140,7 @@ function ToastCapsule({ toast, inset }: { toast: Toast; inset: number }) {
 			>
 				<GlassSurface style={capsule}>
 					<View style={{ ...capsule, overflow: 'hidden' }}>
+						<ToastProgress toast={toast} />
 						{tapAction ? (
 							<Pressable
 								accessibilityRole="button"

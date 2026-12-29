@@ -79,7 +79,7 @@ Every chart, ring and usage bar comes from `src/ui/charts/`. Don't draw one with
 - `SettingsSaveBar` — lives in `src/features/settings/shared/settings-save-bar.{ios,android}.tsx` — Standalone overlay — Views/Settings/SettingsSaveBar.swift
 - `CodeEditor` — `code-editor.tsx` — Standalone (host in `RNHostView` inside SwiftUI trees) — Views/Main/CodeEditorView.swift (YAML/.env coloring, YAML auto-indent, quick-keys bar)
 - `SkeletonShimmer`, `SkeletonRect`, `SkeletonCircle` — `skeleton.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Components/SkeletonViews.swift
-- `ArcaneProgressBar` — `arcane-progress-bar.tsx` — Standalone — web `loading-indicator.svelte`
+- `ArcaneProgressFill` — `arcane-progress-fill.tsx` — Standalone — fills its parent behind the content, so the parent clips it — web `loading-indicator.svelte`
 - `CachedAsyncImage`, `clearImageCache`, `useImageCacheGeneration`, `resolveImageURL` — `cached-async-image.tsx` — Standalone — Views/Main/CachedAsyncImage.swift
 - `CachedAsyncImageSwiftUI` — `cached-async-image-swiftui.ios.tsx` — SwiftUI-tree (RNHostView) — Views/Main/CachedAsyncImage.swift
 
