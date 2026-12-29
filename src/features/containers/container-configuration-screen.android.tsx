@@ -86,13 +86,21 @@ function ContainerConfigurationScreenContent() {
 						{model.error}
 					</Text>
 				) : null}
-				{model.blocked ? (
-					<M3Section title="Managed container">
+				{model.block ? (
+					<M3Section title={model.block.title}>
 						<Text style={[m3Type.bodyLarge, { color: colors.label, padding: 16 }]}>
-							Edit this container through its owning project.
+							{model.block.message}
 						</Text>
-						{model.canOpenProject ? (
-							<ValueRow title="Project" value={model.config?.composeProject ?? ''} />
+						{model.block.findingProject ? (
+							<View style={{ padding: 16, alignItems: 'center' }}>
+								<ArcaneLoadingView label="Finding project…" />
+							</View>
+						) : null}
+						{model.block.action ? (
+							<TextButtonRow
+								title={model.block.action.title}
+								onPress={model.block.action.onPress}
+							/>
 						) : null}
 					</M3Section>
 				) : !model.loading ? (

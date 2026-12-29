@@ -91,6 +91,10 @@ export function useProjectNavigation() {
 				projectCache.set(environmentID, project);
 				router.push(href(projectPath(project.id), { envID: environmentID, name: project.name }));
 			},
+			replaceDetail: (environmentID: EnvironmentID, project: ProjectDetails) => {
+				projectCache.set(environmentID, project);
+				router.replace(href(projectPath(project.id), { envID: environmentID, name: project.name }));
+			},
 			openLogs: (
 				environmentID: EnvironmentID,
 				projectID: string,

@@ -35,14 +35,17 @@ export function imageUsageGroups(containers: readonly ContainerSummary[]): Image
 const isComposeNameCharacter = (character: string) =>
 	isAsciiAlphanumeric(character) || '_-'.includes(character);
 
-function composeName(project: Pick<ProjectDetails, 'name' | 'dirName'>) {
-	const directory = project.dirName?.trim().toLowerCase() ?? '';
+export function normalizeComposeName(value: string) {
+	const lowercase = value.trim().toLowerCase();
 	const normalized = trimStartCharacters(
-		Array.from(directory).filter(isComposeNameCharacter).join(''),
+		Array.from(lowercase).filter(isComposeNameCharacter).join(''),
 		'_-'
 	);
-	return (normalized || directory || project.name.trim()).toLowerCase();
+	return normalized || lowercase;
 }
+
+const composeName = (project: Pick<ProjectDetails, 'name' | 'dirName'>) =>
+	normalizeComposeName(project.dirName ?? '') || project.name.trim().toLowerCase();
 
 export function resolveUsageProject(
 	group: Pick<ImageUsageGroup, 'name' | 'containers'>,

@@ -2,7 +2,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { hasPermission } from '@/core/auth/permissions';
-import { isCancellation } from '@/core/errors';
+import { friendlyErrorMessage, isCancellation } from '@/core/errors';
+import { useProjectNavigation } from '@/features/projects/project-routes';
+import { collectAllProjects } from '@/features/settings/rbac/rbac-models';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { isArcaneError } from '@/sdk/errors/ArcaneError';
@@ -26,6 +28,12 @@ import {
 	type ContainerNetworkDraft,
 	type ContainerPortDraft
 } from './container-configuration-draft';
+import {
+	containerEditBlock,
+	containerEditBlockMessage,
+	matchOwningProject,
+	type OwningProjectLookup
+} from './container-edit-block';
 import { routePayloads } from './container-routes';
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -87,8 +95,23 @@ async function submitConfiguration({
 	}
 }
 
+async function findOwningProject(
+	client: ArcaneClient,
+	environmentID: EnvironmentID,
+	containerID: string,
+	composeProject: string
+): Promise<OwningProjectLookup> {
+	try {
+		const projects = await collectAllProjects(client, environmentID);
+		return matchOwningProject(containerID, composeProject, projects);
+	} catch (e) {
+		return { kind: 'failed', message: friendlyErrorMessage(e) };
+	}
+}
+
 export function useContainerConfiguration() {
 	const router = useRouter();
+	const projectNavigation = useProjectNavigation();
 	const {
 		envID = '0',
 		containerID,
@@ -104,6 +127,8 @@ export function useContainerConfiguration() {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState(hadClient ? undefined : 'Connect to a server to continue.');
 	const [review, setReview] = useState(false);
+	const [projectLookup, setProjectLookup] = useState<OwningProjectLookup>({ kind: 'loading' });
+	const [projectLookupAttempt, setProjectLookupAttempt] = useState(0);
 	const generation = useClientManager((s) => s.clientGeneration);
 	const activeEnvironmentID = useClientManager((s) => s.activeEnvironmentID);
 	useClientManager((s) => s.accessGeneration);
@@ -111,7 +136,10 @@ export function useContainerConfiguration() {
 	const loadedGeneration = useRef(-1);
 	const initial = useRef({ generation, activeEnvironmentID });
 
-	const blocked = config?.editDisabled === true || config?.isCompose === true;
+	const block = config === undefined ? undefined : containerEditBlock(config);
+	const blocked = block !== undefined;
+	const composeProject = block?.kind === 'project' ? block.composeProject : undefined;
+	const configuredID = config?.id;
 	const permission = containerID === undefined ? Permission.Containers.create : 'containers:edit';
 	const canSubmit = useClientManager(() => hasPermission(permission, environmentID));
 	const canBrowseProjects = useClientManager(
@@ -171,6 +199,27 @@ export function useContainerConfiguration() {
 		return () => controller.abort();
 	}, [environmentID, containerID]);
 
+	useEffect(() => {
+		const client = useClientManager.getState().client;
+		if (!client || configuredID === undefined || composeProject === undefined) return;
+		if (!canBrowseProjects) return;
+		const controller = new AbortController();
+		void findOwningProject(
+			client.withSignal(controller.signal),
+			environmentID,
+			configuredID,
+			composeProject
+		).then((lookup) => {
+			if (!controller.signal.aborted) setProjectLookup(lookup);
+		});
+		return () => controller.abort();
+	}, [environmentID, configuredID, composeProject, canBrowseProjects, projectLookupAttempt]);
+
+	const retryProjectLookup = () => {
+		setProjectLookup({ kind: 'loading' });
+		setProjectLookupAttempt((attempt) => attempt + 1);
+	};
+
 	const save = async () => {
 		const client = useClientManager.getState().client;
 		if (!client || loadedGeneration.current !== useClientManager.getState().clientGeneration)
@@ -226,6 +275,18 @@ export function useContainerConfiguration() {
 			[key]: (current[key] as { id: string }[]).filter((item) => item.id !== id)
 		}));
 
+	const looksUpProject = composeProject !== undefined && canBrowseProjects;
+	const blockAction = !looksUpProject
+		? undefined
+		: projectLookup.kind === 'found'
+			? {
+					title: `Open ${composeProject}`,
+					onPress: () => projectNavigation.replaceDetail(environmentID, projectLookup.project)
+				}
+			: projectLookup.kind === 'failed'
+				? { title: 'Try Again', onPress: retryProjectLookup }
+				: undefined;
+
 	const networkMode = config?.hostConfig.networkMode;
 	const preservesNetworkMode =
 		networkMode !== undefined &&
@@ -242,10 +303,14 @@ export function useContainerConfiguration() {
 		busy,
 		error,
 		review,
-		blocked,
+		block: block && {
+			title: block.kind === 'arcane' ? 'Arcane container' : 'Managed container',
+			message: containerEditBlockMessage(block, canBrowseProjects, projectLookup),
+			findingProject: looksUpProject && projectLookup.kind === 'loading',
+			action: blockAction
+		},
 		networkMode,
 		preservesNetworkMode,
-		canOpenProject: config?.composeProject !== undefined && canBrowseProjects,
 		confirmDisabled:
 			loading ||
 			busy ||

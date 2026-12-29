@@ -400,13 +400,14 @@ function ContainerConfigurationScreenContent() {
 									<Text modifiers={[foregroundStyle(systemColors.red)]}>{model.error}</Text>
 								</Section>
 							) : null}
-							{model.blocked ? (
-								<Section title="Managed container">
-									<Text>Edit this container through its owning project.</Text>
-									{model.canOpenProject ? (
-										<Text
-											modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}
-										>{`Open project: ${model.config?.composeProject ?? ''}`}</Text>
+							{model.block ? (
+								<Section title={model.block.title}>
+									<Text>{model.block.message}</Text>
+									{model.block.findingProject ? (
+										<ArcaneLoadingViewSwiftUI label="Finding project…" />
+									) : null}
+									{model.block.action ? (
+										<Button label={model.block.action.title} onPress={model.block.action.onPress} />
 									) : null}
 								</Section>
 							) : !model.loading ? (
