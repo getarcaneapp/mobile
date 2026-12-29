@@ -10,6 +10,7 @@ import type { PermissionsManifest } from '@/sdk/models/role/PermissionsManifest'
 import { ArcaneValidationError } from '@/sdk/errors/ArcaneError';
 import { useClientManager } from '@/stores/client-manager';
 import { useFormError } from '@/ui/components/form-error-state';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { settingsPayloads } from '../shared/settings-routes';
@@ -88,6 +89,9 @@ export function useCreateAPIKey() {
 
 	const canCreate =
 		name.trim() !== '' && !isLoading && manifest !== undefined && selectedPermissions.size > 0;
+	const leave = useUnsavedChanges(
+		name !== '' || description !== '' || hasExpiration || selectedPermissions.size > 0
+	);
 
 	const createKey = async () => {
 		const client = useClientManager.getState().client;
@@ -108,7 +112,7 @@ export function useCreateAPIKey() {
 					const created = await client.rest.post<APIKeyCreated>('api-keys', { body });
 					showToast(Toasts.success('API key created'));
 					notifyCreated(created.key);
-					dismiss();
+					leave();
 				} catch (error) {
 					setFormError(mutationErrorMessage(error));
 				}
@@ -175,6 +179,7 @@ export function useEditAPIKey() {
 		description !== (apiKey?.description ?? '') ||
 		!sameInstant(hasExpiration ? expiresAt : undefined, originalExpiresAt) ||
 		permissionsChanged;
+	const leave = useUnsavedChanges(hasChanges);
 
 	const canSave =
 		!isSaving &&
@@ -206,7 +211,7 @@ export function useEditAPIKey() {
 					);
 					await payload.onSaved(updated);
 					showToast(Toasts.success('API key updated'));
-					dismiss();
+					leave();
 				} catch (error) {
 					setFormError(mutationErrorMessage(error));
 				}

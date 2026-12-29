@@ -1,15 +1,6 @@
-import { Stack, useFocusEffect, useIsFocused } from 'expo-router';
-import { useCallback, useEffect, useEffectEvent, useState } from 'react';
-import {
-	BackHandler,
-	Keyboard,
-	Pressable,
-	ScrollView,
-	StyleSheet,
-	Text,
-	TextInput,
-	View
-} from 'react-native';
+import { Stack, useIsFocused } from 'expo-router';
+import { useEffect, useEffectEvent, useState } from 'react';
+import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { colors, systemColors } from '@/theme/colors';
 import { FormErrorLayout } from '@/ui/components/form-error-layout';
@@ -19,6 +10,7 @@ import { noFormError } from '@/ui/components/form-error-state';
 import { FormPicker, FormTextField } from '@/ui/components/form-fields';
 import { m3 } from '@/ui/components/material-colors';
 import { m3Type } from '@/ui/components/type-scale';
+import { useHardwareBack } from '@/ui/components/use-hardware-back';
 import { Icon } from '@/ui/Icon';
 import { MaterialListGroup, MaterialSectionHeader } from '@/ui/material/list';
 
@@ -214,17 +206,7 @@ function CreateProjectScreenContent() {
 		model.envContent,
 		openFile !== undefined || !isFocused
 	);
-	useFocusEffect(
-		useCallback(() => {
-			if (!model.openFile && !model.dismissDisabled) return;
-			const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-				if (model.openFile) model.showFile(undefined);
-				else model.cancel();
-				return true;
-			});
-			return () => subscription.remove();
-		}, [model])
-	);
+	useHardwareBack(openFile !== undefined, () => model.showFile(undefined));
 	const openCompose = () =>
 		nav.openComposeEditor(
 			encodeComposeDestination({
@@ -251,10 +233,7 @@ function CreateProjectScreenContent() {
 	return (
 		<>
 			<Stack.Screen
-				options={{
-					title: openFile ? projectDraftFileNames[openFile] : 'Create Project',
-					gestureEnabled: !model.dismissDisabled
-				}}
+				options={{ title: openFile ? projectDraftFileNames[openFile] : 'Create Project' }}
 			/>
 			<AndroidToolbar
 				placement="left"

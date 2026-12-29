@@ -27,16 +27,11 @@ import { View } from 'react-native';
 
 import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
-import { DeleteConfirmationHost } from '@/ui/components/delete-confirmation';
 import { FormTextField } from '@/ui/components/form-fields';
 import { ToastHost } from '@/ui/toast';
 
 import { CodeEditor } from '@/ui/components/code-editor';
-import {
-	templateEditorConfirmationHost,
-	useTemplateEditor,
-	type TemplateEditorModel
-} from './use-template-editor';
+import { useTemplateEditor, type TemplateEditorModel } from './use-template-editor';
 import { sheetGlassModifiers } from '@/ui/components/swiftui-surfaces';
 
 function FileEditor({
@@ -77,7 +72,7 @@ export function TemplateEditorScreen() {
 
 	return (
 		<View style={{ flex: 1 }}>
-			<Stack.Screen options={{ gestureEnabled: !model.dismissDisabled }} />
+			<Stack.Screen options={{ gestureEnabled: !model.isSaving }} />
 			<Host style={{ flex: 1 }}>
 				<NavigationStack>
 					<Toolbar>
@@ -174,7 +169,6 @@ export function TemplateEditorScreen() {
 				</NavigationStack>
 			</Host>
 			<ToastHost reservesTabBarSpace={false} />
-			<DeleteConfirmationHost hostID={templateEditorConfirmationHost} />
 		</View>
 	);
 }

@@ -14,6 +14,7 @@ import {
 	environmentTitle,
 	type EnvironmentActionButtonProps
 } from './environment-label.types';
+import { menuSections } from './menu-sections';
 
 type Placement = 'left' | 'right' | 'bottom';
 
@@ -35,6 +36,7 @@ export type ActionButtonItem = {
 	role?: 'destructive';
 	confirmationMessage?: string;
 	dismissOnConfirm?: boolean;
+	section?: number;
 	action: () => void;
 };
 
@@ -61,7 +63,7 @@ export function ResourceActionsToolbar({
 	active = true
 }: ResourceActionsToolbarProps) {
 	const [pendingDestructive, setPendingDestructive] = useState<ActionButtonItem>();
-	const menuItems = [...secondary, ...overflow];
+	const sections = menuSections([...secondary, ...overflow]);
 	const icon = useToolbarIcons([primary?.systemImage ?? '', 'ellipsis.circle']);
 
 	useItemDeleteConfirmation(pendingDestructive, setPendingDestructive, (item) => ({
@@ -86,6 +88,18 @@ export function ResourceActionsToolbar({
 	const disabled = (item: ActionButtonItem) =>
 		isDisabled || (runningItemID !== undefined && runningItemID !== item.id);
 
+	const menuAction = (item: ActionButtonItem) => (
+		<Stack.Toolbar.MenuAction
+			key={item.id}
+			icon={item.systemImage as SFSymbol}
+			destructive={isDestructive(item)}
+			disabled={disabled(item)}
+			onPress={() => handle(item)}
+		>
+			{item.title}
+		</Stack.Toolbar.MenuAction>
+	);
+
 	if (!active) return null;
 	return (
 		<AccentToolbar placement="right">
@@ -104,23 +118,19 @@ export function ResourceActionsToolbar({
 					/>
 				)
 			) : null}
-			{menuItems.length > 0 ? (
+			{sections.length > 0 ? (
 				<Stack.Toolbar.Menu
 					icon={icon('ellipsis.circle')}
 					accessibilityLabel="More actions"
 					disabled={isDisabled}
 				>
-					{menuItems.map((item) => (
-						<Stack.Toolbar.MenuAction
-							key={item.id}
-							icon={item.systemImage as SFSymbol}
-							destructive={isDestructive(item)}
-							disabled={disabled(item)}
-							onPress={() => handle(item)}
-						>
-							{item.title}
-						</Stack.Toolbar.MenuAction>
-					))}
+					{sections.length > 1
+						? sections.map((section) => (
+								<Stack.Toolbar.Menu key={`section-${section[0]?.section}`} inline>
+									{section.map(menuAction)}
+								</Stack.Toolbar.Menu>
+							))
+						: sections.flat().map(menuAction)}
 				</Stack.Toolbar.Menu>
 			) : null}
 		</AccentToolbar>

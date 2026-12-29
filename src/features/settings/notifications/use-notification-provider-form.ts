@@ -6,9 +6,10 @@ import { friendlyErrorMessage } from '@/core/errors';
 import { NotificationTestType, NotificationProvider } from '@/sdk/models/notification/Notification';
 import { useClientManager } from '@/stores/client-manager';
 import { useFormError } from '@/ui/components/form-error-state';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
-import { settingsPayloads, useSettingsNavigation } from '../shared/settings-routes';
+import { settingsPayloads } from '../shared/settings-routes';
 import { discordWebhookError } from './discord-webhook';
 import {
 	hasStoredCredential,
@@ -47,7 +48,6 @@ export function useNotificationProviderForm() {
 	);
 	const supportsPost26Features = useClientManager((s) => s.supportsPost26MobileFeatures);
 	const eventSupport = useNotificationEventSupport();
-	const navigation = useSettingsNavigation();
 
 	const [state, setState] = useState(() => NotificationProviderFormState.make(provider, existing));
 	const [originalState, setOriginalState] = useState(state);
@@ -66,6 +66,7 @@ export function useNotificationProviderForm() {
 	});
 
 	const hasChanges = !NotificationProviderFormState.equals(state, originalState);
+	const leave = useUnsavedChanges(hasChanges);
 	const storedCredential = hasStoredCredential(existing);
 	const isValid =
 		!state.enabled || NotificationProviderFormState.isValid(state, provider, storedCredential);
@@ -164,7 +165,7 @@ export function useNotificationProviderForm() {
 					await notifySaved();
 					if (dismissAfterSave) {
 						showToast(Toasts.success('Notification settings saved'));
-						navigation.back();
+						leave();
 					}
 					return true;
 				} catch (error) {

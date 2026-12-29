@@ -5,6 +5,7 @@ import { withCleanup } from '@/core/with-cleanup';
 import { useSettingsNavigation } from '@/features/settings/shared/settings-routes';
 import { useClientManager } from '@/stores/client-manager';
 import { useFormError } from '@/ui/components/form-error-state';
+import { useChangedSinceOpen, useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useRoutePayload } from '../dynamic-resources/dynamic-resource-routes';
@@ -39,6 +40,15 @@ export function useVariableEditor() {
 	const [formError, setFormError] = useFormError();
 
 	const isEditing = variable !== undefined;
+	const hasChanges = useChangedSinceOpen({
+		key,
+		value,
+		isSecret,
+		allEnvironments,
+		injectIntoContainers,
+		environmentIDs: [...selectedEnvironmentIDs].sort()
+	});
+	const leave = useUnsavedChanges(hasChanges);
 
 	const known = new Set(environments.map((environment) => environment.id));
 	const environmentOptions: VariableEnvironmentOption[] = [
@@ -106,7 +116,7 @@ export function useVariableEditor() {
 		const submit = async () => {
 			await payload.onSave(request);
 			showToast(Toasts.success(isEditing ? 'Variable updated' : 'Variable created'));
-			nav.back();
+			leave();
 		};
 		await withCleanup(
 			async () => {

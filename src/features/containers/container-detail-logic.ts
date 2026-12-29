@@ -1,29 +1,39 @@
 import { formattedISO8601 } from '@/core/date-formatting';
 import { formatFileBytes } from '@/core/networking/remote-data-limits';
+import { hostAddress, mergePortBindings } from '@/core/port-bindings';
 import type { ContainerMount, ContainerPort } from '@/sdk/models/container/Container';
 import type { ContainerDetails } from '@/sdk/models/container/ContainerDetails';
 
 import { capitalized } from './container-model';
 
-export function sortedPorts(ports: readonly ContainerPort[]): ContainerPort[] {
-	return [...ports].sort((a, b) =>
-		a.privatePort !== b.privatePort
-			? a.privatePort - b.privatePort
-			: a.type < b.type
-				? -1
-				: a.type > b.type
-					? 1
-					: 0
-	);
+export type ContainerPortRow = { id: string; title: string; address?: string };
+
+export function containerPortRows(ports: readonly ContainerPort[]): ContainerPortRow[] {
+	return mergePortBindings(ports, (port) => ({
+		ip: port.ip,
+		hostPort: port.publicPort,
+		containerPort: port.privatePort,
+		protocol: port.type
+	}))
+		.map(({ key, items: [port] }) => ({ key, port }))
+		.sort(({ port: a }, { port: b }) =>
+			a.privatePort !== b.privatePort
+				? a.privatePort - b.privatePort
+				: a.type < b.type
+					? -1
+					: a.type > b.type
+						? 1
+						: 0
+		)
+		.map(({ key, port }) => ({
+			id: key,
+			title: `${port.privatePort}/${port.type}`,
+			address: publishedPortAddress(port)
+		}));
 }
 
-export const portKey = (port: ContainerPort) =>
-	`${port.privatePort}/${port.type}|${port.ip ?? ''}|${port.publicPort ?? ''}`;
-
 export function publishedPortAddress(port: ContainerPort): string | undefined {
-	if ((port.publicPort ?? 0) <= 0) return undefined;
-	const host = port.ip || '0.0.0.0';
-	return `${host.includes(':') && !host.startsWith('[') ? `[${host}]` : host}:${port.publicPort}`;
+	return (port.publicPort ?? 0) > 0 ? hostAddress(port.ip, port.publicPort) : undefined;
 }
 
 export function isDockerTimestampSet(value: string | undefined): value is string {

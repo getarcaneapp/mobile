@@ -104,7 +104,7 @@ function SwarmServiceEditorScreenContent() {
 	const numberField = [keyboardType('numeric'), font({ textStyle: 'body' }), monospacedDigit()];
 	return (
 		<>
-			<Stack.Screen options={{ gestureEnabled: !(model.isSaving || model.hasChanges) }} />
+			<Stack.Screen options={{ gestureEnabled: !model.isSaving }} />
 			<Host style={{ flex: 1 }}>
 				<NavigationStack>
 					<Toolbar>

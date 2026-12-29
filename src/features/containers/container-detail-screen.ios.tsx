@@ -294,7 +294,6 @@ export function ContainerDetailScreen() {
 			/>
 			<ResourceActionsToolbar
 				primary={model.toolbar.primary}
-				secondary={model.toolbar.secondary}
 				overflow={model.toolbar.overflow}
 				runningItemID={model.runningActionID}
 				isDisabled={model.isActioning}

@@ -1,9 +1,11 @@
 import { useState } from 'react';
 
+import { sameEntries } from '@/core/edited-values';
 import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
 import { useSettingsNavigation } from '@/features/settings/shared/settings-routes';
 import { useFormError } from '@/ui/components/form-error-state';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 
 import {
 	backendFieldVisible,
@@ -40,7 +42,11 @@ function initialState(payload: DynamicFormPayload | undefined) {
 export function useDynamicForm() {
 	const nav = useSettingsNavigation();
 	const payload = useRoutePayload<DynamicFormPayload>();
-	const [state, setState] = useState(() => initialState(payload));
+	const [initial] = useState(() => initialState(payload));
+	const [state, setState] = useState(initial);
+	const leave = useUnsavedChanges(
+		!sameEntries(state.values, initial.values) || !sameEntries(state.toggles, initial.toggles)
+	);
 	const [isSaving, setIsSaving] = useState(false);
 	const [formError, setFormError] = useFormError();
 
@@ -72,7 +78,7 @@ export function useDynamicForm() {
 			async () => {
 				try {
 					await payload.onSubmit(formBody(state.values, state.toggles, fields));
-					nav.back();
+					leave();
 				} catch (error) {
 					setFormError(friendlyErrorMessage(error));
 				}

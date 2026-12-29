@@ -71,6 +71,7 @@ import {
 	type ServiceAction
 } from './use-project-detail';
 import { pluralCount } from '@/core/plural';
+import { distinctPortLabels } from '@/core/port-bindings';
 
 function useIsRegularWidth() {
 	const width = useContentPaneWidth();
@@ -241,7 +242,7 @@ function ServiceRowContent({ row, isRunning }: { row: RuntimeRow; isRunning: boo
 							lineLimit(1)
 						]}
 					>
-						{service.ports.join(', ')}
+						{distinctPortLabels(service.ports).join(', ')}
 					</Text>
 				) : null}
 				{container === undefined ? (

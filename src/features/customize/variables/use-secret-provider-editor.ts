@@ -13,6 +13,7 @@ import type {
 } from '@/sdk/models/variable/SecretProvider';
 import { useClientManager } from '@/stores/client-manager';
 import { useFormError } from '@/ui/components/form-error-state';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useRoutePayload } from '../dynamic-resources/dynamic-resource-routes';
@@ -26,6 +27,7 @@ import {
 	fieldVisible,
 	initialChoice,
 	initialDraft,
+	providerDraftHasChanges,
 	providerUpdateRequest,
 	validateDraft,
 	type FieldKind,
@@ -123,6 +125,7 @@ export function useSecretProviderEditor() {
 	}, [client]);
 
 	const choice = draft.choice || initialChoice(provider, presets);
+	const leave = useUnsavedChanges(providerDraftHasChanges({ draft, choice, provider, presets }));
 	const definition = activeDefinition({
 		choice,
 		provider,
@@ -246,7 +249,7 @@ export function useSecretProviderEditor() {
 					? Toasts.error(response.provider.lastError)
 					: Toasts.success(provider ? 'Provider updated' : 'Provider created')
 		);
-		nav.back();
+		leave();
 	};
 
 	const save = async () => {

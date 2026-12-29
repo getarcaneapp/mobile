@@ -182,9 +182,7 @@ function SwarmServiceEditorScreenContent() {
 	const { draft } = model;
 	return (
 		<>
-			<Stack.Screen
-				options={{ title: model.title, gestureEnabled: !(model.isSaving || model.hasChanges) }}
-			/>
+			<Stack.Screen options={{ title: model.title }} />
 			<AndroidToolbar
 				placement="left"
 				items={[
