@@ -1,7 +1,8 @@
 import { AdvancedGate } from '@/features/navigation/advanced-gate';
-import { Button, Section, Stepper, Toggle } from '@expo/ui/swift-ui';
+import { Button, Section, Toggle } from '@expo/ui/swift-ui';
 
-import { FormPicker, FormTextField } from '@/ui/components/form-fields';
+import { FormNumberField, FormPicker, FormTextField } from '@/ui/components/form-fields';
+import { boundedNumber } from '@/ui/components/form-fields.types';
 import { ScheduleField } from '@/ui/components/schedule-field';
 
 import { BackupFormChrome } from './backup-form-chrome';
@@ -33,13 +34,14 @@ function BackupPolicyEditorScreenContent() {
 							onChange={(schedule) => set({ schedule })}
 							environmentID={model.environmentID}
 						/>
-						<Stepper
-							label={`Keep ${policy.retentionCount} backups`}
-							value={policy.retentionCount}
-							min={0}
-							max={3650}
-							step={1}
-							onValueChange={(retentionCount) => set({ retentionCount })}
+						<FormNumberField
+							title="Backups to keep"
+							helper={policy.retentionCount === 0 ? 'Keeps all backups' : undefined}
+							placeholder="7"
+							text={String(policy.retentionCount)}
+							onChangeText={(text) => set({ retentionCount: boundedNumber(text, 0, 3650) })}
+							minValue={0}
+							maxValue={3650}
 						/>
 						<Toggle
 							label="Local storage"

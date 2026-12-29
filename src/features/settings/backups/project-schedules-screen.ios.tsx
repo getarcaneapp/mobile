@@ -1,10 +1,11 @@
-import { Button, ProgressView, Section, Spacer, Stepper, Text, Toggle } from '@expo/ui/swift-ui';
+import { Button, ProgressView, Section, Spacer, Text, Toggle } from '@expo/ui/swift-ui';
 import { foregroundStyle } from '@expo/ui/swift-ui/modifiers';
 
 import { AdvancedGate } from '@/features/navigation/advanced-gate';
 import { BackupDestinationPicker } from '@/features/volumes/backup-destination-picker';
 import { EnvironmentID } from '@/sdk/client/environment';
-import { FormPicker } from '@/ui/components/form-fields';
+import { FormNumberField, FormPicker } from '@/ui/components/form-fields';
+import { boundedNumber } from '@/ui/components/form-fields.types';
 import { ScheduleField } from '@/ui/components/schedule-field';
 
 import { BackupFormChrome } from './backup-form-chrome';
@@ -59,16 +60,14 @@ function PolicySections({
 					onChange={(schedule) => set({ schedule })}
 					environmentID={EnvironmentID.localDocker}
 				/>
-				<Stepper
-					label={
-						policy.retentionCount === 0
-							? 'Keep all backups'
-							: `Keep ${policy.retentionCount} backups per project`
-					}
-					value={policy.retentionCount}
-					min={0}
-					max={3650}
-					onValueChange={(retentionCount) => set({ retentionCount })}
+				<FormNumberField
+					title="Backups to keep per project"
+					helper={policy.retentionCount === 0 ? 'Keeps all backups' : undefined}
+					placeholder="7"
+					text={String(policy.retentionCount)}
+					onChangeText={(text) => set({ retentionCount: boundedNumber(text, 0, 3650) })}
+					minValue={0}
+					maxValue={3650}
 				/>
 				<Toggle
 					label="Local Storage"

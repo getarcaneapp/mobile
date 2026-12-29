@@ -9,12 +9,15 @@ import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { settingsPayloads, useSettingsNavigation } from '../shared/settings-routes';
+import { discordWebhookError } from './discord-webhook';
 import {
 	hasStoredCredential,
+	keepsDiscordWebhook,
 	NotificationProviderFormState,
 	providerDisplayName,
 	StableHeaderRow,
 	StableStringRow,
+	withDiscordWebhook,
 	type EventSubscriptions
 } from './notification-provider-models';
 import { useNotificationEventSupport } from './notification-event-support';
@@ -125,6 +128,12 @@ export function useNotificationProviderForm() {
 			!current.enabled ||
 			NotificationProviderFormState.isValid(current, provider, storedCredential);
 		if (!client || !currentIsValid) return false;
+		const resolved = provider === 'discord' ? withDiscordWebhook(current) : current;
+		if (!resolved && current.enabled) {
+			setFormError(discordWebhookError);
+			return false;
+		}
+		const saved = resolved ?? current;
 		setIsSaving(true);
 		setFormError(undefined);
 		const notifySaved = async () => {
@@ -135,16 +144,23 @@ export function useNotificationProviderForm() {
 				try {
 					await client.notifications.upsertSettings({
 						body: {
-							enabled: current.enabled,
+							enabled: saved.enabled,
 							config: NotificationProviderFormState.configuration(
-								current,
+								saved,
 								provider,
 								supportsPost26Features
 							)
 						},
 						envID: environmentID
 					});
-					setOriginalState(current);
+					setOriginalState(saved);
+					if (provider === 'discord') {
+						setState((edited) => ({
+							...edited,
+							webhookID: saved.webhookID,
+							token: saved.token
+						}));
+					}
 					await notifySaved();
 					if (dismissAfterSave) {
 						showToast(Toasts.success('Notification settings saved'));
@@ -209,6 +225,7 @@ export function useNotificationProviderForm() {
 		headers,
 		hasChanges,
 		isValid,
+		storedCredential,
 		isSaving,
 		isTesting,
 		formError,
@@ -229,3 +246,6 @@ export type NotificationProviderFormModel = ReturnType<typeof useNotificationPro
 
 export const secretPlaceholder = (model: NotificationProviderFormModel) =>
 	model.isNew ? 'Required' : 'Keep current value';
+
+export const discordWebhookPlaceholder = (model: NotificationProviderFormModel) =>
+	keepsDiscordWebhook(model.state, model.storedCredential) ? 'Keep current value' : 'Required';
