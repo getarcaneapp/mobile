@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { projectGitBackupTitle } from './project-git-backup-model';
 
-import { hasPermission, usePermissionCheck } from '@/core/auth/permissions';
+import { usePermissionCheck } from '@/core/auth/permissions';
 import { friendlyErrorMessage } from '@/core/errors';
 import { boundedAPIResponse, RemoteDataLimits } from '@/core/networking/remote-data-limits';
 import type { CachedClient } from '@/core/networking/cached-client';
@@ -34,8 +34,6 @@ import { showToast, Toasts } from '@/ui/toast';
 
 import { containerDisplayName, containerIsRunning } from '@/features/containers/container-model';
 import { useContainerNavigation } from '@/features/containers/container-routes';
-import { useActivityNavigation } from '@/features/activities/activity-routes';
-import { Activity } from '@/sdk/models/activity/Activity';
 import { useIsScreenFocused, useOnChange } from '@/features/containers/hooks';
 
 import {
@@ -56,6 +54,7 @@ import { projectTransferTargets } from './project-transfer-model';
 import { useProjectTransferSupport } from './project-transfer-support';
 import { useProjectBundleActions } from './use-project-bundle-actions';
 import { useDismissScreen } from './use-dismiss-screen';
+import { useOpenProjectTransfer } from './use-open-project-transfer';
 
 export type WorkspaceSection = 'configuration' | 'services' | 'metrics' | 'backups' | 'logs';
 
@@ -186,7 +185,7 @@ export function useProjectDetail(
 	const [fileBrowserErrorMessage, setFileBrowserErrorMessage] = useState<string>();
 	useClientManager((s) => s.accessGeneration);
 	const supportsPost26 = useClientManager((s) => s.supportsPost26MobileFeatures);
-	const activityNav = useActivityNavigation();
+	const openProjectTransfer = useOpenProjectTransfer();
 	const permissionCheck = usePermissionCheck();
 	const serverURL = useClientManager((s) => s.serverURL);
 	const transferUnsupported = useProjectTransferSupport((s) =>
@@ -549,16 +548,7 @@ export function useProjectDetail(
 			}
 		});
 
-	const openTransfer = () =>
-		nav.openTransfer(environmentID, projectID, {
-			projectName: currentProject.name,
-			sourceRunning: isRunning,
-			onStarted: (activityId) => {
-				markChanged('projects');
-				if (activityId === '' || !hasPermission('activities:read', environmentID)) return;
-				activityNav.openActivity(Activity.placeholder(activityId, environmentID));
-			}
-		});
+	const openTransfer = () => openProjectTransfer(environmentID, currentProject);
 
 	const openFiles = (selection: ProjectFilesDestination) =>
 		nav.openFiles(environmentID, currentProject, selection);

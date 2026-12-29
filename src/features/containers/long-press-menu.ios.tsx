@@ -2,6 +2,8 @@ import * as Haptics from 'expo-haptics';
 import type { ReactNode } from 'react';
 import { ActionSheetIOS, Pressable, type StyleProp, type ViewStyle } from 'react-native';
 
+import { useOnChange } from './hooks';
+
 export type RowMenuItem = {
 	id: string;
 	title: string;
@@ -17,6 +19,7 @@ export function LongPressMenu({
 	title,
 	style,
 	accessibilityLabel,
+	openCount,
 	children
 }: {
 	items: RowMenuItem[];
@@ -24,6 +27,7 @@ export function LongPressMenu({
 	title?: string;
 	style?: StyleProp<ViewStyle>;
 	accessibilityLabel?: string;
+	openCount?: number;
 	children: ReactNode;
 }) {
 	const enabled = items.filter((item) => !item.disabled);
@@ -40,10 +44,13 @@ export function LongPressMenu({
 			(index) => enabled[index]?.onPress()
 		);
 	};
+	useOnChange(openCount, () => {
+		if (openCount && enabled.length > 0) showMenu();
+	});
 	return (
 		<Pressable
 			onPress={onPress}
-			onLongPress={enabled.length > 0 ? showMenu : undefined}
+			onLongPress={openCount === undefined && enabled.length > 0 ? showMenu : undefined}
 			accessibilityRole={onPress ? 'button' : undefined}
 			accessibilityLabel={accessibilityLabel}
 			accessibilityActions={enabled.map((item) => ({ name: item.id, label: item.title }))}

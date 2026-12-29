@@ -13,6 +13,7 @@ import {
 } from '../large-screen-destinations';
 import {
 	contentPaneWidth,
+	isTabletLayout,
 	navigationLayoutFor,
 	readableContentInset,
 	sidebarWidthFor
@@ -63,6 +64,13 @@ describe('navigation layout', () => {
 		assert.equal(navigationLayoutFor('android', false, 599), 'tabBar');
 		assert.equal(navigationLayoutFor('android', false, 600), 'rail');
 		assert.equal(navigationLayoutFor('android', false, 1280), 'rail');
+	});
+
+	it('tells tablets apart from phones in landscape', () => {
+		assert.equal(isTabletLayout('sidebar', 744, 1133), true);
+		assert.equal(isTabletLayout('rail', 1280, 800), true);
+		assert.equal(isTabletLayout('rail', 915, 411), false);
+		assert.equal(isTabletLayout('tabBar', 411, 915), false);
 	});
 
 	it('constrains rail content to a readable width', () => {
