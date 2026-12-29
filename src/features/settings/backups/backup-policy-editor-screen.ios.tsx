@@ -2,6 +2,7 @@ import { AdvancedGate } from '@/features/navigation/advanced-gate';
 import { Button, Section, Stepper, Toggle } from '@expo/ui/swift-ui';
 
 import { FormPicker, FormTextField } from '@/ui/components/form-fields';
+import { ScheduleField } from '@/ui/components/schedule-field';
 
 import { BackupFormChrome } from './backup-form-chrome';
 import { BackupDestinationPicker } from './backup-forms-screens';
@@ -27,13 +28,10 @@ function BackupPolicyEditorScreenContent() {
 							isOn={policy.enabled}
 							onIsOnChange={(enabled) => set({ enabled })}
 						/>
-						<FormTextField
-							title="Cron schedule"
-							placeholder=""
-							text={policy.schedule}
-							onChangeText={(schedule) => set({ schedule })}
-							autocapitalization="never"
-							autocorrectionDisabled
+						<ScheduleField
+							value={policy.schedule}
+							onChange={(schedule) => set({ schedule })}
+							environmentID={model.environmentID}
 						/>
 						<Stepper
 							label={`Keep ${policy.retentionCount} backups`}

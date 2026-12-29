@@ -1,6 +1,5 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { Fragment, useState, type ReactNode } from 'react';
-import { CronExpression } from '@/features/jobs/cron-expression';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { colors } from '@/theme/colors';
@@ -12,6 +11,7 @@ import { FormErrorLayout } from './form-error-layout';
 import { FormNumberField, FormPicker, FormSecureField, FormTextField } from './form-fields';
 import { GroupedFlashList, groupPosition } from './grouped-flash-list';
 import { m3 } from './material-colors';
+import { SettingScheduleField } from './setting-schedule-field';
 import {
 	draftHasChanges,
 	scopeOfflineCaption,
@@ -357,22 +357,22 @@ function SettingFieldControl({ field, draft, onOpenContainerSelect }: SettingFie
 				/>
 			);
 		case 'cron':
+			return <SettingScheduleField field={field} draft={draft} />;
 		case 'text':
 		case 'textarea': {
 			const isMultiline = type.kind === 'textarea';
-			const isCode = type.kind !== 'text';
 			return (
 				<FormTextField
 					title={field.label}
-					placeholder={isCode && !isMultiline ? '* * * * *' : 'Value'}
+					placeholder="Value"
 					text={value}
 					onChangeText={setValue}
 					autocapitalization="never"
 					autocorrectionDisabled
 					axis={isMultiline ? 'vertical' : 'horizontal'}
 					lineLimit={isMultiline ? { min: 3, max: 10 } : undefined}
-					monospaced={isCode}
-					helper={type.kind === 'cron' ? CronExpression.readable(value) : field.description}
+					monospaced={isMultiline}
+					helper={field.description}
 					layout={field.stacked ? 'stacked' : 'automatic'}
 				/>
 			);

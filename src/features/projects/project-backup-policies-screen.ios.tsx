@@ -6,7 +6,7 @@ import { Stack } from 'expo-router';
 
 import { useAccentColor } from '@/theme/accent';
 import { AppToolbar } from '@/ui/app-toolbar';
-import { FormTextField } from '@/ui/components/form-fields';
+import { ScheduleField } from '@/ui/components/schedule-field';
 
 import { BackupDestinationPicker } from '@/features/volumes/backup-destination-picker';
 
@@ -39,13 +39,10 @@ function PolicySection({
 					isOn={policy.enabled}
 					onIsOnChange={(enabled) => model.update(policy.id, { enabled })}
 				/>
-				<FormTextField
-					title="Cron schedule"
-					placeholder="0 0 2 * * *"
-					text={policy.schedule}
-					onChangeText={(schedule) => model.update(policy.id, { schedule })}
-					autocapitalization="never"
-					autocorrectionDisabled
+				<ScheduleField
+					value={policy.schedule}
+					onChange={(schedule) => model.update(policy.id, { schedule })}
+					environmentID={model.environmentID}
 				/>
 				<Stepper
 					label={

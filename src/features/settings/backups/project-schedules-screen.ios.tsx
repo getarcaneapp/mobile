@@ -3,7 +3,9 @@ import { foregroundStyle } from '@expo/ui/swift-ui/modifiers';
 
 import { AdvancedGate } from '@/features/navigation/advanced-gate';
 import { BackupDestinationPicker } from '@/features/volumes/backup-destination-picker';
-import { FormPicker, FormTextField } from '@/ui/components/form-fields';
+import { EnvironmentID } from '@/sdk/client/environment';
+import { FormPicker } from '@/ui/components/form-fields';
+import { ScheduleField } from '@/ui/components/schedule-field';
 
 import { BackupFormChrome } from './backup-form-chrome';
 import { NavigationRow } from './backup-rows';
@@ -52,13 +54,10 @@ function PolicySections({
 					isOn={policy.enabled}
 					onIsOnChange={(enabled) => set({ enabled })}
 				/>
-				<FormTextField
-					title="Cron schedule"
-					placeholder="0 0 2 * * *"
-					text={policy.schedule}
-					onChangeText={(schedule) => set({ schedule })}
-					autocapitalization="never"
-					autocorrectionDisabled
+				<ScheduleField
+					value={policy.schedule}
+					onChange={(schedule) => set({ schedule })}
+					environmentID={EnvironmentID.localDocker}
 				/>
 				<Stepper
 					label={

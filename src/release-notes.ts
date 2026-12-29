@@ -34,6 +34,11 @@ export const releaseNotes: ReleaseNote[] = [
 			{
 				text: 'Activity History settings moved to Server Settings as Activity Retention.',
 				appliesTo: 'both'
+			},
+			{ text: 'One Jobs page, with each schedule edited from its job.', appliesTo: 'both' },
+			{
+				text: 'Schedules set by picking an interval, day or time, or custom cron.',
+				appliesTo: 'both'
 			}
 		],
 		fixed: [

@@ -1,9 +1,11 @@
 import { View } from 'react-native';
 
 import { AdvancedGate } from '@/features/navigation/advanced-gate';
+import { EnvironmentID } from '@/sdk/client/environment';
 import { BackupDestinationPicker } from '@/features/volumes/backup-destination-picker';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
-import { FormNumberField, FormPicker, FormTextField } from '@/ui/components/form-fields';
+import { FormNumberField, FormPicker } from '@/ui/components/form-fields';
+import { ScheduleField } from '@/ui/components/schedule-field';
 
 import { M3Section, SwitchRow, TextButtonRow } from '../shared/android-material';
 import { AndroidFormScreen, NavItem } from './backup-android';
@@ -37,13 +39,10 @@ function PolicySections({
 					value={policy.enabled}
 					onValueChange={(enabled) => set({ enabled })}
 				/>
-				<FormTextField
-					title="Cron schedule"
-					placeholder="0 0 2 * * *"
-					text={policy.schedule}
-					onChangeText={(schedule) => set({ schedule })}
-					autocapitalization="never"
-					autocorrectionDisabled
+				<ScheduleField
+					value={policy.schedule}
+					onChange={(schedule) => set({ schedule })}
+					environmentID={EnvironmentID.localDocker}
 				/>
 				<FormNumberField
 					title={

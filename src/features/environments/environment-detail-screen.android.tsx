@@ -359,11 +359,7 @@ function TabContent({ model }: { model: EnvironmentDetailModel }) {
 							onPress={model.openBuilds}
 						/>
 					) : (
-						<NavigationRow
-							title="Schedules"
-							icon="clock.arrow.2.circlepath"
-							onPress={model.openSchedules}
-						/>
+						<NavigationRow title="Jobs" icon="calendar.badge.clock" onPress={model.openJobs} />
 					)}
 				</>
 			);

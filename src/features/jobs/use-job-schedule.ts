@@ -1,0 +1,140 @@
+import { useCallback, useEffect, useState } from 'react';
+
+import { usePermission } from '@/core/auth/permissions';
+import { friendlyErrorMessage } from '@/core/errors';
+import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
+import type { EnvironmentID } from '@/sdk/client/environment';
+import type { JobStatus, UpdateJobScheduleConfig } from '@/sdk/models/jobSchedule/JobSchedule';
+import { Permission } from '@/sdk/models/role/Permission';
+import type { PublicSetting, SettingLockReason } from '@/sdk/models/settings/Settings';
+import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
+import { settingLockCaption } from '@/ui/components/settings-form-draft';
+import { showToast, Toasts } from '@/ui/toast';
+
+import { isCronExpression } from './schedule-presets';
+
+const scheduleKeys = {
+	autoHealInterval: true,
+	autoUpdateInterval: true,
+	dockerClientRefreshInterval: true,
+	environmentHealthInterval: true,
+	eventCleanupInterval: true,
+	expiredSessionsCleanupInterval: true,
+	imageAutoPatchInterval: true,
+	pollingInterval: true,
+	scheduledPruneInterval: true,
+	vulnerabilityScanInterval: true
+} satisfies Record<keyof UpdateJobScheduleConfig, true>;
+
+type ScheduleKey = keyof typeof scheduleKeys;
+
+export const isScheduleKey = (key: string | undefined): key is ScheduleKey =>
+	key !== undefined && key in scheduleKeys;
+
+type SavedSchedule = { value: string | undefined; lockReason: SettingLockReason | undefined };
+
+async function loadSchedule(
+	client: ArcaneClient,
+	environmentID: EnvironmentID,
+	key: ScheduleKey
+): Promise<SavedSchedule> {
+	const [schedules, settings] = await Promise.all([
+		client.jobs.getSchedules({ envID: environmentID }),
+		client.settings.getSettings({ envID: environmentID }).catch((): PublicSetting[] => [])
+	]);
+	const setting = settings.find((candidate) => candidate.key === key);
+	return {
+		value: schedules[key],
+		lockReason: setting?.locked ? (setting.lockReason ?? 'env') : undefined
+	};
+}
+
+async function saveSchedule(
+	client: ArcaneClient,
+	environmentID: EnvironmentID,
+	key: ScheduleKey,
+	value: string
+): Promise<string | undefined> {
+	try {
+		await client.jobs.updateSchedules({ envID: environmentID, body: { [key]: value } });
+		return undefined;
+	} catch (error) {
+		return friendlyErrorMessage(error);
+	}
+}
+
+export function useJobSchedule(
+	environmentID: EnvironmentID,
+	job: JobStatus | undefined,
+	onSaved: () => void
+) {
+	const client = useClientManager((s) => s.client);
+	const canUpdate = usePermission(Permission.Jobs.manage, environmentID);
+	const key = isScheduleKey(job?.settingsKey) ? job.settingsKey : undefined;
+	const [saved, setSaved] = useState<SavedSchedule>();
+	const [draft, setDraft] = useState<string>();
+	const [isSaving, setIsSaving] = useState(false);
+	const [formError, setFormError] = useFormError();
+
+	const load = useCallback(async () => {
+		if (!client || key === undefined || !canUpdate) return;
+		try {
+			setSaved(await loadSchedule(client, environmentID, key));
+			setFormError(undefined);
+		} catch (error) {
+			setFormError(friendlyErrorMessage(error));
+		}
+	}, [client, environmentID, key, canUpdate, setFormError]);
+
+	useEffect(() => {
+		void load();
+	}, [load]);
+
+	const listed = job && isCronExpression(job.schedule) ? job.schedule : undefined;
+	const current = saved ? saved.value : listed;
+	const lockReason = saved?.lockReason;
+	const canEdit =
+		canUpdate && key !== undefined && current !== undefined && lockReason === undefined;
+	const value = draft ?? current ?? '';
+	const hasChanges = canEdit && draft !== undefined && draft.trim() !== current;
+
+	const save = async () => {
+		if (!client || key === undefined || !hasChanges || isSaving) return;
+		const next = value.trim();
+		if (next === '') {
+			setFormError('Schedule cannot be empty.');
+			return;
+		}
+		setIsSaving(true);
+		setFormError(undefined);
+		const error = await saveSchedule(client, environmentID, key, next);
+		setIsSaving(false);
+		if (error !== undefined) {
+			setFormError(error);
+			return;
+		}
+		setSaved({ value: next, lockReason: undefined });
+		setDraft((latest) => (latest?.trim() === next ? undefined : latest));
+		showToast(Toasts.success('Schedule saved'));
+		onSaved();
+	};
+
+	return {
+		canEdit,
+		lockCaption: settingLockCaption(lockReason),
+		value,
+		setValue: setDraft,
+		hasChanges,
+		isSaving,
+		formError,
+		load,
+		save: () => void save(),
+		discard: () => {
+			setDraft(undefined);
+			setFormError(undefined);
+		}
+	};
+}
+
+export type JobScheduleModel = ReturnType<typeof useJobSchedule>;

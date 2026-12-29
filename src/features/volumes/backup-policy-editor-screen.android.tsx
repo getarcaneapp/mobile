@@ -4,7 +4,8 @@ import { ScrollView, View } from 'react-native';
 
 import { colors } from '@/theme/colors';
 import { FormErrorLayout } from '@/ui/components/form-error-layout';
-import { FormNumberField, FormTextField } from '@/ui/components/form-fields';
+import { FormNumberField } from '@/ui/components/form-fields';
+import { ScheduleField } from '@/ui/components/schedule-field';
 
 import { M3Section, SwitchRow, TextButtonRow } from '@/features/containers/android-material';
 import { AndroidToolbar } from '@/features/containers/android-toolbar';
@@ -48,13 +49,10 @@ function BackupPolicyEditorScreenContent() {
 									value={policy.enabled}
 									onValueChange={(enabled) => model.update(policy.id, { enabled })}
 								/>
-								<FormTextField
-									title="Cron schedule"
-									placeholder=""
-									text={policy.schedule}
-									onChangeText={(schedule) => model.update(policy.id, { schedule })}
-									autocapitalization="never"
-									autocorrectionDisabled
+								<ScheduleField
+									value={policy.schedule}
+									onChange={(schedule) => model.update(policy.id, { schedule })}
+									environmentID={envID}
 								/>
 								<FormNumberField
 									title={`Keep ${policy.retentionCount} backups`}
