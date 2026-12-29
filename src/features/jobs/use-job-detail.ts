@@ -55,7 +55,7 @@ export function useJobDetail() {
 			.then((response) => {
 				if (cancelled || cacheSessionIdentity !== useClientManager.getState().cacheSessionIdentity)
 					return;
-				rememberServerTimeZone(envID, response.timezone);
+				rememberServerTimeZone(cacheSessionIdentity, envID, response.timezone);
 				const job = response.jobs.find((candidate) => candidate.id === id);
 				if (!job) {
 					setItem(undefined);

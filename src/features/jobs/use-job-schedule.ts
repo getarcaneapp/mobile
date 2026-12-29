@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { usePermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage } from '@/core/errors';
@@ -16,16 +16,19 @@ import { isScheduleKey, type ScheduleKey } from './job-schedule-keys';
 import { isCronExpression } from './schedule-presets';
 import { publishSchedules, subscribeToSchedules, type SavedSchedules } from './schedule-updates';
 
+const noSettings: PublicSetting[] = [];
+
 type SavedSchedule = { value: string | undefined; lockReason: SettingLockReason | undefined };
 
 async function loadSchedule(
 	client: ArcaneClient,
 	environmentID: EnvironmentID,
-	key: ScheduleKey
+	key: ScheduleKey,
+	canReadSettings: boolean
 ): Promise<SavedSchedule> {
 	const [schedules, settings] = await Promise.all([
 		client.jobs.getSchedules({ envID: environmentID }),
-		client.settings.getSettings({ envID: environmentID }).catch((): PublicSetting[] => [])
+		canReadSettings ? client.settings.getSettings({ envID: environmentID }) : noSettings
 	]);
 	const setting = settings.find((candidate) => candidate.key === key);
 	return {
@@ -57,21 +60,26 @@ export function useJobSchedule(
 ) {
 	const client = useClientManager((s) => s.client);
 	const canUpdate = usePermission(Permission.Jobs.manage, environmentID);
+	const canReadSettings = usePermission(Permission.EnvironmentSettings.read, environmentID);
 	const key = isScheduleKey(job?.settingsKey) ? job.settingsKey : undefined;
 	const [saved, setSaved] = useState<SavedSchedule>();
 	const [draft, setDraft] = useState<string>();
 	const [isSaving, setIsSaving] = useState(false);
 	const [formError, setFormError] = useFormError();
+	const saveCount = useRef(0);
 
 	const load = useCallback(async () => {
 		if (!client || key === undefined || !canUpdate) return;
+		const savesAtStart = saveCount.current;
 		try {
-			setSaved(await loadSchedule(client, environmentID, key));
+			const loaded = await loadSchedule(client, environmentID, key, canReadSettings);
+			const isOutdated = saveCount.current !== savesAtStart;
+			setSaved((latest) => (isOutdated && latest ? { ...loaded, value: latest.value } : loaded));
 			setFormError(undefined);
 		} catch (error) {
 			setFormError(friendlyErrorMessage(error));
 		}
-	}, [client, environmentID, key, canUpdate, setFormError]);
+	}, [client, environmentID, key, canUpdate, canReadSettings, setFormError]);
 
 	useEffect(() => {
 		void load();
@@ -80,7 +88,9 @@ export function useJobSchedule(
 	const applySchedules = useEffectEvent((savedEnvironmentID: string, schedules: SavedSchedules) => {
 		const next = key === undefined ? undefined : schedules[key];
 		if (savedEnvironmentID !== environmentID || next === undefined) return;
-		setSaved((latest) => ({ value: next, lockReason: latest?.lockReason }));
+		saveCount.current += 1;
+		if (saved) setSaved({ ...saved, value: next });
+		else void load();
 		setDraft((latest) => (latest?.trim() === next ? undefined : latest));
 		onSaved();
 	});
@@ -96,8 +106,7 @@ export function useJobSchedule(
 	const listed = job && isCronExpression(job.schedule) ? job.schedule : undefined;
 	const current = saved ? saved.value : listed;
 	const lockReason = saved?.lockReason;
-	const canEdit =
-		canUpdate && key !== undefined && current !== undefined && lockReason === undefined;
+	const canEdit = canUpdate && saved?.value !== undefined && lockReason === undefined;
 	const value = draft ?? current ?? '';
 	const hasChanges = canEdit && draft !== undefined && draft.trim() !== current;
 

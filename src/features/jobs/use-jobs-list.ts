@@ -35,7 +35,7 @@ export function useJobsList({ environmentID, allEnvironments }: JobsListProps) {
 	const debouncedSearchText = useDebounced(searchText, 200);
 
 	const load = useCallback(async () => {
-		const current = useClientManager.getState().client;
+		const { client: current, cacheSessionIdentity: session } = useClientManager.getState();
 		if (!current) return;
 		const environments = await useEnvironmentsStore
 			.getState()
@@ -44,7 +44,7 @@ export function useJobsList({ environmentID, allEnvironments }: JobsListProps) {
 			environments,
 			async (envID) => {
 				const { jobs, timezone } = await current.jobs.list({ envID });
-				rememberServerTimeZone(envID, timezone);
+				rememberServerTimeZone(session, envID, timezone);
 				return {
 					items: jobs,
 					pagination: {

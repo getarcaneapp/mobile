@@ -10,8 +10,12 @@ const useTimeZones = create<{ zones: Readonly<Record<string, string>> }>(() => (
 
 const zoneKey = (session: string, environmentID: EnvironmentID) => `${session}|${environmentID}`;
 
-export function rememberServerTimeZone(environmentID: EnvironmentID, timeZone: string | undefined) {
-	const key = zoneKey(useClientManager.getState().cacheSessionIdentity, environmentID);
+export function rememberServerTimeZone(
+	session: string,
+	environmentID: EnvironmentID,
+	timeZone: string | undefined
+) {
+	const key = zoneKey(session, environmentID);
 	const { zones } = useTimeZones.getState();
 	if (timeZone && zones[key] !== timeZone)
 		useTimeZones.setState({ zones: { ...zones, [key]: timeZone } });
@@ -20,8 +24,7 @@ export function rememberServerTimeZone(environmentID: EnvironmentID, timeZone: s
 async function loadTimeZone(client: ArcaneClient, session: string, environmentID: EnvironmentID) {
 	try {
 		const { timezone } = await client.jobs.list({ envID: environmentID });
-		if (session === useClientManager.getState().cacheSessionIdentity)
-			rememberServerTimeZone(environmentID, timezone);
+		rememberServerTimeZone(session, environmentID, timezone);
 	} catch {}
 }
 
