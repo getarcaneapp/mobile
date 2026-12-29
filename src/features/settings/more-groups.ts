@@ -21,7 +21,7 @@ export const moreTiles: AppTab[] = [
 export const workspaceGroups: MoreDestinationGroup[] = [
 	{
 		title: 'Activity',
-		tabs: ['updates', 'events', 'activityHistory']
+		tabs: ['updates', 'events', 'activities']
 	},
 	{
 		title: 'Automation',
@@ -58,11 +58,16 @@ export const serverSettingsGroups: MoreDestinationGroup[] = [
 	},
 	{
 		title: 'Maintenance',
-		tabs: ['systemBackups', 'diagnostics']
+		tabs: ['systemBackups', 'activityHistory', 'diagnostics']
 	}
 ];
 
 export const moreGroups: MoreDestinationGroup[] = [...workspaceGroups, ...serverSettingsGroups];
+
+const searchKeywords: Partial<Record<AppTab, string>> = {
+	activities: 'activity history, activity center, background tasks',
+	activityHistory: 'activity history, history retention, max entries, cleanup'
+};
 
 export const moreTileColumns = 3;
 
@@ -85,10 +90,10 @@ export function filterMoreGroups(
 	return groups.flatMap((group) => {
 		const accessible = group.tabs.filter((tab) => available.has(tab));
 		const matches = query
-			? accessible.filter(
-					(tab) =>
-						tabTitle[tab].toLocaleLowerCase().includes(query) ||
-						group.title.toLocaleLowerCase().includes(query)
+			? accessible.filter((tab) =>
+					[tabTitle[tab], group.title, searchKeywords[tab] ?? ''].some((text) =>
+						text.toLocaleLowerCase().includes(query)
+					)
 				)
 			: accessible;
 		return matches.length ? [{ title: group.title, tabs: matches }] : [];

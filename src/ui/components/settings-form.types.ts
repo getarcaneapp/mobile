@@ -402,13 +402,13 @@ export const environmentMetricsSections: SettingsSectionDef[] = [
 
 export const activityHistorySettings: SettingsCategoryDef = {
 	id: 'activity',
-	title: 'Activity History',
-	icon: 'list.bullet.rectangle',
+	title: 'Activity Retention',
+	icon: 'hourglass',
 	summary: 'Activity Center history retention',
 	sections: [
 		{
 			id: 'activity-history',
-			title: 'Activity History',
+			title: 'History Retention',
 			fields: [
 				{
 					key: 'activityHistoryRetentionDays',

@@ -89,7 +89,7 @@ export const tabTitle: Record<AppTab, string> = {
 	federatedCredentials: 'Federated Credentials',
 	oidcRoleMappings: 'OIDC Role Mappings',
 	timeouts: 'Timeouts',
-	activityHistory: 'Activity History',
+	activityHistory: 'Activity Retention',
 	builds: 'Builds',
 	branding: 'Branding',
 	tunnel: 'Agent Tunnel',
@@ -101,7 +101,6 @@ const shortTabTitle: Partial<Record<AppTab, string>> = {
 	gitRepositories: 'Git Repos',
 	authentication: 'Auth',
 	oidcRoleMappings: 'OIDC Roles',
-	activities: 'Activity',
 	tunnel: 'Tunnel'
 };
 
@@ -144,7 +143,7 @@ export const systemImage: Record<AppTab, string> = {
 	federatedCredentials: 'key.horizontal.fill',
 	oidcRoleMappings: 'person.badge.key.fill',
 	timeouts: 'clock',
-	activityHistory: 'list.bullet.rectangle',
+	activityHistory: 'hourglass',
 	builds: 'hammer.fill',
 	branding: 'paintpalette.fill',
 	tunnel: 'cable.connector',
@@ -166,7 +165,6 @@ export function iconColor(tab: AppTab): SystemColorName {
 			return 'green';
 		case 'imageVulnerabilities':
 		case 'volumes':
-		case 'activities':
 		case 'systemBackups':
 			return 'orange';
 		case 'networks':
@@ -185,6 +183,7 @@ export function iconColor(tab: AppTab): SystemColorName {
 		case 'containerRegistries':
 		case 'roles':
 		case 'podman':
+		case 'activities':
 			return 'purple';
 		case 'settings':
 		case 'search':
@@ -256,23 +255,6 @@ const childTabs: Partial<Record<AppTab, readonly AppTab[]>> = {
 
 export function children(tab: AppTab): AppTab[] {
 	return [...(childTabs[tab] ?? [])];
-}
-
-const parentTab = new Map<AppTab, AppTab>(
-	AppTabIDs.flatMap((tab) => children(tab).map((child): [AppTab, AppTab] => [child, tab]))
-);
-
-export function parent(tab: AppTab): AppTab | undefined {
-	return parentTab.get(tab);
-}
-
-export function showsInNavigationMenus(tab: AppTab): boolean {
-	return (
-		parent(tab) === undefined &&
-		tab !== 'activities' &&
-		tab !== 'gitOps' &&
-		tab !== 'oidcRoleMappings'
-	);
 }
 
 export const pinnableTabs = [

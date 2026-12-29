@@ -132,6 +132,7 @@ export const sfToMaterial: Record<string, string> = {
 	'heart.text.clipboard': 'monitor_heart',
 	'heart.text.square': 'monitor_heart',
 	'heart.text.square.fill': 'monitor_heart',
+	hourglass: 'hourglass_empty',
 	'icloud.and.arrow.up': 'cloud_upload',
 	'icloud.fill': 'cloud',
 	'infinity.circle.fill': 'all_inclusive',

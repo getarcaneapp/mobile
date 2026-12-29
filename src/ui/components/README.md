@@ -74,7 +74,7 @@ Every chart, ring and usage bar comes from `src/ui/charts/`. Don't draw one with
 - `useEnvironmentSettingsDraft`, `createEnvironmentSettingsDraft`, `useDraft`, `draftHasChanges`, `isFieldVisible` — `settings-form-draft.ts` — zustand draft (`EnvironmentSettingsDraft`) — EnvironmentSettingsForm.swift
 - `useSettingsCategory` — `use-settings-category.ts` — hook — EnvironmentSettingsForm.swift (`SettingsCategoryView` logic)
 - `SettingFieldRow`, `SettingsSectionsView`, `SettingsErrorSection`, `SaveBarClearanceSection` — `settings-form.{ios,android}.tsx` — SwiftUI-tree / Standalone — EnvironmentSettingsForm.swift
-- `SettingsCategoryView` (Timeouts, Activity History), `ContainerMultiSelectView`, `ContainerMultiSelectScreen` — `settings-form.{ios,android}.tsx` — Standalone screens — EnvironmentSettingsForm.swift
+- `SettingsCategoryView` (Timeouts, Activity Retention), `ContainerMultiSelectView`, `ContainerMultiSelectScreen` — `settings-form.{ios,android}.tsx` — Standalone screens — EnvironmentSettingsForm.swift
 - `SettingsSaveBar` — lives in `src/features/settings/shared/settings-save-bar.{ios,android}.tsx` — Standalone overlay — Views/Settings/SettingsSaveBar.swift
 - `CodeEditor` — `code-editor.tsx` — Standalone (host in `RNHostView` inside SwiftUI trees) — Views/Main/CodeEditorView.swift (YAML/.env coloring, YAML auto-indent, quick-keys bar)
 - `SkeletonShimmer`, `SkeletonRect`, `SkeletonCircle` — `skeleton.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Components/SkeletonViews.swift

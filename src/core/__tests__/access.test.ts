@@ -93,6 +93,41 @@ describe('canAccessTab', () => {
 		);
 		assert.equal(canAccessTab('dashboard', { ...base, activeEnvironmentID: '0' }), true);
 	});
+	it('shows activities to anyone who can read them on any agent, and retention to admins', () => {
+		const surface = (id: string, scopeMode: string, permissions: string[]) => ({
+			id,
+			kind: 'route',
+			label: id,
+			accessMode: 'permissions',
+			matchMode: 'any-of',
+			scopeMode,
+			permissions,
+			children: []
+		});
+		const signedIn = (currentUser: User, activityPermissions: string[]) =>
+			context({
+				currentUser,
+				serverCapabilities: ServerCapabilities.make('rbac'),
+				permissionsManifest: {
+					resources: [],
+					presets: [],
+					accessSurfaces: [
+						surface('route.activities', 'any-effective-scope', activityPermissions),
+						surface('settings.category.activity', 'global-only', ['settings:read'])
+					]
+				} as never
+			});
+		const reader = user({ permissionsByEnv: { '1': ['activities:read'] } } as never);
+		const other = user({ permissionsByEnv: { '1': ['containers:list'] } } as never);
+		for (const permissions of [['activities:read'], ['activities:list', 'activities:read']]) {
+			assert.equal(canAccessTab('activities', signedIn(reader, permissions)), true);
+			assert.equal(canAccessTab('activityHistory', signedIn(reader, permissions)), false);
+			assert.equal(canAccessTab('activities', signedIn(other, permissions)), false);
+		}
+		const admin = user({ roles: ['admin'] } as never);
+		assert.equal(canAccessTab('activityHistory', context({})), false);
+		assert.equal(canAccessTab('activityHistory', context({ currentUser: admin })), true);
+	});
 	it('hides branding, tunnel and diagnostics unless the server lists their surfaces', () => {
 		const admin = user({ roles: ['admin'] } as never);
 		for (const tab of ['branding', 'tunnel', 'diagnostics'] as const)

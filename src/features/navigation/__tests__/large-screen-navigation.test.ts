@@ -104,6 +104,12 @@ describe('sidebar destinations', () => {
 			'users'
 		);
 		assert.equal(
+			sidebarSelection(
+				root('(more)', { '(more)': stack('m', ['more', 'activities', 'activity/[id]']) })
+			),
+			'activities'
+		);
+		assert.equal(
 			sidebarSelection(root('(more)', { '(more)': stack('m', ['more', 'app-settings']) })),
 			'app-settings'
 		);
