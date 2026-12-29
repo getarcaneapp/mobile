@@ -55,6 +55,7 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 	);
 	const canReadSettings = usePermission(Permission.EnvironmentSettings.read, environmentID);
 	const canEditSettings = usePermission(Permission.EnvironmentSettings.update, environmentID);
+	const canBuildImages = usePermission(Permission.Images.build, environmentID);
 	const isNotBackground = useIsNotBackground();
 
 	const [dockerInfo, setDockerInfo] = useState<DockerInfo>();
@@ -275,7 +276,6 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 	);
 
 	const compare = useAgentComparison(environmentID, values);
-	const buildSummary = compare.comparison?.has('buildProvider') ? 'Mixed: Build Provider' : '';
 	const settingsRows = agentCategories.filter(
 		(item) => item.id !== 'metrics' || values.metricsEnabled !== undefined
 	);
@@ -326,7 +326,7 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 		showsSaveBar: selectedTab === 'Security' || hasChanges,
 		rows,
 		compare,
-		buildSummary,
+		canBuildImages,
 		openCategory,
 		openBuilds,
 		refresh,

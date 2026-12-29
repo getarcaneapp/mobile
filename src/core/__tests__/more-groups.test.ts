@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vite-plus/test';
 
-import { iconColor, systemImage, tabBarTitle, tabTitle, type AppTab } from '../app-tab';
+import { AppTabIDs, iconColor, systemImage, tabBarTitle, tabTitle, type AppTab } from '../app-tab';
 import {
 	filterMoreGroups,
 	moreGroups,
@@ -65,5 +65,16 @@ describe('More destinations', () => {
 		assert.deepEqual(search('activity center', admin), ['activities']);
 		assert.deepEqual(search('retention', admin), ['activityHistory']);
 		assert.deepEqual(search('history', ['events', 'activities']), ['activities']);
+	});
+
+	it('finds the image build page by what it does', () => {
+		assert.equal(tabTitle.builds, 'Build Image');
+		for (const query of ['builds', 'build image', 'depot'])
+			assert.deepEqual(search(query, [...AppTabIDs]), ['builds']);
+	});
+
+	it('no longer finds the removed settings pages', () => {
+		for (const query of ['timeouts', 'agent tunnel', 'branding'])
+			assert.deepEqual(search(query, [...AppTabIDs]), []);
 	});
 });
