@@ -25,6 +25,10 @@ export const releaseNotes: ReleaseNote[] = [
 		],
 		changed: [
 			{ text: 'Redesigned Diagnostics with live charts and detail pages.', appliesTo: 'both' },
+			{
+				text: 'Deployments show progress per service, with the log one tap away.',
+				appliesTo: 'both'
+			},
 			{ text: 'Redesigned Security overview with interactive charts.', appliesTo: 'both' },
 			{ text: 'Patch Images opens for the agent shown in Security.', appliesTo: 'both' },
 			{ text: 'Matching charts, rings and usage bars across the app.', appliesTo: 'both' },

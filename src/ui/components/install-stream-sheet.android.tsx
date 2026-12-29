@@ -6,6 +6,7 @@ import {
 	Pressable,
 	Text,
 	View,
+	type ColorValue,
 	type ListRenderItemInfo,
 	type NativeScrollEvent,
 	type NativeSyntheticEvent
@@ -32,7 +33,9 @@ import {
 	phaseTint,
 	servicePrefixEnd,
 	type InstallStreamLine,
-	type InstallStreamSheetProps
+	type InstallStreamSheetProps,
+	type StreamActionsProps,
+	type StreamLogProps
 } from './install-stream.types';
 import { monoFamily } from './type-scale';
 
@@ -84,44 +87,93 @@ const renderStreamLine = ({ item }: ListRenderItemInfo<InstallStreamLine>) => (
 	<StreamLine line={item} />
 );
 
-export function InstallStreamSheet({
-	operation,
-	onCancel,
-	onDone,
-	onHide,
-	onRetry
-}: InstallStreamSheetProps) {
-	const accent = useAccentColor();
+function useBlink(isActive: boolean) {
 	const reduceMotion = useReduceMotion();
-	const status = operation.status;
-	const terminal = isTerminal(status);
-	const isStatusMode = operation.presentation === 'status';
-	const tint = phaseTint(status) ?? accent;
-	const scroll = useRef<FlatList<InstallStreamLine>>(null);
-	const following = useRef(true);
-	const [width, setWidth] = useState(0);
 	const blink = useSharedValue(1);
-
 	useEffect(() => {
-		if (!terminal && !reduceMotion)
+		if (isActive && !reduceMotion)
 			blink.set(withRepeat(withTiming(0, { duration: 900 }), -1, true));
 		else {
 			cancelAnimation(blink);
 			blink.set(1);
 		}
-	}, [terminal, reduceMotion, blink]);
-	const dotStyle = useAnimatedStyle(() => ({ opacity: 0.35 + 0.65 * blink.value }));
+	}, [isActive, reduceMotion, blink]);
+	return blink;
+}
+
+export function StreamLog({ lines, isRunning, showsCursor = true, header }: StreamLogProps) {
+	const accent = useAccentColor();
+	const scroll = useRef<FlatList<InstallStreamLine>>(null);
+	const following = useRef(true);
+	const blink = useBlink(isRunning);
 	const cursorStyle = useAnimatedStyle(() => ({ opacity: 0.25 + 0.75 * blink.value }));
-	const indeterminateStyle = useAnimatedStyle(() => ({ opacity: 0.25 + 0.6 * blink.value }));
+	return (
+		<FlatList
+			ref={scroll}
+			data={lines}
+			keyExtractor={streamLineKey}
+			renderItem={renderStreamLine}
+			extraData={accent}
+			initialNumToRender={40}
+			maxToRenderPerBatch={60}
+			windowSize={11}
+			style={{ flex: 1, backgroundColor: palette.background }}
+			contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 14, gap: 4 }}
+			onScrollBeginDrag={() => {
+				following.current = false;
+			}}
+			onScrollEndDrag={(event) => {
+				following.current = isAtEnd(event);
+			}}
+			onMomentumScrollEnd={(event) => {
+				following.current = isAtEnd(event);
+			}}
+			onContentSizeChange={() => {
+				if (following.current) scroll.current?.scrollToEnd({ animated: false });
+			}}
+			ListHeaderComponent={header ?? undefined}
+			ListFooterComponent={
+				isRunning && showsCursor ? (
+					<Animated.Text
+						style={[
+							{
+								fontFamily: monoFamily,
+								fontSize: 12,
+								color: lines.length === 0 ? palette.dim : palette.text
+							},
+							cursorStyle
+						]}
+					>
+						{lines.length === 0 ? 'starting ▊' : '▊'}
+					</Animated.Text>
+				) : showsCursor && lines.length === 0 ? (
+					<Text style={{ fontFamily: monoFamily, fontSize: 12, color: palette.dim }}>
+						no output
+					</Text>
+				) : undefined
+			}
+		/>
+	);
+}
 
-	const copyTranscript = async () => {
-		await Clipboard.setStringAsync(operation.lines.map((l) => l.text).join('\n'));
-		showToast(Toasts.copied('Logs copied'));
-	};
+async function copyLog(lines: readonly InstallStreamLine[]) {
+	await Clipboard.setStringAsync(lines.map((line) => line.text).join('\n'));
+	showToast(Toasts.copied('Logs copied'));
+}
 
-	const flatButton = (title: string, textColor: string, fill: string, onPress: () => void) => (
+function ActionButton({
+	title,
+	color,
+	fill,
+	onPress
+}: {
+	title: string;
+	color: ColorValue;
+	fill: ColorValue;
+	onPress: () => void;
+}) {
+	return (
 		<Pressable
-			key={title}
 			onPress={onPress}
 			accessibilityRole="button"
 			android_ripple={{ color: '#FFFFFF33' }}
@@ -135,9 +187,127 @@ export function InstallStreamSheet({
 				justifyContent: 'center'
 			}}
 		>
-			<Text style={{ color: textColor, fontSize: 14, fontWeight: '600' }}>{title}</Text>
+			<Text style={{ color, fontSize: 14, fontWeight: '600' }}>{title}</Text>
 		</Pressable>
 	);
+}
+
+export function StreamActions({
+	status,
+	copyableLines,
+	tint,
+	colors,
+	onCancel,
+	onDone,
+	onHide,
+	onRetry
+}: StreamActionsProps) {
+	const accent = useAccentColor();
+	const isRunning = !isTerminal(status);
+	const finish = () => {
+		onDone();
+		onHide();
+	};
+	return (
+		<View
+			style={{
+				paddingHorizontal: 20,
+				paddingTop: 12,
+				paddingBottom: 16,
+				gap: 8,
+				alignItems: 'center'
+			}}
+		>
+			<View style={{ flexDirection: 'row', gap: 10, alignSelf: 'stretch' }}>
+				{copyableLines ? (
+					<Pressable
+						onPress={() => void copyLog(copyableLines)}
+						disabled={copyableLines.length === 0}
+						accessibilityRole="button"
+						accessibilityLabel="Copy log to clipboard"
+						android_ripple={{ color: '#FFFFFF33', borderless: true }}
+						style={{
+							width: 46,
+							height: 46,
+							borderRadius: 23,
+							backgroundColor: colors.fill,
+							alignItems: 'center',
+							justifyContent: 'center',
+							opacity: copyableLines.length === 0 ? 0.4 : 1
+						}}
+					>
+						<Icon name="doc.on.clipboard" size={18} color={colors.label} />
+					</Pressable>
+				) : null}
+				{isRunning ? (
+					<>
+						<ActionButton
+							key="Cancel"
+							title="Cancel"
+							color={systemColors.red}
+							fill={colors.fill}
+							onPress={onCancel}
+						/>
+						<ActionButton key="Hide" title="Hide" color="#FFFFFF" fill={accent} onPress={onHide} />
+					</>
+				) : status.kind === 'failure' && onRetry ? (
+					<>
+						<ActionButton
+							key="Close"
+							title="Close"
+							color={colors.label}
+							fill={colors.fill}
+							onPress={finish}
+						/>
+						<ActionButton
+							key="Retry"
+							title="Retry"
+							color="#FFFFFF"
+							fill={accent}
+							onPress={onRetry}
+						/>
+					</>
+				) : (
+					<ActionButton
+						key={doneLabel(status)}
+						title={doneLabel(status)}
+						color="#FFFFFF"
+						fill={tint}
+						onPress={finish}
+					/>
+				)}
+			</View>
+			{isRunning ? (
+				<Text style={{ fontFamily: monoFamily, fontSize: 11, color: colors.caption }}>
+					Hiding keeps the operation running.
+				</Text>
+			) : null}
+		</View>
+	);
+}
+
+const consoleColors = {
+	label: palette.text,
+	fill: palette.buttonFill,
+	caption: palette.dim
+};
+
+export function InstallStreamSheet({
+	operation,
+	onCancel,
+	onDone,
+	onHide,
+	onRetry
+}: InstallStreamSheetProps) {
+	const accent = useAccentColor();
+	const status = operation.status;
+	const terminal = isTerminal(status);
+	const isStatusMode = operation.presentation === 'status';
+	const tint = phaseTint(status) ?? accent;
+	const [width, setWidth] = useState(0);
+	const blink = useBlink(!terminal);
+	const dotStyle = useAnimatedStyle(() => ({ opacity: 0.35 + 0.65 * blink.value }));
+	const indeterminateStyle = useAnimatedStyle(() => ({ opacity: 0.25 + 0.6 * blink.value }));
 
 	const statusBanner = (() => {
 		if (status.kind === 'failure') {
@@ -293,106 +463,22 @@ export function InstallStreamSheet({
 				) : null}
 			</View>
 
-			<FlatList
-				ref={scroll}
-				data={operation.lines}
-				keyExtractor={streamLineKey}
-				renderItem={renderStreamLine}
-				extraData={accent}
-				initialNumToRender={40}
-				maxToRenderPerBatch={60}
-				windowSize={11}
-				style={{ flex: 1 }}
-				contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 14, gap: 4 }}
-				onScrollBeginDrag={() => {
-					following.current = false;
-				}}
-				onScrollEndDrag={(event) => {
-					following.current = isAtEnd(event);
-				}}
-				onMomentumScrollEnd={(event) => {
-					following.current = isAtEnd(event);
-				}}
-				onContentSizeChange={() => {
-					if (following.current) scroll.current?.scrollToEnd({ animated: false });
-				}}
-				ListHeaderComponent={statusBanner}
-				ListFooterComponent={
-					!terminal && !isStatusMode ? (
-						<Animated.Text
-							style={[
-								{
-									fontFamily: monoFamily,
-									fontSize: 12,
-									color: operation.lines.length === 0 ? palette.dim : palette.text
-								},
-								cursorStyle
-							]}
-						>
-							{operation.lines.length === 0 ? 'starting ▊' : '▊'}
-						</Animated.Text>
-					) : terminal && !isStatusMode && operation.lines.length === 0 ? (
-						<Text style={{ fontFamily: monoFamily, fontSize: 12, color: palette.dim }}>
-							no output
-						</Text>
-					) : undefined
-				}
+			<StreamLog
+				lines={operation.lines}
+				isRunning={!terminal}
+				showsCursor={!isStatusMode}
+				header={statusBanner}
 			/>
-
-			<View
-				style={{
-					paddingHorizontal: 20,
-					paddingTop: 12,
-					paddingBottom: 16,
-					gap: 8,
-					alignItems: 'center'
-				}}
-			>
-				<View style={{ flexDirection: 'row', gap: 10, alignSelf: 'stretch' }}>
-					<Pressable
-						onPress={() => void copyTranscript()}
-						disabled={operation.lines.length === 0}
-						accessibilityRole="button"
-						accessibilityLabel="Copy log to clipboard"
-						android_ripple={{ color: '#FFFFFF33', borderless: true }}
-						style={{
-							width: 46,
-							height: 46,
-							borderRadius: 23,
-							backgroundColor: palette.buttonFill,
-							alignItems: 'center',
-							justifyContent: 'center',
-							opacity: operation.lines.length === 0 ? 0.4 : 1
-						}}
-					>
-						<Icon name="doc.on.clipboard" size={18} color={palette.text} />
-					</Pressable>
-					{!terminal ? (
-						<>
-							{flatButton('Cancel', systemColors.red, palette.buttonFill, onCancel)}
-							{flatButton('Hide', '#FFFFFF', accent, onHide)}
-						</>
-					) : status.kind === 'failure' && onRetry ? (
-						<>
-							{flatButton('Close', palette.text, palette.buttonFill, () => {
-								onDone();
-								onHide();
-							})}
-							{flatButton('Retry', '#FFFFFF', accent, onRetry)}
-						</>
-					) : (
-						flatButton(doneLabel(status), '#FFFFFF', tint, () => {
-							onDone();
-							onHide();
-						})
-					)}
-				</View>
-				{!terminal ? (
-					<Text style={{ fontFamily: monoFamily, fontSize: 11, color: palette.dim }}>
-						Hiding keeps the operation running.
-					</Text>
-				) : null}
-			</View>
+			<StreamActions
+				status={status}
+				copyableLines={operation.lines}
+				tint={tint}
+				colors={consoleColors}
+				onCancel={onCancel}
+				onDone={onDone}
+				onHide={onHide}
+				onRetry={onRetry}
+			/>
 		</View>
 	);
 }

@@ -1,3 +1,6 @@
+import type { ReactElement } from 'react';
+import type { ColorValue } from 'react-native';
+
 import { systemColors } from '@/theme/colors';
 
 export type InstallStreamLine = { id: string; text: string; isError?: boolean };
@@ -67,4 +70,21 @@ export type InstallStreamSheetProps = {
 	onDone: () => void;
 	onHide: () => void;
 	onRetry?: () => void;
+};
+
+export type StreamLogProps = {
+	lines: readonly InstallStreamLine[];
+	isRunning: boolean;
+	showsCursor?: boolean;
+	header?: ReactElement | null;
+};
+
+export type StreamActionsProps = Pick<
+	InstallStreamSheetProps,
+	'onCancel' | 'onDone' | 'onHide' | 'onRetry'
+> & {
+	status: InstallStreamStatus;
+	copyableLines?: readonly InstallStreamLine[];
+	tint: string;
+	colors: { label: ColorValue; fill: ColorValue; caption: ColorValue };
 };

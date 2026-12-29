@@ -1,13 +1,25 @@
 import { create } from 'zustand';
 
 import { cachedClient } from '@/core/networking/use-cached-client';
+import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import type { DeployOptions } from '@/sdk/models/project/Project';
 import { useClientManager } from '@/stores/client-manager';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
 import type { DeploymentOperation } from '@/ui/components/install-stream.types';
 
-import { streamOperationEvents, useOperationStore, type TrackedOperation } from './operation-store';
+import {
+	beginDeploymentProgress,
+	deploymentPlan,
+	reportDeploymentFailure,
+	resetDeploymentProgress
+} from './deployment-progress-store';
+import {
+	streamOperationEvents,
+	useOperationStore,
+	type OperationRunContext,
+	type TrackedOperation
+} from './operation-store';
 
 export type ProjectDeploymentKind = 'up' | 'redeploy' | 'pull' | 'build';
 
@@ -62,6 +74,53 @@ function asProjectOperation(operation: TrackedOperation | undefined): ProjectOpe
 	return { ...operation, kind: operation.projectKind };
 }
 
+type DeploymentTarget = { envID: EnvironmentID; projectID: string };
+
+const loadPlan = (client: ArcaneClient, target: DeploymentTarget) =>
+	client.projects.runtime(target).then(deploymentPlan, () => undefined);
+
+async function runDeployment(
+	ctx: OperationRunContext,
+	args: {
+		kind: ProjectDeploymentKind;
+		target: DeploymentTarget;
+		projectName: string;
+		deployOptions?: DeployOptions;
+	}
+) {
+	const activeClient = useClientManager.getState().client;
+	if (!activeClient) return;
+	const { kind, target } = args;
+	const client = activeClient.withSignal(ctx.signal);
+	const progress =
+		kind === 'build' ? undefined : beginDeploymentProgress({ kind, projectName: args.projectName });
+	const stream =
+		kind === 'up'
+			? client.projects.deployStream({ ...target, options: args.deployOptions })
+			: kind === 'redeploy'
+				? client.projects.redeployStream(target)
+				: kind === 'pull'
+					? client.projects.pullImagesStream(target)
+					: client.projects.buildStream(target);
+	if (progress) void loadPlan(client, target).then(progress.setPlan);
+	try {
+		await streamOperationEvents(stream.withSignal(ctx.signal), ctx, {
+			trackBuildSteps: kind === 'build',
+			onEvent: progress?.apply
+		});
+	} catch (error) {
+		if (progress) reportDeploymentFailure(progress, error, ctx.signal);
+		throw error;
+	}
+	if (!progress) return;
+	if (ctx.signal.aborted) {
+		progress.cancel();
+		return;
+	}
+	progress.succeed();
+	if (kind !== 'pull') void loadPlan(activeClient, target).then(progress.reconcile);
+}
+
 export const useProjectDeploymentStore = create<State>(() => ({
 	operation: asProjectOperation(useOperationStore.getState().operation),
 	isSheetPresented: useOperationStore.getState().isSheetPresented,
@@ -88,22 +147,13 @@ export const useProjectDeploymentStore = create<State>(() => ({
 			presentation: 'stream',
 			presentSheet,
 			presentImmediately: presentSheet !== undefined,
-			run: async (ctx) => {
-				const activeClient = useClientManager.getState().client;
-				if (!activeClient) return;
-				const client = activeClient.withSignal(ctx.signal);
-				const stream =
-					kind === 'up'
-						? client.projects.deployStream({ envID, projectID: targetID, options: deployOptions })
-						: kind === 'redeploy'
-							? client.projects.redeployStream({ envID, projectID: targetID })
-							: kind === 'pull'
-								? client.projects.pullImagesStream({ envID, projectID: targetID })
-								: client.projects.buildStream({ envID, projectID: targetID });
-				await streamOperationEvents(stream.withSignal(ctx.signal), ctx, {
-					trackBuildSteps: kind === 'build'
-				});
-			},
+			run: (ctx) =>
+				runDeployment(ctx, {
+					kind,
+					target: { envID, projectID: targetID },
+					projectName: targetName,
+					deployOptions
+				}),
 			onSuccess: () => {
 				const activeClient = useClientManager.getState().client ?? baseClient;
 				const cached = cachedClient();
@@ -131,6 +181,7 @@ useOperationStore.subscribe((state, previous) => {
 		state.isSheetPresented === previous.isSheetPresented
 	)
 		return;
+	if (!state.operation && previous.operation) resetDeploymentProgress();
 	const nextOperation = asProjectOperation(state.operation);
 	const current = useProjectDeploymentStore.getState();
 	if (current.operation !== nextOperation || current.isSheetPresented !== state.isSheetPresented) {
