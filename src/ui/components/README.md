@@ -70,7 +70,7 @@ Every chart, ring and usage bar comes from `src/ui/charts/`. Don't draw one with
 - `PaginatedListFooter`, `ResourceListContainer`, `ListUX` — `paginated-list.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Common/PaginatedListScaffold.swift
 - `AdaptiveMetadataGrid`, `MonospacedValue`, `PartialDataNotice`, `nonEmptyResourceValue` — `resource-detail.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Common/ResourceDetailComponents.swift
 - `FormTextField`, `FormSecureField`, `FormNumberField`, `FormValueRow`, `FormPicker` — `form-fields.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Components/FormFieldRows.swift
-- `FormErrorLayout` — `form-error-layout.{ios,android}.tsx` — SwiftUI-tree / Standalone — wraps a scrolling form and pins the submit error above it, so it shows wherever the user scrolled; replays on every failed attempt. Feed it `useFormError()` from `form-error-state.ts`
+- `FormErrorLayout` — `form-error-layout.{ios,android}.tsx` — SwiftUI-tree / Standalone — wraps a scrolling form and pins the submit error above it, so it shows wherever the user scrolled; replays on every failed attempt. Feed it `useFormError()` from `form-error-state.ts`; pass `announces={false}` when a second screen repeats an error the form already announced
 - `SettingFieldDef`, `SettingsCategoryDef`, `SettingsSectionDef`, `environment*Sections`, `environmentSecuritySections`, `activityHistorySettings` (+ row helpers) — `settings-form.types.ts` — data — Views/Settings/System/EnvironmentSettingsForm.swift
 - `useEnvironmentSettingsDraft`, `createEnvironmentSettingsDraft`, `useDraft`, `draftHasChanges`, `isFieldVisible` — `settings-form-draft.ts` — zustand draft (`EnvironmentSettingsDraft`) — EnvironmentSettingsForm.swift
 - `useSettingsCategory` — `use-settings-category.ts` — hook — EnvironmentSettingsForm.swift (`SettingsCategoryView` logic)
@@ -79,7 +79,7 @@ Every chart, ring and usage bar comes from `src/ui/charts/`. Don't draw one with
 - `SettingsSaveBar` — lives in `src/features/settings/shared/settings-save-bar.{ios,android}.tsx` — Standalone overlay — Views/Settings/SettingsSaveBar.swift
 - `CodeEditor` — `code-editor.tsx` — Standalone (host in `RNHostView` inside SwiftUI trees) — Views/Main/CodeEditorView.swift (YAML/.env coloring, YAML auto-indent, quick-keys bar)
 - `SkeletonShimmer`, `SkeletonRect`, `SkeletonCircle` — `skeleton.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Components/SkeletonViews.swift
-- `ArcaneProgressBar` — `arcane-progress-bar.tsx` — Standalone — web `loading-indicator.svelte`
+- `ArcaneProgressFill` — `arcane-progress-fill.tsx` — Standalone — fills its parent behind the content, so the parent clips it — web `loading-indicator.svelte`
 - `CachedAsyncImage`, `clearImageCache`, `useImageCacheGeneration`, `resolveImageURL` — `cached-async-image.tsx` — Standalone — Views/Main/CachedAsyncImage.swift
 - `CachedAsyncImageSwiftUI` — `cached-async-image-swiftui.ios.tsx` — SwiftUI-tree (RNHostView) — Views/Main/CachedAsyncImage.swift
 

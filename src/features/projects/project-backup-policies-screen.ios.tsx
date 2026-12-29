@@ -1,12 +1,13 @@
 import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Host } from '@/ui/host';
-import { Button, Form, ProgressView, Section, Stepper, Toggle } from '@expo/ui/swift-ui';
+import { Button, Form, ProgressView, Section, Toggle } from '@expo/ui/swift-ui';
 import { disabled } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
 
 import { useAccentColor } from '@/theme/accent';
 import { AppToolbar } from '@/ui/app-toolbar';
-import { FormTextField } from '@/ui/components/form-fields';
+import { FormNumberField, FormTextField } from '@/ui/components/form-fields';
+import { boundedNumber } from '@/ui/components/form-fields.types';
 
 import { BackupDestinationPicker } from '@/features/volumes/backup-destination-picker';
 
@@ -47,16 +48,16 @@ function PolicySection({
 					autocapitalization="never"
 					autocorrectionDisabled
 				/>
-				<Stepper
-					label={
-						policy.retentionCount === 0
-							? 'Keep all backups'
-							: `Keep ${policy.retentionCount} backups`
+				<FormNumberField
+					title="Backups to keep"
+					helper={policy.retentionCount === 0 ? 'Keeps all backups' : undefined}
+					placeholder="7"
+					text={String(policy.retentionCount)}
+					onChangeText={(text) =>
+						model.update(policy.id, { retentionCount: boundedNumber(text, 0, 3650) })
 					}
-					value={policy.retentionCount}
-					min={0}
-					max={3650}
-					onValueChange={(retentionCount) => model.update(policy.id, { retentionCount })}
+					minValue={0}
+					maxValue={3650}
 				/>
 				<Toggle
 					label="Local Storage"

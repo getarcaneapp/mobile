@@ -39,6 +39,7 @@ function assignedName(line: string): string | undefined {
 export class EnvDocument {
 	readonly source: string;
 	readonly entries: EnvEntry[];
+	readonly names: string[];
 	readonly unsupportedLines: number;
 
 	static hasClosingQuote(text: string, quote: string): boolean {
@@ -123,6 +124,7 @@ export class EnvDocument {
 		for (const name of assignmentNames) counts.set(name, (counts.get(name) ?? 0) + 1);
 		const duplicates = new Set([...counts].filter(([, count]) => count > 1).map(([name]) => name));
 		this.entries = entries.filter((entry) => !duplicates.has(entry.name));
+		this.names = [...counts.keys()];
 		this.unsupportedLines =
 			unsupported + entries.filter((entry) => duplicates.has(entry.name)).length;
 	}

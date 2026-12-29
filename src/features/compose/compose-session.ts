@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect } from 'react';
 import { create } from 'zustand';
 
 import type { CodeEditorJumpTarget } from '@/ui/components/code-editor';
+import { noFormError, type FormError } from '@/ui/components/form-error-state';
 
 import { ComposeDocument } from './model/compose-document';
 
@@ -25,6 +26,7 @@ type Session = {
 	setText: (text: string) => void;
 	menuActions?: ComposeMenuAction[];
 	jumpTarget?: CodeEditorJumpTarget;
+	error?: FormError;
 };
 
 type ComposeSessionState = {
@@ -38,6 +40,7 @@ type ComposeSessionState = {
 	) => void;
 	update: (id: string, text: string) => void;
 	requestJump: (id: string, line: number, column?: number) => void;
+	setError: (id: string, error: FormError) => void;
 	remove: (id: string) => void;
 };
 
@@ -48,7 +51,13 @@ export const useComposeSessionStore = create<ComposeSessionState>((set) => ({
 		set((state) => ({
 			sessions: {
 				...state.sessions,
-				[id]: { text, setText, menuActions, jumpTarget: state.sessions[id]?.jumpTarget }
+				[id]: {
+					text,
+					setText,
+					menuActions,
+					jumpTarget: state.sessions[id]?.jumpTarget,
+					error: state.sessions[id]?.error
+				}
 			}
 		})),
 	update: (id, text) =>
@@ -69,6 +78,12 @@ export const useComposeSessionStore = create<ComposeSessionState>((set) => ({
 					[id]: { ...session, jumpTarget: { line, column, token: nextToken } }
 				}
 			};
+		}),
+	setError: (id, error) =>
+		set((state) => {
+			const session = state.sessions[id];
+			if (!session || session.error === error) return state;
+			return { sessions: { ...state.sessions, [id]: { ...session, error } } };
 		}),
 	remove: (id) =>
 		set((state) => {
@@ -123,6 +138,15 @@ export const useComposeMenuActions = (session: string) =>
 
 export const useComposeJumpTarget = (session: string) =>
 	useComposeSessionStore((state) => state.sessions[session]?.jumpTarget);
+
+export function useComposeSessionError(session: string, error: FormError) {
+	useEffect(() => useComposeSessionStore.getState().setError(session, error), [session, error]);
+}
+
+export const useComposeError = (session: string | undefined) =>
+	useComposeSessionStore((state) =>
+		session === undefined ? noFormError : (state.sessions[session]?.error ?? noFormError)
+	);
 
 export function requestComposeJump(session: string, line: number, column?: number) {
 	useComposeSessionStore.getState().requestJump(session, line, column);
