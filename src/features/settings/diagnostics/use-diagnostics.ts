@@ -1,18 +1,14 @@
-import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 
 import { createRoutePayloads } from '@/core/route-payloads';
-import type { GoroutineGroup } from '@/sdk/models/diagnostics/Diagnostics';
 import { useClientManager } from '@/stores/client-manager';
 import type { ChartPoint } from '@/ui/charts/chart-math';
-import { showToast, Toasts } from '@/ui/toast';
 
 import { useSettingsNavigation } from '../shared/settings-routes';
 import {
 	diagnosticsSection,
-	stackText,
 	type DiagnosticsSection,
 	type LogLevelFilter
 } from './diagnostics-model';
@@ -27,17 +23,9 @@ const diagnosticsPayloads = createRoutePayloads<DiagnosticsStore>('diagnostics')
 
 const sectionChannel: Record<DiagnosticsSection, DiagnosticsChannel> = {
 	memory: 'snapshot',
-	gc: 'snapshot',
 	connections: 'snapshot',
-	goroutines: 'goroutines',
-	actors: 'actors',
 	logs: 'logs'
 };
-
-export function copyStack(group: GoroutineGroup) {
-	void Clipboard.setStringAsync(stackText(group));
-	showToast(Toasts.copied('Stack copied'));
-}
 
 export function useDiagnosticsValue<T>(
 	store: DiagnosticsStore,
@@ -46,12 +34,9 @@ export function useDiagnosticsValue<T>(
 	return useStore(store, selector);
 }
 
-export function useLivePoints(
-	store: DiagnosticsStore,
-	metric: 'heapInUse' | 'goroutines'
-): ChartPoint[] {
+export function useMemoryPoints(store: DiagnosticsStore): ChartPoint[] {
 	const history = useStore(store, (s) => s.history);
-	return history.map((sample) => ({ timestamp: sample.at, value: sample[metric] }));
+	return history.map((sample) => ({ timestamp: sample.at, value: sample.heapInUse }));
 }
 
 function useSnapshotStream(store: DiagnosticsStore, isEnabled: boolean) {
@@ -88,18 +73,14 @@ export function useDiagnosticsSection() {
 	const generation = useStore(store, (s) => s.generation);
 	const [searchText, setSearchText] = useState('');
 	const [logLevel, setLogLevel] = useState<LogLevelFilter>('all');
-	const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
 	const channel = sectionChannel[section];
 
 	useSnapshotStream(store, shared === undefined);
 
 	useEffect(() => {
-		if (!client) return;
+		if (!client || channel !== 'logs') return;
 		void generation;
-		const state = store.getState();
-		if (channel === 'actors') return state.connectActors(client);
-		if (channel === 'logs') return state.connectLogs(client);
-		if (channel === 'goroutines') void state.loadGoroutines(client);
+		return store.getState().connectLogs(client);
 	}, [client, store, channel, generation]);
 
 	return {
@@ -111,15 +92,7 @@ export function useDiagnosticsSection() {
 		setSearchText,
 		logLevel,
 		setLogLevel,
-		clearLogs: () => store.getState().clearLogs(),
-		expanded,
-		toggleExpanded: (id: string) =>
-			setExpanded((current) => {
-				const next = new Set(current);
-				if (next.has(id)) next.delete(id);
-				else next.add(id);
-				return next;
-			})
+		clearLogs: () => store.getState().clearLogs()
 	};
 }
 

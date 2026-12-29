@@ -1,16 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import {
-	DiagnosticsSnapshot,
-	GoroutineProfile,
-	type ServerLogEntry
-} from '@/sdk/models/diagnostics/Diagnostics';
+import { DiagnosticsSnapshot, type ServerLogEntry } from '@/sdk/models/diagnostics/Diagnostics';
 
 import {
-	actorRunsSummary,
-	actorTypeCounts,
-	actorTypeName,
-	actorTypeSummary,
 	appendLogRows,
 	appendSample,
 	attrsText,
@@ -18,24 +10,14 @@ import {
 	connectionLines,
 	connectionSegments,
 	diagnosticsSection,
-	filterGoroutineRows,
 	filterLogRows,
 	formatAge,
-	formatPauseNs,
 	formatUptime,
-	goroutineRows,
 	heapSegments,
 	hostFacts,
-	leakedGoroutinesValue,
 	liveWindowMs,
 	logTone,
 	measureBytes,
-	measurePause,
-	pauseBars,
-	pauseRows,
-	splitFunctionName,
-	stackFrames,
-	stackText,
 	type DiagnosticLogRow
 } from '../diagnostics-model';
 
@@ -53,38 +35,9 @@ describe('diagnostics formatting', () => {
 		expect(formatUptime(90_000)).toBe('1d 1h');
 	});
 
-	it('formats GC pauses in µs or ms', () => {
-		expect(formatPauseNs(500_000)).toBe('500 µs');
-		expect(formatPauseNs(2_500_000)).toBe('2.50 ms');
-	});
-
-	it('reports leak scans', () => {
-		const snapshot = DiagnosticsSnapshot.decode({ runtime: { leakedGoroutines: 0 } });
-		expect(leakedGoroutinesValue(snapshot.runtime)).toBe('Not scanned');
-		const scanned = DiagnosticsSnapshot.decode({
-			runtime: { leakedGoroutines: 0, leakScannedAt: '2026-11-24T00:00:00Z' }
-		});
-		expect(leakedGoroutinesValue(scanned.runtime)).toBe('0');
-	});
-
 	it('splits measurements into an amount and a unit', () => {
 		expect(measureBytes(84_200_000)).toEqual({ amount: '84.2', unit: 'MB' });
 		expect(measureBytes(0)).toEqual({ amount: '0', unit: 'B' });
-		expect(measurePause(120_000)).toEqual({ amount: '120', unit: 'µs' });
-		expect(measurePause(undefined)).toEqual({ amount: '—', unit: '' });
-	});
-
-	it('orders pauses oldest to newest and summarizes them', () => {
-		expect(pauseBars([300, 200, 100])).toEqual([
-			{ id: '1', value: 100, isLatest: false },
-			{ id: '2', value: 200, isLatest: false },
-			{ id: '3', value: 300, isLatest: true }
-		]);
-		expect(pauseRows([10_000, 3_000_000])).toEqual([
-			{ label: 'Longest', value: '3.00 ms' },
-			{ label: 'Average', value: '1.50 ms' }
-		]);
-		expect(pauseRows([])).toEqual([]);
 	});
 
 	it('describes the host', () => {
@@ -139,41 +92,19 @@ describe('diagnostics formatting', () => {
 		).toEqual(['/api', '10.0.0.1 · u']);
 	});
 
-	it('shortens namespaced actor types', () => {
-		expect(actorTypeName('francis.builtin.cronjob.auto-patch.purge')).toBe('auto-patch.purge');
-		expect(actorTypeName('workflow-evidence')).toBe('workflow-evidence');
-	});
-
-	it('summarizes actors', () => {
-		const type = {
-			actorType: 't',
-			concurrencyLimit: 4,
-			activeActors: 2,
-			storedStates: 0,
-			pendingAlarms: 0,
-			pendingJobs: 3,
-			leasedAlarms: 0,
-			completedJobs: 0,
-			deadJobs: 0,
-			instances: [],
-			recentFailures: []
-		};
-		expect(actorTypeCounts(type)[0]).toEqual({ label: 'Active', value: '2 of 4' });
-		expect(actorTypeSummary(type)).toBe('2 active · 3 pending');
-		expect(actorTypeSummary({ ...type, activeActors: 0, pendingJobs: 0 })).toBe('Idle');
-		expect(actorRunsSummary({ completed: 3, failed: 0 })).toBe('3 completed');
-		expect(actorRunsSummary({})).toBe('None');
-	});
-
 	it('falls back to memory for unknown sections', () => {
 		expect(diagnosticsSection('logs')).toBe('logs');
 		expect(diagnosticsSection('toString')).toBe('memory');
 		expect(diagnosticsSection(undefined)).toBe('memory');
 	});
+
+	it.each(['gc', 'goroutines', 'actors'])('opens memory for old %s links', (section) => {
+		expect(diagnosticsSection(section)).toBe('memory');
+	});
 });
 
 describe('live history', () => {
-	const sample = (at: number) => ({ at, heapInUse: at, goroutines: 1 });
+	const sample = (at: number) => ({ at, heapInUse: at });
 
 	it('drops samples that left the window', () => {
 		const old = [sample(1_000), sample(50_000)];
@@ -185,66 +116,6 @@ describe('live history', () => {
 		const history = [sample(10_000)];
 		expect(appendSample(history, sample(10_000))).toBe(history);
 		expect(appendSample(history, sample(5_000))).toEqual([sample(5_000)]);
-	});
-});
-
-describe('goroutine rows', () => {
-	const profile = GoroutineProfile.decode({
-		total: 4,
-		groups: [
-			{
-				count: 2,
-				label: 'http.serve',
-				frames: [{ function: 'net/http.serve', file: 'server.go', line: 1 }]
-			},
-			{ count: 1, label: 'dup', frames: [] },
-			{ count: 1, label: 'dup', frames: [] }
-		]
-	});
-
-	it('keeps ids unique when stacks repeat', () => {
-		expect(goroutineRows(profile).map((row) => row.id)).toEqual([
-			'net/http.serve@server.go:1',
-			'dup',
-			'dup#1'
-		]);
-		expect(goroutineRows(undefined)).toEqual([]);
-	});
-
-	it('splits Go function names from their package', () => {
-		expect(splitFunctionName('net/http.(*conn).serve')).toEqual({
-			name: '(*conn).serve',
-			package: 'net/http'
-		});
-		expect(splitFunctionName('example.com/app/ws.Run[example.com/app/x.T]')).toEqual({
-			name: 'Run[example.com/app/x.T]',
-			package: 'example.com/app/ws'
-		});
-		expect(splitFunctionName('main')).toEqual({ name: 'main', package: '' });
-	});
-
-	it('lists frames and copies the full stack', () => {
-		const group = {
-			count: 1,
-			label: 'net/http.(*conn).serve',
-			frames: [
-				{ function: 'example.com/app/auth.Check', file: 'auth/check.go', line: 7 },
-				{ function: 'net/http.(*conn).serve', file: 'net/http/server.go', line: 1 }
-			]
-		};
-		expect(stackFrames(group)).toEqual([
-			{ id: '0', name: 'Check', location: 'auth/check.go:7' },
-			{ id: '1', name: '(*conn).serve', location: 'net/http/server.go:1' }
-		]);
-		expect(stackText(group)).toBe(
-			'example.com/app/auth.Check\n\tauth/check.go:7\nnet/http.(*conn).serve\n\tnet/http/server.go:1'
-		);
-	});
-
-	it('filters by label, function or file', () => {
-		const rows = goroutineRows(profile);
-		expect(filterGoroutineRows(rows, 'SERVER.GO')).toHaveLength(1);
-		expect(filterGoroutineRows(rows, '  ')).toHaveLength(3);
 	});
 });
 
