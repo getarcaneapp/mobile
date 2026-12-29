@@ -230,7 +230,7 @@ function SecurityToolbar({ model }: { model: AllVulnerabilitiesModel }) {
 			id: 'patch',
 			icon: 'wrench.and.screwdriver',
 			label: 'Patch images',
-			onPress: () => model.openPatchTargets(model.environmentID)
+			onPress: () => model.openPatchTargets(model.overviewEnvironmentID)
 		});
 	}
 	if (toolbar.showsOverviewEnvironmentPicker) {

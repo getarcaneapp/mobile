@@ -130,6 +130,7 @@ function environmentToolbarItem({
 		return (
 			<Stack.Toolbar.Menu
 				icon={systemImage as SFSymbol}
+				title={title}
 				accessibilityLabel={title}
 				disabled={disabled}
 			>
@@ -168,7 +169,7 @@ function SecurityToolbar({ model }: { model: AllVulnerabilitiesModel }) {
 				<Stack.Toolbar.Button
 					icon="wrench.and.screwdriver"
 					accessibilityLabel="Patch images"
-					onPress={() => model.openPatchTargets(model.environmentID)}
+					onPress={() => model.openPatchTargets(model.overviewEnvironmentID)}
 				/>
 			) : null}
 			{toolbar.showsOverviewEnvironmentPicker ? (

@@ -329,13 +329,13 @@ export function useAllVulnerabilities({
 	const patchEnvironments = listEnvironments.filter((environment) =>
 		can('vulnerabilities:read', environment.id)
 	);
-	const canReadVulnerabilities = can('vulnerabilities:read', environmentID);
+	const patchesShownAgent = !allEnvironments || selectedSection === 'overview';
 	const exportEnvironments = listEnvironments.filter((environment) =>
 		items.some((item) => item.environmentID === environment.id)
 	);
 	const toolbar = {
-		showsPatchEnvironmentAction: allEnvironments,
-		showsPatchLink: !allEnvironments && canReadVulnerabilities,
+		showsPatchEnvironmentAction: !patchesShownAgent,
+		showsPatchLink: patchesShownAgent && can('vulnerabilities:read', overviewEnvironmentID),
 		showsOverviewEnvironmentPicker: allEnvironments && selectedSection === 'overview',
 		showsFindingsActions: selectedSection === 'findings',
 		exportDisabled: isExporting || items.length === 0
