@@ -31,13 +31,22 @@ import {
 	dropPanelLayout,
 	dropPanelTitle,
 	dropTileAt,
+	nextPageID,
+	previousPageID,
 	type DropTile
 } from './drag-to-move-model';
 import { useDragToMoveStore, type ProjectDrag } from './drag-to-move-store';
 import { projectDisplayName, projectThemedIconUrl } from './project-model';
-import { useDropTargets, type DragToMoveModel, type DropTarget } from './use-drag-to-move';
+import {
+	useDropPanelPaging,
+	useDropTargets,
+	type DragToMoveModel,
+	type DropTarget
+} from './use-drag-to-move';
 import type { ProjectItem } from './use-projects-list';
 
+const previousPage: DropTarget = { id: previousPageID, name: 'Previous' };
+const nextPage: DropTarget = { id: nextPageID, name: 'Next' };
 const liftDelayMs = 320;
 const movingDistance = 10;
 const tileRadius = Radius.concentric(Radius.hero, dropPanel.padding);
@@ -146,7 +155,7 @@ export function DraggableProjectRow({
 	);
 }
 
-function Tile({ target, tile }: { target: DropTarget; tile: DropTile }) {
+function Tile({ target, icon, tile }: { target: DropTarget; icon: string; tile: DropTile }) {
 	const accent = useAccentColor();
 	const isHovered = useDragToMoveStore((s) => s.hoveredID === target.id);
 	return (
@@ -167,7 +176,7 @@ function Tile({ target, tile }: { target: DropTarget; tile: DropTile }) {
 				backgroundColor: withOpacity(accent, isHovered ? 0.4 : 0.14)
 			}}
 		>
-			<Icon name="server.rack" size={20} color={isHovered ? colors.label : accent} />
+			<Icon name={icon} size={20} color={isHovered ? colors.label : accent} />
 			<Text
 				numberOfLines={1}
 				ellipsizeMode="middle"
@@ -245,13 +254,17 @@ function Panel({
 }) {
 	const insets = useSafeAreaInsets();
 	const targets = useDropTargets(drag.item.environmentID);
+	const [requestedPage, setPage] = useState(0);
 	const layout = dropPanelLayout({
 		ids: targets.map((target) => target.id),
 		width: size.width,
 		height: size.height,
 		edge: drag.edge,
+		page: requestedPage,
 		insets: { top: 0, bottom: insets.bottom }
 	});
+	useDropPanelPaging(layout.pageCount, setPage);
+	const byID = new Map(targets.map((target) => [target.id, target]));
 	const { tiles } = rowDrag;
 	const layoutTiles = layout.tiles;
 	useEffect(() => {
@@ -286,9 +299,15 @@ function Panel({
 						<PanelTitle targets={targets} />
 					</View>
 					<View style={[StyleSheet.absoluteFill, { elevation: 7 }]}>
-						{targets.map((target, index) => {
-							const tile = layout.tiles[index];
-							return tile ? <Tile key={target.id} target={target} tile={tile} /> : null;
+						{layoutTiles.map((tile) => {
+							if (tile.id === previousPageID)
+								return <Tile key={tile.id} target={previousPage} icon="chevron.left" tile={tile} />;
+							if (tile.id === nextPageID)
+								return <Tile key={tile.id} target={nextPage} icon="chevron.right" tile={tile} />;
+							const target = byID.get(tile.id);
+							return target ? (
+								<Tile key={tile.id} target={target} icon="server.rack" tile={tile} />
+							) : null;
 						})}
 					</View>
 				</Animated.View>

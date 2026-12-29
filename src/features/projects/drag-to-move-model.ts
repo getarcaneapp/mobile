@@ -14,7 +14,14 @@ export type DropPanelLayout = {
 	rows: string[][];
 	tiles: DropTile[];
 	tileHeight: number;
+	rowsHeight: number;
+	page: number;
+	pageCount: number;
 };
+
+export const previousPageID = 'page:previous';
+export const nextPageID = 'page:next';
+export const pageTurnDelayMs = 700;
 
 export const dropPanel = {
 	margin: 16,
@@ -28,6 +35,8 @@ export const dropPanel = {
 const minimumTileWidth = 168;
 const comfortableTileHeight = 56;
 const compactTileHeight = 44;
+const maximumPanelShare = 0.7;
+const smallPanelHeight = 320;
 
 export function canMoveBetweenAgents(
 	environments: readonly TransferEnvironment[],
@@ -52,11 +61,21 @@ export function dropPanelEdge(position: number, height: number): DropEdge {
 	return position > height / 2 ? 'top' : 'bottom';
 }
 
+export function pageTurn(hoveredID: string | undefined): -1 | 0 | 1 {
+	if (hoveredID === previousPageID) return -1;
+	return hoveredID === nextPageID ? 1 : 0;
+}
+
+export function turnedPage(page: number, turn: number, pageCount: number): number {
+	return Math.max(Math.min(page + turn, pageCount - 1), 0);
+}
+
 export function dropPanelLayout(args: {
 	ids: readonly string[];
 	width: number;
 	height: number;
 	edge: DropEdge;
+	page?: number;
 	insets?: { top: number; bottom: number };
 }): DropPanelLayout {
 	const { ids, edge } = args;
@@ -67,25 +86,30 @@ export function dropPanelLayout(args: {
 	const tilesWidth = Math.max(width - padding * 2, 0);
 	const fitting = Math.max(Math.floor((tilesWidth + gap) / (minimumTileWidth + gap)), 1);
 	const columns = Math.max(Math.min(fitting, ids.length), 1);
-	const rowCount = Math.ceil(ids.length / columns);
-	const heightFor = (tileHeight: number) =>
-		padding * 2 + titleHeight + titleGap + rowCount * (tileHeight + gap) - gap;
-	const available = args.height - top - bottom - margin * 2;
-	const tileHeight =
-		heightFor(comfortableTileHeight) <= available / 2 ? comfortableTileHeight : compactTileHeight;
-	const height = heightFor(tileHeight);
+	const chrome = padding * 2 + titleHeight + titleGap;
+	const heightOf = (rows: number, tileHeight: number) => rows * (tileHeight + gap) - gap;
+	const available = Math.max(args.height - top - bottom - margin * 2, 0);
+	const limit = Math.max(available * maximumPanelShare, Math.min(available, smallPanelHeight));
+
+	const neededRows = Math.ceil(ids.length / columns);
+	const isComfortable = chrome + heightOf(neededRows, comfortableTileHeight) <= available / 2;
+	const tileHeight = isComfortable ? comfortableTileHeight : compactTileHeight;
+	const fittingRows = Math.floor((limit - chrome + gap) / (tileHeight + gap));
+	const isPaged = neededRows > fittingRows;
+	const pageRows = isPaged ? Math.max(fittingRows - 1, 1) : neededRows;
+	const pageSize = pageRows * columns;
+	const pageCount = isPaged ? Math.ceil(ids.length / pageSize) : 1;
+	const page = turnedPage(args.page ?? 0, 0, pageCount);
+
+	const height = chrome + heightOf(isPaged ? pageRows + 1 : pageRows, tileHeight);
 	const panel = {
 		x: (args.width - width) / 2,
 		y: edge === 'top' ? top + margin : args.height - bottom - margin - height,
 		width,
 		height
 	};
-	const tileWidth = (tilesWidth - gap * (columns - 1)) / columns;
-	const rows: string[][] = [];
-	const tiles = ids.map((id, index) => {
-		const column = index % columns;
-		const row = Math.floor(index / columns);
-		(rows[row] ??= []).push(id);
+	const tileFrame = (id: string, column: number, row: number, count: number): DropTile => {
+		const tileWidth = (tilesWidth - gap * (count - 1)) / count;
 		return {
 			id,
 			x: panel.x + padding + column * (tileWidth + gap),
@@ -93,8 +117,25 @@ export function dropPanelLayout(args: {
 			width: tileWidth,
 			height: tileHeight
 		};
-	});
-	return { panel, rows, tiles, tileHeight };
+	};
+	const visible = ids.slice(page * pageSize, (page + 1) * pageSize);
+	const rows = Array.from({ length: Math.ceil(visible.length / columns) }, (_, row) =>
+		visible.slice(row * columns, (row + 1) * columns)
+	);
+	const tiles = rows.flatMap((row, rowIndex) =>
+		row.map((id, column) => tileFrame(id, column, rowIndex, columns))
+	);
+	if (page > 0) tiles.push(tileFrame(previousPageID, 0, pageRows, 2));
+	if (page < pageCount - 1) tiles.push(tileFrame(nextPageID, 1, pageRows, 2));
+	return {
+		panel,
+		rows,
+		tiles,
+		tileHeight,
+		rowsHeight: heightOf(pageRows, tileHeight),
+		page,
+		pageCount
+	};
 }
 
 export function dropTileAt(tiles: readonly DropTile[], x: number, y: number): string | undefined {

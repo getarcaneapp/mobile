@@ -8,7 +8,11 @@ import {
 	dropPanelEdge,
 	dropPanelLayout,
 	dropPanelTitle,
-	dropTileAt
+	dropTileAt,
+	nextPageID,
+	pageTurn,
+	previousPageID,
+	turnedPage
 } from '../drag-to-move-model';
 
 const agents = (count: number) => Array.from({ length: count }, (_, index) => String(index + 1));
@@ -78,16 +82,32 @@ describe('dropPanelLayout', () => {
 		assert.equal(bottom.panel.y + bottom.panel.height, 1000 - 30 - dropPanel.margin);
 	});
 
-	it('wraps and keeps every tile inside the panel without overlaps', () => {
-		for (const width of [420, 600, 800, 1200]) {
-			const layout = dropPanelLayout({ width, height: 800, ids: agents(23), edge: 'top' });
-			const { panel, tiles } = layout;
-			assert.deepEqual(layout.rows.flat(), agents(23));
-			for (const tile of tiles) {
-				assert.ok(tile.x >= panel.x && tile.x + tile.width <= panel.x + panel.width + 0.001);
-				assert.ok(tile.y >= panel.y && tile.y + tile.height <= panel.y + panel.height);
-				const middle = dropTileAt(tiles, tile.x + tile.width / 2, tile.y + tile.height / 2);
-				assert.equal(middle, tile.id);
+	it('keeps every tile inside the panel and the panel inside the screen', () => {
+		for (const [width, height] of [
+			[420, 800],
+			[600, 500],
+			[720, 300],
+			[800, 1000],
+			[1200, 700]
+		] as const) {
+			for (const count of [1, 2, 7, 23, 40, 120]) {
+				for (const edge of ['top', 'bottom'] as const) {
+					const { pageCount } = dropPanelLayout({ width, height, ids: agents(count), edge });
+					const seen: string[] = [];
+					for (let page = 0; page < pageCount; page += 1) {
+						const layout = dropPanelLayout({ width, height, ids: agents(count), edge, page });
+						const { panel, tiles } = layout;
+						seen.push(...layout.rows.flat());
+						assert.ok(panel.y >= 0 && panel.y + panel.height <= height);
+						for (const tile of tiles) {
+							assert.ok(tile.x >= panel.x && tile.x + tile.width <= panel.x + panel.width + 0.001);
+							assert.ok(tile.y >= panel.y && tile.y + tile.height <= panel.y + panel.height);
+							const middle = dropTileAt(tiles, tile.x + tile.width / 2, tile.y + tile.height / 2);
+							assert.equal(middle, tile.id);
+						}
+					}
+					assert.deepEqual(seen, agents(count));
+				}
 			}
 		}
 	});
@@ -96,6 +116,39 @@ describe('dropPanelLayout', () => {
 		const few = dropPanelLayout({ ...size, ids: agents(4), edge: 'top' });
 		const many = dropPanelLayout({ ...size, ids: agents(40), edge: 'top' });
 		assert.ok(many.tileHeight < few.tileHeight);
+	});
+
+	it('shows Previous and Next only where there is a page to turn to', () => {
+		const at = (page: number) =>
+			dropPanelLayout({ width: 600, height: 800, ids: agents(120), edge: 'top', page });
+		const pagers = (page: number) =>
+			at(page)
+				.tiles.map((tile) => tile.id)
+				.filter((id) => id === previousPageID || id === nextPageID);
+		const last = at(0).pageCount - 1;
+		assert.ok(last > 1);
+		assert.deepEqual(pagers(0), [nextPageID]);
+		assert.deepEqual(pagers(1), [previousPageID, nextPageID]);
+		assert.deepEqual(pagers(last), [previousPageID]);
+		assert.deepEqual(at(last).panel, at(0).panel);
+		assert.equal(at(99).page, last);
+		assert.equal(dropPanelLayout({ ...size, ids: agents(5), edge: 'top' }).pageCount, 1);
+	});
+});
+
+describe('page turning', () => {
+	it('follows the hovered pager and stops at the ends', () => {
+		assert.equal(pageTurn(nextPageID), 1);
+		assert.equal(pageTurn(previousPageID), -1);
+		assert.equal(pageTurn('1'), 0);
+		assert.equal(pageTurn(undefined), 0);
+		assert.equal(turnedPage(0, -1, 3), 0);
+		assert.equal(turnedPage(1, 1, 3), 2);
+		assert.equal(turnedPage(2, 1, 3), 2);
+	});
+
+	it('never treats a pager as an agent', () => {
+		assert.equal(droppedTarget([{ id: '1' }], nextPageID), undefined);
 	});
 });
 

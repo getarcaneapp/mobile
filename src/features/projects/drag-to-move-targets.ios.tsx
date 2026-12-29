@@ -6,16 +6,18 @@ import {
 	foregroundStyle,
 	frame,
 	lineLimit,
+	onGeometryChange,
 	padding,
 	scaleEffect,
 	shapes,
 	strokeBorder,
 	truncationMode
 } from '@expo/ui/swift-ui/modifiers';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
+import type { SFSymbol } from 'sf-symbols-typescript';
 
-import { useContentPaneWidth } from '@/features/navigation/use-navigation-layout';
 import { useAccentColor } from '@/theme/accent';
 import { withOpacity } from '@/theme/colors';
 import { Motion, Radius } from '@/theme/tokens';
@@ -30,19 +32,27 @@ import {
 	moveDropTarget,
 	type MoveDragEvent
 } from '../../../modules/arcane-swiftui-extras';
-import { dropPanel, dropPanelLayout, dropPanelTitle } from './drag-to-move-model';
+import {
+	dropPanel,
+	dropPanelLayout,
+	dropPanelTitle,
+	nextPageID,
+	previousPageID
+} from './drag-to-move-model';
 import { useDragToMoveStore, type ProjectDrag } from './drag-to-move-store';
-import { useDropTargets, type DropTarget } from './use-drag-to-move';
+import { useDropPanelPaging, useDropTargets, type DropTarget } from './use-drag-to-move';
 
 const tileRadius = Radius.concentric(Radius.hero, dropPanel.padding);
 
 function Tile({
 	listKey,
 	target,
+	icon,
 	height
 }: {
 	listKey: string;
 	target: DropTarget;
+	icon: SFSymbol;
 	height: number;
 }) {
 	const accent = useAccentColor();
@@ -68,7 +78,7 @@ function Tile({
 				]}
 			>
 				<Image
-					systemName="server.rack"
+					systemName={icon}
 					modifiers={[
 						font({ textStyle: 'body' }),
 						foregroundStyle(isHovered ? { type: 'hierarchical', style: 'primary' } : accent),
@@ -115,19 +125,98 @@ function PanelTitle({ targets }: { targets: DropTarget[] }) {
 	);
 }
 
-function Panel({ drag }: { drag: ProjectDrag }) {
+function Placeholder({ id }: { id: string }) {
+	return <Spacer key={id} modifiers={[frame({ maxWidth: Infinity })]} />;
+}
+
+function PanelContent({
+	drag,
+	size
+}: {
+	drag: ProjectDrag;
+	size: { width: number; height: number };
+}) {
 	const targets = useDropTargets(drag.item.environmentID);
-	const width = useContentPaneWidth();
-	const { height } = useWindowDimensions();
-	if (targets.length === 0) return null;
+	const [requestedPage, setPage] = useState(0);
 	const layout = dropPanelLayout({
 		ids: targets.map((target) => target.id),
-		width,
-		height,
-		edge: drag.edge
+		width: size.width,
+		height: size.height,
+		edge: drag.edge,
+		page: requestedPage
 	});
+	const { page, pageCount, rows, rowsHeight, tileHeight } = layout;
+	useDropPanelPaging(pageCount, setPage);
+	if (targets.length === 0) return null;
 	const byID = new Map(targets.map((target) => [target.id, target]));
-	const columns = layout.rows[0]?.length ?? 1;
+	const columns = Math.max(...rows.map((row) => row.length));
+	return (
+		<VStack
+			alignment="leading"
+			spacing={dropPanel.titleGap}
+			modifiers={[
+				padding({ all: dropPanel.padding }),
+				frame({ maxWidth: layout.panel.width }),
+				glassEffectCompat({ shape: 'roundedRectangle', cornerRadius: Radius.hero })
+			]}
+		>
+			<PanelTitle targets={targets} />
+			<VStack spacing={dropPanel.gap}>
+				<VStack
+					spacing={dropPanel.gap}
+					modifiers={[frame({ height: rowsHeight, alignment: 'top' })]}
+				>
+					{rows.map((row) => (
+						<HStack key={row.join()} spacing={dropPanel.gap}>
+							{row.map((id) => {
+								const target = byID.get(id);
+								return target ? (
+									<Tile
+										key={id}
+										listKey={drag.listKey}
+										target={target}
+										icon="server.rack"
+										height={tileHeight}
+									/>
+								) : null;
+							})}
+							{Array.from({ length: columns - row.length }, (_, index) => (
+								<Placeholder key={`empty-${index}`} id={`empty-${index}`} />
+							))}
+						</HStack>
+					))}
+				</VStack>
+				{pageCount > 1 ? (
+					<HStack spacing={dropPanel.gap} modifiers={[frame({ height: tileHeight })]}>
+						{page > 0 ? (
+							<Tile
+								listKey={drag.listKey}
+								target={{ id: previousPageID, name: 'Previous' }}
+								icon="chevron.left"
+								height={tileHeight}
+							/>
+						) : (
+							<Placeholder id="previous" />
+						)}
+						{page < pageCount - 1 ? (
+							<Tile
+								listKey={drag.listKey}
+								target={{ id: nextPageID, name: 'Next' }}
+								icon="chevron.right"
+								height={tileHeight}
+							/>
+						) : (
+							<Placeholder id="next" />
+						)}
+					</HStack>
+				) : null}
+			</VStack>
+		</VStack>
+	);
+}
+
+function Panel({ drag }: { drag: ProjectDrag }) {
+	const [size, setSize] = useState({ width: 0, height: 0 });
 	return (
 		<Animated.View
 			entering={FadeIn.duration(Motion.state.duration).reduceMotion(ReduceMotion.System)}
@@ -138,40 +227,15 @@ function Panel({ drag }: { drag: ProjectDrag }) {
 				<VStack
 					modifiers={[
 						padding({ all: dropPanel.margin }),
-						frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: drag.edge })
+						frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: drag.edge }),
+						onGeometryChange(({ width, height }) =>
+							setSize((current) =>
+								current.width === width && current.height === height ? current : { width, height }
+							)
+						)
 					]}
 				>
-					<VStack
-						alignment="leading"
-						spacing={dropPanel.titleGap}
-						modifiers={[
-							padding({ all: dropPanel.padding }),
-							frame({ maxWidth: layout.panel.width }),
-							glassEffectCompat({ shape: 'roundedRectangle', cornerRadius: Radius.hero })
-						]}
-					>
-						<PanelTitle targets={targets} />
-						<VStack spacing={dropPanel.gap}>
-							{layout.rows.map((row) => (
-								<HStack key={row.join()} spacing={dropPanel.gap}>
-									{row.map((id) => {
-										const target = byID.get(id);
-										return target ? (
-											<Tile
-												key={id}
-												listKey={drag.listKey}
-												target={target}
-												height={layout.tileHeight}
-											/>
-										) : null;
-									})}
-									{Array.from({ length: columns - row.length }, (_, index) => (
-										<Spacer key={`empty-${index}`} modifiers={[frame({ maxWidth: Infinity })]} />
-									))}
-								</HStack>
-							))}
-						</VStack>
-					</VStack>
+					{size.width > 0 ? <PanelContent drag={drag} size={size} /> : <Spacer />}
 				</VStack>
 			</Host>
 		</Animated.View>

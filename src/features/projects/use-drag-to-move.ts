@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { useEffect } from 'react';
+import { useEffect, type Dispatch, type SetStateAction } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
 import { usePermissionCheck } from '@/core/auth/permissions';
@@ -12,6 +12,9 @@ import {
 	canMoveBetweenAgents,
 	dragToMovePreferenceKey,
 	droppedTarget,
+	pageTurn,
+	pageTurnDelayMs,
+	turnedPage,
 	type DropEdge
 } from './drag-to-move-model';
 import { useDragToMoveStore } from './drag-to-move-store';
@@ -52,6 +55,21 @@ export function useDropTargets(environmentID: string | undefined): DropTarget[] 
 		id: environment.id,
 		name: environmentDisplayName(environment)
 	}));
+}
+
+export function useDropPanelPaging(
+	pageCount: number,
+	setPage: Dispatch<SetStateAction<number>>
+): void {
+	const turn = useDragToMoveStore((s) => pageTurn(s.hoveredID));
+	useEffect(() => {
+		if (turn === 0) return undefined;
+		const timer = setInterval(
+			() => setPage((page) => turnedPage(page, turn, pageCount)),
+			pageTurnDelayMs
+		);
+		return () => clearInterval(timer);
+	}, [turn, pageCount, setPage]);
 }
 
 export function useDragToMove(listKey: string) {
