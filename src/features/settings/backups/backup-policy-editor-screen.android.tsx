@@ -34,7 +34,8 @@ function BackupPolicyEditorScreenContent() {
 							autocorrectionDisabled
 						/>
 						<FormNumberField
-							title={`Keep ${policy.retentionCount} backups`}
+							title="Backups to keep"
+							helper={policy.retentionCount === 0 ? 'Keeps all backups' : undefined}
 							placeholder=""
 							text={String(policy.retentionCount)}
 							minValue={0}

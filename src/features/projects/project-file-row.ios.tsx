@@ -6,6 +6,7 @@ import {
 	foregroundStyle,
 	frame,
 	lineLimit,
+	multilineTextAlignment,
 	padding,
 	scaleEffect,
 	shapes
@@ -17,6 +18,7 @@ import { useAccentColor } from '@/theme/accent';
 export type ProjectFileBrowserRowProps = {
 	name: string;
 	detail?: string;
+	detailLines?: number;
 	systemImage: string;
 	isDirectory: boolean;
 	isProtected?: boolean;
@@ -29,6 +31,7 @@ export type ProjectFileBrowserRowProps = {
 export function ProjectFileBrowserRow({
 	name,
 	detail,
+	detailLines = 1,
 	systemImage,
 	isDirectory,
 	isProtected = false,
@@ -76,7 +79,8 @@ export function ProjectFileBrowserRow({
 						modifiers={[
 							font({ textStyle: 'caption2' }),
 							foregroundStyle(colors.secondaryLabel),
-							lineLimit(1)
+							lineLimit(detailLines),
+							multilineTextAlignment('leading')
 						]}
 					>
 						{detail}

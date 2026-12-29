@@ -30,12 +30,16 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Matching charts, rings and usage bars across the app.', appliesTo: 'both' },
 			{ text: 'Material 3 Expressive menus on Android.', appliesTo: 'both' },
 			{ text: 'Local network permission prompt on Android 17.', appliesTo: 'both' },
-			{ text: 'Progress messages use the loading bar from Arcane on the web.', appliesTo: 'both' },
+			{
+				text: 'Progress messages fill with the loading animation from Arcane on the web.',
+				appliesTo: 'both'
+			},
 			{
 				text: 'Activity History settings moved to Server Settings as Activity Retention.',
 				appliesTo: 'both'
 			},
 			{ text: 'Builds became Build Image, without its server settings.', appliesTo: 'both' },
+			{ text: 'Full-screen Compose and .env editors in Create Project.', appliesTo: 'both' },
 			{
 				text: 'Server Settings row in More, including Git Repositories and Webhooks.',
 				appliesTo: 'both'
@@ -60,7 +64,9 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Needs Attention popover text all in the accent color on iOS.', appliesTo: 'both' },
 			{ text: 'Security patch and export buttons missing on iOS.', appliesTo: 'both' },
 			{ text: 'Failed form submissions showing no visible error.', appliesTo: 'both' },
-			{ text: 'Editing a project container not linking to its project.', appliesTo: 'both' }
+			{ text: 'Editing a project container not linking to its project.', appliesTo: 'both' },
+			{ text: 'Number fields hard to type in and stuck behind the keypad.', appliesTo: 'both' },
+			{ text: 'Discord asking for a webhook ID and token instead of the URL.', appliesTo: 'both' }
 		]
 	},
 	{
