@@ -65,6 +65,17 @@ export function AppearanceSettingsScreen() {
 								</Text>
 							))}
 						</Picker>
+						<Button onPress={model.openEnvironmentColors}>
+							<HStack>
+								<SettingsRow
+									title="Agent Colors"
+									systemImage="server.rack"
+									color={systemColors.teal}
+								/>
+								<Spacer />
+								<DisclosureChevron />
+							</HStack>
+						</Button>
 					</Section>
 
 					<Section header={<Text>Motion</Text>}>

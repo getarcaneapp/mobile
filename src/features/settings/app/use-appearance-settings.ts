@@ -1,4 +1,5 @@
 import { Keys, useStoredBool } from '@/core/storage';
+import { useShowTabLabels } from '@/core/tab-labels';
 import { AccentColorOptions, useAccentColorHex } from '@/theme/accent';
 import { useColorSchemeMode } from '@/theme/color-scheme';
 import { parseHex, systemColors } from '@/theme/colors';
@@ -16,7 +17,7 @@ export function useAppearanceSettings() {
 		Keys.launchAnimationEnabled,
 		true
 	);
-	const [showTabLabels, setShowTabLabels] = useStoredBool(Keys.showTabLabels, false);
+	const [showTabLabels, setShowTabLabels] = useShowTabLabels();
 	const icon = useAppIconState();
 	const [colorSchemeMode, setColorSchemeMode] = useColorSchemeMode();
 
@@ -41,7 +42,8 @@ export function useAppearanceSettings() {
 		supportsAlternateIcons: icon.supportsAlternateIcons,
 		currentIconPreview: AlternateAppIcons.previewFor(icon.currentIconName),
 		openEditTabs: () => navigation.push(AppSettingsRoutes.editTabs),
-		openAppIcon: () => navigation.push(AppSettingsRoutes.appIcon)
+		openAppIcon: () => navigation.push(AppSettingsRoutes.appIcon),
+		openEnvironmentColors: () => navigation.push(AppSettingsRoutes.environmentColors)
 	};
 }
 

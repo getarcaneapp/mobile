@@ -30,7 +30,7 @@ export const allEnvironmentsWalkthrough: WalkthroughContent = {
 		{
 			title: 'Know what belongs where.',
 			message:
-				'Agent names and colors identify every resource. Use filters to focus on one agent without leaving the list.'
+				'Agent names and colors identify every resource. Change the colors in App Settings → Appearance. Use filters to focus on one agent without leaving the list.'
 		},
 		{
 			title: 'Manage them together.',
@@ -58,7 +58,7 @@ export const refreshedDashboardWalkthrough: WalkthroughContent = {
 		{
 			title: 'Make it yours.',
 			message:
-				'Edit Dashboard reorders and hides widgets. Each agent lists its containers, images, volumes and disk.'
+				'Edit Dashboard at the bottom of the dashboard reorders and hides widgets. Each agent lists its containers, images, volumes and disk.'
 		}
 	],
 	seenKey: RefreshedDashboardIntroduction.seenKey,

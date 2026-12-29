@@ -18,6 +18,7 @@ import { ResourceCountLabel } from '@/ui/components/labels';
 import { ActiveFilters } from '@/ui/components/active-filters';
 import { PaginatedListFooter, ResourceListContainer } from '@/ui/components/paginated-list';
 import { RowIcon } from '@/ui/components/row-icon';
+import { ScrollableTabBar } from '@/ui/components/scrollable-tab-bar';
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 
@@ -34,11 +35,9 @@ import {
 	networkIsInternal,
 	type NetworkItem
 } from './network-model';
-import {
-	useNetworksList,
-	type NetworksListModel,
-	type NetworksListProps
-} from './use-networks-list';
+import { NetworkTopologyView } from './network-topology-screen';
+import { networksViewOptions, type NetworksScreenProps, type NetworksView } from './networks-view';
+import { useNetworksList, type NetworksListModel } from './use-networks-list';
 
 const networkRowStyle = {
 	flexDirection: 'row' as const,
@@ -219,7 +218,7 @@ function NetworksToolbar({ model }: { model: NetworksListModel }) {
 	return <AndroidToolbar items={items} />;
 }
 
-export function NetworksScreen(props: NetworksListProps) {
+export function NetworksScreen({ view, onViewChange, ...props }: NetworksScreenProps) {
 	const model = useNetworksList(props);
 	const { snapshot, networks, systemNetworks, userNetworks } = model;
 	const [refreshing, setRefreshing] = useState(false);
@@ -348,28 +347,54 @@ export function NetworksScreen(props: NetworksListProps) {
 			</ScrollView>
 		);
 
+	const showsTopology = view === 'topology';
+	const changeView = (next: NetworksView) => {
+		if (next === 'topology') model.setSearchText('');
+		onViewChange(next);
+	};
+
 	return (
 		<>
 			<Stack.Screen
 				options={{
 					title: 'Networks',
-					headerSearchBarOptions: {
-						ref: model.searchBar,
-						placeholder: 'Search networks',
-						onChangeText: (event) => model.setSearchText(event.nativeEvent.text),
-						onClose: () => model.setSearchText('')
-					}
+					headerSearchBarOptions: showsTopology
+						? undefined
+						: {
+								ref: model.searchBar,
+								placeholder: 'Search networks',
+								onChangeText: (event) => model.setSearchText(event.nativeEvent.text),
+								onClose: () => model.setSearchText('')
+							}
 				}}
 			/>
-			<NetworksToolbar model={model} />
-			<ActiveFilters filters={model.activeFilters} />
-			<ResourceListContainer
-				isLoading={snapshot.isLoading && networks.length === 0}
-				label="Loading networks…"
-				compact
-			>
-				{list}
-			</ResourceListContainer>
+			{view === undefined ? null : (
+				<ScrollableTabBar
+					selection={view}
+					onSelectionChange={changeView}
+					options={networksViewOptions}
+					accessibilityLabel="Networks views"
+				/>
+			)}
+			{showsTopology ? (
+				<NetworkTopologyView
+					environmentID={props.environmentID}
+					allEnvironments={model.allEnvironments}
+					embedded
+				/>
+			) : (
+				<>
+					<NetworksToolbar model={model} />
+					<ActiveFilters filters={model.activeFilters} />
+					<ResourceListContainer
+						isLoading={snapshot.isLoading && networks.length === 0}
+						label="Loading networks…"
+						compact
+					>
+						{list}
+					</ResourceListContainer>
+				</>
+			)}
 		</>
 	);
 }

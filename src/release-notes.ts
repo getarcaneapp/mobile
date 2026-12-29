@@ -44,6 +44,13 @@ export const releaseNotes: ReleaseNote[] = [
 			},
 			{ text: 'Builds became Build Image, without its server settings.', appliesTo: 'both' },
 			{ text: 'Full-screen Compose and .env editors in Create Project.', appliesTo: 'both' },
+			{
+				text: 'Server Settings row in More, including Git Repositories and Webhooks.',
+				appliesTo: 'both'
+			},
+			{ text: 'Topology is a view in Networks.', appliesTo: 'both' },
+			{ text: 'Agent Colors moved to Appearance.', appliesTo: 'both' },
+			{ text: 'Tab bar labels on by default.', appliesTo: 'both' },
 			{ text: 'Container menus grouped, with Kill away from Delete.', appliesTo: 'both' },
 			{ text: 'Needs Attention count tile renamed to Attention Count.', appliesTo: 'both' }
 		],
