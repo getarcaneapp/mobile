@@ -58,6 +58,7 @@ function BackupPolicyEditorScreenContent() {
 								/>
 								<FormNumberField
 									title="Backups to keep"
+									helper={policy.retentionCount === 0 ? 'Keeps all backups' : undefined}
 									placeholder="7"
 									text={String(policy.retentionCount)}
 									onChangeText={(text) => {

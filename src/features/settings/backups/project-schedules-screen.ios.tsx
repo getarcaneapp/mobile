@@ -62,11 +62,8 @@ function PolicySections({
 					autocorrectionDisabled
 				/>
 				<FormNumberField
-					title={
-						policy.retentionCount === 0
-							? 'Keep all backups'
-							: `Keep ${policy.retentionCount} backups per project`
-					}
+					title="Backups to keep per project"
+					helper={policy.retentionCount === 0 ? 'Keeps all backups' : undefined}
 					placeholder="7"
 					text={String(policy.retentionCount)}
 					onChangeText={(text) => set({ retentionCount: boundedNumber(text, 0, 3650) })}
