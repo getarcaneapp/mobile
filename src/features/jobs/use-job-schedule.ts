@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 
 import { usePermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage } from '@/core/errors';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
-import type { JobStatus, UpdateJobScheduleConfig } from '@/sdk/models/jobSchedule/JobSchedule';
+import type { JobStatus } from '@/sdk/models/jobSchedule/JobSchedule';
 import { Permission } from '@/sdk/models/role/Permission';
 import type { PublicSetting, SettingLockReason } from '@/sdk/models/settings/Settings';
 import { useClientManager } from '@/stores/client-manager';
@@ -12,25 +12,9 @@ import { useFormError } from '@/ui/components/form-error-state';
 import { settingLockCaption } from '@/ui/components/settings-form-draft';
 import { showToast, Toasts } from '@/ui/toast';
 
+import { isScheduleKey, type ScheduleKey } from './job-schedule-keys';
 import { isCronExpression } from './schedule-presets';
-
-const scheduleKeys = {
-	autoHealInterval: true,
-	autoUpdateInterval: true,
-	dockerClientRefreshInterval: true,
-	environmentHealthInterval: true,
-	eventCleanupInterval: true,
-	expiredSessionsCleanupInterval: true,
-	imageAutoPatchInterval: true,
-	pollingInterval: true,
-	scheduledPruneInterval: true,
-	vulnerabilityScanInterval: true
-} satisfies Record<keyof UpdateJobScheduleConfig, true>;
-
-type ScheduleKey = keyof typeof scheduleKeys;
-
-export const isScheduleKey = (key: string | undefined): key is ScheduleKey =>
-	key !== undefined && key in scheduleKeys;
+import { publishSchedules, subscribeToSchedules, type SavedSchedules } from './schedule-updates';
 
 type SavedSchedule = { value: string | undefined; lockReason: SettingLockReason | undefined };
 
@@ -58,6 +42,8 @@ async function saveSchedule(
 ): Promise<string | undefined> {
 	try {
 		await client.jobs.updateSchedules({ envID: environmentID, body: { [key]: value } });
+		if (client === useClientManager.getState().client)
+			publishSchedules(environmentID, { [key]: value });
 		return undefined;
 	} catch (error) {
 		return friendlyErrorMessage(error);
@@ -91,6 +77,22 @@ export function useJobSchedule(
 		void load();
 	}, [load]);
 
+	const applySchedules = useEffectEvent((savedEnvironmentID: string, schedules: SavedSchedules) => {
+		const next = key === undefined ? undefined : schedules[key];
+		if (savedEnvironmentID !== environmentID || next === undefined) return;
+		setSaved((latest) => ({ value: next, lockReason: latest?.lockReason }));
+		setDraft((latest) => (latest?.trim() === next ? undefined : latest));
+		onSaved();
+	});
+
+	useEffect(
+		() =>
+			subscribeToSchedules((savedEnvironmentID, schedules) =>
+				applySchedules(savedEnvironmentID, schedules)
+			),
+		[]
+	);
+
 	const listed = job && isCronExpression(job.schedule) ? job.schedule : undefined;
 	const current = saved ? saved.value : listed;
 	const lockReason = saved?.lockReason;
@@ -114,10 +116,7 @@ export function useJobSchedule(
 			setFormError(error);
 			return;
 		}
-		setSaved({ value: next, lockReason: undefined });
-		setDraft((latest) => (latest?.trim() === next ? undefined : latest));
 		showToast(Toasts.success('Schedule saved'));
-		onSaved();
 	};
 
 	return {

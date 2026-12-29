@@ -44,6 +44,7 @@ import {
 	scopeOfflineCaption,
 	scopePickerOptions,
 	useDraft,
+	fieldIsReadOnly,
 	isFieldVisible,
 	registeredSettingsDraft,
 	fieldLockCaption,
@@ -196,6 +197,8 @@ export function SettingFieldRow({
 	const lockCaption = useDraft(draft, (s) => fieldLockCaption(s, field.key));
 	const mixedGroups = useDraft(draft, (s) => s.mixed[field.key]);
 	const hasValue = useDraft(draft, (s) => s.values[field.key] !== undefined);
+	const isReadOnly = useDraft(draft, (s) => fieldIsReadOnly(s, field.key));
+	const isDisabled = disabled || isReadOnly;
 
 	if (mixedGroups !== undefined && mixedGroups.length > 0 && !hasValue) {
 		return (
@@ -203,7 +206,7 @@ export function SettingFieldRow({
 				field={field}
 				groups={mixedGroups}
 				lockCaption={lockCaption}
-				canEdit={!disabled && lockCaption === undefined}
+				canEdit={!isDisabled && lockCaption === undefined}
 				onSelectValue={(value) => draft.getState().setValue(field.key, value)}
 			/>
 		);
@@ -229,7 +232,7 @@ export function SettingFieldRow({
 		);
 	}
 
-	if (disabled) {
+	if (isDisabled) {
 		return (
 			<VStack alignment="leading" spacing={0} modifiers={[disabledModifier(true)]}>
 				<SettingFieldControl
