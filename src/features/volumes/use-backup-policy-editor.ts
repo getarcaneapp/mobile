@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { hasPermission } from '@/core/auth/permissions';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
+import { newBackupSchedule } from '@/features/jobs/cron-format';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import type { S3Destination } from '@/sdk/models/backup/S3Destination';
 import { useClientManager } from '@/stores/client-manager';
@@ -96,7 +97,10 @@ export function useBackupPolicyEditor(environmentID: EnvironmentID, volumeName: 
 		canSave: loaded && !busy && policies.every(BackupPolicyDraft.isValid),
 		update,
 		remove: (id: string) => setPolicies((current) => current.filter((p) => p.id !== id)),
-		add: () => setPolicies((current) => [...current, BackupPolicyDraft.make()]),
+		add: () => {
+			const draft = BackupPolicyDraft.make(newBackupSchedule());
+			setPolicies((current) => [...current, draft]);
+		},
 		save: () => void save()
 	};
 }

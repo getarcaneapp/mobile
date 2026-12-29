@@ -208,12 +208,12 @@ export type ProjectBackupPolicyDraft = {
 };
 
 export const ProjectBackupPolicyDraft = {
-	make(this: void, id: string): ProjectBackupPolicyDraft {
+	make(this: void, id: string, schedule: string): ProjectBackupPolicyDraft {
 		return {
 			id,
 			isNew: true,
 			enabled: true,
-			schedule: '0 0 2 * * *',
+			schedule,
 			retentionCount: 7,
 			stopContainers: true,
 			localEnabled: true,

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useAppIsActive } from '@/core/app-state';
 import { friendlyErrorMessage } from '@/core/errors';
 import { useClientManager } from '@/stores/client-manager';
+import { useEnvironmentName } from '@/stores/environments-store';
 
 import { useIsScreenFocused } from '@/features/containers/hooks';
 
@@ -15,6 +16,9 @@ import {
 	useRunningJobs,
 	type JobItem
 } from './job-model';
+import { runsAtClockTime } from './schedule-presets';
+import { rememberServerTimeZone, useServerTimeZone } from './server-time-zone';
+import { useJobSchedule } from './use-job-schedule';
 
 const activeRunPollMs = 5000;
 
@@ -31,6 +35,13 @@ export function useJobDetail() {
 	const [revision, setRevision] = useState(0);
 	const [settledRevision, setSettledRevision] = useState<number>();
 	const reload = () => setRevision((current) => current + 1);
+	const schedule = useJobSchedule(envID, item?.value, reload);
+	const environmentName = useEnvironmentName(envID);
+	const isActiveAgent = useClientManager(
+		(s) => s.activeEnvironmentID === envID && !s.allEnvironmentsPreview
+	);
+	const showsClockTime = item !== undefined && runsAtClockTime(item.value.schedule);
+	const timeZone = useServerTimeZone(showsClockTime ? envID : undefined);
 	const isAppActive = useAppIsActive();
 	const isFocused = useIsScreenFocused();
 	const polls = isAppActive && isFocused && item !== undefined && hasActiveRun(item.value);
@@ -44,6 +55,7 @@ export function useJobDetail() {
 			.then((response) => {
 				if (cancelled || cacheSessionIdentity !== useClientManager.getState().cacheSessionIdentity)
 					return;
+				rememberServerTimeZone(cacheSessionIdentity, envID, response.timezone);
 				const job = response.jobs.find((candidate) => candidate.id === id);
 				if (!job) {
 					setItem(undefined);
@@ -79,6 +91,14 @@ export function useJobDetail() {
 
 	return {
 		item,
+		environmentID: envID,
+		agentName: envName ?? (isActiveAgent ? undefined : environmentName),
+		schedule,
+		timeZone,
+		refresh: async () => {
+			reload();
+			await schedule.load();
+		},
 		errorMessage,
 		isRunning,
 		run: () => {
@@ -86,3 +106,5 @@ export function useJobDetail() {
 		}
 	};
 }
+
+export type JobDetailModel = ReturnType<typeof useJobDetail>;

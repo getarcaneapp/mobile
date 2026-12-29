@@ -73,7 +73,10 @@ describe('project schedule drafts', () => {
 	});
 
 	it('omits volume fields for servers without volume selection', () => {
-		const update = ProjectScheduleDraft.update(ProjectScheduleDraft.make('new'), false);
+		const update = ProjectScheduleDraft.update(
+			ProjectScheduleDraft.make('new', '0 2 * * *'),
+			false
+		);
 		expect(update.id).toBeUndefined();
 		expect(update).not.toHaveProperty('volumeSelectionMode');
 		expect(update).not.toHaveProperty('volumes');
@@ -90,7 +93,7 @@ describe('project schedule drafts', () => {
 	});
 
 	it('requires storage and a destination for S3', () => {
-		const draft = ProjectScheduleDraft.make('n');
+		const draft = ProjectScheduleDraft.make('n', '0 2 * * *');
 		expect(ProjectScheduleDraft.isValid(draft)).toBe(true);
 		expect(ProjectScheduleDraft.isValid({ ...draft, localEnabled: false })).toBe(false);
 		expect(ProjectScheduleDraft.isValid({ ...draft, s3Enabled: true })).toBe(false);
@@ -98,7 +101,7 @@ describe('project schedule drafts', () => {
 	});
 
 	it('runs only saved, enabled policies', () => {
-		expect(ProjectScheduleDraft.canRun(ProjectScheduleDraft.make('n'))).toBe(false);
+		expect(ProjectScheduleDraft.canRun(ProjectScheduleDraft.make('n', '0 2 * * *'))).toBe(false);
 		const saved = ProjectScheduleDraft.fromPolicy(policy());
 		expect(ProjectScheduleDraft.canRun({ ...saved, enabled: false })).toBe(true);
 		expect(
@@ -117,7 +120,7 @@ describe('project selection', () => {
 	});
 
 	it('toggles without duplicating legacy entries', () => {
-		const draft = { ...ProjectScheduleDraft.make('n'), projectIds: ['p1', 'p2'] };
+		const draft = { ...ProjectScheduleDraft.make('n', '0 2 * * *'), projectIds: ['p1', 'p2'] };
 		const local = option({ environmentId: '0' });
 		const cleared = toggleProject(draft, local, false);
 		expect(cleared.projectIds).toEqual(['p2']);
@@ -161,7 +164,7 @@ describe('project selection', () => {
 describe('volume selection', () => {
 	it('toggles volumes per project and environment', () => {
 		const remote = option({ environmentId: 'e2' });
-		const draft = toggleVolume(ProjectScheduleDraft.make('n'), remote, 'data', true);
+		const draft = toggleVolume(ProjectScheduleDraft.make('n', '0 2 * * *'), remote, 'data', true);
 		expect(draft.volumes).toEqual([{ environmentId: 'e2', projectId: 'p1', key: 'data' }]);
 		expect(volumeChecked(draft, remote, 'data')).toBe(true);
 		expect(volumeChecked(draft, option(), 'data')).toBe(false);

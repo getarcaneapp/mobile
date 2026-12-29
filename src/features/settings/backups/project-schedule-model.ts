@@ -43,13 +43,13 @@ export const projectVolumeSelectionOptions: FormPickerOption<GlobalProjectSelect
 ];
 
 export const ProjectScheduleDraft = {
-	make(this: void, id: string): ProjectScheduleDraft {
+	make(this: void, id: string, schedule: string): ProjectScheduleDraft {
 		return {
 			id,
 			isNew: true,
 			savedEnabled: false,
 			enabled: true,
-			schedule: '0 0 2 * * *',
+			schedule,
 			retentionCount: 7,
 			stopContainers: true,
 			localEnabled: true,

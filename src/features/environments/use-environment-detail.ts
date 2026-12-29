@@ -259,12 +259,9 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 		() => push('system-upgrade', { envID: environmentID, name: title }),
 		[push, environmentID, title]
 	);
-	const openSchedules = useCallback(
-		() =>
-			push(`environment/${encodeURIComponent(environmentID)}/schedules`, {
-				name: environment?.name ?? ''
-			}),
-		[push, environmentID, environment?.name]
+	const openJobs = useCallback(
+		() => push('jobs-list', { envID: environmentID }),
+		[push, environmentID]
 	);
 	const openMetrics = useCallback(
 		() => push(`environment/${encodeURIComponent(environmentID)}/metrics`, { name: title }),
@@ -333,7 +330,7 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 		saveSettings,
 		revertSettings,
 		openUpgrade,
-		openSchedules,
+		openJobs,
 		openGitOps,
 		openMetrics
 	};

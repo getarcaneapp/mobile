@@ -1,3 +1,4 @@
+import { isScheduleKey } from '@/features/jobs/job-schedule-keys';
 import type { PublicSetting, SettingLockReason } from '@/sdk/models/settings/Settings';
 import { optionLabel, type SettingFieldDef } from '@/ui/components/settings-form.types';
 
@@ -5,9 +6,13 @@ export type AgentSettings = {
 	id: string;
 	name: string;
 	readOnly?: boolean;
+	schedulesReadOnly?: boolean;
 	settings: PublicSetting[];
 };
 export type MixedValues = Record<string, { value: string; label: string; agents: string[] }[]>;
+
+const isReadOnly = (entry: AgentSettings, key: string) =>
+	isScheduleKey(key) ? entry.schedulesReadOnly : entry.readOnly;
 
 function valueLabel(field: SettingFieldDef, value: string) {
 	if (!value) return 'Not set';
@@ -37,7 +42,7 @@ export function agentSettingGroups(entries: AgentSettings[], fields: SettingFiel
 				singleOnly.add(key);
 				break;
 			}
-			if (entry.readOnly) locks[key] = 'readOnly';
+			if (isReadOnly(entry, key)) locks[key] = 'readOnly';
 			if (setting.locked) locks[key] = setting.lockReason ?? 'env';
 			if (
 				key === 'autoUpdate' &&
@@ -66,11 +71,11 @@ export function agentSettingGroups(entries: AgentSettings[], fields: SettingFiel
 
 export function agentSettingPatch(entry: AgentSettings, changes: Record<string, string>) {
 	const patch: Record<string, string> = {};
-	if (entry.readOnly) return patch;
 	for (const setting of entry.settings) {
 		const next = changes[setting.key];
 		if (
 			setting.scope === 'environment' &&
+			!isReadOnly(entry, setting.key) &&
 			!setting.sensitive &&
 			!setting.locked &&
 			typeof next === 'string' &&

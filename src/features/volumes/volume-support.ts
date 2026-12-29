@@ -86,12 +86,12 @@ export type BackupPolicyDraft = {
 };
 
 export const BackupPolicyDraft = {
-	make(this: void): BackupPolicyDraft {
+	make(this: void, schedule: string): BackupPolicyDraft {
 		return {
 			id: uuidString(),
 			isNew: true,
 			enabled: false,
-			schedule: '0 0 2 * * *',
+			schedule,
 			retentionCount: 7,
 			stopContainers: false,
 			localEnabled: true,

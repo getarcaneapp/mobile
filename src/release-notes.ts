@@ -51,7 +51,12 @@ export const releaseNotes: ReleaseNote[] = [
 			},
 			{ text: 'Topology is a view in Networks.', appliesTo: 'both' },
 			{ text: 'Agent Colors moved to Appearance.', appliesTo: 'both' },
-			{ text: 'Tab bar labels on by default.', appliesTo: 'both' }
+			{ text: 'Tab bar labels on by default.', appliesTo: 'both' },
+			{ text: 'One Jobs page, with each schedule edited from its job.', appliesTo: 'both' },
+			{
+				text: 'Schedules set by picking an interval, day or time, or custom cron.',
+				appliesTo: 'both'
+			}
 		],
 		removed: [
 			{ text: 'Timeouts page.', appliesTo: 'both' },
@@ -76,7 +81,9 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Editing a project container not linking to its project.', appliesTo: 'both' },
 			{ text: 'Number fields hard to type in and stuck behind the keypad.', appliesTo: 'both' },
 			{ text: 'Discord asking for a webhook ID and token instead of the URL.', appliesTo: 'both' },
-			{ text: 'Old join tokens still showing after leaving a swarm.', appliesTo: 'both' }
+			{ text: 'Old join tokens still showing after leaving a swarm.', appliesTo: 'both' },
+			{ text: 'Automation schedules not saving.', appliesTo: 'v3' },
+			{ text: 'New backup policies rejected for their default schedule.', appliesTo: 'v3' }
 		]
 	},
 	{

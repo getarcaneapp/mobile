@@ -1,14 +1,8 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { JobScheduleConfigView } from '@/features/jobs/job-schedule-config-screen';
+import { JobsListView } from '@/features/jobs/jobs-list-screen';
 
 export default function Route() {
-	const { id = '0', name } = useLocalSearchParams<{ id?: string; name?: string }>();
-	return (
-		<JobScheduleConfigView
-			key={id}
-			environmentID={id}
-			environmentName={name === '' ? undefined : name}
-		/>
-	);
+	const { id = '0' } = useLocalSearchParams<{ id?: string }>();
+	return <JobsListView key={id} environmentID={id} allEnvironments={false} />;
 }
