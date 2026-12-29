@@ -13,7 +13,7 @@ const leavePrompts = createLeavePrompts(({ onDiscard, onClose }) => {
 	return presentDeleteConfirmation(
 		{
 			title: 'Discard unsaved changes?',
-			actions: [{ title: 'Discard Changes', action: onDiscard }],
+			actions: [{ title: 'Discard', action: onDiscard }],
 			cancelTitle: 'Keep Editing',
 			dismissOnConfirm: false
 		},
