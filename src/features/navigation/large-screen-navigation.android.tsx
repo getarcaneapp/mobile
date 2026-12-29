@@ -2,7 +2,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { systemImage, tabBarTitle, type PinnableTab } from '@/core/app-tab';
-import { Keys, useStoredBool } from '@/core/storage';
+import { useShowTabLabels } from '@/core/tab-labels';
 import { useAccentColor } from '@/theme/accent';
 import { colors } from '@/theme/colors';
 import { m3 } from '@/ui/components/material-colors';
@@ -59,6 +59,8 @@ function RailItem({
 			{labeled ? (
 				<Text
 					numberOfLines={1}
+					adjustsFontSizeToFit
+					minimumFontScale={0.7}
 					style={{
 						fontSize: 12,
 						lineHeight: 16,
@@ -77,7 +79,7 @@ function RailItem({
 
 function NavigationRail() {
 	const insets = useSafeAreaInsets();
-	const [showTabLabels] = useStoredBool(Keys.showTabLabels, false);
+	const [showTabLabels] = useShowTabLabels();
 	const { visible, focusedGroup, selectTab } = useLargeScreenNavigation();
 	const destinations: RailDestination[] = [
 		...visible.map((tab) => ({ id: tab, title: tabBarTitle(tab), symbol: systemImage[tab] })),

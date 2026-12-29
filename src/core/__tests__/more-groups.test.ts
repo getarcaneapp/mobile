@@ -3,40 +3,78 @@ import { describe, it } from 'vite-plus/test';
 
 import { AppTabIDs, iconColor, systemImage, tabBarTitle, tabTitle, type AppTab } from '../app-tab';
 import {
+	destinationGroups,
 	filterMoreGroups,
-	moreGroups,
-	moreTiles,
+	hasServerSettings,
+	moreTileGroups,
+	resourcesGroup,
 	serverSettingsGroups,
 	workspaceGroups
 } from '../../features/settings/more-groups';
 import { materialSymbol } from '../../ui/symbols';
 
 const search = (query: string, tabs: AppTab[]) =>
-	filterMoreGroups(moreGroups, new Set(tabs), query).flatMap((group) => group.tabs);
+	filterMoreGroups(destinationGroups, new Set(tabs), query).flatMap((group) => group.tabs);
+
+const tiles = (available: AppTab[], visibleTabs: AppTab[] = []) =>
+	moreTileGroups(new Set(available), new Set(visibleTabs)).flatMap((group) => group.tabs);
+
+const serverSettingsTabs = serverSettingsGroups.flatMap((group) => group.tabs);
 
 describe('More destinations', () => {
 	it('lists every destination once across pages and server settings', () => {
-		const all = [
-			...moreTiles,
-			...workspaceGroups.flatMap((group) => group.tabs),
-			...serverSettingsGroups.flatMap((group) => group.tabs)
-		];
+		const all = destinationGroups.flatMap((group) => group.tabs);
 		assert.equal(new Set(all).size, all.length);
-	});
-
-	it('keeps sidebar groups in sync with both More screens', () => {
-		assert.deepEqual(moreGroups, [...workspaceGroups, ...serverSettingsGroups]);
+		assert.deepEqual(destinationGroups, [
+			resourcesGroup,
+			...workspaceGroups,
+			...serverSettingsGroups
+		]);
 	});
 
 	it('keeps server settings out of the page tiles', () => {
-		const settings = new Set(serverSettingsGroups.flatMap((group) => group.tabs));
-		assert.ok(
-			![...moreTiles, ...workspaceGroups.flatMap((g) => g.tabs)].some((tab) => settings.has(tab))
-		);
+		assert.ok(!tiles([...AppTabIDs]).some((tab) => serverSettingsTabs.includes(tab)));
+	});
+
+	it('lists settings-only automation pages under server settings', () => {
+		const configuration = serverSettingsGroups.find((group) => group.title === 'Configuration');
+		for (const tab of ['gitRepositories', 'webhooks'] as const) {
+			assert.ok(configuration?.tabs.includes(tab));
+			assert.deepEqual(tiles([tab]), []);
+			assert.equal(hasServerSettings(new Set([tab])), true);
+		}
+		assert.deepEqual(tiles(['gitOps', 'jobs', 'builds']), ['gitOps', 'jobs', 'builds']);
+	});
+
+	it('offers server settings only when one of its pages is accessible', () => {
+		assert.equal(hasServerSettings(new Set()), false);
+		assert.equal(hasServerSettings(new Set(['containers', 'gitOps', 'jobs', 'events'])), false);
+		for (const tab of serverSettingsTabs) assert.equal(hasServerSettings(new Set([tab])), true);
+	});
+
+	it('opens topology from networks and keeps a tile only without the network list', () => {
+		assert.deepEqual(tiles(['networks', 'networkTopology', 'ports']), ['networks', 'ports']);
+		assert.deepEqual(tiles(['networks', 'networkTopology'], ['networks']), []);
+		assert.deepEqual(tiles(['networkTopology']), ['networkTopology']);
+		assert.deepEqual(tiles(['networks']), ['networks']);
+	});
+
+	it('finds moved pages by their old group', () => {
+		assert.deepEqual(search('automation', [...AppTabIDs]), [
+			'gitOps',
+			'jobs',
+			'builds',
+			'webhooks',
+			'gitRepositories'
+		]);
+		assert.ok(search('resources', [...AppTabIDs]).includes('networkTopology'));
+		for (const query of ['topology', 'network topology'])
+			assert.deepEqual(search(query, [...AppTabIDs]), ['networkTopology']);
 	});
 
 	it('lists activities beside events and their retention in server settings', () => {
-		const groupOf = (tab: AppTab) => moreGroups.find((group) => group.tabs.includes(tab))?.title;
+		const groupOf = (tab: AppTab) =>
+			destinationGroups.find((group) => group.tabs.includes(tab))?.title;
 		assert.equal(groupOf('activities'), 'Activity');
 		assert.equal(groupOf('events'), 'Activity');
 		assert.equal(groupOf('activityHistory'), 'Maintenance');

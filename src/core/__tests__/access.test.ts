@@ -157,6 +157,35 @@ describe('canAccessTab', () => {
 		assert.equal(canAccessTab('diagnostics', base), true);
 		assert.equal(canAccessTab('diagnostics', { ...base, currentUser: user() }), false);
 	});
+	it('checks topology and the network list separately', () => {
+		const surface = (id: string, permission: string) => ({
+			id,
+			kind: 'route',
+			label: id,
+			accessMode: 'permissions',
+			matchMode: 'any-of',
+			scopeMode: 'selected-env-plus-global',
+			permissions: [permission],
+			children: []
+		});
+		const signedIn = (permission: string) =>
+			context({
+				currentUser: user({ permissionsByEnv: { '0': [permission] } } as never),
+				serverCapabilities: ServerCapabilities.make('rbac'),
+				permissionsManifest: {
+					resources: [],
+					presets: [],
+					accessSurfaces: [
+						surface('route.networks', 'networks:list'),
+						surface('route.networks.topology', 'networks:read')
+					]
+				} as never
+			});
+		assert.equal(canAccessTab('networks', signedIn('networks:list')), true);
+		assert.equal(canAccessTab('networkTopology', signedIn('networks:list')), false);
+		assert.equal(canAccessTab('networks', signedIn('networks:read')), false);
+		assert.equal(canAccessTab('networkTopology', signedIn('networks:read')), true);
+	});
 	it('shows Build Image to people who can build on the selected agent', () => {
 		const surface = (id: string, scopeMode: string, permission: string) => ({
 			id,

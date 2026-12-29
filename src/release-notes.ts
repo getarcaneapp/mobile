@@ -35,13 +35,20 @@ export const releaseNotes: ReleaseNote[] = [
 				text: 'Activity History settings moved to Server Settings as Activity Retention.',
 				appliesTo: 'both'
 			},
-			{ text: 'Builds became Build Image, without its server settings.', appliesTo: 'both' }
+			{ text: 'Builds became Build Image, without its server settings.', appliesTo: 'both' },
+			{
+				text: 'Server Settings row in More, including Git Repositories and Webhooks.',
+				appliesTo: 'both'
+			},
+			{ text: 'Topology is a view in Networks.', appliesTo: 'both' },
+			{ text: 'Agent Colors moved to Appearance.', appliesTo: 'both' },
+			{ text: 'Tab bar labels on by default.', appliesTo: 'both' }
 		],
 		removed: [
 			{ text: 'Timeouts page.', appliesTo: 'both' },
-			{ text: 'Agent Tunnel and Branding pages.', appliesTo: 'v3' }
+			{ text: 'Agent Tunnel and Branding pages.', appliesTo: 'v3' },
+			{ text: 'Goroutines, GC Pauses and Actors in Diagnostics.', appliesTo: 'both' }
 		],
-		removed: [{ text: 'Goroutines, GC Pauses and Actors in Diagnostics.', appliesTo: 'both' }],
 		fixed: [
 			{ text: 'List titles covering rows while scrolling on iOS.', appliesTo: 'both' },
 			{ text: 'Demo time left hard to read and off center on iOS.', appliesTo: 'both' },

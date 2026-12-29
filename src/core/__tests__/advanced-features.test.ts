@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vite-plus/test';
 
-import { filterMoreGroups, moreGroups, tileRows } from '../../features/settings/more-groups';
+import { destinationGroups, filterMoreGroups, tileRows } from '../../features/settings/more-groups';
 import { ServerCapabilities } from '../../sdk/client/ServerCapabilities';
 import type { User } from '../../sdk/models/user/User';
 import { advancedTabs, initialAdvancedFeatures } from '../advanced-tabs';
@@ -44,10 +44,12 @@ describe('advanced features', () => {
 
 	it('lists advanced destinations only when on', () => {
 		const listed = (advancedFeatures: boolean) =>
-			filterMoreGroups(moreGroups, available(advancedFeatures), '').flatMap((g) => g.tabs);
+			filterMoreGroups(destinationGroups, available(advancedFeatures), '').flatMap((g) => g.tabs);
 		assert.ok(!listed(false).some((tab) => advancedTabs.has(tab)));
 		assert.ok(listed(false).includes('gitOps'));
 		assert.ok(listed(true).includes('gitRepositories'));
+		assert.ok(!listed(false).includes('webhooks'));
+		assert.ok(listed(true).includes('webhooks'));
 	});
 
 	it('pads the last tile row', () => {

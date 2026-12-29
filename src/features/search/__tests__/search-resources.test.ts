@@ -17,6 +17,8 @@ import { groupResults, searchableResourceTypes } from '../search-resources';
 
 const available = (tabs: AppTab[]) => new Set<AppTab>(tabs);
 
+const nothing = { serverSettings: false, editDashboard: false };
+
 describe('search destination', () => {
 	it('is only offered on Arcane v3', () => {
 		const context = {
@@ -52,18 +54,33 @@ describe('local search', () => {
 	});
 
 	it('matches settings by keyword and hides inaccessible server settings', () => {
-		expect(localSections(' THEME ', [], available([]), false)[0]?.items[0]?.target).toEqual({
+		expect(localSections(' THEME ', [], available([]), nothing)[0]?.items[0]?.target).toEqual({
 			kind: 'route',
 			route: { path: 'settings/app/appearance', params: {} }
 		});
-		expect(localSections('server settings', [], available([]), false)).toEqual([]);
-		expect(localSections('server settings', [], available([]), true)[0]?.items[0]?.title).toBe(
+		expect(localSections('server settings', [], available([]), nothing)).toEqual([]);
+		const shown = { ...nothing, serverSettings: true };
+		expect(localSections('server settings', [], available([]), shown)[0]?.items[0]?.title).toBe(
 			'Server Settings'
 		);
 	});
 
+	it('finds the pages that left Preview Features by their old location', () => {
+		const paths = (query: string, editDashboard: boolean) =>
+			localSections(query, [], available([]), { ...nothing, editDashboard })
+				.flatMap((section) => section.items)
+				.map((item) => (item.target.kind === 'route' ? item.target.route.path : item.target.tab));
+		const colors = 'settings/app/environment-colors';
+		const dashboard = 'settings/app/dashboard-widgets';
+		expect(paths('preview features', true)).toEqual([colors, dashboard, 'preview-features']);
+		expect(paths('preview features', false)).toEqual([colors, 'preview-features']);
+		expect(paths('agent colors', false)).toEqual([colors]);
+		expect(paths('edit dashboard', true)).toEqual([dashboard]);
+		expect(paths('edit dashboard', false)).toEqual([]);
+	});
+
 	it('keeps the last eight distinct opens in the current scope only', () => {
-		const [item] = localSections('profile', [], available([]), false).flatMap(
+		const [item] = localSections('profile', [], available([]), nothing).flatMap(
 			(section) => section.items
 		);
 		if (!item) throw new Error('Expected a profile result');

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'vite-plus/test';
 
-import type { AppTab } from '@/core/app-tab';
+import { AppTabIDs, type AppTab } from '@/core/app-tab';
 
 import {
 	focusedTabGroup,
@@ -87,6 +87,20 @@ describe('sidebar destinations', () => {
 			{ title: 'Activity', tabs: ['updates'] },
 			{ title: 'Users & Access', tabs: ['users'] }
 		]);
+	});
+
+	it('lists every page once, with topology beside networks', () => {
+		const groups = sidebarGroups(new Set<AppTab>(AppTabIDs));
+		const tabs = groups.flatMap((group) => group.tabs);
+		assert.equal(new Set(tabs).size, tabs.length);
+		assert.equal(tabs[tabs.indexOf('networks') + 1], 'networkTopology');
+		const groupOf = (tab: AppTab) => groups.find((group) => group.tabs.includes(tab))?.title;
+		assert.equal(groupOf('gitRepositories'), 'Configuration');
+		assert.equal(groupOf('webhooks'), 'Configuration');
+		assert.equal(
+			sidebarSelection(root('(more)', { '(more)': stack('m', ['more', 'networkTopology']) })),
+			'networkTopology'
+		);
 	});
 
 	it('selects the focused tab or the destination opened from More', () => {

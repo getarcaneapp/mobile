@@ -33,6 +33,18 @@ const settings = [
 		symbol: 'rectangle.3.group.fill',
 		keywords: 'tab bar'
 	},
+	{
+		title: 'Agent Colors',
+		path: AppSettingsRoutes.environmentColors,
+		symbol: 'paintpalette.fill',
+		keywords: 'appearance preview features'
+	},
+	{
+		title: 'Edit Dashboard',
+		path: AppSettingsRoutes.dashboardWidgets,
+		symbol: 'square.grid.2x2',
+		keywords: 'widgets preview features'
+	},
 	{ title: 'Preview Features', path: 'preview-features', symbol: 'sparkles', keywords: '' },
 	{ title: serverSettingsTitle, path: 'server-settings', symbol: 'server.rack', keywords: '' }
 ];
@@ -75,7 +87,7 @@ export function localSections(
 	query: string,
 	groups: MoreDestinationGroup[],
 	visibleTabs: ReadonlySet<AppTab>,
-	hasServerSettings: boolean
+	shown: { serverSettings: boolean; editDashboard: boolean }
 ): SearchSection[] {
 	const term = query.trim().toLocaleLowerCase();
 	if (!term) return [];
@@ -85,7 +97,8 @@ export function localSections(
 	const matches = settings
 		.filter(
 			(item) =>
-				(item.path !== 'server-settings' || hasServerSettings) &&
+				(item.path !== 'server-settings' || shown.serverSettings) &&
+				(item.path !== AppSettingsRoutes.dashboardWidgets || shown.editDashboard) &&
 				`${item.title} ${item.keywords}`.toLocaleLowerCase().includes(term)
 		)
 		.map(settingItem);

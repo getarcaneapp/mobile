@@ -19,15 +19,18 @@ function Loading({ label }: { label: string }) {
 	);
 }
 
-export function NetworkTopologyScreen({
-	environmentID,
-	allEnvironments,
-	focusNetworkID
-}: {
+type NetworkTopologyProps = {
 	environmentID: EnvironmentID;
 	allEnvironments: boolean;
 	focusNetworkID?: string;
-}) {
+};
+
+export function NetworkTopologyView({
+	environmentID,
+	allEnvironments,
+	focusNetworkID,
+	embedded = false
+}: NetworkTopologyProps & { embedded?: boolean }) {
 	const model = useNetworkTopology({ environmentID, allEnvironments, focusNetworkID });
 	const { topology, layout } = model;
 
@@ -102,9 +105,24 @@ export function NetworkTopologyScreen({
 
 	return (
 		<>
-			<Stack.Screen options={{ title: 'Network Topology' }} />
 			<AndroidToolbar items={items} />
-			<View style={{ flex: 1, backgroundColor: colors.systemBackground }}>{content}</View>
+			<View
+				style={{
+					flex: 1,
+					backgroundColor: embedded ? colors.systemGroupedBackground : colors.systemBackground
+				}}
+			>
+				{content}
+			</View>
+		</>
+	);
+}
+
+export function NetworkTopologyScreen(props: NetworkTopologyProps) {
+	return (
+		<>
+			<Stack.Screen options={{ title: 'Network Topology' }} />
+			<NetworkTopologyView {...props} />
 		</>
 	);
 }
