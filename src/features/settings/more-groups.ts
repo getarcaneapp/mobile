@@ -46,15 +46,7 @@ export const serverSettingsGroups: MoreDestinationGroup[] = [
 	},
 	{
 		title: 'Configuration',
-		tabs: [
-			'notifications',
-			'variables',
-			'containerRegistries',
-			'templateRegistries',
-			'timeouts',
-			'tunnel',
-			'branding'
-		]
+		tabs: ['notifications', 'variables', 'containerRegistries', 'templateRegistries']
 	},
 	{
 		title: 'Maintenance',
@@ -66,7 +58,8 @@ export const moreGroups: MoreDestinationGroup[] = [...workspaceGroups, ...server
 
 const searchKeywords: Partial<Record<AppTab, string>> = {
 	activities: 'activity history, activity center, background tasks',
-	activityHistory: 'activity history, history retention, max entries, cleanup'
+	activityHistory: 'activity history, history retention, max entries, cleanup',
+	builds: 'builds, buildkit, depot'
 };
 
 export const moreTileColumns = 3;
