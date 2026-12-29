@@ -34,7 +34,8 @@ export const releaseNotes: ReleaseNote[] = [
 			{
 				text: 'Activity History settings moved to Server Settings as Activity Retention.',
 				appliesTo: 'both'
-			}
+			},
+			{ text: 'Full-screen Compose and .env editors in Create Project.', appliesTo: 'both' }
 		],
 		fixed: [
 			{ text: 'List titles covering rows while scrolling on iOS.', appliesTo: 'both' },

@@ -42,7 +42,6 @@ export type CodeEditorProps = {
 	onChangeText?: (text: string) => void;
 	language?: CodeEditorLanguage;
 	readOnly?: boolean;
-	height?: number;
 	accessibilityLabel?: string;
 	jumpTo?: CodeEditorJumpTarget;
 };
@@ -136,6 +135,11 @@ function highlight(text: string, language: CodeEditorLanguage): Span[] {
 
 type Selection = { start: number; end: number };
 
+function jumpSelection(text: string, jump: CodeEditorJumpTarget): Selection {
+	const offset = lineColumnToOffset(text, jump.line, jump.column);
+	return { start: offset, end: offset };
+}
+
 function autoIndent(
 	previous: string,
 	next: string,
@@ -196,7 +200,6 @@ export function CodeEditor({
 	onChangeText = noop,
 	language = 'yaml',
 	readOnly = false,
-	height,
 	accessibilityLabel,
 	jumpTo
 }: CodeEditorProps) {
@@ -205,11 +208,19 @@ export function CodeEditor({
 	const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
 	const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 	const latestTextRef = useRef(text);
-	const selectionRef = useRef<Selection>({ start: 0, end: 0 });
+	const [mountJump] = useState(() =>
+		jumpTo && !readOnly
+			? { token: jumpTo.token, selection: jumpSelection(text, jumpTo) }
+			: undefined
+	);
+	const selectionRef = useRef<Selection>(mountJump?.selection ?? { start: 0, end: 0 });
 	const focusedRef = useRef(false);
-	const pendingFocusSelectionRef = useRef<Selection | undefined>(undefined);
-	const lastJumpTokenRef = useRef<number | undefined>(undefined);
-	const [pendingSelection, setPendingSelection] = useState<Selection>();
+	const pendingFocusSelectionRef = useRef<Selection | undefined>(mountJump?.selection);
+	const revealedSelectionRef = useRef<Selection | undefined>(mountJump?.selection);
+	const lastJumpTokenRef = useRef<number | undefined>(mountJump?.token);
+	const [pendingSelection, setPendingSelection] = useState<Selection | undefined>(
+		mountJump?.selection
+	);
 	const [focused, setFocused] = useState(false);
 	const highlightLanguage =
 		!readOnly && text.length > maximumEditableHighlightedLength ? 'plaintext' : language;
@@ -226,10 +237,11 @@ export function CodeEditor({
 			scrollRef.current?.scrollTo({ y: Math.max(0, (jumpTo.line - 1) * 18), animated: true });
 			return;
 		}
-		const offset = lineColumnToOffset(latestTextRef.current, jumpTo.line, jumpTo.column);
-		const next = { start: offset, end: offset };
+		const next = jumpSelection(latestTextRef.current, jumpTo);
 		selectionRef.current = next;
+		revealedSelectionRef.current = next;
 		setPendingSelection(next);
+		inputRef.current?.setSelection(next.start, next.end);
 		if (!focusedRef.current) {
 			pendingFocusSelectionRef.current = next;
 			inputRef.current?.focus();
@@ -265,6 +277,7 @@ export function CodeEditor({
 	};
 
 	const runQuickKey = (key: QuickKey) => {
+		revealedSelectionRef.current = undefined;
 		switch (key.kind) {
 			case 'insert':
 				replaceSelection(key.insertion, key.cursorOffset);
@@ -364,11 +377,9 @@ export function CodeEditor({
 		</Text>
 	);
 
-	const containerStyle = height !== undefined ? { height } : { flex: 1 };
-
 	if (readOnly) {
 		return (
-			<View style={containerStyle}>
+			<View style={{ flex: 1 }}>
 				<ScrollView
 					ref={scrollRef}
 					style={{ flex: 1 }}
@@ -387,6 +398,7 @@ export function CodeEditor({
 		<>
 			<TextInput
 				ref={inputRef}
+				autoFocus={mountJump !== undefined}
 				multiline
 				autoCapitalize="none"
 				autoCorrect={false}
@@ -398,6 +410,13 @@ export function CodeEditor({
 				accessibilityLabel={accessibilityLabel}
 				inputAccessoryViewID={Platform.OS === 'ios' ? accessoryID : undefined}
 				selection={pendingSelection}
+				onLayout={() => {
+					const revealed = revealedSelectionRef.current;
+					if (revealed) inputRef.current?.setSelection(revealed.start, revealed.end);
+				}}
+				onTouchStart={() => {
+					revealedSelectionRef.current = undefined;
+				}}
 				onFocus={() => {
 					focusedRef.current = true;
 					setFocused(true);
@@ -410,13 +429,22 @@ export function CodeEditor({
 				}}
 				onBlur={() => {
 					focusedRef.current = false;
+					revealedSelectionRef.current = undefined;
 					setFocused(false);
 				}}
 				onSelectionChange={(event: TextInputSelectionChangeEvent) => {
-					selectionRef.current = event.nativeEvent.selection;
+					const { selection } = event.nativeEvent;
+					selectionRef.current = selection;
+					if (
+						!pendingFocusSelectionRef.current &&
+						revealedSelectionRef.current?.start !== selection.start
+					) {
+						revealedSelectionRef.current = undefined;
+					}
 					if (pendingSelection && !pendingFocusSelectionRef.current) setPendingSelection(undefined);
 				}}
 				onChangeText={(next) => {
+					revealedSelectionRef.current = undefined;
 					if (language === 'yaml') {
 						const indented = autoIndent(text, next, selectionRef.current);
 						if (indented) {
@@ -448,13 +476,13 @@ export function CodeEditor({
 		</>
 	);
 
-	if (Platform.OS === 'android' && height === undefined) {
+	if (Platform.OS === 'android') {
 		return (
-			<KeyboardAvoidingView behavior="padding" automaticOffset style={containerStyle}>
+			<KeyboardAvoidingView behavior="padding" automaticOffset style={{ flex: 1 }}>
 				{editor}
 			</KeyboardAvoidingView>
 		);
 	}
 
-	return <View style={containerStyle}>{editor}</View>;
+	return <View style={{ flex: 1 }}>{editor}</View>;
 }
