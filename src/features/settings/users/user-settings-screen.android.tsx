@@ -8,20 +8,26 @@ import { FormNumberField } from '@/ui/components/form-fields';
 import { m3 } from '@/ui/components/material-colors';
 
 import { M3Section, SwitchRow } from '../shared/android-material';
+import { AndroidSaveToolbar, DiscardChangesRow } from '../shared/android-save-toolbar';
 import { FormErrorSection } from '../shared/form-error-section';
-import { SettingsSaveBar, settingsSaveBarHeight } from '../shared/settings-save-bar';
 
 import { useUserSettings } from './use-user-settings';
 
 export function UserSettingsScreen() {
 	const model = useUserSettings();
 	const [refreshing, setRefreshing] = useState(false);
+	const action = {
+		hasChanges: model.hasChanges,
+		isSaving: model.isSaving,
+		isInteractionDisabled: model.isLoading
+	};
 	return (
 		<View style={{ flex: 1 }}>
 			<Stack.Screen options={{ title: 'User Settings' }} />
+			<AndroidSaveToolbar {...action} onSave={model.save} />
 			<ScrollView
 				style={{ backgroundColor: colors.systemGroupedBackground }}
-				contentContainerStyle={{ paddingBottom: settingsSaveBarHeight + 16 }}
+				contentContainerStyle={{ paddingBottom: 32 }}
 				keyboardShouldPersistTaps="handled"
 				refreshControl={
 					<RefreshControl
@@ -55,6 +61,7 @@ export function UserSettingsScreen() {
 							helper="Megabytes (1–50)"
 						/>
 					) : null}
+					<DiscardChangesRow {...action} onDiscard={model.revertChanges} />
 				</M3Section>
 				<FormErrorSection message={model.errorMessage} />
 			</ScrollView>
@@ -74,13 +81,6 @@ export function UserSettingsScreen() {
 					<ArcaneLoadingView label="Loading…" />
 				</View>
 			) : null}
-			<SettingsSaveBar
-				hasChanges={model.hasChanges}
-				isSaving={model.isSaving}
-				isInteractionDisabled={model.isLoading}
-				onSave={model.save}
-				onRevert={model.revertChanges}
-			/>
 		</View>
 	);
 }

@@ -1,10 +1,8 @@
 import { routeGroupName } from '@/core/paths';
 import { isAppTab, type AppTab } from '@/core/app-tab';
 import {
+	destinationGroups,
 	filterMoreGroups,
-	moreGroups,
-	moreTiles,
-	resourcesTitle,
 	type MoreDestinationGroup
 } from '@/features/settings/more-groups';
 
@@ -21,11 +19,7 @@ export function isSidebarItem(value: string): value is SidebarItem {
 }
 
 export function sidebarGroups(available: ReadonlySet<AppTab>): MoreDestinationGroup[] {
-	return filterMoreGroups(
-		[{ title: resourcesTitle, tabs: moreTiles }, ...moreGroups],
-		available,
-		''
-	);
+	return filterMoreGroups(destinationGroups, available, '');
 }
 
 export type NavigationRouteLike = { key?: string; name: string; state?: NavigationStateLike };

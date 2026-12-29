@@ -22,12 +22,11 @@ import { Stack } from 'expo-router';
 import { View } from 'react-native';
 
 import { systemColors } from '@/theme/colors';
-import { AppToolbar } from '@/ui/components/toolbar';
 import { FormSecureField, FormTextField } from '@/ui/components/form-fields';
 import { UserAvatarCircle } from '@/ui/components/user-avatar';
 
 import { NavLinkRow } from './nav-link-row';
-import { SettingsSaveBar, SettingsSaveBarSpacer } from '../shared/settings-save-bar';
+import { DiscardChangesSection, SaveToolbar } from '../shared/save-toolbar';
 import { useProfile, type ProfileModel } from './use-profile';
 
 function Pill({ text, color }: { text: string; color: string }) {
@@ -103,11 +102,16 @@ function PasswordSection({ model }: { model: ProfileModel }) {
 
 export function ProfileScreen() {
 	const model = useProfile();
+	const action = {
+		hasChanges: model.hasChanges,
+		isSaving: model.isSaving,
+		canSave: model.canSave
+	};
 
 	return (
 		<>
 			<Stack.Screen options={{ title: 'Account', headerLargeTitleEnabled: false }} />
-			<AppToolbar>
+			<SaveToolbar {...action} onSave={model.save}>
 				<Stack.Toolbar.Menu
 					icon="rectangle.portrait.and.arrow.right"
 					tintColor={systemColors.red}
@@ -128,7 +132,7 @@ export function ProfileScreen() {
 						Sign Out & Change Server
 					</Stack.Toolbar.MenuAction>
 				</Stack.Toolbar.Menu>
-			</AppToolbar>
+			</SaveToolbar>
 			<View style={{ flex: 1 }}>
 				<Host style={{ flex: 1 }}>
 					<FormErrorLayout error={model.formError}>
@@ -192,6 +196,7 @@ export function ProfileScreen() {
 							) : null}
 
 							{!model.isOIDCUser ? <PasswordSection model={model} /> : null}
+							<DiscardChangesSection {...action} onDiscard={model.revertChanges} />
 
 							{model.showsSecurity ? (
 								<Section title="Security">
@@ -221,18 +226,9 @@ export function ProfileScreen() {
 									</Text>
 								</LabeledContent>
 							</Section>
-
-							<SettingsSaveBarSpacer />
 						</Form>
 					</FormErrorLayout>
 				</Host>
-				<SettingsSaveBar
-					hasChanges={model.hasChanges}
-					isSaving={model.isSaving}
-					canSave={model.canSave}
-					onSave={model.save}
-					onRevert={model.revertChanges}
-				/>
 			</View>
 		</>
 	);

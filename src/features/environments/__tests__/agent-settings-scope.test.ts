@@ -69,14 +69,10 @@ function setup() {
 			...(envID === 'a' ? [field('legacy', '1')] : [])
 		];
 	});
-	const put = vi.fn(async (_path: string, _options: { body: Record<string, string> }) => []);
-	const client = {
-		settings: { getSettings, updateSettings },
-		rest: { put, environmentPath: (id: string, path: string) => `environments/${id}/${path}` }
-	} as unknown as ArcaneClient;
+	const client = { settings: { getSettings, updateSettings } } as unknown as ArcaneClient;
 	manager.client = client;
 	const draft = createEnvironmentSettingsDraft('a', 'Alpha');
-	return { client, draft, getSettings, updateSettings, put };
+	return { client, draft, getSettings, updateSettings };
 }
 
 describe('all online agent settings', () => {
@@ -151,7 +147,7 @@ describe('all online agent settings', () => {
 		expect(updateSettings).not.toHaveBeenCalled();
 	});
 	it('defaults to All Agents and switches to one agent like the web scope bar', async () => {
-		const { client, draft, getSettings, updateSettings, put } = setup();
+		const { client, draft, getSettings, updateSettings } = setup();
 		await draft.getState().load(client, fields, true);
 		const { scopeOptions } = draft.getState();
 		expect(draft.getState().scope).toBe('');
@@ -173,7 +169,6 @@ describe('all online agent settings', () => {
 		draft.getState().setScope('');
 		expect(draft.getState().scope).toBe('b');
 		expect(await draft.getState().save(client, fields)).toBe(true);
-		expect(updateSettings).not.toHaveBeenCalled();
-		expect(put.mock.calls).toEqual([['environments/b/settings', { body: { limit: '7' } }]]);
+		expect(updateSettings.mock.calls).toEqual([[{ envID: 'b', body: { limit: '7' } }]]);
 	});
 });

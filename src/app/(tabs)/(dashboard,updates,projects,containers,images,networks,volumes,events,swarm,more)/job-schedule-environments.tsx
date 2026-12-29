@@ -1,3 +1,3 @@
-import { JobScheduleEnvironmentsScreen } from '@/features/jobs/job-schedule-environments-screen';
+import { JobsDestination } from '@/features/jobs/jobs-destination';
 
-export default JobScheduleEnvironmentsScreen;
+export default JobsDestination;

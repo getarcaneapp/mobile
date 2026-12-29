@@ -81,16 +81,12 @@ export function useTemplateRegistryForm() {
 		update,
 		isEditing,
 		title: isEditing ? 'Edit Template Registry' : 'Add Template Registry',
-		saveAccessibilityLabel: isEditing ? 'Save' : 'Add',
+		saveTitle: isEditing ? 'Save' : 'Add',
 		hasChanges,
 		canSave: draft.name !== '' && draft.url !== '',
 		isLoading,
 		formError,
 		save: () => void saveRegistry(),
-		revertChanges: () => {
-			setDraft(populate(registry));
-			setFormError(undefined);
-		},
 		cancel: dismiss
 	};
 }

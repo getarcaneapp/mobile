@@ -2,21 +2,24 @@ import { tabTitle, type AppTab } from '@/core/app-tab';
 
 export type MoreDestinationGroup = { title: string; tabs: AppTab[] };
 
-export const resourcesTitle = 'Resources';
+export const resourcesGroup: MoreDestinationGroup = {
+	title: 'Resources',
+	tabs: [
+		'dashboard',
+		'projects',
+		'containers',
+		'images',
+		'networks',
+		'networkTopology',
+		'ports',
+		'volumes',
+		'swarm',
+		'podman',
+		'imageVulnerabilities'
+	]
+};
 
-export const moreTiles: AppTab[] = [
-	'dashboard',
-	'projects',
-	'containers',
-	'images',
-	'networks',
-	'ports',
-	'networkTopology',
-	'volumes',
-	'swarm',
-	'podman',
-	'imageVulnerabilities'
-];
+const viewParents: Partial<Record<AppTab, AppTab>> = { networkTopology: 'networks' };
 
 export const workspaceGroups: MoreDestinationGroup[] = [
 	{
@@ -25,7 +28,7 @@ export const workspaceGroups: MoreDestinationGroup[] = [
 	},
 	{
 		title: 'Automation',
-		tabs: ['gitOps', 'gitRepositories', 'webhooks', 'jobs', 'builds']
+		tabs: ['gitOps', 'jobs', 'builds']
 	}
 ];
 
@@ -38,7 +41,14 @@ export const serverSettingsGroups: MoreDestinationGroup[] = [
 	},
 	{
 		title: 'Configuration',
-		tabs: ['notifications', 'variables', 'containerRegistries', 'templateRegistries']
+		tabs: [
+			'notifications',
+			'webhooks',
+			'variables',
+			'containerRegistries',
+			'gitRepositories',
+			'templateRegistries'
+		]
 	},
 	{
 		title: 'Maintenance',
@@ -46,12 +56,19 @@ export const serverSettingsGroups: MoreDestinationGroup[] = [
 	}
 ];
 
-export const moreGroups: MoreDestinationGroup[] = [...workspaceGroups, ...serverSettingsGroups];
+export const destinationGroups: MoreDestinationGroup[] = [
+	resourcesGroup,
+	...workspaceGroups,
+	...serverSettingsGroups
+];
 
 const searchKeywords: Partial<Record<AppTab, string>> = {
 	activities: 'activity history, activity center, background tasks',
 	activityHistory: 'activity history, history retention, max entries, cleanup',
-	builds: 'builds, buildkit, depot'
+	builds: 'builds, buildkit, depot',
+	gitRepositories: 'automation',
+	networkTopology: 'network topology',
+	webhooks: 'automation'
 };
 
 export const moreTileColumns = 3;
@@ -83,4 +100,19 @@ export function filterMoreGroups(
 			: accessible;
 		return matches.length ? [{ title: group.title, tabs: matches }] : [];
 	});
+}
+
+export function moreTileGroups(
+	available: ReadonlySet<AppTab>,
+	visibleTabs: ReadonlySet<AppTab>
+): MoreDestinationGroup[] {
+	const listed = [...available].filter((tab) => {
+		const parent = viewParents[tab];
+		return !visibleTabs.has(tab) && (parent === undefined || !available.has(parent));
+	});
+	return filterMoreGroups([resourcesGroup, ...workspaceGroups], new Set(listed), '');
+}
+
+export function hasServerSettings(available: ReadonlySet<AppTab>): boolean {
+	return filterMoreGroups(serverSettingsGroups, available, '').length > 0;
 }

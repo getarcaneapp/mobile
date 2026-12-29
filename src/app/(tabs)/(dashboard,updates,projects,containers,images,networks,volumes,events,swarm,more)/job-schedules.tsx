@@ -1,3 +1,3 @@
-import { JobScheduleConfigScreen } from '@/features/jobs/job-schedule-config-screen';
+import { JobsListScreen } from '@/features/jobs/jobs-list-screen';
 
-export default JobScheduleConfigScreen;
+export default JobsListScreen;

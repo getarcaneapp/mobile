@@ -59,7 +59,7 @@ describe('volume selection', () => {
 		const options = [...volumes, bind];
 		expect(selectedProjectVolumeKeys(options, {})).toEqual(['data']);
 		expect(selectedProjectVolumeKeys(options, { [bind.key]: true })).toEqual(['data', bind.key]);
-		const draft = ProjectBackupPolicyDraft.make('id');
+		const draft = ProjectBackupPolicyDraft.make('id', '0 2 * * *');
 		expect(ProjectBackupPolicyDraft.volumeChecked(draft, { ...bind, included: true })).toBe(false);
 		const edited = ProjectBackupPolicyDraft.toggleVolume(draft, options, bind.key, true);
 		expect(ProjectBackupPolicyDraft.volumeChecked(edited, bind)).toBe(true);
@@ -168,7 +168,7 @@ describe('backup schedules', () => {
 	const volumes = [volume('data'), volume('logs'), volume('gone', { included: false })];
 
 	it('follows the project until volumes are chosen', () => {
-		const draft = ProjectBackupPolicyDraft.make('id');
+		const draft = ProjectBackupPolicyDraft.make('id', '0 2 * * *');
 		expect(ProjectBackupPolicyDraft.update(draft)).not.toHaveProperty('volumes');
 		const edited = ProjectBackupPolicyDraft.toggleVolume(draft, volumes, 'logs', false);
 		expect(edited.volumes).toEqual(['data']);
@@ -177,7 +177,7 @@ describe('backup schedules', () => {
 	});
 
 	it('validates storage choices', () => {
-		const draft = ProjectBackupPolicyDraft.make('id');
+		const draft = ProjectBackupPolicyDraft.make('id', '0 2 * * *');
 		expect(ProjectBackupPolicyDraft.isValid(draft)).toBe(true);
 		expect(ProjectBackupPolicyDraft.isValid({ ...draft, localEnabled: false })).toBe(false);
 		expect(ProjectBackupPolicyDraft.isValid({ ...draft, s3Enabled: true })).toBe(false);

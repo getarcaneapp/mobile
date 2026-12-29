@@ -11,6 +11,7 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack, useRouter } from 'expo-router';
 
+import { systemColors } from '@/theme/colors';
 import { AppToolbar } from '@/ui/app-toolbar';
 import { Image } from '@/ui/components/swiftui-image';
 import { Host } from '@/ui/host';
@@ -23,7 +24,7 @@ import { useMoreDestinations } from './use-more-destinations';
 
 export function MoreScreen() {
 	const router = useRouter();
-	const { available, tileGroups, hasServerSettings, open } = useMoreDestinations();
+	const { available, tileGroups, showsServerSettings, open } = useMoreDestinations();
 
 	return (
 		<>
@@ -36,28 +37,11 @@ export function MoreScreen() {
 				/>
 			</AppToolbar>
 			<AppToolbar placement="right">
-				{hasServerSettings ? (
-					<AppToolbar.Menu icon="gearshape" accessibilityLabel="Settings">
-						<AppToolbar.MenuAction
-							icon="gearshape"
-							onPress={() => router.push('/(tabs)/(more)/app-settings')}
-						>
-							App Settings
-						</AppToolbar.MenuAction>
-						<AppToolbar.MenuAction
-							icon="server.rack"
-							onPress={() => router.push('/(tabs)/(more)/server-settings' as never)}
-						>
-							{serverSettingsTitle}
-						</AppToolbar.MenuAction>
-					</AppToolbar.Menu>
-				) : (
-					<AppToolbar.Button
-						icon="gearshape"
-						accessibilityLabel="App Settings"
-						onPress={() => router.push('/(tabs)/(more)/app-settings')}
-					/>
-				)}
+				<AppToolbar.Button
+					icon="gearshape"
+					accessibilityLabel="App Settings"
+					onPress={() => router.push('/(tabs)/(more)/app-settings')}
+				/>
 			</AppToolbar>
 			<Host style={{ flex: 1 }}>
 				<List modifiers={[listStyle('insetGrouped'), listSectionSpacing(20)]}>
@@ -94,6 +78,22 @@ export function MoreScreen() {
 								<DisclosureChevron />
 							</HStack>
 						</Button>
+						{showsServerSettings ? (
+							<Button
+								onPress={() => router.push('/(tabs)/(more)/server-settings' as never)}
+								modifiers={[buttonStyle('plain')]}
+							>
+								<HStack spacing={12} modifiers={[contentShape(shapes.rectangle())]}>
+									<Image
+										systemName="server.rack"
+										modifiers={[foregroundStyle(systemColors.gray), frame({ width: 36 })]}
+									/>
+									<Text>{serverSettingsTitle}</Text>
+									<Spacer />
+									<DisclosureChevron />
+								</HStack>
+							</Button>
+						) : null}
 					</Section>
 					{tileGroups.map((group) => (
 						<TileSection key={group.title} group={group} onOpen={open} />

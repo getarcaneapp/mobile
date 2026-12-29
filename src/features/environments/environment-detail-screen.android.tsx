@@ -2,7 +2,6 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
-import { AndroidToolbar } from '@/features/containers/android-toolbar';
 import { useAccentColor } from '@/theme/accent';
 import { colors } from '@/theme/colors';
 import { FormErrorLayout } from '@/ui/components/form-error-layout';
@@ -11,12 +10,9 @@ import { ErrorBanner } from '@/ui/components/error-banner';
 import { m3 } from '@/ui/components/material-colors';
 import { ResourceStatusBadge } from '@/ui/components/resource-status-badge';
 import { ScrollableTabBar } from '@/ui/components/scrollable-tab-bar';
-import {
-	SaveBarClearanceSection,
-	SettingsSectionsView,
-	AgentScopeRow
-} from '@/ui/components/settings-form';
-import { SettingsSaveBar } from '@/features/settings/shared/settings-save-bar';
+import { SettingsSectionsView, AgentScopeRow } from '@/ui/components/settings-form';
+import { AndroidSaveToolbar } from '@/features/settings/shared/android-save-toolbar';
+import type { AndroidMenuItem } from '@/features/settings/shared/android-toolbar';
 import {
 	environmentSecuritySectionCases,
 	environmentSecuritySections,
@@ -352,11 +348,7 @@ function TabContent({ model }: { model: EnvironmentDetailModel }) {
 						/>
 					))}
 					{model.selectedTab === 'Automations' ? (
-						<NavigationRow
-							title="Schedules"
-							icon="clock.arrow.2.circlepath"
-							onPress={model.openSchedules}
-						/>
+						<NavigationRow title="Jobs" icon="calendar.badge.clock" onPress={model.openJobs} />
 					) : model.canBuildImages ? (
 						<NavigationRow title="Build Image" icon="hammer.fill" onPress={model.openBuilds} />
 					) : null}
@@ -381,23 +373,41 @@ export function EnvironmentDetailScreen(props: { id?: string; name?: string }) {
 	const model = useEnvironmentDetail(id, name);
 	const [refreshing, setRefreshing] = useState(false);
 	const accent = useAccentColor();
+	const menuItems: AndroidMenuItem[] = [];
+	if (model.isAdmin)
+		menuItems.push({ id: 'upgrade', title: 'Upgrade Arcane', onPress: model.openUpgrade });
+	if (model.hasChanges)
+		menuItems.push({
+			id: 'discard',
+			title: 'Discard Changes',
+			destructive: true,
+			disabled: model.discardDisabled,
+			onPress: model.revertSettings
+		});
 
 	return (
 		<>
 			<Stack.Screen options={{ title: model.title }} />
-			{model.isAdmin ? (
-				<AndroidToolbar
-					items={[
-						{
-							kind: 'menu',
-							id: 'more',
-							icon: 'ellipsis.circle',
-							label: 'More options',
-							items: [{ id: 'upgrade', title: 'Upgrade Arcane', onPress: model.openUpgrade }]
-						}
-					]}
-				/>
-			) : null}
+			<AndroidSaveToolbar
+				hasChanges={model.hasChanges}
+				isSaving={model.isSaving}
+				canSave={model.canEditSettings}
+				isInteractionDisabled={model.draftIsLoading}
+				onSave={model.saveSettings}
+				items={
+					menuItems.length > 0
+						? [
+								{
+									kind: 'menu',
+									id: 'more',
+									icon: 'ellipsis.circle',
+									label: 'More options',
+									items: menuItems
+								}
+							]
+						: []
+				}
+			/>
 			<View style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}>
 				<FormErrorLayout error={model.settingsError}>
 					<ScrollView
@@ -422,18 +432,8 @@ export function EnvironmentDetailScreen(props: { id?: string; name?: string }) {
 							accessibilityLabel="Agent detail sections"
 						/>
 						<TabContent model={model} />
-						{model.showsSaveBar ? <SaveBarClearanceSection /> : null}
 					</ScrollView>
 				</FormErrorLayout>
-				<SettingsSaveBar
-					isPresented={model.showsSaveBar}
-					hasChanges={model.hasChanges}
-					isSaving={model.isSaving}
-					canSave={model.canEditSettings}
-					isInteractionDisabled={model.draftIsLoading}
-					onSave={model.saveSettings}
-					onRevert={model.revertSettings}
-				/>
 			</View>
 		</>
 	);

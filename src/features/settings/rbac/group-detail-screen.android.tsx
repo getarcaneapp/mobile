@@ -10,24 +10,24 @@ import { MaterialListItem } from '@/ui/material/list';
 
 import { ActionErrorAlert } from '../shared/action-error-alert';
 import { M3Section, TextButtonRow } from '../shared/android-material';
+import { AndroidSaveToolbar, DiscardChangesRow } from '../shared/android-save-toolbar';
 import { LongPressMenu } from '../shared/long-press-menu';
-import { SettingsSaveBar, settingsSaveBarHeight } from '../shared/settings-save-bar';
 
 import { useGroupDetail } from './use-group-detail';
 
 export function GroupDetailScreen() {
 	const model = useGroupDetail();
 	const { group } = model;
+	const action = { hasChanges: model.hasChanges, isSaving: model.isSaving };
 
 	return (
 		<View style={{ flex: 1 }}>
 			<Stack.Screen options={{ title: model.title }} />
+			<AndroidSaveToolbar {...action} onSave={model.save} />
 			<FormErrorLayout error={model.formError}>
 				<ScrollView
 					style={{ backgroundColor: colors.systemGroupedBackground }}
-					contentContainerStyle={{
-						paddingBottom: (model.canManage ? settingsSaveBarHeight : 0) + 16
-					}}
+					contentContainerStyle={{ paddingBottom: 32 }}
 					keyboardShouldPersistTaps="handled"
 				>
 					<M3Section title="Group">
@@ -48,6 +48,7 @@ export function GroupDetailScreen() {
 									axis="vertical"
 									lineLimit={{ min: 1, max: 4 }}
 								/>
+								<DiscardChangesRow {...action} onDiscard={model.revertChanges} />
 							</>
 						) : (
 							<>
@@ -114,14 +115,6 @@ export function GroupDetailScreen() {
 					) : null}
 				</ScrollView>
 			</FormErrorLayout>
-			{model.canManage ? (
-				<SettingsSaveBar
-					hasChanges={model.hasChanges}
-					isSaving={model.isSaving}
-					onSave={model.save}
-					onRevert={model.revertChanges}
-				/>
-			) : null}
 			<ActionErrorAlert
 				title="Couldn't Remove Mapping"
 				message={model.actionErrorMessage}
