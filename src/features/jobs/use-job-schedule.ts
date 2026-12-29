@@ -10,6 +10,7 @@ import type { PublicSetting, SettingLockReason } from '@/sdk/models/settings/Set
 import { useClientManager } from '@/stores/client-manager';
 import { useFormError } from '@/ui/components/form-error-state';
 import { settingLockCaption } from '@/ui/components/settings-form-draft';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { isScheduleKey, type ScheduleKey } from './job-schedule-keys';
@@ -113,6 +114,7 @@ export function useJobSchedule(
 	const canEdit = canUpdate && saved?.value !== undefined && lockReason === undefined;
 	const value = draft ?? current ?? '';
 	const hasChanges = canEdit && draft !== undefined && draft.trim() !== current;
+	useUnsavedChanges(hasChanges);
 
 	const save = async () => {
 		if (!client || key === undefined || !hasChanges || isSaving) return;
