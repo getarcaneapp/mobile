@@ -39,24 +39,19 @@ export function ChartScrubber({
 		setSelected(nearestIndex(offsets, x));
 	};
 	const release = () => setSelected(undefined);
-	const drag = Gesture.Pan()
-		.runOnJS(true)
-		.activeOffsetX([-4, 4])
-		.failOffsetY([-12, 12])
-		.onStart((event) => scrubTo(event.x))
-		.onUpdate((event) => scrubTo(event.x))
-		.onFinalize(release);
-	const hold = Gesture.LongPress()
-		.runOnJS(true)
-		.minDuration(150)
-		.maxDistance(width)
-		.onStart((event) => scrubTo(event.x))
-		.onFinalize(release);
+	const scrub = () =>
+		Gesture.Pan()
+			.runOnJS(true)
+			.onStart((event) => scrubTo(event.x))
+			.onUpdate((event) => scrubTo(event.x))
+			.onEnd(release);
+	const drag = scrub().activeOffsetX([-4, 4]).failOffsetY([-12, 12]);
+	const hold = scrub().activateAfterLongPress(150);
 	const marker =
 		(selected === undefined ? undefined : positions[selected]) ?? positions[positions.length - 1];
 
 	return (
-		<GestureDetector gesture={Gesture.Simultaneous(drag, hold)}>
+		<GestureDetector gesture={Gesture.Race(drag, hold)}>
 			<View
 				collapsable={false}
 				style={{
