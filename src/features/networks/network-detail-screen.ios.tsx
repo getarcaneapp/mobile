@@ -248,11 +248,13 @@ export function NetworkDetailScreen() {
 								</InfoRow>
 							</>
 						) : null}
-						<LinkRow
-							title="Topology"
-							systemImage="point.topleft.down.curvedto.point.bottomright.up"
-							onPress={model.openTopology}
-						/>
+						{model.canViewTopology ? (
+							<LinkRow
+								title="Topology"
+								systemImage="point.topleft.down.curvedto.point.bottomright.up"
+								onPress={model.openTopology}
+							/>
+						) : null}
 					</InfoSection>
 					{peers.length > 0 ? (
 						<InfoSection title="Peers" count={peers.length}>

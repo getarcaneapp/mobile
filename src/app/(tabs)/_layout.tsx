@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { routeGroupName } from '@/core/paths';
 import { pinnableTabs, systemImage, tabBarTitle } from '@/core/app-tab';
-import { Keys, storage, useStoredBool } from '@/core/storage';
+import { Keys, storage } from '@/core/storage';
+import { useShowTabLabels } from '@/core/tab-labels';
 import { ActiveDemoBanner } from '@/features/navigation/active-demo-banner';
 import { LargeScreenNavigation } from '@/features/navigation/large-screen-navigation';
 import { useNavigationLayout } from '@/features/navigation/use-navigation-layout';
@@ -39,7 +40,7 @@ function TabsNavigationObserver() {
 
 export default function TabsLayout() {
 	const accent = useAccentColor();
-	const [showTabLabels] = useStoredBool(Keys.showTabLabels, false);
+	const [showTabLabels] = useShowTabLabels();
 	const { visible } = useVisibleTabs();
 	const layout = useNavigationLayout();
 	const insets = useSafeAreaInsets();
