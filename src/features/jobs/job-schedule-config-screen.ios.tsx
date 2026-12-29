@@ -1,5 +1,6 @@
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Host } from '@/ui/host';
-import { Button, Form, HStack, Label, Section, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import { Button, Form, HStack, Section, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import { Image } from '@/ui/components/swiftui-image';
 import {
 	background,
@@ -92,47 +93,39 @@ export function JobScheduleConfigView({
 				)}
 			</AppToolbar>
 			<Host style={{ flex: 1 }}>
-				<Form modifiers={[refreshable(model.refresh)]}>
-					{model.showsLoading ? (
-						<Section>
-							<HStack>
-								<Spacer />
-								<ArcaneLoadingViewSwiftUI label="Loading schedules…" />
-								<Spacer />
-							</HStack>
-						</Section>
-					) : (
-						<>
-							<Section footer={<Text>{scheduleFooter(environmentName)}</Text>}>
-								{jobScheduleFields.map((field) => (
-									<ScheduleRow key={field.key} model={model} field={field} />
-								))}
+				<FormErrorLayout error={model.formError}>
+					<Form modifiers={[refreshable(model.refresh)]}>
+						{model.showsLoading ? (
+							<Section>
+								<HStack>
+									<Spacer />
+									<ArcaneLoadingViewSwiftUI label="Loading schedules…" />
+									<Spacer />
+								</HStack>
 							</Section>
-
-							{model.hasChanges ? (
-								<Section>
-									<Button role="destructive" onPress={model.discardChanges}>
-										<HStack>
-											<Spacer />
-											<Text>Discard Changes</Text>
-											<Spacer />
-										</HStack>
-									</Button>
+						) : (
+							<>
+								<Section footer={<Text>{scheduleFooter(environmentName)}</Text>}>
+									{jobScheduleFields.map((field) => (
+										<ScheduleRow key={field.key} model={model} field={field} />
+									))}
 								</Section>
-							) : null}
 
-							{model.errorMessage !== undefined ? (
-								<Section>
-									<Label
-										title={model.errorMessage}
-										systemImage="exclamationmark.triangle"
-										modifiers={[foregroundStyle(systemColors.red)]}
-									/>
-								</Section>
-							) : null}
-						</>
-					)}
-				</Form>
+								{model.hasChanges ? (
+									<Section>
+										<Button role="destructive" onPress={model.discardChanges}>
+											<HStack>
+												<Spacer />
+												<Text>Discard Changes</Text>
+												<Spacer />
+											</HStack>
+										</Button>
+									</Section>
+								) : null}
+							</>
+						)}
+					</Form>
+				</FormErrorLayout>
 			</Host>
 		</>
 	);

@@ -13,6 +13,7 @@ import { useClientManager } from '@/stores/client-manager';
 import { useEnvironmentsStore } from '@/stores/environments-store';
 import { useOperationSheet } from '@/stores/operation-sheet';
 import { streamOperationEvents, useOperationStore } from '@/stores/operation-store';
+import { formErrorOr, useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import {
@@ -66,6 +67,7 @@ export function useBuildSettings(environmentID: EnvironmentID) {
 	const openOperationSheet = useOperationSheet();
 	const [loaded, setLoaded] = useState<LoadedSettings>();
 	const [isSaving, setIsSaving] = useState(false);
+	const [saveError, setSaveError] = useFormError();
 	const [reload, setReload] = useState(0);
 	const generation = useClientManager((s) => s.clientGeneration);
 	const key = `${generation}:${environmentID}:${isV3}:${reload}`;
@@ -121,17 +123,17 @@ export function useBuildSettings(environmentID: EnvironmentID) {
 			return;
 		const error = buildSettingsError(form);
 		if (error) {
-			patch(() => ({ errorMessage: error }));
+			setSaveError(error);
 			return;
 		}
 		setIsSaving(true);
-		patch(() => ({ errorMessage: undefined }));
+		setSaveError(undefined);
 		const failure = await withCleanup(
 			() => saveSettings(client, environmentID, body),
 			() => setIsSaving(false)
 		);
 		if (failure !== undefined) {
-			patch(() => ({ errorMessage: failure }));
+			setSaveError(failure);
 			return;
 		}
 		patch((state) => ({
@@ -191,7 +193,7 @@ export function useBuildSettings(environmentID: EnvironmentID) {
 		!manual && (!original || !canEdit || locks.has(key));
 	const update = (changes: Partial<BuildSettingsFormState>) => {
 		if (!canEdit || !original || Object.keys(changes).some((name) => locks.has(name))) return;
-		patch((state) => ({ errorMessage: undefined, form: { ...state.form, ...changes } }));
+		patch((state) => ({ form: { ...state.form, ...changes } }));
 	};
 	const editBuild = (changes: Partial<ReturnType<typeof manualBuildDefaults>>) =>
 		patch((state) => ({ manual: state.manual && { ...state.manual, ...changes } }));
@@ -223,13 +225,16 @@ export function useBuildSettings(environmentID: EnvironmentID) {
 			manual ? editBuild({ noCache: value }) : update({ buildDefaultNoCache: value }),
 		isLoading: !current,
 		isSaving,
-		errorMessage: current?.errorMessage,
+		formError: formErrorOr(saveError, current?.errorMessage),
 		hasChanges,
 		loadSettings: async () => {
-			if (!isSaving && !manual) setReload((n) => n + 1);
+			if (isSaving || manual) return;
+			setSaveError(undefined);
+			setReload((n) => n + 1);
 		},
 		revertChanges: () => {
-			patch((state) => ({ errorMessage: undefined, form: state.original ?? state.form }));
+			setSaveError(undefined);
+			patch((state) => ({ form: state.original ?? state.form }));
 		},
 		save: () => void save()
 	};

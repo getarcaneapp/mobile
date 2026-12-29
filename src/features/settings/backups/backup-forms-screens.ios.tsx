@@ -114,13 +114,13 @@ export function SystemVolumeRunScreen() {
 	const model = useSystemVolumeRun();
 	return (
 		<BackupFormChrome
+			error={model.formError}
 			title="Back Up Volumes"
 			presentation="sheet"
 			disabled={model.busy}
 			onCancel={model.cancel}
 			confirm={{ label: 'Run', disabled: model.runDisabled, onPress: model.run }}
 		>
-			{model.errorMessage !== undefined ? <RedText>{model.errorMessage}</RedText> : null}
 			<FormPicker
 				title="Storage"
 				selection={model.destination}

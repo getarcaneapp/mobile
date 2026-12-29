@@ -9,6 +9,7 @@ import type { EnvironmentID } from '@/sdk/client/environment';
 import type { ProjectVolume } from '@/sdk/models/project/ProjectBackup';
 import { useClientManager } from '@/stores/client-manager';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import {
@@ -95,7 +96,7 @@ export function useProjectBackupRestore() {
 	const [start, setStart] = useState(false);
 	const [shareExternal, setShareExternal] = useState(false);
 	const [busy, setBusy] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 
 	const volumes: ProjectVolume[] = restorableProjectVolumes(backup?.volumes ?? [], isNew);
 	const checkedByDefault = isNew ? restoreAsNewCheckedByDefault : undefined;
@@ -106,7 +107,7 @@ export function useProjectBackupRestore() {
 	const submit = async () => {
 		if (!client || !backup || busy) return;
 		setBusy(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		const outcome = await withCleanup(
 			() =>
 				runRestore(() =>
@@ -135,7 +136,7 @@ export function useProjectBackupRestore() {
 			useProjectBackupVersions.getState().bump(envID, id);
 			dismiss();
 		} else if (outcome.kind === 'failed') {
-			setErrorMessage(outcome.message);
+			setFormError(outcome.message);
 		}
 	};
 
@@ -177,7 +178,7 @@ export function useProjectBackupRestore() {
 		shareExternal,
 		setShareExternal,
 		busy,
-		errorMessage,
+		formError,
 		canSubmit: !busy && canSubmit,
 		submit: () => void submit(),
 		cancel: dismiss

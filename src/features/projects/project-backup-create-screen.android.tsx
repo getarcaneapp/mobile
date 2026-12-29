@@ -5,7 +5,7 @@ import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { FormPicker } from '@/ui/components/form-fields';
 
 import { M3Section, SwitchRow } from '@/features/containers/android-material';
-import { AndroidErrorText, AndroidFormScreen } from '@/features/settings/backups/backup-android';
+import { AndroidFormScreen } from '@/features/settings/backups/backup-android';
 import { TextRow } from '@/features/volumes/android-rows';
 import { BackupDestinationPicker } from '@/features/volumes/backup-destination-picker';
 
@@ -20,18 +20,18 @@ export function ProjectBackupCreateScreen() {
 	const model = useProjectBackupCreate();
 	return (
 		<AndroidFormScreen
+			error={model.formError}
 			title="Back Up Now"
 			cancel={model.cancel}
 			disabled={model.busy}
 			confirm={{ label: 'Back Up', disabled: !model.canSubmit, onPress: model.submit }}
 		>
-			<AndroidErrorText message={model.errorMessage} />
 			{model.isLoading ? (
 				<View style={{ padding: 24, alignItems: 'center' }}>
 					<ArcaneLoadingView />
 				</View>
 			) : null}
-			{!model.isLoading && model.volumes.length === 0 && model.errorMessage === undefined ? (
+			{!model.isLoading && model.volumes.length === 0 && model.formError.message === undefined ? (
 				<M3Section>
 					<TextRow
 						text="This project has no volumes; only its files are backed up."

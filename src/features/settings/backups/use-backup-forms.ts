@@ -8,6 +8,7 @@ import { friendlyErrorMessage, isCancellation } from '@/core/errors';
 import type { S3Destination } from '@/sdk/models/backup/S3Destination';
 import type { SystemVolumeBackupOption } from '@/sdk/models/backup/SystemVolumeBackupOption';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import {
@@ -146,7 +147,7 @@ export function useSystemVolumeRun() {
 	const [options, setOptions] = useState<SystemVolumeBackupOption[]>([]);
 	const [destinations, setDestinations] = useState<S3Destination[]>([]);
 	const [busy, setBusy] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 
 	useEffect(() => {
 		if (!client) return;
@@ -162,10 +163,10 @@ export function useSystemVolumeRun() {
 					setDestinations(list);
 				}
 			} catch (error) {
-				if (alive.current) setErrorMessage(friendlyErrorMessage(error));
+				if (alive.current) setFormError(friendlyErrorMessage(error));
 			}
 		})();
-	}, [alive, canListDestinations, client, clientGeneration]);
+	}, [alive, canListDestinations, client, clientGeneration, setFormError]);
 
 	const toggleVolume = (name: string, isOn: boolean) =>
 		setSelected((current) => {
@@ -199,7 +200,7 @@ export function useSystemVolumeRun() {
 					showToast(Toasts.info('Volume backups started. Check history for completion.'));
 					dismiss();
 				} catch (error) {
-					if (!isCancellation(error)) setErrorMessage(friendlyErrorMessage(error));
+					if (!isCancellation(error)) setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => {
@@ -224,7 +225,7 @@ export function useSystemVolumeRun() {
 		options,
 		destinations,
 		busy,
-		errorMessage,
+		formError,
 		runDisabled:
 			busy ||
 			(destination !== 'local' && s3ID === '') ||

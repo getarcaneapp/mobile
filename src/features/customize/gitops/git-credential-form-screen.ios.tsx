@@ -1,17 +1,9 @@
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Host } from '@/ui/host';
 import { useAppAccentToolbarSymbol } from '@/ui/components/swiftui-toolbar';
-import {
-	Button,
-	Form,
-	Label,
-	NavigationStack,
-	Section,
-	Toolbar,
-	ToolbarItem
-} from '@expo/ui/swift-ui';
+import { Button, Form, NavigationStack, Section, Toolbar, ToolbarItem } from '@expo/ui/swift-ui';
 import {
 	disabled,
-	foregroundStyle,
 	navigationBarTitleDisplayMode,
 	navigationTitle
 } from '@expo/ui/swift-ui/modifiers';
@@ -19,7 +11,6 @@ import { Stack } from 'expo-router';
 import { View } from 'react-native';
 
 import type { GitCredentialAuthType } from '@/sdk/models/gitOps/GitCredential';
-import { systemColors } from '@/theme/colors';
 import {
 	FormPicker,
 	FormSecureField,
@@ -48,95 +39,88 @@ export function GitCredentialFormScreen() {
 			<Host style={{ flex: 1 }}>
 				<NavigationStack>
 					<Toolbar>
-						<Form
-							modifiers={[
-								...sheetGlassModifiers(),
-								disabled(model.saving),
-								navigationTitle(model.title),
-								navigationBarTitleDisplayMode('inline')
-							]}
-						>
-							<Section>
-								<FormTextField
-									title="Name"
-									placeholder="Required"
-									text={form.name}
-									onChangeText={(name) => update({ name })}
-									{...plain}
-								/>
-								{model.isEditing ? (
-									<>
-										<FormValueRow title="Host" value={form.host} />
-										<FormValueRow
-											title="Authentication"
-											value={gitCredentialAuthLabel(form.authType)}
-										/>
-									</>
-								) : (
-									<>
+						<FormErrorLayout error={model.formError}>
+							<Form
+								modifiers={[
+									...sheetGlassModifiers(),
+									disabled(model.saving),
+									navigationTitle(model.title),
+									navigationBarTitleDisplayMode('inline')
+								]}
+							>
+								<Section>
+									<FormTextField
+										title="Name"
+										placeholder="Required"
+										text={form.name}
+										onChangeText={(name) => update({ name })}
+										{...plain}
+									/>
+									{model.isEditing ? (
+										<>
+											<FormValueRow title="Host" value={form.host} />
+											<FormValueRow
+												title="Authentication"
+												value={gitCredentialAuthLabel(form.authType)}
+											/>
+										</>
+									) : (
+										<>
+											<FormTextField
+												title="Host"
+												placeholder="github.com"
+												text={form.host}
+												onChangeText={(host) => update({ host })}
+												keyboardType="url"
+												{...plain}
+											/>
+											<FormPicker
+												title="Authentication"
+												selection={form.authType}
+												onSelectionChange={(authType) => update({ authType })}
+												options={authOptions}
+											/>
+										</>
+									)}
+								</Section>
+								{form.authType === 'http' ? (
+									<Section>
 										<FormTextField
-											title="Host"
-											placeholder="github.com"
-											text={form.host}
-											onChangeText={(host) => update({ host })}
-											keyboardType="url"
+											title="Username"
+											placeholder={model.optionalPlaceholder}
+											text={form.username}
+											onChangeText={(username) => update({ username })}
 											{...plain}
 										/>
-										<FormPicker
-											title="Authentication"
-											selection={form.authType}
-											onSelectionChange={(authType) => update({ authType })}
-											options={authOptions}
+										<FormSecureField
+											title="Token"
+											placeholder={model.secretPlaceholder}
+											text={form.token}
+											onChangeText={(token) => update({ token })}
 										/>
-									</>
+									</Section>
+								) : (
+									<Section>
+										<FormTextField
+											title="SSH Key"
+											placeholder={model.secretPlaceholder}
+											text={form.sshKey}
+											onChangeText={(sshKey) => update({ sshKey })}
+											axis="vertical"
+											lineLimit={{ min: 5, max: 12 }}
+											monospaced
+											{...plain}
+										/>
+										<FormSecureField
+											title="Passphrase"
+											placeholder={model.optionalPlaceholder}
+											text={form.sshKeyPassphrase}
+											onChangeText={(sshKeyPassphrase) => update({ sshKeyPassphrase })}
+										/>
+									</Section>
 								)}
-							</Section>
-							{form.authType === 'http' ? (
-								<Section>
-									<FormTextField
-										title="Username"
-										placeholder={model.optionalPlaceholder}
-										text={form.username}
-										onChangeText={(username) => update({ username })}
-										{...plain}
-									/>
-									<FormSecureField
-										title="Token"
-										placeholder={model.secretPlaceholder}
-										text={form.token}
-										onChangeText={(token) => update({ token })}
-									/>
-								</Section>
-							) : (
-								<Section>
-									<FormTextField
-										title="SSH Key"
-										placeholder={model.secretPlaceholder}
-										text={form.sshKey}
-										onChangeText={(sshKey) => update({ sshKey })}
-										axis="vertical"
-										lineLimit={{ min: 5, max: 12 }}
-										monospaced
-										{...plain}
-									/>
-									<FormSecureField
-										title="Passphrase"
-										placeholder={model.optionalPlaceholder}
-										text={form.sshKeyPassphrase}
-										onChangeText={(sshKeyPassphrase) => update({ sshKeyPassphrase })}
-									/>
-								</Section>
-							)}
-							{model.errorMessage !== undefined ? (
-								<Section>
-									<Label
-										title={model.errorMessage}
-										systemImage="exclamationmark.triangle"
-										modifiers={[foregroundStyle(systemColors.red)]}
-									/>
-								</Section>
-							) : null}
-						</Form>
+							</Form>
+						</FormErrorLayout>
 						<Toolbar.Content>
 							<ToolbarItem placement="cancellationAction">
 								<Button label="Cancel" onPress={model.cancel} />

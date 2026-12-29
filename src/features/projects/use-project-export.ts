@@ -15,6 +15,7 @@ import type {
 	ProjectVolume
 } from '@/sdk/models/project/ProjectBackup';
 import { useClientManager } from '@/stores/client-manager';
+import { formErrorOr, useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { makeTemporaryDirectory, removeItem } from '@/features/volumes/volume-support';
@@ -115,7 +116,7 @@ export function useProjectExport() {
 	const [stopOverride, setStopOverride] = useState<boolean>();
 	const [phase, setPhase] = useState<ProjectExportPhase>('idle');
 	const [archive, setArchive] = useState<{ file: File; directory: Directory }>();
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [exportError, setExportError] = useFormError();
 	const controllerRef = useRef<AbortController | undefined>(undefined);
 
 	useEffect(() => () => controllerRef.current?.abort(), []);
@@ -152,7 +153,7 @@ export function useProjectExport() {
 
 	const start = async () => {
 		if (!client || !options || working) return;
-		setErrorMessage(undefined);
+		setExportError(undefined);
 		const controller = new AbortController();
 		controllerRef.current = controller;
 		setPhase('exporting');
@@ -175,15 +176,15 @@ export function useProjectExport() {
 			showToast(Toasts.success(`Exported ${name}`));
 			await shareArchive(outcome.file);
 		} else if (outcome.kind === 'failed') {
-			setErrorMessage(outcome.message);
+			setExportError(outcome.message);
 		}
 	};
 
 	return {
 		projectName: name,
 		isLoading: current === undefined,
-		loadError: current?.errorMessage,
-		errorMessage,
+		loadFailed: current?.errorMessage !== undefined,
+		formError: formErrorOr(exportError, current?.errorMessage),
 		volumes,
 		canBackupVolumes,
 		isSelectable: selectable,

@@ -32,6 +32,7 @@ import { useClientManager } from '@/stores/client-manager';
 import { useEnvironmentsStore } from '@/stores/environments-store';
 import { useProjectDeploymentStore } from '@/stores/project-deployment-store';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
+import { useFormError } from '@/ui/components/form-error-state';
 import type { CodeEditorJumpTarget } from '@/ui/components/code-editor';
 import { useDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import { showToast, Toasts } from '@/ui/toast';
@@ -150,7 +151,7 @@ export function useCreateProject() {
 	const [selectedTemplateID, setSelectedTemplateID] = useState('');
 	const [isLoadingTemplates, setIsLoadingTemplates] = useState(false);
 	const [isLoading, setIsLoading] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 	const [validationError, setValidationError] = useState<ComposeValidationError>();
 	const [composeJump, setComposeJump] = useState<CodeEditorJumpTarget>();
 	const [sessionIdentity] = useState(() => useClientManager.getState().cacheSessionIdentity);
@@ -289,10 +290,17 @@ export function useCreateProject() {
 		draftsSuppressedRef.current = false;
 		setComposeContent(value);
 		if (latest.current.pendingDraft) setPendingDraft(undefined);
-		if (latest.current.validationError) {
-			setValidationError(undefined);
-			setErrorMessage(undefined);
-		}
+	};
+
+	const clearValidationError = () => {
+		if (!latest.current.validationError) return;
+		setValidationError(undefined);
+		setFormError(undefined);
+	};
+
+	const replaceComposeContent = (value: string) => {
+		updateComposeContent(value);
+		clearValidationError();
 	};
 
 	const updateEnvContent = (value: string) => {
@@ -315,7 +323,7 @@ export function useCreateProject() {
 		setEnvContent(pendingDraft.environment);
 		setPendingDraft(undefined);
 		setValidationError(undefined);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		showToast(Toasts.info('Draft restored'));
 	};
 
@@ -388,7 +396,7 @@ export function useCreateProject() {
 				isCancelled,
 				isCurrent: sessionIsCurrent,
 				setTemplates,
-				setErrorMessage,
+				setErrorMessage: setFormError,
 				setIsLoadingTemplates
 			});
 		})();
@@ -401,6 +409,7 @@ export function useCreateProject() {
 
 	const applyTemplate = async (id: string) => {
 		if (!sessionIsCurrent()) return;
+		clearValidationError();
 		if (id === '') {
 			setComposeContent(defaultComposeStarter);
 			setEnvContent('');
@@ -426,7 +435,7 @@ export function useCreateProject() {
 					setBaseline({ compose: content.content, environment: content.envContent });
 					if (latest.current.name === '') setName(projectNameFromTemplate(content.template.name));
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setIsLoading(false)
@@ -439,18 +448,11 @@ export function useCreateProject() {
 		const syntaxIssue = ProjectDraftReview.syntaxError(latest.current.draftSnapshot.compose);
 		if (syntaxIssue) {
 			setValidationError(syntaxIssue);
-			setErrorMessage(syntaxIssue.message);
-			showToast(
-				Toasts.error(
-					syntaxIssue.location
-						? `Invalid YAML at line ${syntaxIssue.location.line}`
-						: 'Invalid YAML'
-				)
-			);
+			setFormError(syntaxIssue.message);
 			return;
 		}
 		setIsLoading(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		setValidationError(undefined);
 		await withCleanup(
 			async () => {
@@ -471,7 +473,7 @@ export function useCreateProject() {
 					await notifyCreated(payload);
 					dismiss();
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 					if (error instanceof ComposeDocumentError) {
 						setValidationError({ message: error.message, location: error.location });
 					}
@@ -485,18 +487,11 @@ export function useCreateProject() {
 		const syntaxIssue = ProjectDraftReview.syntaxError(composeContent);
 		if (syntaxIssue) {
 			setValidationError(syntaxIssue);
-			setErrorMessage(syntaxIssue.message);
-			showToast(
-				Toasts.error(
-					syntaxIssue.location
-						? `Invalid YAML at line ${syntaxIssue.location.line}`
-						: 'Invalid YAML'
-				)
-			);
+			setFormError(syntaxIssue.message);
 			return;
 		}
 		setValidationError(undefined);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		nav.openDraftReview({
 			originalCompose: '',
 			compose: composeContent,
@@ -540,7 +535,7 @@ export function useCreateProject() {
 					setComposeContent(result.dockerCompose);
 					setEnvContent(result.envVars);
 					setPendingDraft(undefined);
-					setValidationError(undefined);
+					clearValidationError();
 					if (latest.current.name === '') setName(result.serviceName);
 					setShowDockerRun(false);
 				} catch (error) {
@@ -597,7 +592,7 @@ export function useCreateProject() {
 				{
 					title: 'Replace',
 					action: () => {
-						if (sessionIsCurrent()) updateComposeContent(importedCompose);
+						if (sessionIsCurrent()) replaceComposeContent(importedCompose);
 					}
 				}
 			],
@@ -626,7 +621,6 @@ export function useCreateProject() {
 		selectedTemplate,
 		selectTemplate: (id: string) => {
 			setPendingDraft(undefined);
-			setValidationError(undefined);
 			if (!snapshotsEqual(draftSnapshot, baseline)) {
 				setPendingTemplateID(id);
 				setShowReplaceTemplate(true);
@@ -637,7 +631,7 @@ export function useCreateProject() {
 		},
 		isLoadingTemplates,
 		isLoading,
-		errorMessage,
+		formError,
 		isPrefilled,
 		templateLabel: payload.templateLabel,
 		canBrowseTemplates,
@@ -653,7 +647,7 @@ export function useCreateProject() {
 			nav.openRenderCompose(envID, {
 				initialCompose: composeContent,
 				initialEnv: envContent,
-				onApply: updateComposeContent
+				onApply: replaceComposeContent
 			}),
 		importYAMLFile: () => void importYAMLFile(),
 		showDockerRun,

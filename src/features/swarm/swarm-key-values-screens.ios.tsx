@@ -1,4 +1,5 @@
 import { AdvancedGate } from '@/features/navigation/advanced-gate';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Host } from '@/ui/host';
 import { stableItemKey } from '@/ui/components/stable-sectioned-list.types';
 import {
@@ -224,59 +225,52 @@ function SwarmKeyValueCreateScreenContent() {
 			<Host style={{ flex: 1 }}>
 				<NavigationStack>
 					<Toolbar>
-						<Form
-							modifiers={[
-								...sheetGlassModifiers(),
-								navigationTitle(model.title),
-								navigationBarTitleDisplayMode('inline')
-							]}
-						>
-							<Section>
-								<FormTextField
-									title="Name"
-									placeholder={model.namePlaceholder}
-									text={model.name}
-									onChangeText={model.setName}
-									autocapitalization="never"
-									autocorrectionDisabled
-								/>
-							</Section>
-							<Section
-								header={<Text>{model.kind === 'config' ? 'Data' : 'Secret'}</Text>}
-								footer={<Text>{model.footer}</Text>}
+						<FormErrorLayout error={model.formError}>
+							<Form
+								modifiers={[
+									...sheetGlassModifiers(),
+									navigationTitle(model.title),
+									navigationBarTitleDisplayMode('inline')
+								]}
 							>
-								{model.kind === 'secret' ? (
-									<FormSecureField
-										title="Value"
-										placeholder="Required"
-										text={model.data}
-										onChangeText={model.setData}
-									/>
-								) : (
-									<BoundTextField
-										placeholder=""
-										value={model.data}
-										onChangeText={model.setData}
-										axis="vertical"
-										modifiers={[
-											font({ textStyle: 'caption', design: 'monospaced' }),
-											textInputAutocapitalization('never'),
-											autocorrectionDisabled(),
-											frame({ minHeight: 220, alignment: 'topLeading' })
-										]}
-									/>
-								)}
-							</Section>
-							{model.errorMessage ? (
 								<Section>
-									<Label
-										title={model.errorMessage}
-										systemImage="exclamationmark.triangle.fill"
-										modifiers={[foregroundStyle(systemColors.red), font({ textStyle: 'callout' })]}
+									<FormTextField
+										title="Name"
+										placeholder={model.namePlaceholder}
+										text={model.name}
+										onChangeText={model.setName}
+										autocapitalization="never"
+										autocorrectionDisabled
 									/>
 								</Section>
-							) : null}
-						</Form>
+								<Section
+									header={<Text>{model.kind === 'config' ? 'Data' : 'Secret'}</Text>}
+									footer={<Text>{model.footer}</Text>}
+								>
+									{model.kind === 'secret' ? (
+										<FormSecureField
+											title="Value"
+											placeholder="Required"
+											text={model.data}
+											onChangeText={model.setData}
+										/>
+									) : (
+										<BoundTextField
+											placeholder=""
+											value={model.data}
+											onChangeText={model.setData}
+											axis="vertical"
+											modifiers={[
+												font({ textStyle: 'caption', design: 'monospaced' }),
+												textInputAutocapitalization('never'),
+												autocorrectionDisabled(),
+												frame({ minHeight: 220, alignment: 'topLeading' })
+											]}
+										/>
+									)}
+								</Section>
+							</Form>
+						</FormErrorLayout>
 						<Toolbar.Content>
 							<ToolbarItem placement="cancellationAction">
 								<Button

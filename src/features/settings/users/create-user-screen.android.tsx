@@ -2,13 +2,13 @@ import { Stack } from 'expo-router';
 import { ScrollView, View } from 'react-native';
 
 import { colors } from '@/theme/colors';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { FormPicker, FormSecureField, FormTextField } from '@/ui/components/form-fields';
 
 import { roleDisplayName } from '../rbac/rbac-models';
 import { M3Section } from '../shared/android-material';
 import { AndroidToolbar } from '../shared/android-toolbar';
-import { FormErrorSection } from '../shared/form-error-section';
 
 import { useCreateUser } from './use-create-user';
 
@@ -29,65 +29,66 @@ export function CreateUserScreen() {
 					}
 				]}
 			/>
-			<ScrollView
-				style={{ backgroundColor: colors.systemGroupedBackground }}
-				contentContainerStyle={{ paddingBottom: 32 }}
-				keyboardShouldPersistTaps="handled"
-			>
-				<M3Section title="Credentials">
-					<FormTextField
-						title="Username"
-						placeholder="Required"
-						text={model.username}
-						onChangeText={model.setUsername}
-						autocapitalization="never"
-						autocorrectionDisabled
-					/>
-					<FormSecureField
-						title="Password"
-						placeholder="Required"
-						text={model.password}
-						onChangeText={model.setPassword}
-					/>
-				</M3Section>
-				<M3Section title="Profile">
-					<FormTextField
-						title="Email"
-						placeholder="Optional"
-						text={model.email}
-						onChangeText={model.setEmail}
-						keyboardType="email-address"
-						autocapitalization="never"
-						autocorrectionDisabled
-					/>
-				</M3Section>
-				<M3Section
-					title="Roles"
-					footer={
-						'The selected role is assigned globally. Per-agent assignments can be edited after creation.'
-					}
+			<FormErrorLayout error={model.formError}>
+				<ScrollView
+					style={{ backgroundColor: colors.systemGroupedBackground }}
+					contentContainerStyle={{ paddingBottom: 32 }}
+					keyboardShouldPersistTaps="handled"
 				>
-					{model.isLoadingRoles && model.availableRoles.length === 0 ? (
-						<View style={{ padding: 16, alignItems: 'center' }}>
-							<ArcaneLoadingView label="Loading roles…" variant="inline" />
-						</View>
-					) : (
-						<FormPicker
-							title="Role"
-							selection={model.selectedRoleId}
-							onSelectionChange={model.setSelectedRoleId}
-							options={[
-								{ label: 'Choose…', value: '' },
-								...model.availableRoles.map((role) => ({
-									label: roleDisplayName(role),
-									value: role.id
-								}))
-							]}
+					<M3Section title="Credentials">
+						<FormTextField
+							title="Username"
+							placeholder="Required"
+							text={model.username}
+							onChangeText={model.setUsername}
+							autocapitalization="never"
+							autocorrectionDisabled
 						/>
-					)}
-				</M3Section>
-				<FormErrorSection message={model.errorMessage} />
-			</ScrollView>
+						<FormSecureField
+							title="Password"
+							placeholder="Required"
+							text={model.password}
+							onChangeText={model.setPassword}
+						/>
+					</M3Section>
+					<M3Section title="Profile">
+						<FormTextField
+							title="Email"
+							placeholder="Optional"
+							text={model.email}
+							onChangeText={model.setEmail}
+							keyboardType="email-address"
+							autocapitalization="never"
+							autocorrectionDisabled
+						/>
+					</M3Section>
+					<M3Section
+						title="Roles"
+						footer={
+							'The selected role is assigned globally. Per-agent assignments can be edited after creation.'
+						}
+					>
+						{model.isLoadingRoles && model.availableRoles.length === 0 ? (
+							<View style={{ padding: 16, alignItems: 'center' }}>
+								<ArcaneLoadingView label="Loading roles…" variant="inline" />
+							</View>
+						) : (
+							<FormPicker
+								title="Role"
+								selection={model.selectedRoleId}
+								onSelectionChange={model.setSelectedRoleId}
+								options={[
+									{ label: 'Choose…', value: '' },
+									...model.availableRoles.map((role) => ({
+										label: roleDisplayName(role),
+										value: role.id
+									}))
+								]}
+							/>
+						)}
+					</M3Section>
+				</ScrollView>
+			</FormErrorLayout>
 		</>
 	);
 }

@@ -1,3 +1,4 @@
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Host } from '@/ui/host';
 import {
 	Button,
@@ -413,102 +414,95 @@ export function ConnectionProfileEditorScreen() {
 			<Host style={{ flex: 1 }}>
 				<NavigationStack>
 					<Toolbar>
-						<Form
-							modifiers={[
-								...sheetGlassModifiers(),
-								navigationTitle(model.title),
-								navigationBarTitleDisplayMode('inline')
-							]}
-						>
-							<Section
-								header={<Text>Profile</Text>}
-								footer={<Text>{model.copy.serverURLFooter}</Text>}
+						<FormErrorLayout error={model.formError}>
+							<Form
+								modifiers={[
+									...sheetGlassModifiers(),
+									navigationTitle(model.title),
+									navigationBarTitleDisplayMode('inline')
+								]}
 							>
-								<TextField
-									ref={setNameField}
-									text={nameText}
-									placeholder="Home Server"
-									onTextChange={model.setName}
-									modifiers={[
-										accessibilityLabel('Name'),
-										submitLabel('next'),
-										onSubmit(() => focusField(serverField))
-									]}
-								/>
-								<TextField
-									ref={setServerField}
-									text={serverText}
-									placeholder="arcane.example.com"
-									onTextChange={model.setServerURL}
-									modifiers={[
-										accessibilityLabel('Server URL'),
-										textInputAutocapitalization('never'),
-										autocorrectionDisabled(),
-										keyboardType('url'),
-										textContentType('URL'),
-										submitLabel('next'),
-										onSubmit(() => focusField(usernameField))
-									]}
-								/>
-							</Section>
-							{model.headersFirst ? <HeadersSection model={model} /> : null}
-							<Section
-								header={<Text>Sign-In (Optional)</Text>}
-								footer={<Text>{model.signInNotice ?? model.copy.signInFooter}</Text>}
-							>
-								{model.credentialLoadState === 'loading' ? (
-									<HStack spacing={10}>
-										<ArcaneLoadingViewSwiftUI label="Loading Saved Sign-In" variant="inline" />
-									</HStack>
-								) : model.credentialLoadState === 'failed' ? (
-									<Button label="Retry Loading Sign-In" onPress={model.loadCredential} />
-								) : (
-									<>
-										<TextField
-											ref={setUsernameField}
-											text={usernameText}
-											placeholder="Username"
-											onTextChange={model.setUsername}
-											modifiers={[
-												textInputAutocapitalization('never'),
-												autocorrectionDisabled(),
-												textContentType('username'),
-												submitLabel('next'),
-												onSubmit(() => focusField(passwordField))
-											]}
-										/>
-										<SecureField
-											ref={setPasswordField}
-											text={passwordText}
-											placeholder="Password"
-											onTextChange={model.setPassword}
-											modifiers={[
-												textContentType('password'),
-												submitLabel('done'),
-												onSubmit(model.save)
-											]}
-										/>
-										{model.hasExistingCredential ? (
-											<Button
-												label="Remove Saved Sign-In"
-												role="destructive"
-												onPress={model.removeSavedSignIn}
-											/>
-										) : null}
-									</>
-								)}
-							</Section>
-							{model.headersFirst ? null : <HeadersSection model={model} />}
-							{model.validationMessage ? (
-								<Section>
-									<Label
-										title={model.validationMessage}
-										systemImage="exclamationmark.triangle.fill"
-										modifiers={[font({ textStyle: 'footnote' }), foregroundStyle(systemColors.red)]}
+								<Section
+									header={<Text>Profile</Text>}
+									footer={<Text>{model.copy.serverURLFooter}</Text>}
+								>
+									<TextField
+										ref={setNameField}
+										text={nameText}
+										placeholder="Home Server"
+										onTextChange={model.setName}
+										modifiers={[
+											accessibilityLabel('Name'),
+											submitLabel('next'),
+											onSubmit(() => focusField(serverField))
+										]}
+									/>
+									<TextField
+										ref={setServerField}
+										text={serverText}
+										placeholder="arcane.example.com"
+										onTextChange={model.setServerURL}
+										modifiers={[
+											accessibilityLabel('Server URL'),
+											textInputAutocapitalization('never'),
+											autocorrectionDisabled(),
+											keyboardType('url'),
+											textContentType('URL'),
+											submitLabel('next'),
+											onSubmit(() => focusField(usernameField))
+										]}
 									/>
 								</Section>
-							) : null}
-						</Form>
+								{model.headersFirst ? <HeadersSection model={model} /> : null}
+								<Section
+									header={<Text>Sign-In (Optional)</Text>}
+									footer={<Text>{model.signInNotice ?? model.copy.signInFooter}</Text>}
+								>
+									{model.credentialLoadState === 'loading' ? (
+										<HStack spacing={10}>
+											<ArcaneLoadingViewSwiftUI label="Loading Saved Sign-In" variant="inline" />
+										</HStack>
+									) : model.credentialLoadState === 'failed' ? (
+										<Button label="Retry Loading Sign-In" onPress={model.loadCredential} />
+									) : (
+										<>
+											<TextField
+												ref={setUsernameField}
+												text={usernameText}
+												placeholder="Username"
+												onTextChange={model.setUsername}
+												modifiers={[
+													textInputAutocapitalization('never'),
+													autocorrectionDisabled(),
+													textContentType('username'),
+													submitLabel('next'),
+													onSubmit(() => focusField(passwordField))
+												]}
+											/>
+											<SecureField
+												ref={setPasswordField}
+												text={passwordText}
+												placeholder="Password"
+												onTextChange={model.setPassword}
+												modifiers={[
+													textContentType('password'),
+													submitLabel('done'),
+													onSubmit(model.save)
+												]}
+											/>
+											{model.hasExistingCredential ? (
+												<Button
+													label="Remove Saved Sign-In"
+													role="destructive"
+													onPress={model.removeSavedSignIn}
+												/>
+											) : null}
+										</>
+									)}
+								</Section>
+								{model.headersFirst ? null : <HeadersSection model={model} />}
+							</Form>
+						</FormErrorLayout>
 						<Toolbar.Content>
 							<ToolbarItem placement="cancellationAction">
 								<Button label="Cancel" onPress={model.cancel} modifiers={toolbarAccent} />

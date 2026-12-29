@@ -9,6 +9,7 @@ import { formatArcaneDate, parseArcaneDate } from '@/sdk/models/base/date';
 import type { PermissionsManifest } from '@/sdk/models/role/PermissionsManifest';
 import { ArcaneValidationError } from '@/sdk/errors/ArcaneError';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { settingsPayloads } from '../shared/settings-routes';
@@ -82,8 +83,8 @@ export function useCreateAPIKey() {
 	const [selectedPermissions, setSelectedPermissions] = useState<ReadonlySet<string>>(new Set());
 	const [permissionSearch, setPermissionSearch] = useState('');
 	const [isLoading, setIsLoading] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
-	const { manifest, isLoadingPermissions } = useManifest(true, setErrorMessage);
+	const [formError, setFormError] = useFormError();
+	const { manifest, isLoadingPermissions } = useManifest(true, setFormError);
 
 	const canCreate =
 		name.trim() !== '' && !isLoading && manifest !== undefined && selectedPermissions.size > 0;
@@ -92,7 +93,7 @@ export function useCreateAPIKey() {
 		const client = useClientManager.getState().client;
 		if (!client) return;
 		setIsLoading(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		const trimmedDescription = description.trim();
 		const body: APIKeyMutationRequest = {
 			name: name.trim(),
@@ -109,7 +110,7 @@ export function useCreateAPIKey() {
 					notifyCreated(created.key);
 					dismiss();
 				} catch (error) {
-					setErrorMessage(mutationErrorMessage(error));
+					setFormError(mutationErrorMessage(error));
 				}
 			},
 			() => setIsLoading(false)
@@ -133,7 +134,7 @@ export function useCreateAPIKey() {
 		permissionSearch,
 		setPermissionSearch,
 		isLoading,
-		errorMessage,
+		formError,
 		canCreate,
 		createKey: () => void createKey(),
 		cancel: dismiss
@@ -160,7 +161,7 @@ export function useEditAPIKey() {
 	const [selectedPermissions, setSelectedPermissions] = useState(initialPermissions);
 	const [permissionSearch, setPermissionSearch] = useState('');
 	const [isSaving, setIsSaving] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 
 	const isPersonal = metadata?.kind === 'personal';
 	const { manifest, isLoadingPermissions } = useManifest(!isPersonal);
@@ -187,14 +188,14 @@ export function useEditAPIKey() {
 		setHasExpiration(originalExpiresAt !== undefined);
 		setExpiresAt(initialExpiresAt);
 		setSelectedPermissions(initialPermissions);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 	};
 
 	const save = async () => {
 		const client = useClientManager.getState().client;
 		if (!client || !apiKey || !payload) return;
 		setIsSaving(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		const body: APIKeyMutationRequest = {
 			name: name.trim(),
 			description: description.trim(),
@@ -216,7 +217,7 @@ export function useEditAPIKey() {
 					showToast(Toasts.success('API key updated'));
 					dismiss();
 				} catch (error) {
-					setErrorMessage(mutationErrorMessage(error));
+					setFormError(mutationErrorMessage(error));
 				}
 			},
 			() => setIsSaving(false)
@@ -244,7 +245,7 @@ export function useEditAPIKey() {
 		permissionSearch,
 		setPermissionSearch,
 		isSaving,
-		errorMessage,
+		formError,
 		hasChanges,
 		canSave,
 		save: () => void save(),

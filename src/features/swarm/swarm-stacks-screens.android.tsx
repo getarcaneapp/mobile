@@ -5,6 +5,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, Text, TextInput, View } 
 
 import type { SwarmStackSummary } from '@/sdk/models/swarm/SwarmStack';
 import { colors, systemColors } from '@/theme/colors';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { DeleteConfirmationHost } from '@/ui/components/delete-confirmation';
 import { FormPicker, FormTextField } from '@/ui/components/form-fields';
@@ -16,18 +17,13 @@ import { ScrollableTabBar } from '@/ui/components/scrollable-tab-bar';
 import { m3Type, monoFamily } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 
-import {
-	CenteredMessage,
-	M3Section,
-	SwitchRow,
-	TextButtonRow
-} from '@/features/containers/android-material';
+import { CenteredMessage, M3Section, SwitchRow } from '@/features/containers/android-material';
 import {
 	AndroidResourceActionsToolbar,
 	AndroidToolbar
 } from '@/features/containers/android-toolbar';
 import { LongPressMenu, type RowMenuItem } from '@/features/containers/long-press-menu';
-import { ActionItem, LinkItem, SectionTitle, SheetError } from '@/features/networks/android-parts';
+import { ActionItem, LinkItem, SectionTitle } from '@/features/networks/android-parts';
 
 import { swarmDate } from './swarm-common';
 import { SwarmListState } from './swarm-parts';
@@ -345,120 +341,123 @@ function SwarmStackEditorScreenContent() {
 					}
 				]}
 			/>
-			<ScrollView
-				style={{ backgroundColor: colors.systemGroupedBackground }}
-				contentContainerStyle={{ paddingBottom: 32 }}
-				keyboardShouldPersistTaps="handled"
+			<FormErrorLayout
+				error={model.formError}
+				action={model.isLoaded ? undefined : { title: 'Try Again', onPress: model.load }}
 			>
-				<View
-					pointerEvents={model.isSaving ? 'none' : 'auto'}
-					style={{ opacity: model.isSaving ? 0.6 : 1 }}
+				<ScrollView
+					style={{ backgroundColor: colors.systemGroupedBackground }}
+					contentContainerStyle={{ paddingBottom: 32 }}
+					keyboardShouldPersistTaps="handled"
 				>
-					{model.isLoaded ? (
-						<>
-							{!model.isEditing ? (
-								<M3Section title="Stack">
-									<FormTextField
-										title="Name"
-										placeholder="my-stack"
-										text={model.name}
-										onChangeText={model.setName}
-										autocapitalization="never"
-										autocorrectionDisabled
+					<View
+						pointerEvents={model.isSaving ? 'none' : 'auto'}
+						style={{ opacity: model.isSaving ? 0.6 : 1 }}
+					>
+						{model.isLoaded ? (
+							<>
+								{!model.isEditing ? (
+									<M3Section title="Stack">
+										<FormTextField
+											title="Name"
+											placeholder="my-stack"
+											text={model.name}
+											onChangeText={model.setName}
+											autocapitalization="never"
+											autocorrectionDisabled
+										/>
+									</M3Section>
+								) : null}
+								<M3Section title="Files">
+									<LinkItem
+										title="Compose file"
+										icon="doc.text"
+										onPress={() => setEditingFile('compose')}
+									/>
+									<LinkItem
+										title="Environment variables"
+										icon="list.bullet.rectangle"
+										onPress={() => setEditingFile('env')}
+									/>
+									<ActionItem
+										title="Validate"
+										icon="checkmark.seal"
+										onPress={model.validate}
+										disabled={model.isValidating || model.compose === ''}
+										trailing={model.isValidating ? <ActivityIndicator size="small" /> : undefined}
 									/>
 								</M3Section>
-							) : null}
-							<M3Section title="Files">
-								<LinkItem
-									title="Compose file"
-									icon="doc.text"
-									onPress={() => setEditingFile('compose')}
-								/>
-								<LinkItem
-									title="Environment variables"
-									icon="list.bullet.rectangle"
-									onPress={() => setEditingFile('env')}
-								/>
-								<ActionItem
-									title="Validate"
-									icon="checkmark.seal"
-									onPress={model.validate}
-									disabled={model.isValidating || model.compose === ''}
-									trailing={model.isValidating ? <ActivityIndicator size="small" /> : undefined}
-								/>
-							</M3Section>
-							{validation ? (
-								<M3Section title="Validation">
-									<View
-										style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}
-									>
-										<Icon name="checkmark.circle.fill" size={20} color={systemColors.green} />
-										<Text style={[m3Type.bodyMedium, { color: systemColors.green, flex: 1 }]}>
-											{validationSummary(validation)}
-										</Text>
-									</View>
-									{(validation.warnings ?? []).map((warning) => (
+								{validation ? (
+									<M3Section title="Validation">
 										<View
-											key={warning}
-											style={{
-												flexDirection: 'row',
-												alignItems: 'center',
-												gap: 12,
-												paddingHorizontal: 16,
-												paddingBottom: 12
-											}}
+											style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}
 										>
-											<Icon name="exclamationmark.triangle" size={18} color={systemColors.orange} />
-											<Text style={[m3Type.bodyMedium, { color: systemColors.orange, flex: 1 }]}>
-												{warning}
+											<Icon name="checkmark.circle.fill" size={20} color={systemColors.green} />
+											<Text style={[m3Type.bodyMedium, { color: systemColors.green, flex: 1 }]}>
+												{validationSummary(validation)}
 											</Text>
 										</View>
-									))}
+										{(validation.warnings ?? []).map((warning) => (
+											<View
+												key={warning}
+												style={{
+													flexDirection: 'row',
+													alignItems: 'center',
+													gap: 12,
+													paddingHorizontal: 16,
+													paddingBottom: 12
+												}}
+											>
+												<Icon
+													name="exclamationmark.triangle"
+													size={18}
+													color={systemColors.orange}
+												/>
+												<Text style={[m3Type.bodyMedium, { color: systemColors.orange, flex: 1 }]}>
+													{warning}
+												</Text>
+											</View>
+										))}
+									</M3Section>
+								) : null}
+								<M3Section title="Deploy">
+									{model.isEditing ? (
+										<SwitchRow
+											title="Redeploy After Saving"
+											value={model.redeploy}
+											onValueChange={model.setRedeploy}
+										/>
+									) : null}
+									{model.showsDeployOptions ? (
+										<>
+											<SwitchRow
+												title="Prune Removed Services"
+												value={model.prune}
+												onValueChange={model.setPrune}
+											/>
+											<SwitchRow
+												title="Send Registry Auth"
+												value={model.withRegistryAuth}
+												onValueChange={model.setWithRegistryAuth}
+											/>
+											<FormPicker
+												title="Resolve Image"
+												selection={model.resolveImage}
+												onSelectionChange={model.setResolveImage}
+												options={resolveImageOptions}
+											/>
+										</>
+									) : null}
 								</M3Section>
-							) : null}
-							<M3Section title="Deploy">
-								{model.isEditing ? (
-									<SwitchRow
-										title="Redeploy After Saving"
-										value={model.redeploy}
-										onValueChange={model.setRedeploy}
-									/>
-								) : null}
-								{model.showsDeployOptions ? (
-									<>
-										<SwitchRow
-											title="Prune Removed Services"
-											value={model.prune}
-											onValueChange={model.setPrune}
-										/>
-										<SwitchRow
-											title="Send Registry Auth"
-											value={model.withRegistryAuth}
-											onValueChange={model.setWithRegistryAuth}
-										/>
-										<FormPicker
-											title="Resolve Image"
-											selection={model.resolveImage}
-											onSelectionChange={model.setResolveImage}
-											options={resolveImageOptions}
-										/>
-									</>
-								) : null}
-							</M3Section>
-						</>
-					) : model.errorMessage === undefined ? (
-						<View style={{ padding: 24, alignItems: 'center' }}>
-							<ArcaneLoadingView label="Loading stack…" />
-						</View>
-					) : null}
-					<SheetError message={model.errorMessage} />
-					{model.errorMessage && !model.isLoaded ? (
-						<M3Section>
-							<TextButtonRow title="Try Again" onPress={model.load} />
-						</M3Section>
-					) : null}
-				</View>
-			</ScrollView>
+							</>
+						) : model.formError.message === undefined ? (
+							<View style={{ padding: 24, alignItems: 'center' }}>
+								<ArcaneLoadingView label="Loading stack…" />
+							</View>
+						) : null}
+					</View>
+				</ScrollView>
+			</FormErrorLayout>
 			<DeleteConfirmationHost hostID={stackEditorConfirmationHost} />
 		</>
 	);

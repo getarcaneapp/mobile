@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { colors, systemColors } from '@/theme/colors';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { DeleteConfirmationHost } from '@/ui/components/delete-confirmation';
 import { FormTextField } from '@/ui/components/form-fields';
@@ -11,7 +12,7 @@ import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 import { ToastHost } from '@/ui/toast';
 
-import { M3Section, TextButtonRow } from '../shared/android-material';
+import { M3Section } from '../shared/android-material';
 import { AndroidToolbar } from '../shared/android-toolbar';
 
 import { CodeEditor } from '@/ui/components/code-editor';
@@ -124,63 +125,62 @@ export function TemplateEditorScreen() {
 					}
 				]}
 			/>
-			<ScrollView
-				contentContainerStyle={{ paddingBottom: 48 }}
-				keyboardShouldPersistTaps="handled"
-				pointerEvents={model.isSaving ? 'none' : 'auto'}
+			<FormErrorLayout
+				error={model.formError}
+				action={model.isLoaded ? undefined : { title: 'Try Again', onPress: model.retry }}
 			>
-				{model.isLoaded ? (
-					<>
-						{!model.isDefaults ? (
-							<M3Section title="Template">
-								<FormTextField
-									title="Name"
-									placeholder="My template"
-									text={model.fields.name}
-									onChangeText={(name) => model.update({ name })}
-								/>
-								<FormTextField
-									title="Description"
-									placeholder="Optional"
-									text={model.fields.description}
-									onChangeText={(description) => model.update({ description })}
-									axis="vertical"
-									lineLimit={{ min: 2, max: 4 }}
-								/>
+				<ScrollView
+					contentContainerStyle={{ paddingBottom: 48 }}
+					keyboardShouldPersistTaps="handled"
+					pointerEvents={model.isSaving ? 'none' : 'auto'}
+				>
+					{model.isLoaded ? (
+						<>
+							{!model.isDefaults ? (
+								<M3Section title="Template">
+									<FormTextField
+										title="Name"
+										placeholder="My template"
+										text={model.fields.name}
+										onChangeText={(name) => model.update({ name })}
+									/>
+									<FormTextField
+										title="Description"
+										placeholder="Optional"
+										text={model.fields.description}
+										onChangeText={(description) => model.update({ description })}
+										axis="vertical"
+										lineLimit={{ min: 2, max: 4 }}
+									/>
+								</M3Section>
+							) : null}
+							<M3Section
+								title="Files"
+								footer={
+									model.isDefaults
+										? 'Defaults provide the starting Compose and environment files for new projects.'
+										: undefined
+								}
+							>
+								<FileLink title="Compose file" onPress={() => setOpenFile('compose')} />
+								<FileLink title="Environment variables" onPress={() => setOpenFile('env')} />
 							</M3Section>
-						) : null}
-						<M3Section
-							title="Files"
-							footer={
-								model.isDefaults
-									? 'Defaults provide the starting Compose and environment files for new projects.'
-									: undefined
-							}
-						>
-							<FileLink title="Compose file" onPress={() => setOpenFile('compose')} />
-							<FileLink title="Environment variables" onPress={() => setOpenFile('env')} />
+						</>
+					) : model.formError.message === undefined ? (
+						<View style={{ padding: 24, alignItems: 'center' }}>
+							<ArcaneLoadingView label="Loading template…" />
+						</View>
+					) : null}
+					{model.sessionChanged ? (
+						<M3Section>
+							<Notice
+								text="The connection changed. Close this editor and reopen it on the intended server before saving."
+								color={systemColors.orange}
+							/>
 						</M3Section>
-					</>
-				) : model.errorMessage === undefined ? (
-					<View style={{ padding: 24, alignItems: 'center' }}>
-						<ArcaneLoadingView label="Loading template…" />
-					</View>
-				) : null}
-				{model.sessionChanged ? (
-					<M3Section>
-						<Notice
-							text="The connection changed. Close this editor and reopen it on the intended server before saving."
-							color={systemColors.orange}
-						/>
-					</M3Section>
-				) : null}
-				{model.errorMessage !== undefined ? (
-					<M3Section>
-						<Notice text={model.errorMessage} color={systemColors.red} />
-						{!model.isLoaded ? <TextButtonRow title="Try Again" onPress={model.retry} /> : null}
-					</M3Section>
-				) : null}
-			</ScrollView>
+					) : null}
+				</ScrollView>
+			</FormErrorLayout>
 			<ToastHost reservesTabBarSpace={false} />
 			<DeleteConfirmationHost hostID={templateEditorConfirmationHost} />
 		</View>

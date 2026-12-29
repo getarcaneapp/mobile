@@ -1,9 +1,9 @@
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Host } from '@/ui/host';
-import { Button, Form, ProgressView, Section, Stepper, Text, Toggle } from '@expo/ui/swift-ui';
-import { disabled, foregroundStyle } from '@expo/ui/swift-ui/modifiers';
+import { Button, Form, ProgressView, Section, Stepper, Toggle } from '@expo/ui/swift-ui';
+import { disabled } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
 
-import { systemColors } from '@/theme/colors';
 import { useAccentColor } from '@/theme/accent';
 import { AppToolbar } from '@/ui/app-toolbar';
 import { FormTextField } from '@/ui/components/form-fields';
@@ -125,22 +125,19 @@ export function ProjectBackupPoliciesScreen() {
 				</AppToolbar>
 			) : null}
 			<Host style={{ flex: 1 }}>
-				<Form modifiers={[disabled(model.busy || !model.canEdit)]}>
-					{model.errorMessage !== undefined ? (
-						<Section>
-							<Text modifiers={[foregroundStyle(systemColors.red)]}>{model.errorMessage}</Text>
-						</Section>
-					) : null}
-					{model.isLoading ? <ProgressView /> : null}
-					{model.policies.map((policy) => (
-						<PolicySection key={policy.id} model={model} policy={policy} />
-					))}
-					{model.ready ? (
-						<Section>
-							<Button label="Add Schedule" systemImage="plus" onPress={model.add} />
-						</Section>
-					) : null}
-				</Form>
+				<FormErrorLayout error={model.formError}>
+					<Form modifiers={[disabled(model.busy || !model.canEdit)]}>
+						{model.isLoading ? <ProgressView /> : null}
+						{model.policies.map((policy) => (
+							<PolicySection key={policy.id} model={model} policy={policy} />
+						))}
+						{model.ready ? (
+							<Section>
+								<Button label="Add Schedule" systemImage="plus" onPress={model.add} />
+							</Section>
+						) : null}
+					</Form>
+				</FormErrorLayout>
 			</Host>
 		</>
 	);

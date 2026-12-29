@@ -7,6 +7,7 @@ import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
 import type { ProjectDetails } from '@/sdk/models/project/Project';
 import type { Role } from '@/sdk/models/role/Role';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { settingsPayloads, useSettingsNavigation } from '../shared/settings-routes';
@@ -44,7 +45,7 @@ export function useAddRoleAssignment() {
 	const [resourceId, setResourceId] = useState('');
 	const [projectOptions, setProjectOptions] = useState<ProjectOptions>();
 	const [isSaving, setIsSaving] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 
 	const showsResourceScope =
 		supportsResourceScopes && scope === 'environment' && selectedEnvironmentId !== '';
@@ -93,7 +94,7 @@ export function useAddRoleAssignment() {
 		const client = useClientManager.getState().client;
 		if (!client || !payload) return;
 		setIsSaving(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		const environmentId = scope === 'global' ? undefined : selectedEnvironmentId;
 		const inputs = withAddedAssignment(payload.existingAssignments, {
 			roleId: selectedRoleId,
@@ -110,7 +111,7 @@ export function useAddRoleAssignment() {
 					nav.back();
 				} catch (error) {
 					const fields = validationFields(error);
-					setErrorMessage(fields ? formatValidationFields(fields) : friendlyErrorMessage(error));
+					setFormError(fields ? formatValidationFields(fields) : friendlyErrorMessage(error));
 				}
 			},
 			() => setIsSaving(false)
@@ -134,7 +135,7 @@ export function useAddRoleAssignment() {
 		projects: currentProjects?.projects ?? [],
 		isLoadingProjects: needsProjects && currentProjects === undefined,
 		usesProjectPicker: needsProjects && (currentProjects?.projects.length ?? 0) > 0,
-		errorMessage,
+		formError,
 		canSave,
 		save: () => void save(),
 		cancel: nav.back

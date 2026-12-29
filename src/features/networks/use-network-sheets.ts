@@ -8,6 +8,7 @@ import { cachedClient } from '@/core/networking/use-cached-client';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import type { ContainerSummary } from '@/sdk/models/container/ContainerSummary';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { containerDisplayName } from '@/features/containers/container-model';
@@ -70,13 +71,13 @@ export function useCreateNetwork(environmentID: EnvironmentID) {
 	const [gateway, setGateway] = useState('');
 	const [ipRange, setIPRange] = useState('');
 	const [isLoading, setIsLoading] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 
 	const createNetwork = async () => {
 		const client = useClientManager.getState().client;
 		if (!client) return;
 		setIsLoading(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		await withCleanup(
 			async () => {
 				try {
@@ -88,7 +89,7 @@ export function useCreateNetwork(environmentID: EnvironmentID) {
 					showToast(Toasts.success('Network created'));
 					dismiss();
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setIsLoading(false)
@@ -108,7 +109,7 @@ export function useCreateNetwork(environmentID: EnvironmentID) {
 		setGateway,
 		ipRange,
 		setIPRange,
-		errorMessage,
+		formError,
 		canCreate: name.trim() !== '' && !isLoading,
 		footer: isInternal
 			? 'Internal networks block external connectivity for attached containers.'
@@ -138,7 +139,7 @@ export function useConnectNetworkContainer(args: {
 	const [aliases, setAliases] = useState('');
 	const [ipv4, setIPv4] = useState('');
 	const [isSubmitting, setIsSubmitting] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 
 	useEffect(() => {
 		const client = useClientManager.getState().client;
@@ -161,7 +162,7 @@ export function useConnectNetworkContainer(args: {
 				if (!cancelled) setContainers(items);
 			})
 			.catch((error: unknown) => {
-				if (!cancelled) setErrorMessage(friendlyErrorMessage(error));
+				if (!cancelled) setFormError(friendlyErrorMessage(error));
 			})
 			.finally(() => {
 				if (!cancelled) setIsLoading(false);
@@ -169,7 +170,7 @@ export function useConnectNetworkContainer(args: {
 		return () => {
 			cancelled = true;
 		};
-	}, [environmentID]);
+	}, [environmentID, setFormError]);
 
 	const candidates = useMemo(() => {
 		const excluded = payload?.excludedContainerIDs ?? new Set<string>();
@@ -182,7 +183,7 @@ export function useConnectNetworkContainer(args: {
 		const client = useClientManager.getState().client;
 		if (!client || selectedID === undefined) return;
 		setIsSubmitting(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		const aliasList = aliases
 			.split(',')
 			.map((alias) => alias.trim())
@@ -205,7 +206,7 @@ export function useConnectNetworkContainer(args: {
 					await notifyConnected(payload);
 					dismiss();
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setIsSubmitting(false)
@@ -223,7 +224,7 @@ export function useConnectNetworkContainer(args: {
 		ipv4,
 		setIPv4,
 		isSubmitting,
-		errorMessage,
+		formError,
 		canConnect: selectedID !== undefined && !isSubmitting,
 		cancel: dismiss,
 		connect: () => void connect()

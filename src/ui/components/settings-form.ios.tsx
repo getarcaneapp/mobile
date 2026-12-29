@@ -29,14 +29,15 @@ import {
 	tint
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { useAccentColor } from '@/theme/accent';
-import { colors, systemColors } from '@/theme/colors';
+import { colors } from '@/theme/colors';
 import { DisclosureChevron } from '@/ui/settings-row';
 
 import { ArcaneLoadingView } from './arcane-loading-view';
+import { FormErrorLayout } from './form-error-layout';
 import { FormNumberField, FormPicker, FormSecureField, FormTextField } from './form-fields';
 import {
 	draftHasChanges,
@@ -414,18 +415,15 @@ export function SettingsSectionsView({
 	);
 }
 
-export function SettingsErrorSection({ draft }: { draft: EnvironmentSettingsDraft }) {
-	const error = useDraft(draft, (s) => s.errorMessage);
-	if (!error) return null;
-	return (
-		<Section>
-			<Label
-				title={error}
-				systemImage="exclamationmark.triangle"
-				modifiers={[foregroundStyle(systemColors.red)]}
-			/>
-		</Section>
-	);
+export function SettingsErrorLayout({
+	draft,
+	children
+}: {
+	draft: EnvironmentSettingsDraft;
+	children: ReactNode;
+}) {
+	const error = useDraft(draft, (s) => s.formError);
+	return <FormErrorLayout error={error}>{children}</FormErrorLayout>;
 }
 
 export function SaveBarClearanceSection({
@@ -454,17 +452,18 @@ export function SettingsCategoryView({
 			<Stack.Screen options={{ title: category.title, headerLargeTitleEnabled: false }} />
 			<View style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}>
 				<Host style={{ flex: 1 }}>
-					<Form modifiers={[refreshable(model.load)]}>
-						<AgentScopeRow draft={draft} />
-						<SettingsSectionsView
-							sections={category.sections}
-							disabled={readOnly || !model.hasLoaded || model.isLoading || model.isSaving}
-							draft={draft}
-							draftToken={model.draftToken}
-						/>
-						<SettingsErrorSection draft={draft} />
-						<SaveBarClearanceSection afterFooterlessSection />
-					</Form>
+					<SettingsErrorLayout draft={draft}>
+						<Form modifiers={[refreshable(model.load)]}>
+							<AgentScopeRow draft={draft} />
+							<SettingsSectionsView
+								sections={category.sections}
+								disabled={readOnly || !model.hasLoaded || model.isLoading || model.isSaving}
+								draft={draft}
+								draftToken={model.draftToken}
+							/>
+							<SaveBarClearanceSection afterFooterlessSection />
+						</Form>
+					</SettingsErrorLayout>
 				</Host>
 				{model.isLoading && !model.hasLoaded ? (
 					<View

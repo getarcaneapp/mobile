@@ -3,7 +3,6 @@ import {
 	ConfirmationDialog,
 	DisclosureGroup,
 	Form,
-	Label,
 	LabeledContent,
 	List,
 	Picker,
@@ -13,6 +12,7 @@ import {
 	Toggle,
 	VStack
 } from '@expo/ui/swift-ui';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Host } from '@/ui/host';
 import {
 	autocorrectionDisabled,
@@ -37,7 +37,7 @@ import {
 	EmailTLSMode,
 	type NotificationTestType
 } from '@/sdk/models/notification/Notification';
-import { colors, systemColors } from '@/theme/colors';
+import { colors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 
 import { SettingsSaveBar, SettingsSaveBarSpacer } from '../shared/settings-save-bar';
@@ -731,84 +731,76 @@ export function NotificationProviderFormScreen() {
 				}}
 			/>
 			<Host style={{ flex: 1 }}>
-				<Form>
-					<Section title="Status">
-						<Toggle
-							label="Enabled"
-							isOn={state.enabled}
-							onIsOnChange={(isOn) => model.update('enabled', isOn)}
-						/>
-					</Section>
-
-					{state.enabled ? (
-						<>
-							<ConfigurationSections model={model} />
-							<EventSection model={model} />
-						</>
-					) : null}
-
-					{model.errorMessage ? (
-						<Section>
-							<Label
-								title={model.errorMessage}
-								systemImage="exclamationmark.triangle"
-								modifiers={[foregroundStyle(systemColors.red)]}
+				<FormErrorLayout error={model.formError}>
+					<Form>
+						<Section title="Status">
+							<Toggle
+								label="Enabled"
+								isOn={state.enabled}
+								onIsOnChange={(isOn) => model.update('enabled', isOn)}
 							/>
 						</Section>
-					) : null}
 
-					<Section title="Actions">
 						{state.enabled ? (
-							<Picker
-								label="Test Type"
-								selection={model.selectedTestType}
-								modifiers={[tint(colors.secondaryLabel)]}
-								onSelectionChange={(value: NotificationTestType) =>
-									model.setSelectedTestType(value)
-								}
-							>
-								{model.testTypeOptions.map((type) => (
-									<Text key={type} modifiers={[tag(type)]}>
-										{testTypeDisplayName[type]}
-									</Text>
-								))}
-							</Picker>
+							<>
+								<ConfigurationSections model={model} />
+								<EventSection model={model} />
+							</>
 						) : null}
-						{state.enabled ? (
-							<ConfirmationDialog
-								title="Save Changes Before Testing?"
-								isPresented={model.showsSaveBeforeTestConfirmation}
-								onIsPresentedChange={model.setShowsSaveBeforeTestConfirmation}
-								titleVisibility="visible"
-							>
-								<ConfirmationDialog.Trigger>
-									<Button
-										label="Send Test Notification"
-										systemImage="paperplane"
-										onPress={model.sendTest}
-										modifiers={[disabled(model.isSaving || model.isTesting || !model.isValid)]}
-									/>
-								</ConfirmationDialog.Trigger>
-								<ConfirmationDialog.Actions>
-									<Button
-										label="Save and Send Test"
-										onPress={() => void model.testNotification()}
-									/>
-									<Button label="Cancel" role="cancel" />
-								</ConfirmationDialog.Actions>
-								<ConfirmationDialog.Message>
-									<Text>
-										The provider must be saved before Arcane can test the updated configuration.
-									</Text>
-								</ConfirmationDialog.Message>
-							</ConfirmationDialog>
-						) : null}
-						{model.isTesting ? (
-							<ArcaneLoadingViewSwiftUI label="Sending test…" variant="inline" />
-						) : null}
-					</Section>
-					<SettingsSaveBarSpacer />
-				</Form>
+
+						<Section title="Actions">
+							{state.enabled ? (
+								<Picker
+									label="Test Type"
+									selection={model.selectedTestType}
+									modifiers={[tint(colors.secondaryLabel)]}
+									onSelectionChange={(value: NotificationTestType) =>
+										model.setSelectedTestType(value)
+									}
+								>
+									{model.testTypeOptions.map((type) => (
+										<Text key={type} modifiers={[tag(type)]}>
+											{testTypeDisplayName[type]}
+										</Text>
+									))}
+								</Picker>
+							) : null}
+							{state.enabled ? (
+								<ConfirmationDialog
+									title="Save Changes Before Testing?"
+									isPresented={model.showsSaveBeforeTestConfirmation}
+									onIsPresentedChange={model.setShowsSaveBeforeTestConfirmation}
+									titleVisibility="visible"
+								>
+									<ConfirmationDialog.Trigger>
+										<Button
+											label="Send Test Notification"
+											systemImage="paperplane"
+											onPress={model.sendTest}
+											modifiers={[disabled(model.isSaving || model.isTesting || !model.isValid)]}
+										/>
+									</ConfirmationDialog.Trigger>
+									<ConfirmationDialog.Actions>
+										<Button
+											label="Save and Send Test"
+											onPress={() => void model.testNotification()}
+										/>
+										<Button label="Cancel" role="cancel" />
+									</ConfirmationDialog.Actions>
+									<ConfirmationDialog.Message>
+										<Text>
+											The provider must be saved before Arcane can test the updated configuration.
+										</Text>
+									</ConfirmationDialog.Message>
+								</ConfirmationDialog>
+							) : null}
+							{model.isTesting ? (
+								<ArcaneLoadingViewSwiftUI label="Sending test…" variant="inline" />
+							) : null}
+						</Section>
+						<SettingsSaveBarSpacer />
+					</Form>
+				</FormErrorLayout>
 			</Host>
 			<SettingsSaveBar
 				hasChanges={model.hasChanges}

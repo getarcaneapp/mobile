@@ -2,7 +2,6 @@ import { Button, HStack, ProgressView, Section, Text, Toggle } from '@expo/ui/sw
 import { disabled, font, foregroundStyle } from '@expo/ui/swift-ui/modifiers';
 
 import { BackupFormChrome } from '@/features/settings/backups/backup-form-chrome';
-import { RedText } from '@/features/settings/backups/backup-rows';
 
 import { projectVolumeNote } from './project-backup-model';
 import { ProjectVolumeChecklist } from './project-volume-checklist';
@@ -15,15 +14,14 @@ export function ProjectExportScreen() {
 	const model = useProjectExport();
 	return (
 		<BackupFormChrome
+			error={model.formError}
 			title="Export Project"
 			presentation="sheet"
 			onCancel={model.cancel}
 			confirm={{ label: 'Export', disabled: !model.canExport, onPress: model.export }}
 		>
-			{model.loadError !== undefined ? <RedText>{model.loadError}</RedText> : null}
-			{model.errorMessage !== undefined ? <RedText>{model.errorMessage}</RedText> : null}
 			{model.isLoading ? <ProgressView /> : null}
-			{!model.isLoading && model.loadError === undefined && model.volumes.length === 0 ? (
+			{!model.isLoading && !model.loadFailed && model.volumes.length === 0 ? (
 				<Section>
 					<Text>This project has no volumes, so only its files are exported.</Text>
 				</Section>

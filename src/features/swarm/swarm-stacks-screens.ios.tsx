@@ -1,4 +1,5 @@
 import { AdvancedGate } from '@/features/navigation/advanced-gate';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Host } from '@/ui/host';
 import { UnavailableView } from '@/ui/components/unavailable-view';
 import {
@@ -356,120 +357,117 @@ function SwarmStackEditorScreenContent() {
 			<Host style={{ flex: 1 }}>
 				<NavigationStack>
 					<Toolbar>
-						<Form
-							modifiers={[
-								...sheetGlassModifiers(),
-								disabled(model.isSaving),
-								navigationTitle(model.title),
-								navigationBarTitleDisplayMode('inline')
-							]}
+						<FormErrorLayout
+							error={model.formError}
+							action={model.isLoaded ? undefined : { title: 'Try Again', onPress: model.load }}
 						>
-							{model.isLoaded ? (
-								<>
-									{!model.isEditing ? (
-										<Section title="Stack">
-											<FormTextField
-												title="Name"
-												placeholder="my-stack"
-												text={model.name}
-												onChangeText={model.setName}
-												autocapitalization="never"
-												autocorrectionDisabled
-											/>
+							<Form
+								modifiers={[
+									...sheetGlassModifiers(),
+									disabled(model.isSaving),
+									navigationTitle(model.title),
+									navigationBarTitleDisplayMode('inline')
+								]}
+							>
+								{model.isLoaded ? (
+									<>
+										{!model.isEditing ? (
+											<Section title="Stack">
+												<FormTextField
+													title="Name"
+													placeholder="my-stack"
+													text={model.name}
+													onChangeText={model.setName}
+													autocapitalization="never"
+													autocorrectionDisabled
+												/>
+											</Section>
+										) : null}
+										<Section title="Files">
+											<NavigationLink value="compose">
+												<Text modifiers={[foregroundStyle(colors.label)]}>Compose file</Text>
+											</NavigationLink>
+											<NavigationLink value="env">
+												<Text modifiers={[foregroundStyle(colors.label)]}>
+													Environment variables
+												</Text>
+											</NavigationLink>
+											<Button
+												onPress={model.validate}
+												modifiers={[disabled(model.isValidating || model.compose === '')]}
+											>
+												<HStack>
+													<Label title="Validate" systemImage="checkmark.seal" />
+													{model.isValidating ? (
+														<>
+															<Spacer />
+															<ProgressView modifiers={[controlSize('small')]} />
+														</>
+													) : null}
+												</HStack>
+											</Button>
 										</Section>
-									) : null}
-									<Section title="Files">
-										<NavigationLink value="compose">
-											<Text modifiers={[foregroundStyle(colors.label)]}>Compose file</Text>
-										</NavigationLink>
-										<NavigationLink value="env">
-											<Text modifiers={[foregroundStyle(colors.label)]}>Environment variables</Text>
-										</NavigationLink>
-										<Button
-											onPress={model.validate}
-											modifiers={[disabled(model.isValidating || model.compose === '')]}
-										>
-											<HStack>
-												<Label title="Validate" systemImage="checkmark.seal" />
-												{model.isValidating ? (
-													<>
-														<Spacer />
-														<ProgressView modifiers={[controlSize('small')]} />
-													</>
-												) : null}
-											</HStack>
-										</Button>
-									</Section>
-									{validation ? (
-										<Section title="Validation">
-											<Label
-												title={validationSummary(validation)}
-												systemImage="checkmark.circle.fill"
-												modifiers={[foregroundStyle(systemColors.green)]}
-											/>
-											{(validation.warnings ?? []).map((warning) => (
+										{validation ? (
+											<Section title="Validation">
 												<Label
-													key={warning}
-													title={warning}
-													systemImage="exclamationmark.triangle"
-													modifiers={[
-														foregroundStyle(systemColors.orange),
-														font({ textStyle: 'callout' })
-													]}
+													title={validationSummary(validation)}
+													systemImage="checkmark.circle.fill"
+													modifiers={[foregroundStyle(systemColors.green)]}
 												/>
-											))}
+												{(validation.warnings ?? []).map((warning) => (
+													<Label
+														key={warning}
+														title={warning}
+														systemImage="exclamationmark.triangle"
+														modifiers={[
+															foregroundStyle(systemColors.orange),
+															font({ textStyle: 'callout' })
+														]}
+													/>
+												))}
+											</Section>
+										) : null}
+										<Section header={<Text>Deploy</Text>}>
+											{model.isEditing ? (
+												<Toggle
+													label="Redeploy After Saving"
+													isOn={model.redeploy}
+													onIsOnChange={model.setRedeploy}
+												/>
+											) : null}
+											{model.showsDeployOptions ? (
+												<>
+													<Toggle
+														label="Prune Removed Services"
+														isOn={model.prune}
+														onIsOnChange={model.setPrune}
+													/>
+													<Toggle
+														label="Send Registry Auth"
+														isOn={model.withRegistryAuth}
+														onIsOnChange={model.setWithRegistryAuth}
+													/>
+													<Picker
+														label="Resolve Image"
+														selection={model.resolveImage}
+														onSelectionChange={model.setResolveImage}
+														modifiers={[pickerStyle('menu'), tint(colors.secondaryLabel)]}
+													>
+														{resolveImageOptions.map((option) => (
+															<Text key={option.value} modifiers={[tag(option.value)]}>
+																{option.label}
+															</Text>
+														))}
+													</Picker>
+												</>
+											) : null}
 										</Section>
-									) : null}
-									<Section header={<Text>Deploy</Text>}>
-										{model.isEditing ? (
-											<Toggle
-												label="Redeploy After Saving"
-												isOn={model.redeploy}
-												onIsOnChange={model.setRedeploy}
-											/>
-										) : null}
-										{model.showsDeployOptions ? (
-											<>
-												<Toggle
-													label="Prune Removed Services"
-													isOn={model.prune}
-													onIsOnChange={model.setPrune}
-												/>
-												<Toggle
-													label="Send Registry Auth"
-													isOn={model.withRegistryAuth}
-													onIsOnChange={model.setWithRegistryAuth}
-												/>
-												<Picker
-													label="Resolve Image"
-													selection={model.resolveImage}
-													onSelectionChange={model.setResolveImage}
-													modifiers={[pickerStyle('menu'), tint(colors.secondaryLabel)]}
-												>
-													{resolveImageOptions.map((option) => (
-														<Text key={option.value} modifiers={[tag(option.value)]}>
-															{option.label}
-														</Text>
-													))}
-												</Picker>
-											</>
-										) : null}
-									</Section>
-								</>
-							) : model.errorMessage === undefined ? (
-								<ArcaneLoadingViewSwiftUI label="Loading stack…" />
-							) : null}
-							{model.errorMessage ? (
-								<Section>
-									<Label
-										title={model.errorMessage}
-										systemImage="exclamationmark.triangle.fill"
-										modifiers={[foregroundStyle(systemColors.red), font({ textStyle: 'callout' })]}
-									/>
-									{!model.isLoaded ? <Button label="Try Again" onPress={model.load} /> : null}
-								</Section>
-							) : null}
-						</Form>
+									</>
+								) : model.formError.message === undefined ? (
+									<ArcaneLoadingViewSwiftUI label="Loading stack…" />
+								) : null}
+							</Form>
+						</FormErrorLayout>
 						<Toolbar.Content>
 							<ToolbarItem placement="cancellationAction">
 								<Button

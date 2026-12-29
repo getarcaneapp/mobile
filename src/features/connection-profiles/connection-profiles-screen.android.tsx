@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { ConnectionProfile } from '@/core/connection-profiles/connection-profile-sync';
 import { colors, systemColors, withOpacity } from '@/theme/colors';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { m3 } from '@/ui/components/material-colors';
 import { m3Type } from '@/ui/components/type-scale';
@@ -493,113 +494,104 @@ export function ConnectionProfileEditorScreen() {
 				leading={<BarTextButton title="Cancel" onPress={model.cancel} />}
 				trailing={<BarTextButton title="Save" onPress={model.save} disabled={!model.canSave} />}
 			/>
-			<ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 24 }}>
-				<MaterialSectionHeader title="Profile" />
-				<MaterialListGroup>
-					<View style={{ paddingVertical: 8 }}>
-						<OutlinedField
-							inputRef={nameRef}
-							label="Name"
-							placeholder="Home Server"
-							value={model.name}
-							onChangeText={model.setName}
-							returnKeyType="next"
-							submitBehavior="submit"
-							onSubmitEditing={() => serverRef.current?.focus()}
-						/>
-						<OutlinedField
-							inputRef={serverRef}
-							label="Server URL"
-							placeholder="arcane.example.com"
-							value={model.serverURL}
-							onChangeText={model.setServerURL}
-							autoCapitalize="none"
-							autoCorrect={false}
-							keyboardType="url"
-							autoComplete="url"
-							returnKeyType="next"
-							submitBehavior="submit"
-							onSubmitEditing={() => usernameRef.current?.focus()}
-						/>
-					</View>
-				</MaterialListGroup>
-				<Footer>
-					<Text style={footerText()}>{model.copy.serverURLFooter}</Text>
-				</Footer>
-
-				{model.headersFirst ? <HeadersSection model={model} /> : null}
-				<MaterialSectionHeader title="Sign-In (Optional)" />
-				<MaterialListGroup>
-					{model.credentialLoadState === 'loading' ? (
-						<View style={{ padding: 16 }}>
-							<ArcaneLoadingView label="Loading Saved Sign-In" variant="inline" />
-						</View>
-					) : model.credentialLoadState === 'failed' ? (
-						<Row
-							icon="arrow.clockwise"
-							iconColor={m3.primary as string}
-							title="Retry Loading Sign-In"
-							onPress={model.loadCredential}
-						/>
-					) : (
+			<FormErrorLayout error={model.formError}>
+				<ScrollView
+					keyboardShouldPersistTaps="handled"
+					contentContainerStyle={{ paddingBottom: 24 }}
+				>
+					<MaterialSectionHeader title="Profile" />
+					<MaterialListGroup>
 						<View style={{ paddingVertical: 8 }}>
 							<OutlinedField
-								inputRef={usernameRef}
-								label="Username"
-								value={model.username}
-								onChangeText={model.setUsername}
-								autoCapitalize="none"
-								autoCorrect={false}
-								autoComplete="username"
+								inputRef={nameRef}
+								label="Name"
+								placeholder="Home Server"
+								value={model.name}
+								onChangeText={model.setName}
 								returnKeyType="next"
 								submitBehavior="submit"
-								onSubmitEditing={() => passwordRef.current?.focus()}
+								onSubmitEditing={() => serverRef.current?.focus()}
 							/>
 							<OutlinedField
-								inputRef={passwordRef}
-								label="Password"
-								value={model.password}
-								onChangeText={model.setPassword}
-								secureTextEntry
-								autoComplete="current-password"
-								returnKeyType="done"
-								onSubmitEditing={model.save}
+								inputRef={serverRef}
+								label="Server URL"
+								placeholder="arcane.example.com"
+								value={model.serverURL}
+								onChangeText={model.setServerURL}
+								autoCapitalize="none"
+								autoCorrect={false}
+								keyboardType="url"
+								autoComplete="url"
+								returnKeyType="next"
+								submitBehavior="submit"
+								onSubmitEditing={() => usernameRef.current?.focus()}
 							/>
-							{model.hasExistingCredential ? (
-								<Pressable
-									onPress={model.removeSavedSignIn}
-									accessibilityRole="button"
-									android_ripple={{ color: withOpacity(m3.error as string, 0.12) }}
-									style={{ minHeight: 48, paddingHorizontal: 16, justifyContent: 'center' }}
-								>
-									<Text style={[m3Type.labelLarge, { color: m3.error }]}>Remove Saved Sign-In</Text>
-								</Pressable>
-							) : null}
 						</View>
-					)}
-				</MaterialListGroup>
-				<Footer>
-					<Text style={footerText()}>{model.signInNotice ?? model.copy.signInFooter}</Text>
-				</Footer>
+					</MaterialListGroup>
+					<Footer>
+						<Text style={footerText()}>{model.copy.serverURLFooter}</Text>
+					</Footer>
 
-				{model.headersFirst ? null : <HeadersSection model={model} />}
-				{model.validationMessage ? (
-					<View
-						style={{
-							flexDirection: 'row',
-							gap: 8,
-							alignItems: 'center',
-							paddingHorizontal: 32,
-							paddingTop: 16
-						}}
-					>
-						<Icon name="exclamationmark.triangle.fill" size={16} color={m3.error} />
-						<Text style={[m3Type.bodySmall, { flex: 1, color: m3.error }]}>
-							{model.validationMessage}
-						</Text>
-					</View>
-				) : null}
-			</ScrollView>
+					{model.headersFirst ? <HeadersSection model={model} /> : null}
+					<MaterialSectionHeader title="Sign-In (Optional)" />
+					<MaterialListGroup>
+						{model.credentialLoadState === 'loading' ? (
+							<View style={{ padding: 16 }}>
+								<ArcaneLoadingView label="Loading Saved Sign-In" variant="inline" />
+							</View>
+						) : model.credentialLoadState === 'failed' ? (
+							<Row
+								icon="arrow.clockwise"
+								iconColor={m3.primary as string}
+								title="Retry Loading Sign-In"
+								onPress={model.loadCredential}
+							/>
+						) : (
+							<View style={{ paddingVertical: 8 }}>
+								<OutlinedField
+									inputRef={usernameRef}
+									label="Username"
+									value={model.username}
+									onChangeText={model.setUsername}
+									autoCapitalize="none"
+									autoCorrect={false}
+									autoComplete="username"
+									returnKeyType="next"
+									submitBehavior="submit"
+									onSubmitEditing={() => passwordRef.current?.focus()}
+								/>
+								<OutlinedField
+									inputRef={passwordRef}
+									label="Password"
+									value={model.password}
+									onChangeText={model.setPassword}
+									secureTextEntry
+									autoComplete="current-password"
+									returnKeyType="done"
+									onSubmitEditing={model.save}
+								/>
+								{model.hasExistingCredential ? (
+									<Pressable
+										onPress={model.removeSavedSignIn}
+										accessibilityRole="button"
+										android_ripple={{ color: withOpacity(m3.error as string, 0.12) }}
+										style={{ minHeight: 48, paddingHorizontal: 16, justifyContent: 'center' }}
+									>
+										<Text style={[m3Type.labelLarge, { color: m3.error }]}>
+											Remove Saved Sign-In
+										</Text>
+									</Pressable>
+								) : null}
+							</View>
+						)}
+					</MaterialListGroup>
+					<Footer>
+						<Text style={footerText()}>{model.signInNotice ?? model.copy.signInFooter}</Text>
+					</Footer>
+
+					{model.headersFirst ? null : <HeadersSection model={model} />}
+				</ScrollView>
+			</FormErrorLayout>
 		</SafeAreaView>
 	);
 }

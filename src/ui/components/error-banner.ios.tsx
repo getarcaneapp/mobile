@@ -1,4 +1,4 @@
-import { Button, HStack, Spacer, Text } from '@expo/ui/swift-ui';
+import { Button, HStack, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import { Image } from '@/ui/components/swiftui-image';
 import {
 	accessibilityElement,
@@ -25,7 +25,7 @@ import {
 	type ErrorBannerProps
 } from './error-banner.types';
 
-export function ErrorBanner({ message, severity = 'error', retry }: ErrorBannerProps) {
+export function ErrorBanner({ message, severity = 'error', retry, action }: ErrorBannerProps) {
 	const tint = errorBannerTint()[severity];
 	return (
 		<HStack
@@ -44,7 +44,7 @@ export function ErrorBanner({ message, severity = 'error', retry }: ErrorBannerP
 					shape: 'roundedRectangle',
 					cornerRadius: Radius.nested
 				}),
-				accessibilityElement('combine'),
+				accessibilityElement(action ? 'contain' : 'combine'),
 				accessibilityLabel(errorBannerAccessibilityPrefix[severity] + message)
 			]}
 		>
@@ -52,16 +52,29 @@ export function ErrorBanner({ message, severity = 'error', retry }: ErrorBannerP
 				systemName="exclamationmark.triangle.fill"
 				modifiers={[foregroundStyle(tint), accessibilityHidden(true)]}
 			/>
-			<Text
-				modifiers={[
-					font({ textStyle: 'subheadline' }),
-					foregroundStyle(tint),
-					multilineTextAlignment('leading'),
-					fixedSize({ horizontal: false, vertical: true })
-				]}
-			>
-				{message}
-			</Text>
+			<VStack alignment="leading" spacing={8}>
+				<Text
+					modifiers={[
+						font({ textStyle: 'subheadline' }),
+						foregroundStyle(tint),
+						multilineTextAlignment('leading'),
+						fixedSize({ horizontal: false, vertical: true })
+					]}
+				>
+					{message}
+				</Text>
+				{action ? (
+					<Button
+						onPress={action.onPress}
+						modifiers={[
+							font({ textStyle: 'subheadline', weight: 'medium' }),
+							buttonStyle('borderless')
+						]}
+					>
+						<Text>{action.title}</Text>
+					</Button>
+				) : null}
+			</VStack>
 			<Spacer minLength={0} />
 			{retry ? (
 				<Button

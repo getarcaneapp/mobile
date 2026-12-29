@@ -6,6 +6,7 @@ import type { EnvironmentID } from '@/sdk/client/environment';
 import type { SwarmInfo } from '@/sdk/models/swarm/SwarmInfo';
 import { Permission } from '@/sdk/models/role/Permission';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useOnChange } from '@/features/containers/hooks';
@@ -54,7 +55,7 @@ export function useSwarmSetup(environmentID: EnvironmentID) {
 	const [joinListenAddress, setJoinListenAddress] = useState('');
 	const [joinAdvertiseAddress, setJoinAdvertiseAddress] = useState('');
 	const [runningAction, setRunningAction] = useState<'init' | 'join'>();
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 
 	const remoteAddresses = joinAddresses
 		.split(',')
@@ -65,7 +66,7 @@ export function useSwarmSetup(environmentID: EnvironmentID) {
 		const client = useClientManager.getState().client;
 		if (!client) return;
 		setRunningAction('init');
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		const request = {
 			listenAddr: optionalTrimmed(listenAddress),
 			advertiseAddr: optionalTrimmed(advertiseAddress),
@@ -83,7 +84,7 @@ export function useSwarmSetup(environmentID: EnvironmentID) {
 					swarmChanged(environmentID);
 					showToast(Toasts.success('Swarm initialized'));
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setRunningAction(undefined)
@@ -94,7 +95,7 @@ export function useSwarmSetup(environmentID: EnvironmentID) {
 		const client = useClientManager.getState().client;
 		if (!client) return;
 		setRunningAction('join');
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		await withCleanup(
 			async () => {
 				try {
@@ -110,7 +111,7 @@ export function useSwarmSetup(environmentID: EnvironmentID) {
 					swarmChanged(environmentID);
 					showToast(Toasts.success('Joined the swarm'));
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setRunningAction(undefined)
@@ -137,7 +138,7 @@ export function useSwarmSetup(environmentID: EnvironmentID) {
 		joinAdvertiseAddress,
 		setJoinAdvertiseAddress,
 		runningAction,
-		errorMessage,
+		formError,
 		isBusy: runningAction !== undefined,
 		canSubmitJoin: remoteAddresses.length > 0 && joinToken.trim() !== '',
 		initialize: () => void initialize(),

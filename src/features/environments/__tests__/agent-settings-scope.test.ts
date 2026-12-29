@@ -96,7 +96,7 @@ describe('all online agent settings', () => {
 		const { client, draft, getSettings } = setup();
 		getSettings.mockResolvedValueOnce([{ key: 'limit', type: 'string', value: '1' }]);
 		await draft.getState().load(client, fields, true);
-		expect(draft.getState().errorMessage).toContain('Alpha');
+		expect(draft.getState().formError.message).toContain('Alpha');
 		expect(draft.getState().hasLoaded).toBe(false);
 		expect(await draft.getState().save(client, fields)).toBe(false);
 	});
@@ -138,7 +138,7 @@ describe('all online agent settings', () => {
 		state.setValue('limit', '3');
 		updateSettings.mockRejectedValueOnce(new Error('busy'));
 		expect(await state.save(client, fields)).toBe(false);
-		expect(draft.getState().errorMessage).toContain('Alpha');
+		expect(draft.getState().formError.message).toContain('Alpha');
 		expect(await state.save(client, fields)).toBe(true);
 		expect(updateSettings.mock.calls.map(([args]) => args.envID)).toEqual(['a', 'b', 'a']);
 	});

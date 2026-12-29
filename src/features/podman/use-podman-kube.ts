@@ -11,6 +11,7 @@ import {
 } from '@/sdk/models/podman/Kube';
 import { Permission } from '@/sdk/models/role/Permission';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import { showToast, Toasts } from '@/ui/toast';
 
@@ -63,7 +64,7 @@ export function usePodmanKube() {
 		pod ? 'generate' : undefined
 	);
 	const [resultLines, setResultLines] = useState<string[]>([]);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 	const [pendingDown, setPendingDown] = useState<true>();
 	const canPlay = can(Permission.Podman.kubeCreate);
 	const canDown = can(Permission.Podman.kubeDelete);
@@ -76,7 +77,7 @@ export function usePodmanKube() {
 				if (!cancelled && generated !== undefined) setYAML(generated);
 			})
 			.catch((error: unknown) => {
-				if (!cancelled) setErrorMessage(friendlyErrorMessage(error));
+				if (!cancelled) setFormError(friendlyErrorMessage(error));
 			})
 			.finally(() => {
 				if (!cancelled) setRunning(undefined);
@@ -84,19 +85,19 @@ export function usePodmanKube() {
 		return () => {
 			cancelled = true;
 		};
-	}, [environmentID, pod]);
+	}, [environmentID, pod, setFormError]);
 
 	const perform = async (operation: 'play' | 'down', body: () => Promise<string[] | undefined>) => {
 		if (yaml.trim() === '') return;
 		setRunning(operation);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		await withCleanup(
 			async () => {
 				try {
 					const lines = await body();
 					if (lines) setResultLines(lines);
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setRunning(undefined)
@@ -132,7 +133,7 @@ export function usePodmanKube() {
 		running,
 		isBusy: running !== undefined,
 		resultLines,
-		errorMessage,
+		formError,
 		canPlay,
 		canDown,
 		canSubmitPlay: canPlay && hasYAML && running === undefined,

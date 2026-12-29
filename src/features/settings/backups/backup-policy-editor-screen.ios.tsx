@@ -6,23 +6,18 @@ import { FormPicker, FormTextField } from '@/ui/components/form-fields';
 import { BackupFormChrome } from './backup-form-chrome';
 import { BackupDestinationPicker } from './backup-forms-screens';
 import { usePolicyEditorParam } from './backup-routes';
-import { RedText } from './backup-rows';
 import { policyVolumeSelectionOptions, useBackupPolicyEditor } from './use-backup-policy-editor';
 
 function BackupPolicyEditorScreenContent() {
 	const model = useBackupPolicyEditor(usePolicyEditorParam());
 	return (
 		<BackupFormChrome
+			error={model.formError}
 			title="Backup Policies"
 			presentation="push"
 			disabled={model.busy}
 			confirm={{ label: 'Save', disabled: model.saveDisabled, onPress: model.save }}
 		>
-			{model.errorMessage !== undefined ? (
-				<Section>
-					<RedText>{model.errorMessage}</RedText>
-				</Section>
-			) : null}
 			{model.policies.map((policy) => {
 				const set = (patch: Parameters<typeof model.update>[1]) => model.update(policy.id, patch);
 				return (

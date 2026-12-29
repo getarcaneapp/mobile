@@ -30,6 +30,8 @@ import { useState, type ReactNode } from 'react';
 
 import { nextInstanceKey } from '@/core/with-cleanup';
 import { colors, systemColors } from '@/theme/colors';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
+import { useFormError } from '@/ui/components/form-error-state';
 import { DestructiveLabel } from '@/ui/components/labels';
 import { Image } from '@/ui/components/swiftui-image';
 import { useAppAccentToolbarSymbol } from '@/ui/components/swiftui-toolbar';
@@ -427,7 +429,7 @@ function ComposeEntrySheet({
 	const [initial] = useState(() => newDraft(original, kind));
 	const [draft, setDraft] = useState(initial.draft);
 	const [supported, setSupported] = useState(initial.supported);
-	const [error, setError] = useState<string>();
+	const [error, setError] = useFormError();
 	const [reveal, setReveal] = useState(false);
 	const [showResources, setShowResources] = useState(false);
 	const [externalResource, setExternalResource] = useState<string>();
@@ -571,31 +573,32 @@ function ComposeEntrySheet({
 		<NavigationStack>
 			<VStack modifiers={sheetGlassModifiers()} spacing={0}>
 				<Toolbar>
-					<Form
-						modifiers={[
-							navigationTitle(original === '' ? 'Add entry' : 'Edit entry'),
-							...plainTextInput
-						]}
-					>
-						{supported ? fields : <Text>Unsupported format</Text>}
-						{kind === 'port' || kind === 'mount' ? (
-							<Button
-								label="All settings"
-								modifiers={[foregroundStyle(colors.label)]}
-								onPress={() => {
-									try {
-										const source = entryDraftRaw(supported, draft, kind, nativeSource);
-										setNativeSource(source);
-										setNativeWrapper(entryWrapper(source));
-										setShowNativeSettings(true);
-									} catch (caught) {
-										setError(composeErrorMessage(caught));
-									}
-								}}
-							/>
-						) : null}
-						<ErrorText error={error} />
-					</Form>
+					<FormErrorLayout error={error}>
+						<Form
+							modifiers={[
+								navigationTitle(original === '' ? 'Add entry' : 'Edit entry'),
+								...plainTextInput
+							]}
+						>
+							{supported ? fields : <Text>Unsupported format</Text>}
+							{kind === 'port' || kind === 'mount' ? (
+								<Button
+									label="All settings"
+									modifiers={[foregroundStyle(colors.label)]}
+									onPress={() => {
+										try {
+											const source = entryDraftRaw(supported, draft, kind, nativeSource);
+											setNativeSource(source);
+											setNativeWrapper(entryWrapper(source));
+											setShowNativeSettings(true);
+										} catch (caught) {
+											setError(composeErrorMessage(caught));
+										}
+									}}
+								/>
+							) : null}
+						</Form>
+					</FormErrorLayout>
 					<Toolbar.Content>
 						<ToolbarItem placement="cancellationAction">
 							<Button label="Cancel" onPress={dismiss} modifiers={toolbarSymbol} />

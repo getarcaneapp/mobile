@@ -5,6 +5,7 @@ import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
 import type { Group, GroupIdpMapping } from '@/sdk/models/group/Group';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { singleActionConfig, useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import { showToast, Toasts } from '@/ui/toast';
 
@@ -28,7 +29,7 @@ export function useGroupDetail() {
 	const [description, setDescription] = useState(payload?.group.description ?? '');
 	const [mappings, setMappings] = useState<GroupIdpMapping[]>([]);
 	const [isSaving, setIsSaving] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 	const [actionErrorMessage, setActionErrorMessage] = useState<string>();
 	const [pendingDeleteMapping, setPendingDeleteMapping] = useState<GroupIdpMapping>();
 	const fieldsInitialized = useRef(payload !== undefined);
@@ -56,9 +57,9 @@ export function useGroupDetail() {
 			fieldsInitialized.current = true;
 			setMappings(loadedMappings.filter((mapping) => mapping.groupId === groupId));
 		} catch (error) {
-			setErrorMessage(friendlyErrorMessage(error));
+			setFormError(friendlyErrorMessage(error));
 		}
-	}, [groupId, canManage, applyGroup]);
+	}, [groupId, canManage, applyGroup, setFormError]);
 
 	useFocusEffect(
 		useCallback(() => {
@@ -75,7 +76,7 @@ export function useGroupDetail() {
 		if (!group) return;
 		setName(group.name);
 		setDescription(group.description ?? '');
-		setErrorMessage(undefined);
+		setFormError(undefined);
 	};
 
 	const saveGroup = async () => {
@@ -83,11 +84,11 @@ export function useGroupDetail() {
 		if (!client || !group) return;
 		const trimmedName = name.trim();
 		if (trimmedName === '') {
-			setErrorMessage('Name is required.');
+			setFormError('Name is required.');
 			return;
 		}
 		setIsSaving(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		await withCleanup(
 			async () => {
 				try {
@@ -99,7 +100,7 @@ export function useGroupDetail() {
 					showToast(Toasts.success('Group updated'));
 				} catch (error) {
 					const fields = validationFields(error);
-					setErrorMessage(fields ? formatValidationFields(fields) : friendlyErrorMessage(error));
+					setFormError(fields ? formatValidationFields(fields) : friendlyErrorMessage(error));
 				}
 			},
 			() => setIsSaving(false)
@@ -160,7 +161,7 @@ export function useGroupDetail() {
 		mappings,
 		hasChanges,
 		isSaving,
-		errorMessage,
+		formError,
 		revertChanges,
 		save: () => void saveGroup(),
 		openMembers,
