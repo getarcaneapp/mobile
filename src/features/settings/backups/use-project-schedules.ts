@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
+import { newBackupSchedule } from '@/features/jobs/cron-format';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import { isArcaneError } from '@/sdk/errors/ArcaneError';
 import type { S3Destination } from '@/sdk/models/backup/S3Destination';
@@ -233,7 +234,10 @@ export function useProjectSchedules() {
 			updatePolicy(policyID, (policy) => ({ ...policy, ...patch })),
 		remove: (policyID: string) =>
 			updatePolicies((list) => list.filter((policy) => policy.id !== policyID)),
-		add: () => updatePolicies((list) => [...list, ProjectScheduleDraft.make(randomUUID())]),
+		add: () => {
+			const draft = ProjectScheduleDraft.make(randomUUID(), newBackupSchedule());
+			updatePolicies((list) => [...list, draft]);
+		},
 		openTargets: (policyID: string, target: ProjectScheduleTarget) =>
 			nav.openProjectScheduleTargets(policyID, target),
 		run: (policyID: string) => void run(policyID),

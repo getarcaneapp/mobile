@@ -34,7 +34,7 @@ import { FormTextField } from '@/ui/components/form-fields';
 import { PartialDataNotice } from '@/ui/components/resource-detail';
 import { ToastHost } from '@/ui/toast';
 
-import { SettingsSaveBar, SettingsSaveBarSpacer } from '../shared/settings-save-bar';
+import { SaveToolbarItem } from '../shared/save-toolbar';
 import { PermissionPicker } from './permission-picker';
 import { useCreateAPIKey, useEditAPIKey } from './use-api-key-form';
 import { sheetGlassModifiers } from '@/ui/components/swiftui-surfaces';
@@ -289,7 +289,6 @@ function EditAPIKeyScreenContent() {
 										)}
 									</Section>
 								)}
-								<SettingsSaveBarSpacer />
 							</Form>
 						</FormErrorLayout>
 						<Toolbar.Content>
@@ -300,18 +299,16 @@ function EditAPIKeyScreenContent() {
 									modifiers={[disabled(model.isSaving), ...toolbarSymbol]}
 								/>
 							</ToolbarItem>
+							<SaveToolbarItem
+								hasChanges={model.hasChanges}
+								isSaving={model.isSaving}
+								canSave={model.canSave}
+								onSave={model.save}
+							/>
 						</Toolbar.Content>
 					</Toolbar>
 				</NavigationStack>
 			</Host>
-			<SettingsSaveBar
-				hasChanges={model.hasChanges}
-				isSaving={model.isSaving}
-				canSave={model.canSave}
-				onSave={model.save}
-				onRevert={model.revertChanges}
-				reservesTabBarSpace={false}
-			/>
 		</Sheet>
 	);
 }

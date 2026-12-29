@@ -32,6 +32,7 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Redesigned Security overview with interactive charts.', appliesTo: 'both' },
 			{ text: 'Patch Images opens for the agent shown in Security.', appliesTo: 'both' },
 			{ text: 'Matching charts, rings and usage bars across the app.', appliesTo: 'both' },
+			{ text: 'Save is at the top right on every settings page.', appliesTo: 'both' },
 			{ text: 'Material 3 Expressive menus on Android.', appliesTo: 'both' },
 			{ text: 'Local network permission prompt on Android 17.', appliesTo: 'both' },
 			{
@@ -51,6 +52,11 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Topology is a view in Networks.', appliesTo: 'both' },
 			{ text: 'Agent Colors moved to Appearance.', appliesTo: 'both' },
 			{ text: 'Tab bar labels on by default.', appliesTo: 'both' },
+			{ text: 'One Jobs page, with each schedule edited from its job.', appliesTo: 'both' },
+			{
+				text: 'Schedules set by picking an interval, day or time, or custom cron.',
+				appliesTo: 'both'
+			},
 			{ text: 'Container menus grouped, with Kill away from Delete.', appliesTo: 'both' },
 			{ text: 'Needs Attention count tile renamed to Attention Count.', appliesTo: 'both' }
 		],
@@ -78,6 +84,8 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Number fields hard to type in and stuck behind the keypad.', appliesTo: 'both' },
 			{ text: 'Discord asking for a webhook ID and token instead of the URL.', appliesTo: 'both' },
 			{ text: 'Old join tokens still showing after leaving a swarm.', appliesTo: 'both' },
+			{ text: 'Automation schedules not saving.', appliesTo: 'v3' },
+			{ text: 'New backup policies rejected for their default schedule.', appliesTo: 'v3' },
 			{ text: 'Ports listed twice, once for IPv4 and once for IPv6.', appliesTo: 'both' }
 		]
 	},

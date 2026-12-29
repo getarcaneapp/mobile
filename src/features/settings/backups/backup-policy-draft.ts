@@ -20,12 +20,13 @@ export type BackupPolicyDraft = {
 
 let nextDraftID = 0;
 
-export function newPolicyDraft(init: Partial<BackupPolicyDraft> = {}): BackupPolicyDraft {
+export function newPolicyDraft(
+	init: Partial<BackupPolicyDraft> & Pick<BackupPolicyDraft, 'schedule'>
+): BackupPolicyDraft {
 	return {
 		id: `draft-${Date.now().toString(36)}-${nextDraftID++}`,
 		isNew: true,
 		enabled: false,
-		schedule: '0 0 2 * * *',
 		retentionCount: 7,
 		stopContainers: false,
 		localEnabled: true,

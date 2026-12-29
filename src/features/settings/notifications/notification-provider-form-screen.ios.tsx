@@ -40,7 +40,7 @@ import {
 import { colors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 
-import { SettingsSaveBar, SettingsSaveBarSpacer } from '../shared/settings-save-bar';
+import { DiscardChangesSection, SaveToolbar } from '../shared/save-toolbar';
 import { BoundTextField } from '../shared/swiftui-text-field';
 import { discordThreadNote } from './discord-webhook';
 import { testTypeDisplayName, type StableStringRow } from './notification-provider-models';
@@ -718,6 +718,12 @@ function EventSection({ model }: { model: NotificationProviderFormModel }) {
 export function NotificationProviderFormScreen() {
 	const model = useNotificationProviderForm();
 	const { state } = model;
+	const action = {
+		hasChanges: model.hasChanges,
+		isSaving: model.isSaving,
+		canSave: model.isValid,
+		isInteractionDisabled: model.isTesting
+	};
 	return (
 		<View style={{ flex: 1 }}>
 			<Stack.Screen
@@ -726,6 +732,11 @@ export function NotificationProviderFormScreen() {
 					headerLargeTitleEnabled: false,
 					headerTransparent: false
 				}}
+			/>
+			<SaveToolbar
+				{...action}
+				title={model.isNew ? 'Save' : 'Update'}
+				onSave={model.saveAndDismiss}
 			/>
 			<Host style={{ flex: 1 }}>
 				<FormErrorLayout error={model.formError}>
@@ -795,19 +806,10 @@ export function NotificationProviderFormScreen() {
 								<ArcaneLoadingViewSwiftUI label="Sending test…" variant="inline" />
 							) : null}
 						</Section>
-						<SettingsSaveBarSpacer />
+						<DiscardChangesSection {...action} onDiscard={model.revertChanges} />
 					</Form>
 				</FormErrorLayout>
 			</Host>
-			<SettingsSaveBar
-				hasChanges={model.hasChanges}
-				isSaving={model.isSaving}
-				canSave={model.isValid}
-				isInteractionDisabled={model.isTesting}
-				saveAccessibilityLabel={model.isNew ? 'Save' : 'Update'}
-				onSave={model.saveAndDismiss}
-				onRevert={model.revertChanges}
-			/>
 		</View>
 	);
 }

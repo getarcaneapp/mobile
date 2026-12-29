@@ -20,17 +20,19 @@ import { DisclosureChevron, SettingsRow } from '@/ui/settings-row';
 
 import { sourceCaption } from '../rbac/rbac-scope';
 
-import { SettingsSaveBar, SettingsSaveBarSpacer } from '../shared/settings-save-bar';
+import { DiscardChangesRow, SaveToolbar } from '../shared/save-toolbar';
 
 import { useUserDetail } from './use-user-detail';
 
 export function UserDetailScreen() {
 	const model = useUserDetail();
 	const { user } = model;
+	const action = { hasChanges: model.hasChanges, isSaving: model.isSaving };
 
 	return (
 		<View style={{ flex: 1 }}>
 			<Stack.Screen options={{ title: model.title, headerLargeTitleEnabled: false }} />
+			<SaveToolbar {...action} onSave={model.save} />
 			<Host style={{ flex: 1 }}>
 				<FormErrorLayout error={model.formError}>
 					<Form>
@@ -68,6 +70,7 @@ export function UserDetailScreen() {
 									/>
 								</>
 							)}
+							<DiscardChangesRow {...action} onDiscard={model.revertChanges} />
 						</Section>
 						<Section title="Access">
 							{
@@ -118,16 +121,9 @@ export function UserDetailScreen() {
 								))}
 							</Section>
 						) : null}
-						<SettingsSaveBarSpacer />
 					</Form>
 				</FormErrorLayout>
 			</Host>
-			<SettingsSaveBar
-				hasChanges={model.hasChanges}
-				isSaving={model.isSaving}
-				onSave={model.save}
-				onRevert={model.revertChanges}
-			/>
 		</View>
 	);
 }

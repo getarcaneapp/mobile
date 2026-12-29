@@ -19,6 +19,7 @@ import {
 	type JobItem
 } from './job-model';
 import { useJobsNavigation } from './jobs-routes';
+import { rememberServerTimeZone } from './server-time-zone';
 
 export type JobsListProps = {
 	environmentID: EnvironmentID;
@@ -34,7 +35,7 @@ export function useJobsList({ environmentID, allEnvironments }: JobsListProps) {
 	const debouncedSearchText = useDebounced(searchText, 200);
 
 	const load = useCallback(async () => {
-		const current = useClientManager.getState().client;
+		const { client: current, cacheSessionIdentity: session } = useClientManager.getState();
 		if (!current) return;
 		const environments = await useEnvironmentsStore
 			.getState()
@@ -42,7 +43,8 @@ export function useJobsList({ environmentID, allEnvironments }: JobsListProps) {
 		await list.reload(
 			environments,
 			async (envID) => {
-				const jobs = (await current.jobs.list({ envID })).jobs;
+				const { jobs, timezone } = await current.jobs.list({ envID });
+				rememberServerTimeZone(session, envID, timezone);
 				return {
 					items: jobs,
 					pagination: {

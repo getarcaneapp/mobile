@@ -1,11 +1,13 @@
 import { Host } from '@/ui/host';
 import {
+	Button,
 	ContentUnavailableView,
+	Form,
 	HStack,
 	Label,
 	LabeledContent,
-	List,
 	Section,
+	Spacer,
 	Text,
 	VStack
 } from '@expo/ui/swift-ui';
@@ -14,8 +16,8 @@ import {
 	font,
 	foregroundStyle,
 	frame,
-	listStyle,
 	multilineTextAlignment,
+	refreshable,
 	textSelection
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
@@ -27,11 +29,14 @@ import { formattedISO8601 } from '@/core/date-formatting';
 import type { JobPrerequisite, JobStatus } from '@/sdk/models/jobSchedule/JobSchedule';
 import { systemColors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
+import { EnvironmentLabel } from '@/ui/components/environment-label';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
+import { ScheduleField } from '@/ui/components/schedule-field';
 import { AppToolbar } from '@/ui/components/toolbar';
 
 import { CronExpression } from './cron-expression';
 import { capitalized, jobIcon, jobTint } from './job-model';
-import { useJobDetail } from './use-job-detail';
+import { useJobDetail, type JobDetailModel } from './use-job-detail';
 
 const tertiary = { type: 'hierarchical', style: 'tertiary' } as const;
 const yesNo = (value: boolean) => (value ? 'Yes' : 'No');
@@ -90,10 +95,67 @@ function PrerequisitesSection({ prerequisites }: { prerequisites: JobPrerequisit
 	);
 }
 
-function JobDetailList({ job, isRunning }: { job: JobStatus; isRunning: boolean }) {
+function ScheduleSection({ job, model }: { job: JobStatus; model: JobDetailModel }) {
+	const { schedule, timeZone } = model;
 	const readable = CronExpression.readable(job.schedule);
 	return (
-		<List modifiers={[listStyle('insetGrouped')]}>
+		<Section title="Schedule">
+			{schedule.canEdit ? (
+				<ScheduleField
+					title="Runs"
+					value={schedule.value}
+					onChange={schedule.setValue}
+					environmentID={model.environmentID}
+				/>
+			) : (
+				<>
+					<Row label="Cron">
+						<MonoText value={job.schedule} textStyle="subheadline" />
+					</Row>
+					{readable !== undefined ? (
+						<Row label="Runs">
+							<ValueText value={readable} />
+						</Row>
+					) : null}
+					{timeZone !== undefined ? (
+						<Row label="Time Zone">
+							<ValueText value={timeZone} />
+						</Row>
+					) : null}
+					{schedule.lockCaption !== undefined ? (
+						<Label
+							title={schedule.lockCaption}
+							systemImage="lock.fill"
+							modifiers={[
+								font({ textStyle: 'caption' }),
+								foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+							]}
+						/>
+					) : null}
+				</>
+			)}
+			{job.nextRun ? (
+				<Row label="Next Run">
+					<ValueText value={formattedISO8601(job.nextRun, 'abbreviated', 'standard')} />
+				</Row>
+			) : null}
+			{schedule.hasChanges ? (
+				<Button role="destructive" onPress={schedule.discard}>
+					<HStack>
+						<Spacer />
+						<Text>Discard Changes</Text>
+						<Spacer />
+					</HStack>
+				</Button>
+			) : null}
+		</Section>
+	);
+}
+
+function JobDetailForm({ job, model }: { job: JobStatus; model: JobDetailModel }) {
+	const { isRunning } = model;
+	return (
+		<Form modifiers={[refreshable(model.refresh)]}>
 			<Section>
 				<Label
 					icon={
@@ -115,6 +177,7 @@ function JobDetailList({ job, isRunning }: { job: JobStatus; isRunning: boolean 
 								{capitalized(job.category)}
 							</Text>
 						) : null}
+						<EnvironmentLabel name={model.agentName} />
 					</VStack>
 				</Label>
 				{job.description !== '' ? (
@@ -122,21 +185,7 @@ function JobDetailList({ job, isRunning }: { job: JobStatus; isRunning: boolean 
 				) : null}
 			</Section>
 
-			<Section title="Schedule">
-				<Row label="Cron">
-					<MonoText value={job.schedule} textStyle="subheadline" />
-				</Row>
-				{readable !== undefined ? (
-					<Row label="Runs">
-						<ValueText value={readable} />
-					</Row>
-				) : null}
-				{job.nextRun ? (
-					<Row label="Next Run">
-						<ValueText value={formattedISO8601(job.nextRun, 'abbreviated', 'standard')} />
-					</Row>
-				) : null}
-			</Section>
+			<ScheduleSection job={job} model={model} />
 
 			<Section title="Flags">
 				<Row label="Enabled">
@@ -167,17 +216,22 @@ function JobDetailList({ job, isRunning }: { job: JobStatus; isRunning: boolean 
 					</Row>
 				) : null}
 			</Section>
-		</List>
+		</Form>
 	);
 }
 
 export function JobDetailScreen() {
-	const { item, errorMessage, isRunning, run } = useJobDetail();
+	const model = useJobDetail();
+	const { item, errorMessage, isRunning, run, schedule } = model;
 	const job = item?.value;
 
 	let content;
 	if (job) {
-		content = <JobDetailList job={job} isRunning={isRunning} />;
+		content = (
+			<FormErrorLayout error={schedule.formError}>
+				<JobDetailForm job={job} model={model} />
+			</FormErrorLayout>
+		);
 	} else if (errorMessage !== undefined) {
 		content = (
 			<ContentUnavailableView
@@ -197,9 +251,9 @@ export function JobDetailScreen() {
 	return (
 		<>
 			<Stack.Screen options={{ title: job?.name ?? '', headerLargeTitleEnabled: false }} />
-			{job?.canRunManually ? (
+			{job?.canRunManually || schedule.hasChanges ? (
 				<AppToolbar>
-					{isRunning ? (
+					{!job?.canRunManually ? null : isRunning ? (
 						<Stack.Toolbar.View>
 							<ActivityIndicator accessibilityLabel="Run Now" />
 						</Stack.Toolbar.View>
@@ -210,6 +264,13 @@ export function JobDetailScreen() {
 							disabled={!job.enabled}
 							onPress={run}
 						/>
+					)}
+					{!schedule.hasChanges ? null : schedule.isSaving ? (
+						<Stack.Toolbar.View>
+							<ActivityIndicator accessibilityLabel="Saving" />
+						</Stack.Toolbar.View>
+					) : (
+						<Stack.Toolbar.Button onPress={schedule.save}>Save</Stack.Toolbar.Button>
 					)}
 				</AppToolbar>
 			) : null}

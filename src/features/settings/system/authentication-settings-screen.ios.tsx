@@ -12,7 +12,7 @@ import {
 	FormTextField
 } from '@/ui/components/form-fields';
 
-import { SettingsSaveBar, SettingsSaveBarSpacer } from '../shared/settings-save-bar';
+import { DiscardChangesSection, SaveToolbar } from '../shared/save-toolbar';
 import {
 	AuthenticationSettingsValidation,
 	passwordPolicyOptions,
@@ -24,6 +24,11 @@ export function AuthenticationDestination() {
 	const { form, update, oidcEnvForced } = model;
 	const { lowerBound, upperBound } = AuthenticationSettingsValidation.sessionTimeoutMinutes;
 	const passwordLength = AuthenticationSettingsValidation.passwordMinLength;
+	const action = {
+		hasChanges: model.hasChanges,
+		isSaving: model.isSaving,
+		isInteractionDisabled: model.isLoading
+	};
 
 	return (
 		<View style={{ flex: 1 }}>
@@ -34,6 +39,7 @@ export function AuthenticationDestination() {
 					headerTransparent: false
 				}}
 			/>
+			<SaveToolbar {...action} onSave={() => void model.save()} />
 			<Host style={{ flex: 1 }}>
 				<FormErrorLayout error={model.formError}>
 					<Form>
@@ -208,17 +214,10 @@ export function AuthenticationDestination() {
 							/>
 						</Section>
 
-						<SettingsSaveBarSpacer />
+						<DiscardChangesSection {...action} onDiscard={model.revertChanges} />
 					</Form>
 				</FormErrorLayout>
 			</Host>
-			<SettingsSaveBar
-				hasChanges={model.hasChanges}
-				isSaving={model.isSaving}
-				isInteractionDisabled={model.isLoading}
-				onSave={() => void model.save()}
-				onRevert={model.revertChanges}
-			/>
 		</View>
 	);
 }

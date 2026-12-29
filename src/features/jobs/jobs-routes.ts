@@ -2,48 +2,24 @@ import { useRouter, type Href } from 'expo-router';
 import { useMemo } from 'react';
 import { useTabStackGroup } from '@/features/navigation/tab-stack-group';
 
-import type { EnvironmentID } from '@/sdk/client/environment';
-
 import { jobItemCache, type JobItem } from './job-model';
-
-type Params = Record<string, string | undefined>;
-
-function query(params: Params) {
-	const entries = Object.entries(params).filter(
-		(entry): entry is [string, string] => entry[1] !== undefined
-	);
-	return entries.length === 0
-		? ''
-		: `?${entries.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
-}
 
 export function useJobsNavigation() {
 	const router = useRouter();
 	const group = useTabStackGroup('(more)');
-	return useMemo(() => {
-		const href = (path: string, params: Params = {}) =>
-			`/(tabs)/${group}/${path}${query(params)}` as Href;
-		return {
-			openList(environmentID: EnvironmentID, allEnvironments: boolean) {
-				router.push(
-					href('jobs-list', { envID: environmentID, all: allEnvironments ? '1' : undefined })
-				);
-			},
-			openSchedules(environmentID: EnvironmentID, environmentName?: string) {
-				router.push(href('job-schedules', { envID: environmentID, envName: environmentName }));
-			},
-			openScheduleEnvironments() {
-				router.push(href('job-schedule-environments'));
-			},
+	return useMemo(
+		() => ({
 			openDetail(item: JobItem) {
 				jobItemCache.set(item);
-				router.push(
-					href(`job/${encodeURIComponent(item.value.id)}`, {
-						envID: item.environmentID,
-						envName: item.environmentName
-					})
-				);
+				const id = encodeURIComponent(item.value.id);
+				const agent = `envID=${encodeURIComponent(item.environmentID)}`;
+				const name =
+					item.environmentName === undefined
+						? ''
+						: `&envName=${encodeURIComponent(item.environmentName)}`;
+				router.push(`/(tabs)/${group}/job/${id}?${agent}${name}` as Href);
 			}
-		};
-	}, [router, group]);
+		}),
+		[router, group]
+	);
 }

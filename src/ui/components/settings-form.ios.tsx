@@ -1,5 +1,4 @@
 import { Host } from '@/ui/host';
-import { CronExpression } from '@/features/jobs/cron-expression';
 import {
 	Button,
 	ContentUnavailableView,
@@ -39,11 +38,13 @@ import { DisclosureChevron } from '@/ui/settings-row';
 import { ArcaneLoadingView } from './arcane-loading-view';
 import { FormErrorLayout } from './form-error-layout';
 import { FormNumberField, FormPicker, FormSecureField, FormTextField } from './form-fields';
+import { SettingScheduleField } from './setting-schedule-field';
 import {
 	draftHasChanges,
 	scopeOfflineCaption,
 	scopePickerOptions,
 	useDraft,
+	fieldIsReadOnly,
 	isFieldVisible,
 	registeredSettingsDraft,
 	fieldLockCaption,
@@ -53,10 +54,7 @@ import {
 	useOpenContainerMultiSelect,
 	type ContainerMultiSelectParams
 } from './settings-form-navigation';
-import {
-	SettingsSaveBar,
-	SettingsSaveBarSpacer
-} from '@/features/settings/shared/settings-save-bar';
+import { DiscardChangesSection, SaveToolbar } from '@/features/settings/shared/save-toolbar';
 import {
 	containerSelectRows,
 	excludedCountLabel,
@@ -196,6 +194,8 @@ export function SettingFieldRow({
 	const lockCaption = useDraft(draft, (s) => fieldLockCaption(s, field.key));
 	const mixedGroups = useDraft(draft, (s) => s.mixed[field.key]);
 	const hasValue = useDraft(draft, (s) => s.values[field.key] !== undefined);
+	const isReadOnly = useDraft(draft, (s) => fieldIsReadOnly(s, field.key));
+	const isDisabled = disabled || isReadOnly;
 
 	if (mixedGroups !== undefined && mixedGroups.length > 0 && !hasValue) {
 		return (
@@ -203,7 +203,7 @@ export function SettingFieldRow({
 				field={field}
 				groups={mixedGroups}
 				lockCaption={lockCaption}
-				canEdit={!disabled && lockCaption === undefined}
+				canEdit={!isDisabled && lockCaption === undefined}
 				onSelectValue={(value) => draft.getState().setValue(field.key, value)}
 			/>
 		);
@@ -229,7 +229,7 @@ export function SettingFieldRow({
 		);
 	}
 
-	if (disabled) {
+	if (isDisabled) {
 		return (
 			<VStack alignment="leading" spacing={0} modifiers={[disabledModifier(true)]}>
 				<SettingFieldControl
@@ -323,22 +323,22 @@ function SettingFieldControl({ field, draft, onOpenContainerSelect }: SettingFie
 				/>
 			);
 		case 'cron':
+			return <SettingScheduleField field={field} draft={draft} />;
 		case 'text':
 		case 'textarea': {
 			const isMultiline = type.kind === 'textarea';
-			const isCode = type.kind !== 'text';
 			return (
 				<FormTextField
 					title={field.label}
-					placeholder={isCode && !isMultiline ? '* * * * *' : 'Value'}
+					placeholder="Value"
 					text={value}
 					onChangeText={setValue}
 					autocapitalization="never"
 					autocorrectionDisabled
 					axis={isMultiline ? 'vertical' : 'horizontal'}
 					lineLimit={isMultiline ? { min: 3, max: 10 } : undefined}
-					monospaced={isCode}
-					helper={type.kind === 'cron' ? CronExpression.readable(value) : field.description}
+					monospaced={isMultiline}
+					helper={field.description}
 					layout={field.stacked ? 'stacked' : 'automatic'}
 				/>
 			);
@@ -426,14 +426,6 @@ export function SettingsErrorLayout({
 	return <FormErrorLayout error={error}>{children}</FormErrorLayout>;
 }
 
-export function SaveBarClearanceSection({
-	afterFooterlessSection = false
-}: {
-	afterFooterlessSection?: boolean;
-}) {
-	return <SettingsSaveBarSpacer afterFooterlessSection={afterFooterlessSection} />;
-}
-
 export function SettingsCategoryView({
 	category,
 	environmentID,
@@ -447,9 +439,16 @@ export function SettingsCategoryView({
 }) {
 	const model = useSettingsCategory(category, environmentID, environmentName);
 	const { draft } = model;
+	const action = {
+		hasChanges: model.hasChanges,
+		isSaving: model.isSaving,
+		canSave: !readOnly,
+		isInteractionDisabled: model.isLoading
+	};
 	return (
 		<>
 			<Stack.Screen options={{ title: category.title, headerLargeTitleEnabled: false }} />
+			<SaveToolbar {...action} onSave={model.save} />
 			<View style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}>
 				<Host style={{ flex: 1 }}>
 					<SettingsErrorLayout draft={draft}>
@@ -461,7 +460,7 @@ export function SettingsCategoryView({
 								draft={draft}
 								draftToken={model.draftToken}
 							/>
-							<SaveBarClearanceSection afterFooterlessSection />
+							<DiscardChangesSection {...action} onDiscard={model.revert} />
 						</Form>
 					</SettingsErrorLayout>
 				</Host>
@@ -481,14 +480,6 @@ export function SettingsCategoryView({
 						<ArcaneLoadingView label="Loading…" />
 					</View>
 				) : null}
-				<SettingsSaveBar
-					hasChanges={model.hasChanges}
-					canSave={!readOnly}
-					isSaving={model.isSaving}
-					isInteractionDisabled={model.isLoading}
-					onSave={model.save}
-					onRevert={model.revert}
-				/>
 			</View>
 		</>
 	);
