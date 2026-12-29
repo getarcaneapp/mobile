@@ -143,7 +143,11 @@ export function displayStreamEventText(event: OperationStreamEvent): string | un
 export async function streamOperationEvents(
 	stream: AsyncIterable<OperationStreamEvent>,
 	ctx: OperationRunContext,
-	options: { trackBuildSteps?: boolean; trackPullLayers?: boolean } = {}
+	options: {
+		trackBuildSteps?: boolean;
+		trackPullLayers?: boolean;
+		onEvent?: (event: OperationStreamEvent) => void;
+	} = {}
 ): Promise<void> {
 	const pullTracker = options.trackPullLayers ? createPullProgress() : undefined;
 	const rawLayers = new Map<string, { current: number; total: number }>();
@@ -188,6 +192,7 @@ export async function streamOperationEvents(
 
 	for await (const event of stream) {
 		if (!ctx.isActive()) return;
+		options.onEvent?.(event);
 		const errorText = event.error?.trim() ?? '';
 		const isError = errorText !== '';
 		const display = displayStreamEventText(event);

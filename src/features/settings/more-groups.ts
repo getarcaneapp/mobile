@@ -34,15 +34,7 @@ export const serverSettingsTitle = 'Server Settings';
 export const serverSettingsGroups: MoreDestinationGroup[] = [
 	{
 		title: 'Users & Access',
-		tabs: [
-			'users',
-			'roles',
-			'groups',
-			'apiKeys',
-			'authentication',
-			'oidcRoleMappings',
-			'federatedCredentials'
-		]
+		tabs: ['users', 'roles', 'groups', 'apiKeys', 'authentication']
 	},
 	{
 		title: 'Configuration',

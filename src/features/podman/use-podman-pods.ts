@@ -247,14 +247,6 @@ export function usePodmanPodDetail() {
 		: [];
 
 	const overflow: ActionButtonItem[] = [];
-	if (target && can(Permission.Podman.kubeRead))
-		overflow.push({
-			id: 'kube',
-			title: 'Generate Kube YAML',
-			systemImage: 'square.stack.3d.down.right',
-			tint: systemColors.blue,
-			action: () => podman.openKube(environmentID, displayName)
-		});
 	if (target && can(Permission.Podman.podsDelete))
 		overflow.push({
 			id: 'remove',

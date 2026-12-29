@@ -25,6 +25,10 @@ export const releaseNotes: ReleaseNote[] = [
 		],
 		changed: [
 			{ text: 'Redesigned Diagnostics with live charts and detail pages.', appliesTo: 'both' },
+			{
+				text: 'Deployments show progress per service, with the log one tap away.',
+				appliesTo: 'both'
+			},
 			{ text: 'Redesigned Security overview with interactive charts.', appliesTo: 'both' },
 			{ text: 'Patch Images opens for the agent shown in Security.', appliesTo: 'both' },
 			{ text: 'Matching charts, rings and usage bars across the app.', appliesTo: 'both' },
@@ -49,7 +53,11 @@ export const releaseNotes: ReleaseNote[] = [
 		removed: [
 			{ text: 'Timeouts page.', appliesTo: 'both' },
 			{ text: 'Agent Tunnel and Branding pages.', appliesTo: 'v3' },
-			{ text: 'Goroutines, GC Pauses and Actors in Diagnostics.', appliesTo: 'both' }
+			{ text: 'OIDC Role Mappings and Federated Credentials pages.', appliesTo: 'both' },
+			{ text: 'LDAP settings page.', appliesTo: 'v3' },
+			{ text: 'Goroutines, GC Pauses and Actors in Diagnostics.', appliesTo: 'both' },
+			{ text: 'Initializing or joining a swarm.', appliesTo: 'both' },
+			{ text: 'Podman Kube page and Generate Kube YAML.', appliesTo: 'v3' }
 		],
 		fixed: [
 			{ text: 'List titles covering rows while scrolling on iOS.', appliesTo: 'both' },
@@ -65,6 +73,7 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Editing a project container not linking to its project.', appliesTo: 'both' },
 			{ text: 'Number fields hard to type in and stuck behind the keypad.', appliesTo: 'both' },
 			{ text: 'Discord asking for a webhook ID and token instead of the URL.', appliesTo: 'both' },
+			{ text: 'Old join tokens still showing after leaving a swarm.', appliesTo: 'both' },
 			{ text: 'Automation schedules not saving.', appliesTo: 'v3' },
 			{ text: 'New backup policies rejected for their default schedule.', appliesTo: 'v3' }
 		]

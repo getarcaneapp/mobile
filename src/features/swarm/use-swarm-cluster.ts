@@ -13,7 +13,7 @@ import {
 } from '@/ui/components/delete-confirmation';
 import { showToast, Toasts } from '@/ui/toast';
 
-import { useTabRouter } from '@/features/networks/tab-routes';
+import { useDismissScreen } from '@/features/projects/use-dismiss-screen';
 
 import { capitalized, swarmChanged, swarmDate, useCan } from './swarm-common';
 
@@ -22,7 +22,7 @@ type TokenRole = 'worker' | 'manager';
 export function useSwarmCluster() {
 	const { envID = '0' } = useLocalSearchParams<{ envID?: string }>();
 	const environmentID = envID;
-	const nav = useTabRouter();
+	const dismissScreen = useDismissScreen();
 	const can = useCan(environmentID);
 	const client = useClientManager((s) => s.client);
 	const [info, setInfo] = useState<SwarmInfo>();
@@ -113,6 +113,7 @@ export function useSwarmCluster() {
 					await current.swarm.leave({ force, envID: environmentID });
 					swarmChanged(environmentID);
 					showToast(Toasts.success('Left the swarm'));
+					dismissScreen();
 				} catch (error) {
 					showToast(Toasts.error(friendlyErrorMessage(error)));
 				}
@@ -167,8 +168,7 @@ export function useSwarmCluster() {
 		commitUnlock: () => {
 			setShowUnlock(false);
 			void unlock();
-		},
-		back: nav.back
+		}
 	};
 }
 

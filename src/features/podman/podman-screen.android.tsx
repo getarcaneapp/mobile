@@ -75,16 +75,13 @@ export function PodmanScreen({
 						/>
 					</View>
 				) : null}
-				{hub.canPods || hub.canQuadlets || hub.canKube ? (
+				{hub.canPods || hub.canQuadlets ? (
 					<M3Section title="Workloads">
 						{hub.canPods ? (
 							<LinkItem title="Pods" icon="circle.hexagongrid.fill" onPress={hub.openPods} />
 						) : null}
 						{hub.canQuadlets ? (
 							<LinkItem title="Quadlets" icon="doc.badge.gearshape" onPress={hub.openQuadlets} />
-						) : null}
-						{hub.canKube ? (
-							<LinkItem title="Kube" icon="square.stack.3d.down.right" onPress={hub.openKube} />
 						) : null}
 					</M3Section>
 				) : null}

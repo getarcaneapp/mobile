@@ -25,7 +25,7 @@ it('reports why cluster details are missing on a node that is not a manager', as
 	expect(hub.errorMessage).toBeDefined();
 });
 
-it('offers setup without an error when the engine is not in a swarm', async () => {
+it('reports no error when the engine is not in a swarm', async () => {
 	const hub = await loadHub(
 		swarmClient(async () => ({ enabled: false })),
 		'0'

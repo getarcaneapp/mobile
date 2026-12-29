@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
 import { ScrollView, View } from 'react-native';
 
-import { colors, systemColors } from '@/theme/colors';
+import { colors } from '@/theme/colors';
 import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import {
 	FormNumberField,
@@ -9,8 +9,6 @@ import {
 	FormSecureField,
 	FormTextField
 } from '@/ui/components/form-fields';
-import { Icon } from '@/ui/Icon';
-import { MaterialListItem } from '@/ui/material/list';
 
 import { M3Section, SwitchRow } from '../shared/android-material';
 import { SettingsSaveBar, settingsSaveBarHeight } from '../shared/settings-save-bar';
@@ -201,18 +199,6 @@ export function AuthenticationDestination() {
 							onValueChange={(isOn) => update('oidcMergeAccounts', isOn)}
 						/>
 					</M3Section>
-
-					{model.ldapSupported ? (
-						<M3Section title="Directory">
-							<MaterialListItem
-								headline="LDAP"
-								icon="server.rack"
-								iconColor={systemColors.indigo}
-								trailing={<Icon name="chevron.right" size={20} color={colors.secondaryLabel} />}
-								onPress={model.openLdap}
-							/>
-						</M3Section>
-					) : null}
 				</ScrollView>
 			</FormErrorLayout>
 			<SettingsSaveBar

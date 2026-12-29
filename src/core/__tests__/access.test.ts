@@ -128,6 +128,43 @@ describe('canAccessTab', () => {
 		assert.equal(canAccessTab('activityHistory', context({})), false);
 		assert.equal(canAccessTab('activityHistory', context({ currentUser: admin })), true);
 	});
+	it('hides Podman from users who can only play Kube YAML', () => {
+		const surface = (id: string, matchMode: string, permissions: string[]) => ({
+			id,
+			kind: 'route',
+			label: id,
+			accessMode: 'permissions',
+			matchMode,
+			scopeMode: 'selected-env-plus-global',
+			permissions,
+			children: []
+		});
+		const canOpenPodman = (...permissions: string[]) =>
+			canAccessTab(
+				'podman',
+				context({
+					currentUser: user({ permissionsByEnv: { '0': permissions } } as never),
+					serverCapabilities: ServerCapabilities.make('rbac'),
+					apiGeneration: 'v3',
+					podmanEnvironmentIDs: new Set(['0']),
+					permissionsManifest: {
+						resources: [],
+						presets: [],
+						accessSurfaces: [
+							surface('route.podman', 'any-of', ['podman-pods:list', 'podman-pods:read']),
+							surface('route.podman.kube', 'all-of', ['podman:read', 'podman-kube:create']),
+							surface('route.podman.secrets', 'any-of', [
+								'podman-secrets:list',
+								'podman-secrets:read'
+							])
+						]
+					} as never
+				})
+			);
+		assert.equal(canOpenPodman('podman:read', 'podman-kube:create'), false);
+		assert.equal(canOpenPodman('podman:read', 'podman-kube:create', 'podman-pods:list'), true);
+		assert.equal(canOpenPodman('podman:read', 'podman-secrets:list'), true);
+	});
 	it('hides diagnostics unless the server lists its surface', () => {
 		const admin = user({ roles: ['admin'] } as never);
 		assert.equal(canAccessTab('diagnostics', context({ currentUser: admin })), false);

@@ -36,8 +36,6 @@ export function usePodmanNavigation() {
 			},
 			openQuadletJournal: (envID: EnvironmentID, name: string) =>
 				nav.push('podman-quadlet-journal', { envID, name }),
-			openKube: (envID: EnvironmentID, podName?: string) =>
-				nav.push('podman-kube', { envID, pod: podName }),
 			openSecrets: (envID: EnvironmentID) => nav.push('podman-secrets', { envID }),
 			openSecretForm: (envID: EnvironmentID, name?: string) =>
 				nav.push('podman-secret-form', { envID, name }),
