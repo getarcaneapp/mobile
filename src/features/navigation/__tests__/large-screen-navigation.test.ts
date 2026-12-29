@@ -114,6 +114,11 @@ describe('sidebar destinations', () => {
 			'app-settings'
 		);
 		assert.equal(sidebarSelection(root('(more)', { '(more)': stack('m', ['more']) })), undefined);
+		for (const removed of ['timeouts', 'tunnel', 'branding'])
+			assert.equal(
+				sidebarSelection(root('(more)', { '(more)': stack('m', ['more', removed]) })),
+				undefined
+			);
 		assert.equal(
 			focusedTabGroup(root('(more)', { '(dashboard)': undefined, '(more)': undefined })),
 			'more'

@@ -7,7 +7,7 @@ import { ImagesDestination } from '@/features/images/images-destination';
 import { SecurityDestination } from '@/features/images/security/security-destination';
 import { VolumesDestination } from '@/features/volumes/volumes-destination';
 import { ActivitiesScreen } from '@/features/activities/activities-screen';
-import { BuildSettingsScreen } from '@/features/builds/build-settings-screen';
+import { BuildImageScreen } from '@/features/builds/build-image-screen';
 import { ActivityHistorySettingsScreen } from '@/features/environments/activity-history-settings-screen';
 import { JobsDestination } from '@/features/jobs/jobs-destination';
 import { ProjectsDestination } from '@/features/projects/projects-destination';
@@ -34,12 +34,7 @@ import { GroupsDestination } from '@/features/settings/rbac/groups-screen';
 import { RolesDestination } from '@/features/settings/rbac/roles-screen';
 import { ContainerRegistriesDestination } from '@/features/settings/registries/container-registries-destination';
 import { AuthenticationDestination } from '@/features/settings/system/authentication-settings-screen';
-import { BrandingDestination } from '@/features/settings/system/branding-settings-screen';
 import { DiagnosticsDestination } from '@/features/settings/diagnostics/diagnostics-screen';
-import {
-	TimeoutsDestination,
-	TunnelDestination
-} from '@/features/settings/system/settings-category-screen';
 import { TemplateRegistriesDestination } from '@/features/settings/templates/template-registries-destination';
 import { UsersDestination } from '@/features/settings/users/users-screen';
 import { WebhooksDestination } from '@/features/settings/webhooks/webhooks-screen';
@@ -69,7 +64,7 @@ export function AppTabDestination({ tab }: { tab: AppTab }) {
 		case 'jobs':
 			return <JobsDestination />;
 		case 'builds':
-			return <BuildSettingsScreen />;
+			return <BuildImageScreen />;
 		case 'activityHistory':
 			return <ActivityHistorySettingsScreen />;
 		case 'networks':
@@ -112,12 +107,6 @@ export function AppTabDestination({ tab }: { tab: AppTab }) {
 			return <RolesDestination />;
 		case 'groups':
 			return <GroupsDestination />;
-		case 'timeouts':
-			return <TimeoutsDestination />;
-		case 'tunnel':
-			return <TunnelDestination />;
-		case 'branding':
-			return <BrandingDestination />;
 		case 'diagnostics':
 			return <DiagnosticsDestination />;
 		case 'systemBackups':

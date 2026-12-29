@@ -331,20 +331,19 @@ function TabContent({ model }: { model: EnvironmentDetailModel }) {
 							onPress={() => model.openCategory(row.id)}
 						/>
 					))}
-					{model.selectedTab === 'Settings' ? (
-						<NavigationRow
-							title="Builds"
-							summary={model.buildSummary}
-							systemImage="hammer.fill"
-							onPress={model.openBuilds}
-						/>
-					) : (
+					{model.selectedTab === 'Automations' ? (
 						<NavigationRow
 							title="Jobs"
 							systemImage="calendar.badge.clock"
 							onPress={model.openJobs}
 						/>
-					)}
+					) : model.canBuildImages ? (
+						<NavigationRow
+							title="Build Image"
+							systemImage="hammer.fill"
+							onPress={model.openBuilds}
+						/>
+					) : null}
 				</Section>
 			);
 		case 'GitOps':

@@ -35,15 +35,20 @@ export const releaseNotes: ReleaseNote[] = [
 				text: 'Activity History settings moved to Server Settings as Activity Retention.',
 				appliesTo: 'both'
 			},
+			{ text: 'Builds became Build Image, without its server settings.', appliesTo: 'both' },
 			{ text: 'One Jobs page, with each schedule edited from its job.', appliesTo: 'both' },
 			{
 				text: 'Schedules set by picking an interval, day or time, or custom cron.',
 				appliesTo: 'both'
 			}
 		],
+		removed: [
+			{ text: 'Timeouts page.', appliesTo: 'both' },
+			{ text: 'Agent Tunnel and Branding pages.', appliesTo: 'v3' },
+			{ text: 'Goroutines, GC Pauses and Actors in Diagnostics.', appliesTo: 'both' }
+		],
 		fixed: [
 			{ text: 'List titles covering rows while scrolling on iOS.', appliesTo: 'both' },
-			{ text: 'Goroutines not loading in Diagnostics.', appliesTo: 'both' },
 			{ text: 'Demo time left hard to read and off center on iOS.', appliesTo: 'both' },
 			{ text: 'Confirmation dialogs opening behind sheets on iOS.', appliesTo: 'both' },
 			{ text: 'Memory usage missing for containers that just started.', appliesTo: 'v3' },
