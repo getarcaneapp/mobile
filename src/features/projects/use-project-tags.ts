@@ -7,6 +7,7 @@ import type { ProjectTag } from '@/sdk/models/project/ProjectTag';
 import { useClientManager } from '@/stores/client-manager';
 
 import { localizedStandardCompare } from '@/features/containers/container-model';
+import { useFormError } from '@/ui/components/form-error-state';
 
 import {
 	projectTagIsComposeManaged,
@@ -32,7 +33,7 @@ export function useProjectTags() {
 	const [newName, setNewName] = useState('');
 	const [newColor, setNewColor] = useState<ProjectTag['color']>('blue');
 	const [pendingName, setPendingName] = useState<string>();
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 
 	useEffect(() => {
 		const client = useClientManager.getState().client;
@@ -70,7 +71,7 @@ export function useProjectTags() {
 		const client = useClientManager.getState().client;
 		if (!client || name === '') return;
 		setPendingName(name);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		const applyTag = async () => {
 			const body: UpdateProjectTagRequest = { name, attached, color };
 			const response = await client.rest.patch<UpdateProjectTagResponse>(
@@ -90,7 +91,7 @@ export function useProjectTags() {
 				try {
 					await applyTag();
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setPendingName(undefined)
@@ -107,7 +108,7 @@ export function useProjectTags() {
 		setNewColor,
 		trimmedNewName,
 		pendingName,
-		errorMessage,
+		formError,
 		toggle: (tag: ProjectTag) =>
 			void setTag(tag.name, !tags.some((t) => t.name === tag.name), tag.color),
 		addTag: () => void setTag(trimmedNewName, true, newColor),

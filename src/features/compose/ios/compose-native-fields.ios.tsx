@@ -38,6 +38,8 @@ import {
 import { colors } from '@/theme/colors';
 import { useState } from 'react';
 
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
+import { useFormError } from '@/ui/components/form-error-state';
 import { useAppAccentToolbarSymbol } from '@/ui/components/swiftui-toolbar';
 
 import { editsInline, removingNativeFields, savingNativeField } from '../compose-actions';
@@ -365,65 +367,68 @@ function ComposeNativeValueSheet({
 	const [name, setName] = useState('');
 	const [kind, setKind] = useState(initialKind);
 	const [value, setValue] = useState(initialValue);
-	const [error, setError] = useState<string>();
+	const [error, setError] = useFormError();
 	return (
 		<NavigationStack modifiers={[presentationDetents(['medium', 'large'])]}>
 			<Toolbar>
-				<Form
-					modifiers={[
-						...sheetGlassModifiers(),
-						navigationTitle(ComposeDisplayText.title(title)),
-						navigationBarTitleDisplayMode('inline'),
-						...plainTextInput
-					]}
-				>
-					{needsName ? <BoundField placeholder="Name" value={name} onChange={setName} /> : null}
-					{needsName || kind === 'null' ? (
-						<MenuPicker
-							label="Type"
-							selection={kind}
-							onSelectionChange={(next: string) => setKind(next as ComposeNativeKind)}
-						>
-							{editableNativeKinds.map((option) => (
-								<Text key={option} modifiers={[tag(option)]}>
-									{nativeKindTitle[option]}
-								</Text>
-							))}
-						</MenuPicker>
-					) : null}
-					{kind === 'string' ? (
-						<BoundField
-							placeholder="Value"
-							value={value}
-							onChange={setValue}
-							axis="vertical"
-							modifiers={[lineLimit(12)]}
-						/>
-					) : null}
-					{kind === 'number' ? (
-						<BoundField
-							placeholder="Value"
-							value={value}
-							onChange={setValue}
-							modifiers={[keyboardType('numbers-and-punctuation')]}
-						/>
-					) : null}
-					{kind === 'boolean' ? (
-						<Toggle
-							label="Enabled"
-							isOn={value.toLowerCase() === 'true'}
-							onIsOnChange={(enabled) => setValue(String(enabled))}
-						/>
-					) : null}
-					{kind === 'mapping' ? (
-						<Text modifiers={[secondaryStyle]}>Add fields after creating this object.</Text>
-					) : null}
-					{kind === 'sequence' ? (
-						<Text modifiers={[secondaryStyle]}>Add items after creating this list.</Text>
-					) : null}
-					{kind === 'null' ? <Text modifiers={[secondaryStyle]}>Store an empty value.</Text> : null}
-					<ErrorText error={error} />
-				</Form>
+				<FormErrorLayout error={error}>
+					<Form
+						modifiers={[
+							...sheetGlassModifiers(),
+							navigationTitle(ComposeDisplayText.title(title)),
+							navigationBarTitleDisplayMode('inline'),
+							...plainTextInput
+						]}
+					>
+						{needsName ? <BoundField placeholder="Name" value={name} onChange={setName} /> : null}
+						{needsName || kind === 'null' ? (
+							<MenuPicker
+								label="Type"
+								selection={kind}
+								onSelectionChange={(next: string) => setKind(next as ComposeNativeKind)}
+							>
+								{editableNativeKinds.map((option) => (
+									<Text key={option} modifiers={[tag(option)]}>
+										{nativeKindTitle[option]}
+									</Text>
+								))}
+							</MenuPicker>
+						) : null}
+						{kind === 'string' ? (
+							<BoundField
+								placeholder="Value"
+								value={value}
+								onChange={setValue}
+								axis="vertical"
+								modifiers={[lineLimit(12)]}
+							/>
+						) : null}
+						{kind === 'number' ? (
+							<BoundField
+								placeholder="Value"
+								value={value}
+								onChange={setValue}
+								modifiers={[keyboardType('numbers-and-punctuation')]}
+							/>
+						) : null}
+						{kind === 'boolean' ? (
+							<Toggle
+								label="Enabled"
+								isOn={value.toLowerCase() === 'true'}
+								onIsOnChange={(enabled) => setValue(String(enabled))}
+							/>
+						) : null}
+						{kind === 'mapping' ? (
+							<Text modifiers={[secondaryStyle]}>Add fields after creating this object.</Text>
+						) : null}
+						{kind === 'sequence' ? (
+							<Text modifiers={[secondaryStyle]}>Add items after creating this list.</Text>
+						) : null}
+						{kind === 'null' ? (
+							<Text modifiers={[secondaryStyle]}>Store an empty value.</Text>
+						) : null}
+					</Form>
+				</FormErrorLayout>
 				<Toolbar.Content>
 					<ToolbarItem placement="cancellationAction">
 						<Button label="Cancel" onPress={dismiss} modifiers={toolbarSymbol} />
@@ -637,37 +642,34 @@ export function ComposeSettingEditor({
 }) {
 	const toolbarSymbol = useAppAccentToolbarSymbol();
 	const [draft, setDraft] = useState(initial);
-	const [error, setError] = useState<string>();
+	const [error, setError] = useFormError();
 	return (
 		<NavigationStack
 			modifiers={[presentationDetents(['large']), presentationDragIndicator('visible')]}
 		>
 			<Toolbar>
-				<Form
-					modifiers={[
-						...sheetGlassModifiers(),
-						textFieldStyle('plain'),
-						navigationTitle(needsName ? 'New setting' : ComposeDisplayText.title(draft.name)),
-						navigationBarTitleDisplayMode('inline'),
-						...plainTextInput
-					]}
-				>
-					{needsName ? (
-						<BoundField
-							placeholder="Setting name"
-							value={draft.name}
-							onChange={(name) => setDraft({ ...draft, name })}
-						/>
-					) : null}
-					<Section>
-						<ComposeSettingFields draft={draft} onChange={setDraft} root />
-					</Section>
-					{error !== undefined ? (
+				<FormErrorLayout error={error}>
+					<Form
+						modifiers={[
+							...sheetGlassModifiers(),
+							textFieldStyle('plain'),
+							navigationTitle(needsName ? 'New setting' : ComposeDisplayText.title(draft.name)),
+							navigationBarTitleDisplayMode('inline'),
+							...plainTextInput
+						]}
+					>
+						{needsName ? (
+							<BoundField
+								placeholder="Setting name"
+								value={draft.name}
+								onChange={(name) => setDraft({ ...draft, name })}
+							/>
+						) : null}
 						<Section>
-							<ErrorText error={error} />
+							<ComposeSettingFields draft={draft} onChange={setDraft} root />
 						</Section>
-					) : null}
-				</Form>
+					</Form>
+				</FormErrorLayout>
 				<Toolbar.Content>
 					<ToolbarItem placement="cancellationAction">
 						<Button label="Cancel" onPress={dismiss} modifiers={toolbarSymbol} />

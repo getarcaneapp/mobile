@@ -10,6 +10,7 @@ import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import { Permission } from '@/sdk/models/role/Permission';
 import type { TemplateContent } from '@/sdk/models/template/Template';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { useDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import { showToast, Toasts } from '@/ui/toast';
 
@@ -151,7 +152,7 @@ export function useTemplateEditor() {
 	const [sessionIdentity, setSessionIdentity] = useState<string>();
 	const [isLoaded, setIsLoaded] = useState(false);
 	const [isSaving, setIsSaving] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 	const [confirmDiscard, setConfirmDiscard] = useState(false);
 
 	const isDefaults = mode.kind === 'defaults';
@@ -183,7 +184,7 @@ export function useTemplateEditor() {
 	const load = useCallback(async () => {
 		if (!client) return;
 		const identity = useClientManager.getState().cacheSessionIdentity;
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		try {
 			const loaded = await fetchTemplateFields(client, mode, identity);
 			if (loaded === undefined) return;
@@ -192,9 +193,9 @@ export function useTemplateEditor() {
 			setSessionIdentity(identity);
 			setIsLoaded(true);
 		} catch (error) {
-			setErrorMessage(friendlyErrorMessage(error));
+			setFormError(friendlyErrorMessage(error));
 		}
-	}, [client, mode]);
+	}, [client, mode, setFormError]);
 
 	useEffect(() => {
 		if (!isLoaded) void load();
@@ -206,13 +207,13 @@ export function useTemplateEditor() {
 			utf8Length(fields.compose) + utf8Length(fields.environment) >
 			RemoteDataLimits.maximumTemplateBytes
 		) {
-			setErrorMessage('This template exceeds the supported editor size.');
+			setFormError('This template exceeds the supported editor size.');
 			return;
 		}
 		const identity = useClientManager.getState().cacheSessionIdentity;
 		const sessionStillCurrent = () => identity === useClientManager.getState().cacheSessionIdentity;
 		setIsSaving(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		await withCleanup(
 			async () => {
 				try {
@@ -222,7 +223,7 @@ export function useTemplateEditor() {
 						fields,
 						original,
 						sessionStillCurrent,
-						setErrorMessage
+						setFormError
 					);
 					if (!saved) return;
 					if (!sessionStillCurrent()) return;
@@ -230,7 +231,7 @@ export function useTemplateEditor() {
 					if (payload) await payload.onSuccess();
 					dismiss();
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setIsSaving(false)
@@ -261,7 +262,7 @@ export function useTemplateEditor() {
 		update,
 		isLoaded,
 		isSaving,
-		errorMessage,
+		formError,
 		sessionChanged,
 		hasChanges,
 		canSave,

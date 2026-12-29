@@ -8,6 +8,7 @@ import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { PublicSetting } from '@/sdk/models/settings/Settings';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { parseWholeNumber } from '@/core/text';
@@ -229,7 +230,7 @@ export function useAuthenticationSettings() {
 	const [originalState, setOriginalState] = useState<AuthenticationForm>();
 	const [isLoading, setIsLoading] = useState(false);
 	const [isSaving, setIsSaving] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 	const [oidcEnvForced, setOidcEnvForced] = useState(false);
 	const [hasStoredOidcSecret, setHasStoredOidcSecret] = useState(false);
 	const [ldap, setLdap] = useState<LdapAvailability>(ldapUnavailable);
@@ -255,7 +256,7 @@ export function useAuthenticationSettings() {
 		loadRequest.current += 1;
 		const request = loadRequest.current;
 		setIsLoading(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		setOriginalState(undefined);
 		await withCleanup(
 			async () => {
@@ -268,14 +269,14 @@ export function useAuthenticationSettings() {
 					setLdap(loaded.ldap);
 					setOriginalState(loaded.form);
 				} catch (error) {
-					if (request === loadRequest.current) setErrorMessage(friendlyErrorMessage(error));
+					if (request === loadRequest.current) setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => {
 				if (request === loadRequest.current) setIsLoading(false);
 			}
 		);
-	}, [client, activeEnvironmentID]);
+	}, [client, activeEnvironmentID, setFormError]);
 
 	useEffect(() => {
 		void loadSettings();
@@ -284,8 +285,8 @@ export function useAuthenticationSettings() {
 	const revertChanges = useCallback(() => {
 		if (!originalState) return;
 		setForm(originalState);
-		setErrorMessage(undefined);
-	}, [originalState]);
+		setFormError(undefined);
+	}, [originalState, setFormError]);
 
 	const save = useCallback(async () => {
 		if (!client) return;
@@ -296,15 +297,14 @@ export function useAuthenticationSettings() {
 				? AuthenticationSettingsValidation.passwordMinLengthError(current.authPasswordMinLength)
 				: undefined);
 		if (validationError) {
-			setErrorMessage(validationError);
-			showToast(Toasts.error(validationError));
+			setFormError(validationError);
 			return;
 		}
 
 		const body = authenticationSettingsBody(current, originalState);
 		const request = loadRequest.current;
 		setIsSaving(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		await withCleanup(
 			async () => {
 				try {
@@ -319,21 +319,19 @@ export function useAuthenticationSettings() {
 					);
 					if (body.oidcClientSecret !== undefined) setHasStoredOidcSecret(true);
 				} catch (error) {
-					const message = friendlyErrorMessage(error);
-					setErrorMessage(message);
-					showToast(Toasts.error(message));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setIsSaving(false)
 		);
-	}, [client, activeEnvironmentID, cached, originalState]);
+	}, [client, activeEnvironmentID, cached, originalState, setFormError]);
 
 	return {
 		form,
 		update,
 		isLoading,
 		isSaving,
-		errorMessage,
+		formError,
 		oidcEnvForced,
 		oidcSecretPlaceholder: hasStoredOidcSecret ? 'Keep current value' : 'OIDC client secret',
 		ldapSupported: ldap.supported,

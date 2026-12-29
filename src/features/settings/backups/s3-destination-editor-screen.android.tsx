@@ -3,7 +3,7 @@ import type { S3Destination } from '@/sdk/models/backup/S3Destination';
 import { FormSecureField, FormTextField } from '@/ui/components/form-fields';
 
 import { M3Section, SwitchRow, TextButtonRow } from '../shared/android-material';
-import { AndroidErrorText, AndroidFormScreen } from './backup-android';
+import { AndroidFormScreen } from './backup-android';
 import { useS3DestinationParam } from './backup-routes';
 import { useS3DestinationEditor } from './use-s3-destinations';
 
@@ -34,6 +34,7 @@ function S3DestinationEditor({
 	);
 	return (
 		<AndroidFormScreen
+			error={model.formError}
 			title={model.title}
 			disabled={model.busy}
 			cancel={presentation === 'sheet' ? model.cancel : undefined}
@@ -43,7 +44,6 @@ function S3DestinationEditor({
 					: undefined
 			}
 		>
-			<AndroidErrorText message={model.errorMessage} />
 			<M3Section title="Destination">
 				{text('Name', model.name, model.setName)}
 				{text('Endpoint', model.endpoint, model.setEndpoint, { url: true })}

@@ -6,7 +6,7 @@ import { BackupDestinationPicker } from '@/features/volumes/backup-destination-p
 import { FormPicker, FormTextField } from '@/ui/components/form-fields';
 
 import { BackupFormChrome } from './backup-form-chrome';
-import { NavigationRow, RedText } from './backup-rows';
+import { NavigationRow } from './backup-rows';
 import {
 	projectSelectionOptions,
 	projectSelectionSummary,
@@ -150,6 +150,7 @@ function ProjectSchedulesContent() {
 	const model = useProjectSchedules();
 	return (
 		<BackupFormChrome
+			error={model.formError}
 			title="Project Backup Policies"
 			presentation="push"
 			disabled={model.busy || !model.canEdit}
@@ -157,11 +158,6 @@ function ProjectSchedulesContent() {
 				model.canEdit ? { label: 'Save', disabled: !model.canSave, onPress: model.save } : undefined
 			}
 		>
-			{model.errorMessage !== undefined ? (
-				<Section>
-					<RedText>{model.errorMessage}</RedText>
-				</Section>
-			) : null}
 			{model.isLoading ? <ProgressView /> : null}
 			{model.policies.map((policy) => (
 				<PolicySections key={policy.id} model={model} policy={policy} />

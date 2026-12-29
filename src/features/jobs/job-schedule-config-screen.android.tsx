@@ -7,9 +7,9 @@ import { AndroidToolbar } from '@/features/containers/android-toolbar';
 import { M3Section, TextButtonRow } from '@/features/containers/android-material';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { colors, systemColors, withOpacity } from '@/theme/colors';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { FormTextField } from '@/ui/components/form-fields';
-import { m3 } from '@/ui/components/material-colors';
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 
@@ -98,66 +98,49 @@ export function JobScheduleConfigView({
 							}
 				]}
 			/>
-			<ScrollView
-				contentInsetAdjustmentBehavior="automatic"
-				style={{ backgroundColor: colors.systemGroupedBackground }}
-				contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
-				keyboardShouldPersistTaps="handled"
-				refreshControl={
-					<RefreshControl
-						refreshing={refreshing}
-						onRefresh={() => void onRefresh()}
-						colors={[systemColors.blue]}
-					/>
-				}
-			>
-				{model.showsLoading ? (
-					<M3Section>
-						<View style={{ alignItems: 'center', paddingVertical: 16 }}>
-							<ArcaneLoadingView label="Loading schedules…" />
-						</View>
-					</M3Section>
-				) : (
-					<>
-						<M3Section footer={scheduleFooter(environmentName)}>
-							{jobScheduleFields.map((field) => (
-								<ScheduleRow key={field.key} model={model} field={field} />
-							))}
+			<FormErrorLayout error={model.formError}>
+				<ScrollView
+					contentInsetAdjustmentBehavior="automatic"
+					style={{ backgroundColor: colors.systemGroupedBackground }}
+					contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
+					keyboardShouldPersistTaps="handled"
+					refreshControl={
+						<RefreshControl
+							refreshing={refreshing}
+							onRefresh={() => void onRefresh()}
+							colors={[systemColors.blue]}
+						/>
+					}
+				>
+					{model.showsLoading ? (
+						<M3Section>
+							<View style={{ alignItems: 'center', paddingVertical: 16 }}>
+								<ArcaneLoadingView label="Loading schedules…" />
+							</View>
 						</M3Section>
-
-						{model.hasChanges ? (
-							<M3Section>
-								<View style={{ alignItems: 'center' }}>
-									<TextButtonRow
-										title="Discard Changes"
-										destructive
-										onPress={model.discardChanges}
-									/>
-								</View>
+					) : (
+						<>
+							<M3Section footer={scheduleFooter(environmentName)}>
+								{jobScheduleFields.map((field) => (
+									<ScheduleRow key={field.key} model={model} field={field} />
+								))}
 							</M3Section>
-						) : null}
 
-						{model.errorMessage !== undefined ? (
-							<M3Section>
-								<View
-									style={{
-										flexDirection: 'row',
-										alignItems: 'center',
-										gap: 12,
-										paddingHorizontal: 16,
-										paddingVertical: 14
-									}}
-								>
-									<Icon name="exclamationmark.triangle" size={20} color={m3.error} />
-									<Text style={[m3Type.bodyMedium, { flex: 1, color: m3.error }]}>
-										{model.errorMessage}
-									</Text>
-								</View>
-							</M3Section>
-						) : null}
-					</>
-				)}
-			</ScrollView>
+							{model.hasChanges ? (
+								<M3Section>
+									<View style={{ alignItems: 'center' }}>
+										<TextButtonRow
+											title="Discard Changes"
+											destructive
+											onPress={model.discardChanges}
+										/>
+									</View>
+								</M3Section>
+							) : null}
+						</>
+					)}
+				</ScrollView>
+			</FormErrorLayout>
 		</>
 	);
 }

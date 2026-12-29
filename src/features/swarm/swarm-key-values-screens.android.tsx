@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { colors } from '@/theme/colors';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { FormSecureField, FormTextField } from '@/ui/components/form-fields';
 import { m3 } from '@/ui/components/material-colors';
 import { m3Type, monoFamily } from '@/ui/components/type-scale';
@@ -16,7 +17,7 @@ import {
 	AndroidToolbar
 } from '@/features/containers/android-toolbar';
 import { LongPressMenu } from '@/features/containers/long-press-menu';
-import { SectionTitle, SheetError } from '@/features/networks/android-parts';
+import { SectionTitle } from '@/features/networks/android-parts';
 
 import { CopyValueRow, SwarmListState } from './swarm-parts';
 import {
@@ -198,54 +199,55 @@ function SwarmKeyValueCreateScreenContent() {
 					}
 				]}
 			/>
-			<ScrollView
-				style={{ backgroundColor: colors.systemGroupedBackground }}
-				contentContainerStyle={{ paddingBottom: 32 }}
-				keyboardShouldPersistTaps="handled"
-			>
-				<M3Section>
-					<FormTextField
-						title="Name"
-						placeholder={model.namePlaceholder}
-						text={model.name}
-						onChangeText={model.setName}
-						autocapitalization="never"
-						autocorrectionDisabled
-					/>
-				</M3Section>
-				<M3Section title={model.kind === 'config' ? 'Data' : 'Secret'} footer={model.footer}>
-					{model.kind === 'secret' ? (
-						<FormSecureField
-							title="Value"
-							placeholder="Required"
-							text={model.data}
-							onChangeText={model.setData}
+			<FormErrorLayout error={model.formError}>
+				<ScrollView
+					style={{ backgroundColor: colors.systemGroupedBackground }}
+					contentContainerStyle={{ paddingBottom: 32 }}
+					keyboardShouldPersistTaps="handled"
+				>
+					<M3Section>
+						<FormTextField
+							title="Name"
+							placeholder={model.namePlaceholder}
+							text={model.name}
+							onChangeText={model.setName}
+							autocapitalization="never"
+							autocorrectionDisabled
 						/>
-					) : (
-						<TextInput
-							value={model.data}
-							onChangeText={model.setData}
-							multiline
-							autoCapitalize="none"
-							autoCorrect={false}
-							accessibilityLabel="Data"
-							style={{
-								minHeight: 220,
-								margin: 16,
-								padding: 12,
-								borderWidth: 1,
-								borderColor: m3.outline,
-								borderRadius: 4,
-								fontFamily: monoFamily,
-								fontSize: 13,
-								color: colors.label,
-								textAlignVertical: 'top'
-							}}
-						/>
-					)}
-				</M3Section>
-				<SheetError message={model.errorMessage} />
-			</ScrollView>
+					</M3Section>
+					<M3Section title={model.kind === 'config' ? 'Data' : 'Secret'} footer={model.footer}>
+						{model.kind === 'secret' ? (
+							<FormSecureField
+								title="Value"
+								placeholder="Required"
+								text={model.data}
+								onChangeText={model.setData}
+							/>
+						) : (
+							<TextInput
+								value={model.data}
+								onChangeText={model.setData}
+								multiline
+								autoCapitalize="none"
+								autoCorrect={false}
+								accessibilityLabel="Data"
+								style={{
+									minHeight: 220,
+									margin: 16,
+									padding: 12,
+									borderWidth: 1,
+									borderColor: m3.outline,
+									borderRadius: 4,
+									fontFamily: monoFamily,
+									fontSize: 13,
+									color: colors.label,
+									textAlignVertical: 'top'
+								}}
+							/>
+						)}
+					</M3Section>
+				</ScrollView>
+			</FormErrorLayout>
 		</>
 	);
 }

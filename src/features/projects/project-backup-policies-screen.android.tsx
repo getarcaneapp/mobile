@@ -4,7 +4,7 @@ import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { FormNumberField, FormTextField } from '@/ui/components/form-fields';
 
 import { M3Section, SwitchRow, TextButtonRow } from '@/features/containers/android-material';
-import { AndroidErrorText, AndroidFormScreen } from '@/features/settings/backups/backup-android';
+import { AndroidFormScreen } from '@/features/settings/backups/backup-android';
 import { BackupDestinationPicker } from '@/features/volumes/backup-destination-picker';
 
 import {
@@ -112,13 +112,13 @@ export function ProjectBackupPoliciesScreen() {
 	const model = useProjectBackupPolicies();
 	return (
 		<AndroidFormScreen
+			error={model.formError}
 			title="Backup Schedules"
 			disabled={model.busy || !model.canEdit}
 			confirm={
 				model.canEdit ? { label: 'Save', disabled: !model.canSave, onPress: model.save } : undefined
 			}
 		>
-			<AndroidErrorText message={model.errorMessage} />
 			{model.isLoading ? (
 				<View style={{ padding: 24, alignItems: 'center' }}>
 					<ArcaneLoadingView />

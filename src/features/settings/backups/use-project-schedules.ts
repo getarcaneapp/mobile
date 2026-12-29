@@ -10,6 +10,7 @@ import { isArcaneError } from '@/sdk/errors/ArcaneError';
 import type { S3Destination } from '@/sdk/models/backup/S3Destination';
 import type { GlobalProjectBackupOption } from '@/sdk/models/project/GlobalProjectBackup';
 import { useClientManager } from '@/stores/client-manager';
+import { formErrorOr, useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useBackupNavigation } from './backup-routes';
@@ -157,7 +158,7 @@ export function useProjectSchedules() {
 
 	const [session] = useState(() => randomUUID());
 	const [busy, setBusy] = useState(false);
-	const [actionError, setActionError] = useState<string>();
+	const [actionError, setActionError] = useFormError();
 
 	const start = useEffectEvent(() => {
 		if (!client) return;
@@ -224,7 +225,7 @@ export function useProjectSchedules() {
 		destinations: current ? state.destinations : [],
 		busy,
 		supportsVolumeSelection: supportsVolumes,
-		errorMessage: actionError ?? (current ? state.loadError : undefined),
+		formError: formErrorOr(actionError, current ? state.loadError : undefined),
 		canSave: canEdit && ready && !busy && policies.every(ProjectScheduleDraft.isValid),
 		canRun: (policy: ProjectScheduleDraft) =>
 			canRunBackups && !busy && ProjectScheduleDraft.canRun(policy),

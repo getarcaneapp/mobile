@@ -1,3 +1,4 @@
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Host } from '@/ui/host';
 import { useAppAccentToolbarSymbol } from '@/ui/components/swiftui-toolbar';
 import {
@@ -37,7 +38,6 @@ import { stableItemKey } from '@/ui/components/stable-sectioned-list.types';
 import { sheetGlassModifiers } from '@/ui/components/swiftui-surfaces';
 import { ToastHost } from '@/ui/toast';
 
-import { FormErrorSection } from '../shared/form-error-section';
 import { displayUsername } from '../users/use-users-list';
 
 import { useAddGroupMembers } from './use-add-group-members';
@@ -110,34 +110,35 @@ export function AddGroupMembersScreen() {
 		);
 	} else {
 		content = (
-			<List
-				modifiers={[
-					...sheetGlassModifiers(),
-					listStyle('insetGrouped'),
-					searchable(searchText, {
-						placement: 'navigationBarDrawer',
-						prompt: 'Search users',
-						onChange: model.setSearchText
-					}),
-					navigationTitle('Add Members'),
-					navigationBarTitleDisplayMode('inline')
-				]}
-			>
-				<FormErrorSection message={model.errorMessage} />
-				<Section>
-					<List.ForEach data={candidates} keyExtractor={stableItemKey} estimatedItemSize={56}>
-						{({ item }) => (
-							<CandidateRow candidate={item} accent={accent} onToggle={model.toggle} />
-						)}
-					</List.ForEach>
-				</Section>
-				<PaginatedListFooter
-					hasMore={model.hasMore}
-					loadMoreError={model.loadMoreError}
-					onRetry={() => void model.loadMore()}
-					onLoadMore={() => void model.loadMore()}
-				/>
-			</List>
+			<FormErrorLayout error={model.formError}>
+				<List
+					modifiers={[
+						...sheetGlassModifiers(),
+						listStyle('insetGrouped'),
+						searchable(searchText, {
+							placement: 'navigationBarDrawer',
+							prompt: 'Search users',
+							onChange: model.setSearchText
+						}),
+						navigationTitle('Add Members'),
+						navigationBarTitleDisplayMode('inline')
+					]}
+				>
+					<Section>
+						<List.ForEach data={candidates} keyExtractor={stableItemKey} estimatedItemSize={56}>
+							{({ item }) => (
+								<CandidateRow candidate={item} accent={accent} onToggle={model.toggle} />
+							)}
+						</List.ForEach>
+					</Section>
+					<PaginatedListFooter
+						hasMore={model.hasMore}
+						loadMoreError={model.loadMoreError}
+						onRetry={() => void model.loadMore()}
+						onLoadMore={() => void model.loadMore()}
+					/>
+				</List>
+			</FormErrorLayout>
 		);
 	}
 

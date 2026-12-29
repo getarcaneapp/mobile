@@ -1,10 +1,10 @@
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Host } from '@/ui/host';
 import { useAppAccentToolbarSymbol } from '@/ui/components/swiftui-toolbar';
 import {
 	Button,
 	ContentUnavailableView,
 	Form,
-	Label,
 	NavigationStack,
 	ProgressView,
 	SecureField,
@@ -17,7 +17,6 @@ import {
 import {
 	autocorrectionDisabled,
 	disabled,
-	foregroundStyle,
 	lineLimit,
 	navigationBarTitleDisplayMode,
 	navigationTitle,
@@ -29,7 +28,6 @@ import { Stack } from 'expo-router';
 import { View } from 'react-native';
 
 import { BoundTextField } from '@/features/settings/shared/swiftui-text-field';
-import { systemColors } from '@/theme/colors';
 import { FormTextField } from '@/ui/components/form-fields';
 import { ToastHost } from '@/ui/toast';
 
@@ -66,103 +64,97 @@ export function VariableEditorScreen() {
 			<Host style={{ flex: 1 }}>
 				<NavigationStack>
 					<Toolbar>
-						<Form
-							modifiers={[
-								...sheetGlassModifiers(),
-								navigationTitle(model.title),
-								navigationBarTitleDisplayMode('inline')
-							]}
-						>
-							<Section title="Variable" footer={<Text>{model.variableFooter}</Text>}>
-								<FormTextField
-									title="Key"
-									placeholder="DATABASE_URL"
-									text={model.key}
-									onChangeText={model.setKey}
-									autocapitalization="characters"
-									autocorrectionDisabled
-								/>
-								<Toggle label="Secret" isOn={model.isSecret} onIsOnChange={model.setIsSecret} />
-								{model.isSecret ? (
-									<BoundSecureField
-										placeholder={
-											model.isEditing ? 'Leave blank to keep the current secret' : 'Value'
-										}
-										value={model.value}
-										onChangeText={model.setValue}
+						<FormErrorLayout error={model.formError}>
+							<Form
+								modifiers={[
+									...sheetGlassModifiers(),
+									navigationTitle(model.title),
+									navigationBarTitleDisplayMode('inline')
+								]}
+							>
+								<Section title="Variable" footer={<Text>{model.variableFooter}</Text>}>
+									<FormTextField
+										title="Key"
+										placeholder="DATABASE_URL"
+										text={model.key}
+										onChangeText={model.setKey}
+										autocapitalization="characters"
+										autocorrectionDisabled
 									/>
-								) : (
-									<BoundTextField
-										placeholder="Value"
-										value={model.value}
-										onChangeText={model.setValue}
-										axis="vertical"
-										modifiers={[
-											lineLimit({ min: 1, max: 5 }),
-											textInputAutocapitalization('never'),
-											autocorrectionDisabled()
-										]}
-									/>
-								)}
-							</Section>
+									<Toggle label="Secret" isOn={model.isSecret} onIsOnChange={model.setIsSecret} />
+									{model.isSecret ? (
+										<BoundSecureField
+											placeholder={
+												model.isEditing ? 'Leave blank to keep the current secret' : 'Value'
+											}
+											value={model.value}
+											onChangeText={model.setValue}
+										/>
+									) : (
+										<BoundTextField
+											placeholder="Value"
+											value={model.value}
+											onChangeText={model.setValue}
+											axis="vertical"
+											modifiers={[
+												lineLimit({ min: 1, max: 5 }),
+												textInputAutocapitalization('never'),
+												autocorrectionDisabled()
+											]}
+										/>
+									)}
+								</Section>
 
-							{model.supportsInjection ? (
+								{model.supportsInjection ? (
+									<Section
+										footer={
+											<Text>
+												When off, the variable is only used for substitution in Compose files.
+											</Text>
+										}
+									>
+										<Toggle
+											label="Inject into All Containers"
+											isOn={model.injectIntoContainers}
+											onIsOnChange={model.setInjectIntoContainers}
+										/>
+									</Section>
+								) : null}
+
 								<Section
+									title="Scope"
 									footer={
-										<Text>
-											When off, the variable is only used for substitution in Compose files.
-										</Text>
+										<Text>Scoped variables are materialized only into the selected agents.</Text>
 									}
 								>
 									<Toggle
-										label="Inject into All Containers"
-										isOn={model.injectIntoContainers}
-										onIsOnChange={model.setInjectIntoContainers}
+										label="All Agents"
+										isOn={model.allEnvironments}
+										onIsOnChange={model.setAllEnvironments}
 									/>
-								</Section>
-							) : null}
-
-							<Section
-								title="Scope"
-								footer={
-									<Text>Scoped variables are materialized only into the selected agents.</Text>
-								}
-							>
-								<Toggle
-									label="All Agents"
-									isOn={model.allEnvironments}
-									onIsOnChange={model.setAllEnvironments}
-								/>
-								{!model.allEnvironments ? (
-									model.environmentOptions.length === 0 ? (
-										<ContentUnavailableView
-											title="No Agents Available"
-											systemImage="server.rack"
-											description="Load agents or choose All Agents."
-										/>
-									) : (
-										model.environmentOptions.map((environment) => (
-											<Toggle
-												key={environment.id}
-												label={environment.name}
-												isOn={model.isEnvironmentSelected(environment.id)}
-												onIsOnChange={(isOn) => model.setEnvironmentSelected(environment.id, isOn)}
+									{!model.allEnvironments ? (
+										model.environmentOptions.length === 0 ? (
+											<ContentUnavailableView
+												title="No Agents Available"
+												systemImage="server.rack"
+												description="Load agents or choose All Agents."
 											/>
-										))
-									)
-								) : null}
-							</Section>
-
-							{model.errorMessage !== undefined ? (
-								<Section>
-									<Label
-										title={model.errorMessage}
-										systemImage="exclamationmark.triangle.fill"
-										modifiers={[foregroundStyle(systemColors.red)]}
-									/>
+										) : (
+											model.environmentOptions.map((environment) => (
+												<Toggle
+													key={environment.id}
+													label={environment.name}
+													isOn={model.isEnvironmentSelected(environment.id)}
+													onIsOnChange={(isOn) =>
+														model.setEnvironmentSelected(environment.id, isOn)
+													}
+												/>
+											))
+										)
+									) : null}
 								</Section>
-							) : null}
-						</Form>
+							</Form>
+						</FormErrorLayout>
 						<Toolbar.Content>
 							<ToolbarItem placement="cancellationAction">
 								<Button

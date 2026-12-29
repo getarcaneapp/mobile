@@ -1,7 +1,8 @@
 import { Stack } from 'expo-router';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
-import { colors, systemColors } from '@/theme/colors';
+import { colors } from '@/theme/colors';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { FormPicker, FormTextField } from '@/ui/components/form-fields';
 import { GroupedFlashList, groupPosition } from '@/ui/components/grouped-flash-list';
 import { m3 } from '@/ui/components/material-colors';
@@ -121,16 +122,6 @@ function FormHeader({ model }: { model: CreateWebhookModel }) {
 					</M3Section>
 				</>
 			)}
-			{model.errorMessage ? (
-				<M3Section>
-					<View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
-						<Icon name="exclamationmark.triangle" size={20} color={systemColors.red} />
-						<Text style={[m3Type.bodyMedium, { color: systemColors.red, flex: 1 }]}>
-							{model.errorMessage}
-						</Text>
-					</View>
-				</M3Section>
-			) : null}
 			{model.multiTarget ? (
 				<MaterialSectionHeader title={`${model.targetsTitle} (${model.selectedCount})`} />
 			) : null}
@@ -167,24 +158,26 @@ export function CreateWebhookScreen() {
 					}
 				]}
 			/>
-			<GroupedFlashList
-				data={entries}
-				extraData={model.selectedCount}
-				renderEntry={(entry) => (
-					<>
-						{entry.grouped.isFirst ? null : (
-							<View style={{ height: 0.5, marginLeft: 16, backgroundColor: colors.separator }} />
-						)}
-						<TargetCheckRow
-							title={entry.option.label}
-							checked={entry.option.checked}
-							onToggle={() => model.toggleTarget(entry.option.value)}
-						/>
-					</>
-				)}
-				header={<FormHeader model={model} />}
-				contentContainerStyle={{ paddingBottom: 48 }}
-			/>
+			<FormErrorLayout error={model.formError}>
+				<GroupedFlashList
+					data={entries}
+					extraData={model.selectedCount}
+					renderEntry={(entry) => (
+						<>
+							{entry.grouped.isFirst ? null : (
+								<View style={{ height: 0.5, marginLeft: 16, backgroundColor: colors.separator }} />
+							)}
+							<TargetCheckRow
+								title={entry.option.label}
+								checked={entry.option.checked}
+								onToggle={() => model.toggleTarget(entry.option.value)}
+							/>
+						</>
+					)}
+					header={<FormHeader model={model} />}
+					contentContainerStyle={{ paddingBottom: 48 }}
+				/>
+			</FormErrorLayout>
 		</>
 	);
 }

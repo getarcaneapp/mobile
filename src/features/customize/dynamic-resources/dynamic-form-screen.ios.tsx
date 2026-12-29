@@ -1,9 +1,9 @@
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Host } from '@/ui/host';
 import { useAppAccentToolbarSymbol } from '@/ui/components/swiftui-toolbar';
 import {
 	Button,
 	Form,
-	Label,
 	NavigationStack,
 	Section,
 	Toggle,
@@ -12,13 +12,11 @@ import {
 } from '@expo/ui/swift-ui';
 import {
 	disabled,
-	foregroundStyle,
 	navigationBarTitleDisplayMode,
 	navigationTitle
 } from '@expo/ui/swift-ui/modifiers';
 import { View } from 'react-native';
 
-import { systemColors } from '@/theme/colors';
 import { FormPicker, FormSecureField, FormTextField } from '@/ui/components/form-fields';
 import { ToastHost } from '@/ui/toast';
 
@@ -103,28 +101,21 @@ export function DynamicFormScreen() {
 			<Host style={{ flex: 1 }}>
 				<NavigationStack>
 					<Toolbar>
-						<Form
-							modifiers={[
-								...sheetGlassModifiers(),
-								navigationTitle(model.title),
-								navigationBarTitleDisplayMode('inline')
-							]}
-						>
-							<Section>
-								{model.fields.map((field) => (
-									<FieldView key={field.id} model={model} field={field} />
-								))}
-							</Section>
-							{model.errorMessage !== undefined ? (
+						<FormErrorLayout error={model.formError}>
+							<Form
+								modifiers={[
+									...sheetGlassModifiers(),
+									navigationTitle(model.title),
+									navigationBarTitleDisplayMode('inline')
+								]}
+							>
 								<Section>
-									<Label
-										title={model.errorMessage}
-										systemImage="exclamationmark.triangle"
-										modifiers={[foregroundStyle(systemColors.red)]}
-									/>
+									{model.fields.map((field) => (
+										<FieldView key={field.id} model={model} field={field} />
+									))}
 								</Section>
-							) : null}
-						</Form>
+							</Form>
+						</FormErrorLayout>
 						<Toolbar.Content>
 							<ToolbarItem placement="cancellationAction">
 								<Button label="Cancel" onPress={model.cancel} />

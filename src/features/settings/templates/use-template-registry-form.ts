@@ -5,6 +5,7 @@ import { withCleanup } from '@/core/with-cleanup';
 import { friendlyErrorMessage } from '@/core/errors';
 import type { TemplateRegistry } from '@/sdk/models/template/Template';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useRoutePayload, type TemplateRegistryFormPayload } from './template-routes';
@@ -30,7 +31,7 @@ export function useTemplateRegistryForm() {
 
 	const [draft, setDraft] = useState<Draft>(() => populate(registry));
 	const [isLoading, setIsLoading] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 	const update = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }));
 
 	const hasChanges = registry
@@ -47,7 +48,7 @@ export function useTemplateRegistryForm() {
 	const saveRegistry = async () => {
 		if (!client) return;
 		setIsLoading(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		const successMessage =
 			registry === undefined ? 'Template registry created' : 'Template registry updated';
 		await withCleanup(
@@ -68,7 +69,7 @@ export function useTemplateRegistryForm() {
 					if (payload) await payload.onSuccess();
 					dismiss();
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setIsLoading(false)
@@ -84,11 +85,11 @@ export function useTemplateRegistryForm() {
 		hasChanges,
 		canSave: draft.name !== '' && draft.url !== '',
 		isLoading,
-		errorMessage,
+		formError,
 		save: () => void saveRegistry(),
 		revertChanges: () => {
 			setDraft(populate(registry));
-			setErrorMessage(undefined);
+			setFormError(undefined);
 		},
 		cancel: dismiss
 	};

@@ -4,6 +4,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react
 
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { colors, systemColors } from '@/theme/colors';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { ErrorBanner } from '@/ui/components/error-banner';
 import { ResourceListContainer } from '@/ui/components/paginated-list';
 import { FormSecureField, FormTextField } from '@/ui/components/form-fields';
@@ -12,7 +13,7 @@ import { m3Type, monoFamily } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 
 import { CenteredMessage, M3Section, SwitchRow } from '@/features/containers/android-material';
-import { ActionItem, LinkItem, SheetError } from '@/features/networks/android-parts';
+import { ActionItem, LinkItem } from '@/features/networks/android-parts';
 
 import { shortID, swarmDate } from './swarm-common';
 import { useSwarmNavigation } from './swarm-routes';
@@ -27,110 +28,111 @@ function SwarmSetupForm({
 }) {
 	const spinner = <ActivityIndicator size="small" />;
 	return (
-		<ScrollView
-			style={{ backgroundColor: colors.systemGroupedBackground }}
-			contentContainerStyle={{ paddingBottom: 32 }}
-			keyboardShouldPersistTaps="handled"
-		>
-			<View
-				pointerEvents={model.isBusy ? 'none' : 'auto'}
-				style={{ opacity: model.isBusy ? 0.6 : 1 }}
+		<FormErrorLayout error={model.formError}>
+			<ScrollView
+				style={{ backgroundColor: colors.systemGroupedBackground }}
+				contentContainerStyle={{ paddingBottom: 32 }}
+				keyboardShouldPersistTaps="handled"
 			>
-				<M3Section>
-					<View style={{ padding: 16, gap: 6 }}>
-						<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-							<Icon name="square.stack.3d.up.slash" size={20} color={m3.primary} />
-							<Text style={[m3Type.titleMedium, { color: colors.label }]}>Not in a Swarm</Text>
+				<View
+					pointerEvents={model.isBusy ? 'none' : 'auto'}
+					style={{ opacity: model.isBusy ? 0.6 : 1 }}
+				>
+					<M3Section>
+						<View style={{ padding: 16, gap: 6 }}>
+							<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+								<Icon name="square.stack.3d.up.slash" size={20} color={m3.primary} />
+								<Text style={[m3Type.titleMedium, { color: colors.label }]}>Not in a Swarm</Text>
+							</View>
+							<Text style={[m3Type.bodyMedium, { color: colors.secondaryLabel }]}>
+								{`${environmentName} isn't part of a Docker swarm. Initialize a new swarm or join an existing one.`}
+							</Text>
 						</View>
-						<Text style={[m3Type.bodyMedium, { color: colors.secondaryLabel }]}>
-							{`${environmentName} isn't part of a Docker swarm. Initialize a new swarm or join an existing one.`}
-						</Text>
-					</View>
-				</M3Section>
-				{model.canInitialize ? (
-					<M3Section
-						title="Initialize"
-						footer="This host becomes the first manager of a new swarm."
-					>
-						<FormTextField
-							title="Listen Address"
-							placeholder="0.0.0.0:2377"
-							text={model.listenAddress}
-							onChangeText={model.setListenAddress}
-							autocapitalization="never"
-							autocorrectionDisabled
-						/>
-						<FormTextField
-							title="Advertise Address"
-							placeholder="Automatic"
-							text={model.advertiseAddress}
-							onChangeText={model.setAdvertiseAddress}
-							autocapitalization="never"
-							autocorrectionDisabled
-						/>
-						<SwitchRow
-							title="Autolock Managers"
-							value={model.autoLock}
-							onValueChange={model.setAutoLock}
-						/>
-						<SwitchRow
-							title="Force New Cluster"
-							value={model.forceNewCluster}
-							onValueChange={model.setForceNewCluster}
-						/>
-						<ActionItem
-							title="Initialize Swarm"
-							icon="plus.circle"
-							onPress={model.initialize}
-							trailing={model.runningAction === 'init' ? spinner : undefined}
-						/>
 					</M3Section>
-				) : null}
-				{model.canJoin ? (
-					<M3Section title="Join">
-						<FormTextField
-							title="Manager Addresses"
-							placeholder="10.0.0.1:2377"
-							text={model.joinAddresses}
-							onChangeText={model.setJoinAddresses}
-							autocapitalization="never"
-							autocorrectionDisabled
-							helper="Comma-separated."
-						/>
-						<FormSecureField
-							title="Join Token"
-							placeholder="SWMTKN-…"
-							text={model.joinToken}
-							onChangeText={model.setJoinToken}
-						/>
-						<FormTextField
-							title="Listen Address"
-							placeholder="0.0.0.0:2377"
-							text={model.joinListenAddress}
-							onChangeText={model.setJoinListenAddress}
-							autocapitalization="never"
-							autocorrectionDisabled
-						/>
-						<FormTextField
-							title="Advertise Address"
-							placeholder="Automatic"
-							text={model.joinAdvertiseAddress}
-							onChangeText={model.setJoinAdvertiseAddress}
-							autocapitalization="never"
-							autocorrectionDisabled
-						/>
-						<ActionItem
-							title="Join Swarm"
-							icon="person.badge.plus"
-							onPress={model.join}
-							disabled={!model.canSubmitJoin}
-							trailing={model.runningAction === 'join' ? spinner : undefined}
-						/>
-					</M3Section>
-				) : null}
-				<SheetError message={model.errorMessage} />
-			</View>
-		</ScrollView>
+					{model.canInitialize ? (
+						<M3Section
+							title="Initialize"
+							footer="This host becomes the first manager of a new swarm."
+						>
+							<FormTextField
+								title="Listen Address"
+								placeholder="0.0.0.0:2377"
+								text={model.listenAddress}
+								onChangeText={model.setListenAddress}
+								autocapitalization="never"
+								autocorrectionDisabled
+							/>
+							<FormTextField
+								title="Advertise Address"
+								placeholder="Automatic"
+								text={model.advertiseAddress}
+								onChangeText={model.setAdvertiseAddress}
+								autocapitalization="never"
+								autocorrectionDisabled
+							/>
+							<SwitchRow
+								title="Autolock Managers"
+								value={model.autoLock}
+								onValueChange={model.setAutoLock}
+							/>
+							<SwitchRow
+								title="Force New Cluster"
+								value={model.forceNewCluster}
+								onValueChange={model.setForceNewCluster}
+							/>
+							<ActionItem
+								title="Initialize Swarm"
+								icon="plus.circle"
+								onPress={model.initialize}
+								trailing={model.runningAction === 'init' ? spinner : undefined}
+							/>
+						</M3Section>
+					) : null}
+					{model.canJoin ? (
+						<M3Section title="Join">
+							<FormTextField
+								title="Manager Addresses"
+								placeholder="10.0.0.1:2377"
+								text={model.joinAddresses}
+								onChangeText={model.setJoinAddresses}
+								autocapitalization="never"
+								autocorrectionDisabled
+								helper="Comma-separated."
+							/>
+							<FormSecureField
+								title="Join Token"
+								placeholder="SWMTKN-…"
+								text={model.joinToken}
+								onChangeText={model.setJoinToken}
+							/>
+							<FormTextField
+								title="Listen Address"
+								placeholder="0.0.0.0:2377"
+								text={model.joinListenAddress}
+								onChangeText={model.setJoinListenAddress}
+								autocapitalization="never"
+								autocorrectionDisabled
+							/>
+							<FormTextField
+								title="Advertise Address"
+								placeholder="Automatic"
+								text={model.joinAdvertiseAddress}
+								onChangeText={model.setJoinAdvertiseAddress}
+								autocapitalization="never"
+								autocorrectionDisabled
+							/>
+							<ActionItem
+								title="Join Swarm"
+								icon="person.badge.plus"
+								onPress={model.join}
+								disabled={!model.canSubmitJoin}
+								trailing={model.runningAction === 'join' ? spinner : undefined}
+							/>
+						</M3Section>
+					) : null}
+				</View>
+			</ScrollView>
+		</FormErrorLayout>
 	);
 }
 

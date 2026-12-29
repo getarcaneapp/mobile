@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import type { User } from '@/sdk/models/user/User';
 import { colors } from '@/theme/colors';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { GroupedFlashList, groupPosition } from '@/ui/components/grouped-flash-list';
 import { m3 } from '@/ui/components/material-colors';
@@ -11,7 +12,6 @@ import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 
 import { AndroidToolbar } from '../shared/android-toolbar';
-import { FormErrorSection } from '../shared/form-error-section';
 import { displayUsername } from '../users/use-users-list';
 
 import { useAddGroupMembers } from './use-add-group-members';
@@ -120,33 +120,36 @@ export function AddGroupMembersScreen() {
 					<ArcaneLoadingView label="Loading users…" />
 				</View>
 			) : (
-				<GroupedFlashList
-					data={entries}
-					extraData={model.selectedCount}
-					renderEntry={(entry) => (
-						<>
-							{entry.grouped.isFirst ? null : (
-								<View style={{ height: 0.5, marginLeft: 16, backgroundColor: colors.separator }} />
-							)}
-							<CandidateRow entry={entry} onToggle={model.toggle} />
-						</>
-					)}
-					header={<FormErrorSection message={model.errorMessage} />}
-					footer={
-						<PaginatedListFooter
-							hasMore={model.hasMore}
-							loadMoreError={model.loadMoreError}
-							onRetry={() => void model.loadMore()}
-							onLoadMore={() => void model.loadMore()}
-						/>
-					}
-					onEndReached={
-						model.hasMore && model.loadMoreError === undefined
-							? () => void model.loadMore()
-							: undefined
-					}
-					contentContainerStyle={{ paddingTop: 12, paddingBottom: 32 }}
-				/>
+				<FormErrorLayout error={model.formError}>
+					<GroupedFlashList
+						data={entries}
+						extraData={model.selectedCount}
+						renderEntry={(entry) => (
+							<>
+								{entry.grouped.isFirst ? null : (
+									<View
+										style={{ height: 0.5, marginLeft: 16, backgroundColor: colors.separator }}
+									/>
+								)}
+								<CandidateRow entry={entry} onToggle={model.toggle} />
+							</>
+						)}
+						footer={
+							<PaginatedListFooter
+								hasMore={model.hasMore}
+								loadMoreError={model.loadMoreError}
+								onRetry={() => void model.loadMore()}
+								onLoadMore={() => void model.loadMore()}
+							/>
+						}
+						onEndReached={
+							model.hasMore && model.loadMoreError === undefined
+								? () => void model.loadMore()
+								: undefined
+						}
+						contentContainerStyle={{ paddingTop: 12, paddingBottom: 32 }}
+					/>
+				</FormErrorLayout>
 			)}
 		</>
 	);

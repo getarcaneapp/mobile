@@ -6,6 +6,7 @@ import { friendlyErrorMessage } from '@/core/errors';
 import type { PermissionsManifest } from '@/sdk/models/role/PermissionsManifest';
 import type { Role } from '@/sdk/models/role/Role';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { settingsPayloads, useSettingsNavigation } from '../shared/settings-routes';
@@ -42,7 +43,7 @@ export function useRoleDetail(fallbackMode: RoleDetailMode) {
 		() => new Set(role?.permissions ?? [])
 	);
 	const [isSaving, setIsSaving] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 	const [search, setSearch] = useState('');
 
 	const hasManifest = manifest !== undefined;
@@ -56,12 +57,12 @@ export function useRoleDetail(fallbackMode: RoleDetailMode) {
 				if (!cancelled) setManifest(loaded);
 			})
 			.catch((error: unknown) => {
-				if (!cancelled) setErrorMessage(friendlyErrorMessage(error));
+				if (!cancelled) setFormError(friendlyErrorMessage(error));
 			});
 		return () => {
 			cancelled = true;
 		};
-	}, [hasManifest]);
+	}, [hasManifest, setFormError]);
 
 	const hasChanges = role
 		? name !== role.name ||
@@ -75,7 +76,7 @@ export function useRoleDetail(fallbackMode: RoleDetailMode) {
 		setName(role?.name ?? '');
 		setDescription(role?.description ?? '');
 		setSelectedPermissions(new Set(role?.permissions ?? []));
-		setErrorMessage(undefined);
+		setFormError(undefined);
 	};
 
 	const setPermissions = (permissions: string[], selected: boolean) => {
@@ -93,7 +94,7 @@ export function useRoleDetail(fallbackMode: RoleDetailMode) {
 		const client = useClientManager.getState().client;
 		if (!client) return;
 		setIsSaving(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		const body = {
 			name,
 			description: description === '' ? undefined : description,
@@ -113,7 +114,7 @@ export function useRoleDetail(fallbackMode: RoleDetailMode) {
 					nav.back();
 				} catch (error) {
 					const fields = validationFields(error);
-					setErrorMessage(fields ? formatValidationFields(fields) : friendlyErrorMessage(error));
+					setFormError(fields ? formatValidationFields(fields) : friendlyErrorMessage(error));
 				}
 			},
 			() => setIsSaving(false)
@@ -134,7 +135,7 @@ export function useRoleDetail(fallbackMode: RoleDetailMode) {
 		search,
 		setSearch,
 		isSaving,
-		errorMessage,
+		formError,
 		hasChanges,
 		canSave,
 		revertChanges,

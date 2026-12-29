@@ -7,6 +7,7 @@ import { PaginationLoader } from '@/core/networking/pagination-loader';
 import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
 import type { Role } from '@/sdk/models/role/Role';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { settingsPayloads } from '../shared/settings-routes';
@@ -27,7 +28,7 @@ export function useFederatedCredentialFormModel() {
 	const [roles, setRoles] = useState<Role[]>([]);
 	const [environments, setEnvironments] = useState<Environment[]>([]);
 	const [saving, setSaving] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 	const presentationGeneration = useRef(-1);
 	const initialGeneration = useRef(clientGeneration);
 
@@ -61,12 +62,12 @@ export function useFederatedCredentialFormModel() {
 				setEnvironments(nextEnvironments);
 			})
 			.catch((error: unknown) => {
-				if (!cancelled) setErrorMessage(friendlyErrorMessage(error));
+				if (!cancelled) setFormError(friendlyErrorMessage(error));
 			});
 		return () => {
 			cancelled = true;
 		};
-	}, []);
+	}, [setFormError]);
 
 	const validationMessage = FederatedCredentialForm.validationMessage(form);
 	const update = (patch: Partial<FederatedCredentialForm>) =>
@@ -104,7 +105,7 @@ export function useFederatedCredentialFormModel() {
 					dismiss();
 					showToast(Toasts.success('Credential saved'));
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setSaving(false)
@@ -121,7 +122,7 @@ export function useFederatedCredentialFormModel() {
 		roles,
 		environments,
 		saving,
-		errorMessage,
+		formError,
 		validationMessage,
 		confirmDisabled: saving || validationMessage !== undefined || !isGlobalAdmin,
 		save: () => void save(),

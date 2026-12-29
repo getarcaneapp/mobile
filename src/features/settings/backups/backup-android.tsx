@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
 import { colors, systemColors } from '@/theme/colors';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
+import { noFormError, type FormError } from '@/ui/components/form-error-state';
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 import { MaterialListItem } from '@/ui/material/list';
@@ -67,12 +69,14 @@ export function AndroidFormScreen({
 	confirm,
 	cancel,
 	disabled,
+	error = noFormError,
 	children
 }: {
 	title: string;
 	confirm?: { label: string; disabled: boolean; onPress: () => void };
 	cancel?: () => void;
 	disabled?: boolean;
+	error?: FormError;
 	children: ReactNode;
 }) {
 	const items: AndroidToolbarItem[] = [];
@@ -98,15 +102,17 @@ export function AndroidFormScreen({
 				/>
 			) : null}
 			{items.length > 0 ? <AndroidToolbar items={items} /> : null}
-			<ScrollView
-				style={{ backgroundColor: colors.systemGroupedBackground }}
-				contentContainerStyle={{ paddingBottom: 48 }}
-				keyboardShouldPersistTaps="handled"
-			>
-				<View pointerEvents={disabled ? 'none' : 'auto'} style={{ opacity: disabled ? 0.6 : 1 }}>
-					{children}
-				</View>
-			</ScrollView>
+			<FormErrorLayout error={error}>
+				<ScrollView
+					style={{ backgroundColor: colors.systemGroupedBackground }}
+					contentContainerStyle={{ paddingBottom: 48 }}
+					keyboardShouldPersistTaps="handled"
+				>
+					<View pointerEvents={disabled ? 'none' : 'auto'} style={{ opacity: disabled ? 0.6 : 1 }}>
+						{children}
+					</View>
+				</ScrollView>
+			</FormErrorLayout>
 		</>
 	);
 }

@@ -6,7 +6,7 @@ import { m3 } from '@/ui/components/material-colors';
 import { m3Type } from '@/ui/components/type-scale';
 
 import { M3Section, SwitchRow, TextButtonRow } from '@/features/containers/android-material';
-import { AndroidErrorText, AndroidFormScreen } from '@/features/settings/backups/backup-android';
+import { AndroidFormScreen } from '@/features/settings/backups/backup-android';
 import { TextRow } from '@/features/volumes/android-rows';
 
 import { projectVolumeNote } from './project-backup-model';
@@ -20,18 +20,17 @@ export function ProjectExportScreen() {
 	const model = useProjectExport();
 	return (
 		<AndroidFormScreen
+			error={model.formError}
 			title="Export Project"
 			cancel={model.cancel}
 			confirm={{ label: 'Export', disabled: !model.canExport, onPress: model.export }}
 		>
-			<AndroidErrorText message={model.loadError} />
-			<AndroidErrorText message={model.errorMessage} />
 			{model.isLoading ? (
 				<View style={{ padding: 24, alignItems: 'center' }}>
 					<ArcaneLoadingView />
 				</View>
 			) : null}
-			{!model.isLoading && model.loadError === undefined && model.volumes.length === 0 ? (
+			{!model.isLoading && !model.loadFailed && model.volumes.length === 0 ? (
 				<M3Section>
 					<TextRow
 						text="This project has no volumes, so only its files are exported."

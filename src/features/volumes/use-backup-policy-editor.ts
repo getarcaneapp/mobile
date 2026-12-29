@@ -7,6 +7,7 @@ import { withCleanup } from '@/core/with-cleanup';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import type { S3Destination } from '@/sdk/models/backup/S3Destination';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import {
@@ -25,7 +26,7 @@ export function useBackupPolicyEditor(environmentID: EnvironmentID, volumeName: 
 	const [destinations, setDestinations] = useState<S3Destination[]>([]);
 	const [loaded, setLoaded] = useState(false);
 	const [busy, setBusy] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 
 	const load = useCallback(async () => {
 		const scope = new BackupRequestScope();
@@ -33,7 +34,7 @@ export function useBackupPolicyEditor(environmentID: EnvironmentID, volumeName: 
 		if (!client) return;
 		setLoaded(false);
 		setPolicies([]);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		try {
 			const result = await client.volumes.backupPolicies({
 				envID: environmentID,
@@ -49,9 +50,9 @@ export function useBackupPolicyEditor(environmentID: EnvironmentID, volumeName: 
 			scope.check(() => unmounted.current);
 			setLoaded(true);
 		} catch (error) {
-			if (!isCancellation(error)) setErrorMessage(friendlyErrorMessage(error));
+			if (!isCancellation(error)) setFormError(friendlyErrorMessage(error));
 		}
-	}, [environmentID, volumeName, unmounted]);
+	}, [environmentID, volumeName, unmounted, setFormError]);
 
 	useEffect(() => {
 		void load();
@@ -74,7 +75,7 @@ export function useBackupPolicyEditor(environmentID: EnvironmentID, volumeName: 
 					showToast(Toasts.success('Backup policies saved'));
 					router.back();
 				} catch (error) {
-					if (!isCancellation(error)) setErrorMessage(friendlyErrorMessage(error));
+					if (!isCancellation(error)) setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => {
@@ -91,7 +92,7 @@ export function useBackupPolicyEditor(environmentID: EnvironmentID, volumeName: 
 		destinations,
 		loaded,
 		busy,
-		errorMessage,
+		formError,
 		canSave: loaded && !busy && policies.every(BackupPolicyDraft.isValid),
 		update,
 		remove: (id: string) => setPolicies((current) => current.filter((p) => p.id !== id)),

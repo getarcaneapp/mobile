@@ -70,10 +70,11 @@ Every chart, ring and usage bar comes from `src/ui/charts/`. Don't draw one with
 - `PaginatedListFooter`, `ResourceListContainer`, `ListUX` — `paginated-list.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Common/PaginatedListScaffold.swift
 - `AdaptiveMetadataGrid`, `MonospacedValue`, `PartialDataNotice`, `nonEmptyResourceValue` — `resource-detail.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Common/ResourceDetailComponents.swift
 - `FormTextField`, `FormSecureField`, `FormNumberField`, `FormValueRow`, `FormPicker` — `form-fields.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Components/FormFieldRows.swift
+- `FormErrorLayout` — `form-error-layout.{ios,android}.tsx` — SwiftUI-tree / Standalone — wraps a scrolling form and pins the submit error above it, so it shows wherever the user scrolled; replays on every failed attempt. Feed it `useFormError()` from `form-error-state.ts`
 - `SettingFieldDef`, `SettingsCategoryDef`, `SettingsSectionDef`, `environment*Sections`, `environmentSecuritySections`, `activityHistorySettings`, `timeoutSettings` (+ row helpers) — `settings-form.types.ts` — data — Views/Settings/System/EnvironmentSettingsForm.swift
 - `useEnvironmentSettingsDraft`, `createEnvironmentSettingsDraft`, `useDraft`, `draftHasChanges`, `isFieldVisible` — `settings-form-draft.ts` — zustand draft (`EnvironmentSettingsDraft`) — EnvironmentSettingsForm.swift
 - `useSettingsCategory` — `use-settings-category.ts` — hook — EnvironmentSettingsForm.swift (`SettingsCategoryView` logic)
-- `SettingFieldRow`, `SettingsSectionsView`, `SettingsErrorSection`, `SaveBarClearanceSection` — `settings-form.{ios,android}.tsx` — SwiftUI-tree / Standalone — EnvironmentSettingsForm.swift
+- `SettingFieldRow`, `SettingsSectionsView`, `SettingsErrorLayout`, `SaveBarClearanceSection` — `settings-form.{ios,android}.tsx` — SwiftUI-tree / Standalone — EnvironmentSettingsForm.swift
 - `SettingsCategoryView` (Timeouts, Activity Retention), `ContainerMultiSelectView`, `ContainerMultiSelectScreen` — `settings-form.{ios,android}.tsx` — Standalone screens — EnvironmentSettingsForm.swift
 - `SettingsSaveBar` — lives in `src/features/settings/shared/settings-save-bar.{ios,android}.tsx` — Standalone overlay — Views/Settings/SettingsSaveBar.swift
 - `CodeEditor` — `code-editor.tsx` — Standalone (host in `RNHostView` inside SwiftUI trees) — Views/Main/CodeEditorView.swift (YAML/.env coloring, YAML auto-indent, quick-keys bar)

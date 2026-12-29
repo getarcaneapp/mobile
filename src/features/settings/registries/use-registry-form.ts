@@ -10,6 +10,7 @@ import type {
 	UpdateContainerRegistry
 } from '@/sdk/models/containerRegistry/ContainerRegistry';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { settingsPayloads } from '../shared/settings-routes';
@@ -145,7 +146,7 @@ export function useRegistryForm() {
 
 	const [draft, setDraft] = useState<RegistryDraft>(() => populate(registry));
 	const [isLoading, setIsLoading] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 
 	const update = (patch: Partial<RegistryDraft>) =>
 		setDraft((current) => ({ ...current, ...patch }));
@@ -202,13 +203,13 @@ export function useRegistryForm() {
 
 	const revertChanges = () => {
 		setDraft(populate(registry));
-		setErrorMessage(undefined);
+		setFormError(undefined);
 	};
 
 	const saveRegistry = async () => {
 		if (!client) return;
 		setIsLoading(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		const successMessage = registry === undefined ? 'Registry created' : 'Registry updated';
 		await withCleanup(
 			async () => {
@@ -218,7 +219,7 @@ export function useRegistryForm() {
 					if (payload) await payload.onSuccess();
 					dismiss();
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setIsLoading(false)
@@ -236,7 +237,7 @@ export function useRegistryForm() {
 		hasChanges,
 		canSave: draft.url !== '',
 		isLoading,
-		errorMessage,
+		formError,
 		title: isEditing ? 'Edit Registry' : 'Add Registry',
 		saveAccessibilityLabel: isEditing ? 'Save' : 'Add',
 		addRepositoryRow: () => updateRows((rows) => [...rows, makeRow()]),

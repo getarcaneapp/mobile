@@ -1,7 +1,7 @@
 import { FormTextField } from '@/ui/components/form-fields';
 
 import { M3Section, SwitchRow } from '@/features/containers/android-material';
-import { AndroidErrorText, AndroidFormScreen } from '@/features/settings/backups/backup-android';
+import { AndroidFormScreen } from '@/features/settings/backups/backup-android';
 
 import { ProjectVolumeChecklist } from './project-volume-checklist';
 import { useProjectBackupRestore } from './use-project-backup-restore';
@@ -11,12 +11,12 @@ export function ProjectBackupRestoreScreen() {
 	if (!model.available) return null;
 	return (
 		<AndroidFormScreen
+			error={model.formError}
 			title={model.title}
 			cancel={model.cancel}
 			disabled={model.busy}
 			confirm={{ label: 'Restore', disabled: !model.canSubmit, onPress: model.submit }}
 		>
-			<AndroidErrorText message={model.errorMessage} />
 			{model.isNew ? (
 				<M3Section>
 					<FormTextField

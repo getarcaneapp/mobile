@@ -1,3 +1,4 @@
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Host } from '@/ui/host';
 import {
 	Button,
@@ -47,7 +48,6 @@ import { ResourceStatusBadge } from '@/ui/components/resource-status-badge';
 import { ScrollableTabBar } from '@/ui/components/scrollable-tab-bar';
 import {
 	SaveBarClearanceSection,
-	SettingsErrorSection,
 	SettingsSectionsView,
 	AgentScopeRow
 } from '@/ui/components/settings-form';
@@ -222,7 +222,6 @@ function SettingsContent({
 					draftToken={model.draftToken}
 					disabled={!model.canEditSettings || model.draftIsLoading || model.isSaving}
 				/>
-				<SettingsErrorSection draft={model.draft} />
 			</>
 		);
 	}
@@ -315,41 +314,38 @@ function TabContent({ model }: { model: EnvironmentDetailModel }) {
 		case 'Automations':
 			if (!model.draftHasLoaded) return <SettingsContent model={model} sections={[]} />;
 			return (
-				<>
-					<Section>
-						{model.compare.available ? (
-							<NavigationRow
-								title={model.compare.title}
-								systemImage="arrow.left.arrow.right"
-								onPress={model.compare.toggle}
-							/>
-						) : null}
-						{model.rows.map((row) => (
-							<NavigationRow
-								key={row.id}
-								title={row.title}
-								summary={row.summary}
-								systemImage={row.icon}
-								onPress={() => model.openCategory(row.id)}
-							/>
-						))}
-						{model.selectedTab === 'Settings' ? (
-							<NavigationRow
-								title="Builds"
-								summary={model.buildSummary}
-								systemImage="hammer.fill"
-								onPress={model.openBuilds}
-							/>
-						) : (
-							<NavigationRow
-								title="Schedules"
-								systemImage="clock.arrow.2.circlepath"
-								onPress={model.openSchedules}
-							/>
-						)}
-					</Section>
-					<SettingsErrorSection draft={model.draft} />
-				</>
+				<Section>
+					{model.compare.available ? (
+						<NavigationRow
+							title={model.compare.title}
+							systemImage="arrow.left.arrow.right"
+							onPress={model.compare.toggle}
+						/>
+					) : null}
+					{model.rows.map((row) => (
+						<NavigationRow
+							key={row.id}
+							title={row.title}
+							summary={row.summary}
+							systemImage={row.icon}
+							onPress={() => model.openCategory(row.id)}
+						/>
+					))}
+					{model.selectedTab === 'Settings' ? (
+						<NavigationRow
+							title="Builds"
+							summary={model.buildSummary}
+							systemImage="hammer.fill"
+							onPress={model.openBuilds}
+						/>
+					) : (
+						<NavigationRow
+							title="Schedules"
+							systemImage="clock.arrow.2.circlepath"
+							onPress={model.openSchedules}
+						/>
+					)}
+				</Section>
 			);
 		case 'GitOps':
 			return (
@@ -386,33 +382,35 @@ export function EnvironmentDetailScreen(props: { id?: string; name?: string }) {
 			) : null}
 			<View style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}>
 				<Host style={{ flex: 1 }}>
-					<List
-						modifiers={[
-							listStyle('insetGrouped'),
-							listSectionSpacing(16),
-							refreshable(model.refresh)
-						]}
-					>
-						<Section>
-							<VStack spacing={0} modifiers={flatRowModifiers}>
-								<HeaderCard model={model} />
-								<VStack modifiers={[frame({ height: 54 })]}>
-									<RNHostView matchContents={{ vertical: true }}>
-										<View style={{ width: '100%' }}>
-											<ScrollableTabBar
-												selection={model.selectedTab}
-												onSelectionChange={model.setSelectedTab}
-												options={model.tabOptions}
-												accessibilityLabel="Agent detail sections"
-											/>
-										</View>
-									</RNHostView>
+					<FormErrorLayout error={model.settingsError}>
+						<List
+							modifiers={[
+								listStyle('insetGrouped'),
+								listSectionSpacing(16),
+								refreshable(model.refresh)
+							]}
+						>
+							<Section>
+								<VStack spacing={0} modifiers={flatRowModifiers}>
+									<HeaderCard model={model} />
+									<VStack modifiers={[frame({ height: 54 })]}>
+										<RNHostView matchContents={{ vertical: true }}>
+											<View style={{ width: '100%' }}>
+												<ScrollableTabBar
+													selection={model.selectedTab}
+													onSelectionChange={model.setSelectedTab}
+													options={model.tabOptions}
+													accessibilityLabel="Agent detail sections"
+												/>
+											</View>
+										</RNHostView>
+									</VStack>
 								</VStack>
-							</VStack>
-						</Section>
-						<TabContent model={model} />
-						{model.showsSaveBar ? <SaveBarClearanceSection /> : null}
-					</List>
+							</Section>
+							<TabContent model={model} />
+							{model.showsSaveBar ? <SaveBarClearanceSection /> : null}
+						</List>
+					</FormErrorLayout>
 				</Host>
 				<SettingsSaveBar
 					isPresented={model.showsSaveBar}

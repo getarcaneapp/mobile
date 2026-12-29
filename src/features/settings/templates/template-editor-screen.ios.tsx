@@ -1,3 +1,4 @@
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Host } from '@/ui/host';
 import { useAppAccentToolbarSymbol } from '@/ui/components/swiftui-toolbar';
 import {
@@ -80,76 +81,73 @@ export function TemplateEditorScreen() {
 			<Host style={{ flex: 1 }}>
 				<NavigationStack>
 					<Toolbar>
-						<Form
-							modifiers={[
-								...sheetGlassModifiers(),
-								disabled(model.isSaving),
-								navigationTitle(model.title),
-								navigationBarTitleDisplayMode('inline')
-							]}
+						<FormErrorLayout
+							error={model.formError}
+							action={model.isLoaded ? undefined : { title: 'Try Again', onPress: model.retry }}
 						>
-							{model.isLoaded ? (
-								<>
-									{!model.isDefaults ? (
-										<Section title="Template">
-											<FormTextField
-												title="Name"
-												placeholder="My template"
-												text={model.fields.name}
-												onChangeText={(name) => model.update({ name })}
-											/>
-											<FormTextField
-												title="Description"
-												placeholder="Optional"
-												text={model.fields.description}
-												onChangeText={(description) => model.update({ description })}
-												axis="vertical"
-												lineLimit={{ min: 2, max: 4 }}
-											/>
-										</Section>
-									) : null}
-									<Section
-										header={<Text>Files</Text>}
-										footer={
-											model.isDefaults ? (
-												<Text>
-													Defaults provide the starting Compose and environment files for new
-													projects.
+							<Form
+								modifiers={[
+									...sheetGlassModifiers(),
+									disabled(model.isSaving),
+									navigationTitle(model.title),
+									navigationBarTitleDisplayMode('inline')
+								]}
+							>
+								{model.isLoaded ? (
+									<>
+										{!model.isDefaults ? (
+											<Section title="Template">
+												<FormTextField
+													title="Name"
+													placeholder="My template"
+													text={model.fields.name}
+													onChangeText={(name) => model.update({ name })}
+												/>
+												<FormTextField
+													title="Description"
+													placeholder="Optional"
+													text={model.fields.description}
+													onChangeText={(description) => model.update({ description })}
+													axis="vertical"
+													lineLimit={{ min: 2, max: 4 }}
+												/>
+											</Section>
+										) : null}
+										<Section
+											header={<Text>Files</Text>}
+											footer={
+												model.isDefaults ? (
+													<Text>
+														Defaults provide the starting Compose and environment files for new
+														projects.
+													</Text>
+												) : undefined
+											}
+										>
+											<NavigationLink value="compose">
+												<Text modifiers={[foregroundStyle(colors.label)]}>Compose file</Text>
+											</NavigationLink>
+											<NavigationLink value="env">
+												<Text modifiers={[foregroundStyle(colors.label)]}>
+													Environment variables
 												</Text>
-											) : undefined
-										}
-									>
-										<NavigationLink value="compose">
-											<Text modifiers={[foregroundStyle(colors.label)]}>Compose file</Text>
-										</NavigationLink>
-										<NavigationLink value="env">
-											<Text modifiers={[foregroundStyle(colors.label)]}>Environment variables</Text>
-										</NavigationLink>
+											</NavigationLink>
+										</Section>
+									</>
+								) : model.formError.message === undefined ? (
+									<ArcaneLoadingViewSwiftUI label="Loading template…" />
+								) : null}
+								{model.sessionChanged ? (
+									<Section>
+										<Label
+											title="The connection changed. Close this editor and reopen it on the intended server before saving."
+											systemImage="exclamationmark.triangle"
+											modifiers={[foregroundStyle(systemColors.orange)]}
+										/>
 									</Section>
-								</>
-							) : model.errorMessage === undefined ? (
-								<ArcaneLoadingViewSwiftUI label="Loading template…" />
-							) : null}
-							{model.sessionChanged ? (
-								<Section>
-									<Label
-										title="The connection changed. Close this editor and reopen it on the intended server before saving."
-										systemImage="exclamationmark.triangle"
-										modifiers={[foregroundStyle(systemColors.orange)]}
-									/>
-								</Section>
-							) : null}
-							{model.errorMessage !== undefined ? (
-								<Section>
-									<Label
-										title={model.errorMessage}
-										systemImage="exclamationmark.triangle"
-										modifiers={[foregroundStyle(systemColors.red)]}
-									/>
-									{!model.isLoaded ? <Button label="Try Again" onPress={model.retry} /> : null}
-								</Section>
-							) : null}
-						</Form>
+								) : null}
+							</Form>
+						</FormErrorLayout>
 						<Toolbar.Content>
 							<ToolbarItem placement="cancellationAction">
 								<Button

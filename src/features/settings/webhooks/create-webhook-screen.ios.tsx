@@ -1,10 +1,10 @@
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Host } from '@/ui/host';
 import { useAppAccentToolbarSymbol } from '@/ui/components/swiftui-toolbar';
 import {
 	Button,
 	Form,
 	HStack,
-	Label,
 	List,
 	NavigationStack,
 	Picker,
@@ -30,7 +30,7 @@ import {
 import { View } from 'react-native';
 
 import { useAccentColor } from '@/theme/accent';
-import { colors, systemColors } from '@/theme/colors';
+import { colors } from '@/theme/colors';
 import { FormTextField } from '@/ui/components/form-fields';
 import { stableItemKey } from '@/ui/components/stable-sectioned-list.types';
 import { Image } from '@/ui/components/swiftui-image';
@@ -145,68 +145,61 @@ export function CreateWebhookScreen() {
 			<Host style={{ flex: 1 }}>
 				<NavigationStack>
 					<Toolbar>
-						<Form
-							modifiers={[
-								...sheetGlassModifiers(),
-								navigationTitle(model.isEditing ? 'Edit Targets' : 'Create Webhook'),
-								navigationBarTitleDisplayMode('inline')
-							]}
-						>
-							{model.isEditing ? null : (
-								<Section
-									header={<Text>Webhook Details</Text>}
-									footer={<Text>Use a name that explains what this webhook will trigger.</Text>}
-								>
-									<FormTextField
-										title="Name"
-										placeholder="Restart API container"
-										text={model.name}
-										onChangeText={model.setName}
-									/>
-								</Section>
-							)}
-							{model.isEditing ? null : (
-								<Section title="Target">
-									<Picker
-										label="Target Type"
-										selection={model.targetType}
-										modifiers={[tint(colors.secondaryLabel)]}
-										onSelectionChange={(value: WebhookTargetType) => model.setTargetType(value)}
+						<FormErrorLayout error={model.formError}>
+							<Form
+								modifiers={[
+									...sheetGlassModifiers(),
+									navigationTitle(model.isEditing ? 'Edit Targets' : 'Create Webhook'),
+									navigationBarTitleDisplayMode('inline')
+								]}
+							>
+								{model.isEditing ? null : (
+									<Section
+										header={<Text>Webhook Details</Text>}
+										footer={<Text>Use a name that explains what this webhook will trigger.</Text>}
 									>
-										{model.targetTypes.map((type) => (
-											<Text key={type.value} modifiers={[tag(type.value)]}>
-												{type.title}
-											</Text>
-										))}
-									</Picker>
-									<Picker
-										label="Action"
-										selection={model.actionType}
-										modifiers={[tint(colors.secondaryLabel)]}
-										onSelectionChange={(value: WebhookActionType) => model.setActionType(value)}
-									>
-										{model.actions.map((action) => (
-											<Text key={action} modifiers={[tag(action)]}>
-												{capitalized(action)}
-											</Text>
-										))}
-									</Picker>
-									{model.needsTargetId && !model.multiTarget ? (
-										<TargetPicker model={model} />
-									) : null}
-								</Section>
-							)}
-							{model.multiTarget ? <MultiTargetSection model={model} /> : null}
-							{model.errorMessage ? (
-								<Section>
-									<Label
-										title={model.errorMessage}
-										systemImage="exclamationmark.triangle"
-										modifiers={[foregroundStyle(systemColors.red)]}
-									/>
-								</Section>
-							) : null}
-						</Form>
+										<FormTextField
+											title="Name"
+											placeholder="Restart API container"
+											text={model.name}
+											onChangeText={model.setName}
+										/>
+									</Section>
+								)}
+								{model.isEditing ? null : (
+									<Section title="Target">
+										<Picker
+											label="Target Type"
+											selection={model.targetType}
+											modifiers={[tint(colors.secondaryLabel)]}
+											onSelectionChange={(value: WebhookTargetType) => model.setTargetType(value)}
+										>
+											{model.targetTypes.map((type) => (
+												<Text key={type.value} modifiers={[tag(type.value)]}>
+													{type.title}
+												</Text>
+											))}
+										</Picker>
+										<Picker
+											label="Action"
+											selection={model.actionType}
+											modifiers={[tint(colors.secondaryLabel)]}
+											onSelectionChange={(value: WebhookActionType) => model.setActionType(value)}
+										>
+											{model.actions.map((action) => (
+												<Text key={action} modifiers={[tag(action)]}>
+													{capitalized(action)}
+												</Text>
+											))}
+										</Picker>
+										{model.needsTargetId && !model.multiTarget ? (
+											<TargetPicker model={model} />
+										) : null}
+									</Section>
+								)}
+								{model.multiTarget ? <MultiTargetSection model={model} /> : null}
+							</Form>
+						</FormErrorLayout>
 						<Toolbar.Content>
 							<ToolbarItem placement="cancellationAction">
 								<Button label="Cancel" onPress={model.cancel} />

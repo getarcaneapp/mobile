@@ -100,12 +100,12 @@ export function SystemVolumeRunScreen() {
 	const model = useSystemVolumeRun();
 	return (
 		<AndroidFormScreen
+			error={model.formError}
 			title="Back Up Volumes"
 			disabled={model.busy}
 			cancel={model.cancel}
 			confirm={{ label: 'Run', disabled: model.runDisabled, onPress: model.run }}
 		>
-			<AndroidErrorText message={model.errorMessage} />
 			<M3Section>
 				<FormPicker
 					title="Storage"

@@ -4,6 +4,7 @@ import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
 import { useSettingsNavigation } from '@/features/settings/shared/settings-routes';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useRoutePayload } from '../dynamic-resources/dynamic-resource-routes';
@@ -35,7 +36,7 @@ export function useVariableEditor() {
 		() => new Set(variable?.environmentIds ?? [])
 	);
 	const [isSaving, setIsSaving] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 
 	const isEditing = variable !== undefined;
 
@@ -101,7 +102,7 @@ export function useVariableEditor() {
 				};
 
 		setIsSaving(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		const submit = async () => {
 			await payload.onSave(request);
 			showToast(Toasts.success(isEditing ? 'Variable updated' : 'Variable created'));
@@ -112,7 +113,7 @@ export function useVariableEditor() {
 				try {
 					await submit();
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setIsSaving(false)
@@ -144,7 +145,7 @@ export function useVariableEditor() {
 		setEnvironmentSelected,
 		variableFooter,
 		isSaving,
-		errorMessage,
+		formError,
 		canSave,
 		save,
 		cancel: nav.back

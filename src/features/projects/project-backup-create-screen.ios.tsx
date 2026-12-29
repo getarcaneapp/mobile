@@ -3,7 +3,6 @@ import { ProgressView, Section, Text, Toggle } from '@expo/ui/swift-ui';
 import { FormPicker } from '@/ui/components/form-fields';
 
 import { BackupFormChrome } from '@/features/settings/backups/backup-form-chrome';
-import { RedText } from '@/features/settings/backups/backup-rows';
 import { BackupDestinationPicker } from '@/features/volumes/backup-destination-picker';
 
 import { projectVolumeNote } from './project-backup-model';
@@ -17,15 +16,15 @@ export function ProjectBackupCreateScreen() {
 	const model = useProjectBackupCreate();
 	return (
 		<BackupFormChrome
+			error={model.formError}
 			title="Back Up Now"
 			presentation="sheet"
 			disabled={model.busy}
 			onCancel={model.cancel}
 			confirm={{ label: 'Back Up', disabled: !model.canSubmit, onPress: model.submit }}
 		>
-			{model.errorMessage !== undefined ? <RedText>{model.errorMessage}</RedText> : null}
 			{model.isLoading ? <ProgressView /> : null}
-			{!model.isLoading && model.volumes.length === 0 && model.errorMessage === undefined ? (
+			{!model.isLoading && model.volumes.length === 0 && model.formError.message === undefined ? (
 				<Section>
 					<Text>This project has no volumes; only its files are backed up.</Text>
 				</Section>

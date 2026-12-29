@@ -6,6 +6,7 @@ import type { EnvironmentID } from '@/sdk/client/environment';
 import type { UpdateJobScheduleConfig } from '@/sdk/models/jobSchedule/JobSchedule';
 import { useClientManager } from '@/stores/client-manager';
 import type { SystemColorName } from '@/theme/colors';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 export type JobScheduleField = { key: string; label: string; icon: string; tint: SystemColorName };
@@ -90,7 +91,7 @@ export function useJobScheduleConfig(environmentID: EnvironmentID) {
 	const [original, setOriginal] = useState<Values>({});
 	const [isLoading, setIsLoading] = useState(false);
 	const [isSaving, setIsSaving] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 
 	const hasChanges = jobScheduleFields.some(
 		(field) => (values[field.key] ?? '') !== (original[field.key] ?? '')
@@ -106,7 +107,7 @@ export function useJobScheduleConfig(environmentID: EnvironmentID) {
 			const client = useClientManager.getState().client;
 			if (!client) return;
 			if (valuesEmptyRef.current) setIsLoading(true);
-			if (refresh) setErrorMessage(undefined);
+			if (refresh) setFormError(undefined);
 			await withCleanup(
 				async () => {
 					try {
@@ -114,15 +115,15 @@ export function useJobScheduleConfig(environmentID: EnvironmentID) {
 						const dict = jobScheduleValues(settings);
 						setValues(dict);
 						setOriginal(dict);
-						setErrorMessage(undefined);
+						setFormError(undefined);
 					} catch (error) {
-						setErrorMessage(friendlyErrorMessage(error));
+						setFormError(friendlyErrorMessage(error));
 					}
 				},
 				() => setIsLoading(false)
 			);
 		},
-		[environmentID]
+		[environmentID, setFormError]
 	);
 
 	useEffect(() => {
@@ -133,7 +134,7 @@ export function useJobScheduleConfig(environmentID: EnvironmentID) {
 		const client = useClientManager.getState().client;
 		if (!client) return;
 		setIsSaving(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		await withCleanup(
 			async () => {
 				const changed: Record<string, string> = {};
@@ -141,7 +142,7 @@ export function useJobScheduleConfig(environmentID: EnvironmentID) {
 					const value = (values[field.key] ?? '').trim();
 					if (value === (original[field.key] ?? '')) continue;
 					if (value === '') {
-						setErrorMessage(`${field.label} can't be empty.`);
+						setFormError(`${field.label} can't be empty.`);
 						return;
 					}
 					changed[field.key] = value;
@@ -158,18 +159,18 @@ export function useJobScheduleConfig(environmentID: EnvironmentID) {
 					setValues((current) => ({ ...current, ...changed }));
 					showToast(Toasts.success('Schedules saved'));
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setIsSaving(false)
 		);
-	}, [values, original, environmentID]);
+	}, [values, original, environmentID, setFormError]);
 
 	return {
 		values,
 		isLoading,
 		isSaving,
-		errorMessage,
+		formError,
 		hasChanges,
 		showsLoading: isLoading && valuesEmpty,
 		value: (key: string) => values[key] ?? '',

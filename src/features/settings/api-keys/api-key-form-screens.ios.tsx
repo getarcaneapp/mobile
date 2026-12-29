@@ -1,4 +1,5 @@
 import { AdvancedGate } from '@/features/navigation/advanced-gate';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Host } from '@/ui/host';
 import { useAppAccentToolbarSymbol } from '@/ui/components/swiftui-toolbar';
 import {
@@ -28,7 +29,6 @@ import {
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { systemColors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { FormTextField } from '@/ui/components/form-fields';
 import { PartialDataNotice } from '@/ui/components/resource-detail';
@@ -83,19 +83,6 @@ function KeyDetailsFields({
 	);
 }
 
-function ErrorSection({ message }: { message: string | undefined }) {
-	if (!message) return null;
-	return (
-		<Section>
-			<Label
-				title={message}
-				systemImage="exclamationmark.triangle"
-				modifiers={[foregroundStyle(systemColors.red)]}
-			/>
-		</Section>
-	);
-}
-
 function Sheet({ children }: { children: ReactNode }) {
 	return (
 		<View style={{ flex: 1 }}>
@@ -114,80 +101,83 @@ function CreateAPIKeyScreenContent() {
 			<Host style={{ flex: 1 }}>
 				<NavigationStack>
 					<Toolbar>
-						<Form
-							modifiers={[
-								...sheetGlassModifiers(),
-								navigationTitle('Create API Key'),
-								navigationBarTitleDisplayMode('inline'),
-								...search,
-								disabled(model.isLoading)
-							]}
-						>
-							<Section
-								header={<Text>Key Details</Text>}
-								footer={<Text>Use a name that identifies where this key will be used.</Text>}
+						<FormErrorLayout error={model.formError}>
+							<Form
+								modifiers={[
+									...sheetGlassModifiers(),
+									navigationTitle('Create API Key'),
+									navigationBarTitleDisplayMode('inline'),
+									...search,
+									disabled(model.isLoading)
+								]}
 							>
-								<KeyDetailsFields
-									name={model.name}
-									setName={model.setName}
-									description={model.description}
-									setDescription={model.setDescription}
-								/>
-							</Section>
-							<Section
-								header={<Text>Expiration</Text>}
-								footer={
-									<Text>
-										{model.hasExpiration
-											? 'The key stops working after this date.'
-											: 'The key remains active until it is deleted or rotated.'}
-									</Text>
-								}
-							>
-								<Toggle
-									label="Set Expiration"
-									isOn={model.hasExpiration}
-									onIsOnChange={model.setHasExpiration}
-								/>
-								{model.hasExpiration ? (
-									<DatePicker
-										title="Expiration Date"
-										selection={model.expiresAt}
-										range={{ start: model.minimumExpiresAt }}
-										displayedComponents={['date']}
-										onDateChange={model.setExpiresAt}
+								<Section
+									header={<Text>Key Details</Text>}
+									footer={<Text>Use a name that identifies where this key will be used.</Text>}
+								>
+									<KeyDetailsFields
+										name={model.name}
+										setName={model.setName}
+										description={model.description}
+										setDescription={model.setDescription}
 									/>
-								) : null}
-							</Section>
-							{model.manifest ? (
-								<>
-									<PermissionPicker
-										manifest={model.manifest}
-										selected={model.selectedPermissions}
-										onSelectedChange={model.setSelectedPermissions}
-										search={model.permissionSearch}
-									/>
-									<Section footer={<Text>{permissionsFooter}</Text>}>{null}</Section>
-								</>
-							) : (
-								<Section>
-									<HStack>
-										<Spacer />
-										{model.isLoadingPermissions ? (
-											<ArcaneLoadingViewSwiftUI label="Loading permissions…" />
-										) : (
-											<Label
-												title="Permissions unavailable"
-												systemImage="exclamationmark.triangle"
-												modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}
-											/>
-										)}
-										<Spacer />
-									</HStack>
 								</Section>
-							)}
-							<ErrorSection message={model.errorMessage} />
-						</Form>
+								<Section
+									header={<Text>Expiration</Text>}
+									footer={
+										<Text>
+											{model.hasExpiration
+												? 'The key stops working after this date.'
+												: 'The key remains active until it is deleted or rotated.'}
+										</Text>
+									}
+								>
+									<Toggle
+										label="Set Expiration"
+										isOn={model.hasExpiration}
+										onIsOnChange={model.setHasExpiration}
+									/>
+									{model.hasExpiration ? (
+										<DatePicker
+											title="Expiration Date"
+											selection={model.expiresAt}
+											range={{ start: model.minimumExpiresAt }}
+											displayedComponents={['date']}
+											onDateChange={model.setExpiresAt}
+										/>
+									) : null}
+								</Section>
+								{model.manifest ? (
+									<>
+										<PermissionPicker
+											manifest={model.manifest}
+											selected={model.selectedPermissions}
+											onSelectedChange={model.setSelectedPermissions}
+											search={model.permissionSearch}
+										/>
+										<Section footer={<Text>{permissionsFooter}</Text>}>{null}</Section>
+									</>
+								) : (
+									<Section>
+										<HStack>
+											<Spacer />
+											{model.isLoadingPermissions ? (
+												<ArcaneLoadingViewSwiftUI label="Loading permissions…" />
+											) : (
+												<Label
+													title="Permissions unavailable"
+													systemImage="exclamationmark.triangle"
+													modifiers={[
+														foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+													]}
+												/>
+											)}
+											<Spacer />
+										</HStack>
+									</Section>
+								)}
+							</Form>
+						</FormErrorLayout>
 						<Toolbar.Content>
 							<ToolbarItem placement="cancellationAction">
 								<Button
@@ -223,83 +213,85 @@ function EditAPIKeyScreenContent() {
 			<Host style={{ flex: 1 }}>
 				<NavigationStack>
 					<Toolbar>
-						<Form
-							modifiers={[
-								...sheetGlassModifiers(),
-								navigationTitle('Edit API Key'),
-								navigationBarTitleDisplayMode('inline'),
-								...search,
-								disabled(model.isSaving)
-							]}
-						>
-							<Section header={<Text>Key Details</Text>}>
-								<KeyDetailsFields
-									name={model.name}
-									setName={model.setName}
-									description={model.description}
-									setDescription={model.setDescription}
-								/>
-							</Section>
-							<Section
-								header={<Text>Expiration</Text>}
-								footer={
-									model.hadExpiration ? (
-										<Text>
-											The expiration date can be changed but cannot be removed from an existing key.
-										</Text>
-									) : undefined
-								}
+						<FormErrorLayout error={model.formError}>
+							<Form
+								modifiers={[
+									...sheetGlassModifiers(),
+									navigationTitle('Edit API Key'),
+									navigationBarTitleDisplayMode('inline'),
+									...search,
+									disabled(model.isSaving)
+								]}
 							>
-								{!model.hadExpiration ? (
-									<Toggle
-										label="Set Expiration"
-										isOn={model.hasExpiration}
-										onIsOnChange={model.setHasExpiration}
-									/>
-								) : null}
-								{model.hasExpiration ? (
-									<DatePicker
-										title="Expiration Date"
-										selection={model.expiresAt}
-										displayedComponents={['date']}
-										onDateChange={model.setExpiresAt}
-									/>
-								) : (
-									<LabeledContent label="Expiration">
-										<Text>Never</Text>
-									</LabeledContent>
-								)}
-							</Section>
-							{model.isPersonal ? (
-								<Section header={<Text>Permissions</Text>}>
-									<Label
-										title="Personal keys inherit the assigned user's role permissions."
-										systemImage="person.badge.key.fill"
-										modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}
+								<Section header={<Text>Key Details</Text>}>
+									<KeyDetailsFields
+										name={model.name}
+										setName={model.setName}
+										description={model.description}
+										setDescription={model.setDescription}
 									/>
 								</Section>
-							) : model.manifest && model.metadata?.permissions !== undefined ? (
-								<>
-									<PermissionPicker
-										manifest={model.manifest}
-										selected={model.selectedPermissions}
-										onSelectedChange={model.setSelectedPermissions}
-										search={model.permissionSearch}
-									/>
-									<Section footer={<Text>{permissionsFooter}</Text>}>{null}</Section>
-								</>
-							) : (
-								<Section header={<Text>Permissions</Text>}>
-									{model.isLoadingPermissions ? (
-										<ArcaneLoadingViewSwiftUI label="Loading permissions…" />
+								<Section
+									header={<Text>Expiration</Text>}
+									footer={
+										model.hadExpiration ? (
+											<Text>
+												The expiration date can be changed but cannot be removed from an existing
+												key.
+											</Text>
+										) : undefined
+									}
+								>
+									{!model.hadExpiration ? (
+										<Toggle
+											label="Set Expiration"
+											isOn={model.hasExpiration}
+											onIsOnChange={model.setHasExpiration}
+										/>
+									) : null}
+									{model.hasExpiration ? (
+										<DatePicker
+											title="Expiration Date"
+											selection={model.expiresAt}
+											displayedComponents={['date']}
+											onDateChange={model.setExpiresAt}
+										/>
 									) : (
-										<PartialDataNotice message="Existing permissions will be preserved because they could not be loaded." />
+										<LabeledContent label="Expiration">
+											<Text>Never</Text>
+										</LabeledContent>
 									)}
 								</Section>
-							)}
-							<ErrorSection message={model.errorMessage} />
-							<SettingsSaveBarSpacer />
-						</Form>
+								{model.isPersonal ? (
+									<Section header={<Text>Permissions</Text>}>
+										<Label
+											title="Personal keys inherit the assigned user's role permissions."
+											systemImage="person.badge.key.fill"
+											modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}
+										/>
+									</Section>
+								) : model.manifest && model.metadata?.permissions !== undefined ? (
+									<>
+										<PermissionPicker
+											manifest={model.manifest}
+											selected={model.selectedPermissions}
+											onSelectedChange={model.setSelectedPermissions}
+											search={model.permissionSearch}
+										/>
+										<Section footer={<Text>{permissionsFooter}</Text>}>{null}</Section>
+									</>
+								) : (
+									<Section header={<Text>Permissions</Text>}>
+										{model.isLoadingPermissions ? (
+											<ArcaneLoadingViewSwiftUI label="Loading permissions…" />
+										) : (
+											<PartialDataNotice message="Existing permissions will be preserved because they could not be loaded." />
+										)}
+									</Section>
+								)}
+								<SettingsSaveBarSpacer />
+							</Form>
+						</FormErrorLayout>
 						<Toolbar.Content>
 							<ToolbarItem placement="cancellationAction">
 								<Button

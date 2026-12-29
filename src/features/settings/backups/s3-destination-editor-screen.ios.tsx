@@ -11,7 +11,6 @@ import { FormSecureField, FormTextField } from '@/ui/components/form-fields';
 
 import { BackupFormChrome } from './backup-form-chrome';
 import { useS3DestinationParam } from './backup-routes';
-import { RedText } from './backup-rows';
 import { useS3DestinationEditor } from './use-s3-destinations';
 
 function S3DestinationEditor({
@@ -41,6 +40,7 @@ function S3DestinationEditor({
 	);
 	return (
 		<BackupFormChrome
+			error={model.formError}
 			title={model.title}
 			presentation={presentation}
 			disabled={model.busy}
@@ -52,7 +52,6 @@ function S3DestinationEditor({
 			}
 			formModifiers={[textInputAutocapitalization('never'), autocorrectionDisabled()]}
 		>
-			{model.errorMessage !== undefined ? <RedText>{model.errorMessage}</RedText> : null}
 			<Section title="Destination">
 				{text('Name', model.name, model.setName)}
 				{text('Endpoint', model.endpoint, model.setEndpoint, { url: true })}

@@ -1,3 +1,4 @@
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Host } from '@/ui/host';
 import { useAppAccentToolbarSymbol } from '@/ui/components/swiftui-toolbar';
 import { Button, Form, NavigationStack, Toolbar, ToolbarItem } from '@expo/ui/swift-ui';
@@ -12,6 +13,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { useAccentColor } from '@/theme/accent';
+import { noFormError, type FormError } from '@/ui/components/form-error-state';
 import { ToastHost } from '@/ui/toast';
 import { sheetGlassModifiers } from '@/ui/components/swiftui-surfaces';
 
@@ -24,6 +26,7 @@ export function BackupFormChrome({
 	onCancel,
 	disabled = false,
 	formModifiers = [],
+	error,
 	children
 }: {
 	title: string;
@@ -32,6 +35,7 @@ export function BackupFormChrome({
 	onCancel?: () => void;
 	disabled?: boolean;
 	formModifiers?: ModifierConfig[];
+	error?: FormError;
 	children: ReactNode;
 }) {
 	const toolbarSymbol = useAppAccentToolbarSymbol();
@@ -41,7 +45,7 @@ export function BackupFormChrome({
 	if (presentation === 'push') {
 		return (
 			<>
-				<Stack.Screen options={{ title }} />
+				<Stack.Screen options={{ title, headerLargeTitleEnabled: error === undefined }} />
 				{confirm ? (
 					<AppToolbar placement="right" tintColor={accent}>
 						<Stack.Toolbar.Button
@@ -55,7 +59,9 @@ export function BackupFormChrome({
 					</AppToolbar>
 				) : null}
 				<Host style={{ flex: 1 }}>
-					<Form modifiers={modifiers}>{children}</Form>
+					<FormErrorLayout error={error ?? noFormError}>
+						<Form modifiers={modifiers}>{children}</Form>
+					</FormErrorLayout>
 				</Host>
 			</>
 		);
@@ -66,9 +72,11 @@ export function BackupFormChrome({
 			<Host style={{ flex: 1 }}>
 				<NavigationStack>
 					<Toolbar>
-						<Form modifiers={[...sheetGlassModifiers(), navigationTitle(title), ...modifiers]}>
-							{children}
-						</Form>
+						<FormErrorLayout error={error ?? noFormError}>
+							<Form modifiers={[...sheetGlassModifiers(), navigationTitle(title), ...modifiers]}>
+								{children}
+							</Form>
+						</FormErrorLayout>
 						<Toolbar.Content>
 							{onCancel ? (
 								<ToolbarItem placement="cancellationAction">

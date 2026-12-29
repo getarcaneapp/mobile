@@ -1,3 +1,4 @@
+import { useFormError } from '@/ui/components/form-error-state';
 import type { FormPickerOption } from '@/ui/components/form-fields.types';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -43,7 +44,7 @@ export function useBackupPolicyEditor(target: BackupPolicyEditorTarget) {
 	const [destinations, setDestinations] = useState<S3Destination[]>([]);
 	const [loaded, setLoaded] = useState(false);
 	const [busy, setBusy] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 
 	const volumeName = target.kind === 'volume' ? target.volumeName : undefined;
 	const environmentID = target.kind === 'volume' ? target.environmentID : undefined;
@@ -54,7 +55,7 @@ export function useBackupPolicyEditor(target: BackupPolicyEditorTarget) {
 		if (!client) return;
 		setLoaded(false);
 		setPolicies([]);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		try {
 			if (volumeName !== undefined) {
 				const result = await client.volumes.backupPolicies({
@@ -124,9 +125,9 @@ export function useBackupPolicyEditor(target: BackupPolicyEditorTarget) {
 			scope.check();
 			setLoaded(true);
 		} catch (error) {
-			if (!isCancellation(error)) setErrorMessage(friendlyErrorMessage(error));
+			if (!isCancellation(error)) setFormError(friendlyErrorMessage(error));
 		}
-	}, [alive, canListDestinations, client, environmentID, systemVolumes, volumeName]);
+	}, [alive, canListDestinations, client, environmentID, systemVolumes, volumeName, setFormError]);
 
 	useEffect(() => {
 		void load();
@@ -158,7 +159,7 @@ export function useBackupPolicyEditor(target: BackupPolicyEditorTarget) {
 					showToast(Toasts.success('Backup policies saved'));
 					dismiss();
 				} catch (error) {
-					if (!isCancellation(error)) setErrorMessage(friendlyErrorMessage(error));
+					if (!isCancellation(error)) setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => {
@@ -177,7 +178,7 @@ export function useBackupPolicyEditor(target: BackupPolicyEditorTarget) {
 		destinations,
 		loaded,
 		busy,
-		errorMessage,
+		formError,
 		showsStopContainers: volumeName !== undefined || systemVolumes,
 		systemVolumes,
 		update,

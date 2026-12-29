@@ -1,8 +1,8 @@
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Host } from '@/ui/host';
 import {
 	Form,
 	HStack,
-	Label,
 	LabeledContent,
 	Section,
 	Spacer,
@@ -131,108 +131,100 @@ export function ProfileScreen() {
 			</AppToolbar>
 			<View style={{ flex: 1 }}>
 				<Host style={{ flex: 1 }}>
-					<Form>
-						<IdentitySection model={model} />
+					<FormErrorLayout error={model.formError}>
+						<Form>
+							<IdentitySection model={model} />
 
-						<Section
-							title="Profile"
-							footer={
-								model.isOIDCUser ? (
-									<Text>Your profile is managed by your identity provider.</Text>
-								) : undefined
-							}
-						>
-							{model.isOIDCUser ? (
-								<>
-									<LabeledContent label="Display Name">
-										<Text
-											modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}
-										>
-											{model.readOnlyDisplayName}
-										</Text>
-									</LabeledContent>
-									<LabeledContent label="Email">
-										<Text
-											modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}
-										>
-											{model.readOnlyEmail}
-										</Text>
-									</LabeledContent>
-								</>
-							) : (
-								<>
-									<FormTextField
-										title="Display Name"
-										placeholder="Your name"
-										text={model.displayName}
-										onChangeText={model.setDisplayName}
+							<Section
+								title="Profile"
+								footer={
+									model.isOIDCUser ? (
+										<Text>Your profile is managed by your identity provider.</Text>
+									) : undefined
+								}
+							>
+								{model.isOIDCUser ? (
+									<>
+										<LabeledContent label="Display Name">
+											<Text
+												modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}
+											>
+												{model.readOnlyDisplayName}
+											</Text>
+										</LabeledContent>
+										<LabeledContent label="Email">
+											<Text
+												modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}
+											>
+												{model.readOnlyEmail}
+											</Text>
+										</LabeledContent>
+									</>
+								) : (
+									<>
+										<FormTextField
+											title="Display Name"
+											placeholder="Your name"
+											text={model.displayName}
+											onChangeText={model.setDisplayName}
+										/>
+										<FormTextField
+											title="Email"
+											placeholder="you@example.com"
+											text={model.email}
+											onChangeText={model.setEmail}
+											keyboardType="email-address"
+											autocapitalization="never"
+											autocorrectionDisabled
+										/>
+									</>
+								)}
+							</Section>
+
+							{model.showsPreferences ? (
+								<Section footer={<Text>Saved to your Arcane account.</Text>}>
+									<NavLinkRow
+										title="Preferences"
+										systemImage="gearshape"
+										onPress={model.openPreferences}
 									/>
-									<FormTextField
-										title="Email"
-										placeholder="you@example.com"
-										text={model.email}
-										onChangeText={model.setEmail}
-										keyboardType="email-address"
-										autocapitalization="never"
-										autocorrectionDisabled
+								</Section>
+							) : null}
+
+							{!model.isOIDCUser ? <PasswordSection model={model} /> : null}
+
+							{model.showsSecurity ? (
+								<Section title="Security">
+									<NavLinkRow
+										title="Passkeys & MFA"
+										systemImage="person.badge.key.fill"
+										onPress={model.openPasskeys}
 									/>
-								</>
-							)}
-						</Section>
+								</Section>
+							) : null}
 
-						{model.showsPreferences ? (
-							<Section footer={<Text>Saved to your Arcane account.</Text>}>
+							<Section
+								title="Connections"
+								footer={<Text>Saved servers and sign-ins for switching quickly.</Text>}
+							>
 								<NavLinkRow
-									title="Preferences"
-									systemImage="gearshape"
-									onPress={model.openPreferences}
+									title="Connection Profiles"
+									systemImage="person.crop.rectangle.stack.fill"
+									onPress={model.openConnectionProfiles}
 								/>
 							</Section>
-						) : null}
 
-						{!model.isOIDCUser ? <PasswordSection model={model} /> : null}
-
-						{model.showsSecurity ? (
-							<Section title="Security">
-								<NavLinkRow
-									title="Passkeys & MFA"
-									systemImage="person.badge.key.fill"
-									onPress={model.openPasskeys}
-								/>
+							<Section title="Language">
+								<LabeledContent label="Language">
+									<Text modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}>
+										English
+									</Text>
+								</LabeledContent>
 							</Section>
-						) : null}
 
-						<Section
-							title="Connections"
-							footer={<Text>Saved servers and sign-ins for switching quickly.</Text>}
-						>
-							<NavLinkRow
-								title="Connection Profiles"
-								systemImage="person.crop.rectangle.stack.fill"
-								onPress={model.openConnectionProfiles}
-							/>
-						</Section>
-
-						<Section title="Language">
-							<LabeledContent label="Language">
-								<Text modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}>
-									English
-								</Text>
-							</LabeledContent>
-						</Section>
-
-						{model.errorMessage ? (
-							<Section>
-								<Label
-									title={model.errorMessage}
-									systemImage="exclamationmark.triangle"
-									modifiers={[foregroundStyle(systemColors.red)]}
-								/>
-							</Section>
-						) : null}
-
-						<SettingsSaveBarSpacer />
-					</Form>
+							<SettingsSaveBarSpacer />
+						</Form>
+					</FormErrorLayout>
 				</Host>
 				<SettingsSaveBar
 					hasChanges={model.hasChanges}

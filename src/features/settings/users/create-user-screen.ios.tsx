@@ -1,3 +1,4 @@
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Host } from '@/ui/host';
 import { useAppAccentToolbarSymbol } from '@/ui/components/swiftui-toolbar';
 import {
@@ -25,7 +26,6 @@ import { FormSecureField, FormTextField } from '@/ui/components/form-fields';
 import { ToastHost } from '@/ui/toast';
 
 import { roleDisplayName } from '../rbac/rbac-models';
-import { FormErrorSection } from '../shared/form-error-section';
 
 import { useCreateUser, type CreateUserModel } from './use-create-user';
 import { sheetGlassModifiers } from '@/ui/components/swiftui-surfaces';
@@ -70,43 +70,44 @@ export function CreateUserScreen() {
 			<Host style={{ flex: 1 }}>
 				<NavigationStack>
 					<Toolbar>
-						<Form
-							modifiers={[
-								...sheetGlassModifiers(),
-								navigationTitle('Create User'),
-								navigationBarTitleDisplayMode('inline')
-							]}
-						>
-							<Section title="Credentials">
-								<FormTextField
-									title="Username"
-									placeholder="Required"
-									text={model.username}
-									onChangeText={model.setUsername}
-									autocapitalization="never"
-									autocorrectionDisabled
-								/>
-								<FormSecureField
-									title="Password"
-									placeholder="Required"
-									text={model.password}
-									onChangeText={model.setPassword}
-								/>
-							</Section>
-							<Section title="Profile">
-								<FormTextField
-									title="Email"
-									placeholder="Optional"
-									text={model.email}
-									onChangeText={model.setEmail}
-									keyboardType="email-address"
-									autocapitalization="never"
-									autocorrectionDisabled
-								/>
-							</Section>
-							<RolesSection model={model} />
-							<FormErrorSection message={model.errorMessage} />
-						</Form>
+						<FormErrorLayout error={model.formError}>
+							<Form
+								modifiers={[
+									...sheetGlassModifiers(),
+									navigationTitle('Create User'),
+									navigationBarTitleDisplayMode('inline')
+								]}
+							>
+								<Section title="Credentials">
+									<FormTextField
+										title="Username"
+										placeholder="Required"
+										text={model.username}
+										onChangeText={model.setUsername}
+										autocapitalization="never"
+										autocorrectionDisabled
+									/>
+									<FormSecureField
+										title="Password"
+										placeholder="Required"
+										text={model.password}
+										onChangeText={model.setPassword}
+									/>
+								</Section>
+								<Section title="Profile">
+									<FormTextField
+										title="Email"
+										placeholder="Optional"
+										text={model.email}
+										onChangeText={model.setEmail}
+										keyboardType="email-address"
+										autocapitalization="never"
+										autocorrectionDisabled
+									/>
+								</Section>
+								<RolesSection model={model} />
+							</Form>
+						</FormErrorLayout>
 						<Toolbar.Content>
 							<ToolbarItem placement="cancellationAction">
 								<Button label="Cancel" onPress={model.cancel} />

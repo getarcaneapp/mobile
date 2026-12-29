@@ -6,6 +6,7 @@ import { useSettingsNavigation } from '@/features/settings/shared/settings-route
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { GitCredential } from '@/sdk/models/gitOps/GitCredential';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useRoutePayload } from '../dynamic-resources/dynamic-resource-routes';
@@ -42,18 +43,18 @@ export function useGitCredentialForm() {
 	const credential = payload?.credential;
 	const [form, setForm] = useState(() => gitCredentialForm(credential));
 	const [saving, setSaving] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 
 	const save = async () => {
 		const client = useClientManager.getState().client;
 		if (!client || saving || !gitCredentialFormValid(form, credential)) return;
 		setSaving(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		await withCleanup(
 			async () => {
 				const failure = await saveCredential(client, form, credential);
 				if (failure !== undefined) {
-					setErrorMessage(failure);
+					setFormError(failure);
 					return;
 				}
 				showToast(Toasts.success(credential ? 'Credential saved' : 'Credential created'));
@@ -72,7 +73,7 @@ export function useGitCredentialForm() {
 		secretPlaceholder: credential ? 'Leave blank to keep current value' : 'Required',
 		optionalPlaceholder: credential ? 'Leave blank to keep current value' : 'Optional',
 		saving,
-		errorMessage,
+		formError,
 		saveDisabled: saving || !gitCredentialFormValid(form, credential),
 		save: () => void save(),
 		cancel: nav.back
