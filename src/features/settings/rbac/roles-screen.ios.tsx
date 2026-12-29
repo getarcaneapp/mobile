@@ -174,7 +174,6 @@ export function RolesDestination() {
 		);
 	}
 
-	const canCreate = model.canManageRoles;
 	return (
 		<>
 			<Stack.Screen
@@ -188,23 +187,14 @@ export function RolesDestination() {
 					}
 				}}
 			/>
-			{model.canAccessOIDCMappings || canCreate ? (
+			{model.canManageRoles ? (
 				<AppToolbar placement="right" tintColor={accent}>
-					{model.canAccessOIDCMappings ? (
-						<Stack.Toolbar.Button
-							icon="gearshape"
-							accessibilityLabel="Manage OIDC Role Mappings"
-							onPress={model.openOIDCMappings}
-						/>
-					) : null}
-					{canCreate ? (
-						<Stack.Toolbar.Button
-							icon="plus"
-							separateBackground
-							accessibilityLabel="Create Role"
-							onPress={model.openCreate}
-						/>
-					) : null}
+					<Stack.Toolbar.Button
+						icon="plus"
+						separateBackground
+						accessibilityLabel="Create Role"
+						onPress={model.openCreate}
+					/>
 				</AppToolbar>
 			) : null}
 			<Host style={{ flex: 1 }}>

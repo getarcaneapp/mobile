@@ -31,9 +31,7 @@ export const AppTabIDs = [
 	'roles',
 	'groups',
 	'activities',
-	'oidcRoleMappings',
 	'systemBackups',
-	'federatedCredentials',
 	'activityHistory',
 	'builds',
 	'diagnostics'
@@ -83,8 +81,6 @@ export const tabTitle: Record<AppTab, string> = {
 	groups: 'Groups',
 	activities: 'Activities',
 	systemBackups: 'Backups',
-	federatedCredentials: 'Federated Credentials',
-	oidcRoleMappings: 'OIDC Role Mappings',
 	activityHistory: 'Activity Retention',
 	builds: 'Build Image',
 	diagnostics: 'Diagnostics'
@@ -93,8 +89,7 @@ export const tabTitle: Record<AppTab, string> = {
 const shortTabTitle: Partial<Record<AppTab, string>> = {
 	containerRegistries: 'Registries',
 	gitRepositories: 'Git Repos',
-	authentication: 'Auth',
-	oidcRoleMappings: 'OIDC Roles'
+	authentication: 'Auth'
 };
 
 export function tabBarTitle(tab: AppTab): string {
@@ -133,8 +128,6 @@ export const systemImage: Record<AppTab, string> = {
 	groups: 'person.3.fill',
 	activities: 'clock.arrow.circlepath',
 	systemBackups: 'externaldrive.badge.timemachine',
-	federatedCredentials: 'key.horizontal.fill',
-	oidcRoleMappings: 'person.badge.key.fill',
 	activityHistory: 'hourglass',
 	builds: 'hammer.fill',
 	diagnostics: 'stethoscope'
@@ -181,8 +174,6 @@ export function iconColor(tab: AppTab): SystemColorName {
 		case 'templateRegistries':
 		case 'gitRepositories':
 		case 'gitOps':
-		case 'oidcRoleMappings':
-		case 'federatedCredentials':
 			return 'indigo';
 		case 'apiKeys':
 			return 'yellow';
@@ -221,7 +212,6 @@ const childTabs: Partial<Record<AppTab, readonly AppTab[]>> = {
 	customize: ['templateRegistries', 'containerRegistries', 'variables', 'gitRepositories'],
 	settings: [
 		'apiKeys',
-		'federatedCredentials',
 		'systemBackups',
 		'webhooks',
 		'authentication',
@@ -274,7 +264,6 @@ const adminTabs: ReadonlySet<AppTab> = new Set<AppTab>([
 	'users',
 	'roles',
 	'groups',
-	'oidcRoleMappings',
 	'activityHistory',
 	'builds',
 	'diagnostics'
@@ -402,11 +391,8 @@ export function accessSurfaceIDs(tab: AppTab): string[] {
 			return ['route.activities'];
 		case 'systemBackups':
 			return ['settings.category.systembackups'];
-		case 'federatedCredentials':
 		case 'search':
 			return [];
-		case 'oidcRoleMappings':
-			return ['route.oidc-role-mappings'];
 	}
 }
 

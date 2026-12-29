@@ -74,7 +74,13 @@ describe('More destinations', () => {
 	});
 
 	it('no longer finds the removed settings pages', () => {
-		for (const query of ['timeouts', 'agent tunnel', 'branding'])
+		for (const query of [
+			'timeouts',
+			'agent tunnel',
+			'branding',
+			'oidc role mappings',
+			'federated credentials'
+		])
 			assert.deepEqual(search(query, [...AppTabIDs]), []);
 	});
 });

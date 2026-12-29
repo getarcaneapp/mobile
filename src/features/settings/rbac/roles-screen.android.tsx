@@ -15,7 +15,7 @@ import { MaterialListGroup, MaterialSectionHeader } from '@/ui/material/list';
 
 import { ActionErrorAlert } from '../shared/action-error-alert';
 import { CenteredMessage } from '../shared/android-material';
-import { AndroidToolbar, type AndroidToolbarItem } from '../shared/android-toolbar';
+import { AndroidToolbar } from '../shared/android-toolbar';
 import { LongPressMenu } from '../shared/long-press-menu';
 import { UnavailableView } from '@/ui/components/unavailable-view';
 
@@ -146,26 +146,6 @@ export function RolesDestination() {
 		);
 	}
 
-	const toolbarItems: AndroidToolbarItem[] = [];
-	if (model.canAccessOIDCMappings) {
-		toolbarItems.push({
-			kind: 'button',
-			id: 'oidc',
-			icon: 'gearshape',
-			label: 'Manage OIDC Role Mappings',
-			onPress: model.openOIDCMappings
-		});
-	}
-	if (model.canManageRoles) {
-		toolbarItems.push({
-			kind: 'button',
-			id: 'create',
-			icon: 'plus',
-			label: 'Create Role',
-			onPress: model.openCreate
-		});
-	}
-
 	return (
 		<>
 			<Stack.Screen
@@ -178,7 +158,19 @@ export function RolesDestination() {
 					}
 				}}
 			/>
-			{toolbarItems.length > 0 ? <AndroidToolbar items={toolbarItems} /> : null}
+			{model.canManageRoles ? (
+				<AndroidToolbar
+					items={[
+						{
+							kind: 'button',
+							id: 'create',
+							icon: 'plus',
+							label: 'Create Role',
+							onPress: model.openCreate
+						}
+					]}
+				/>
+			) : null}
 			<ScrollView
 				style={{ backgroundColor: colors.systemGroupedBackground }}
 				contentContainerStyle={{ flexGrow: 1, paddingBottom: 32 }}
