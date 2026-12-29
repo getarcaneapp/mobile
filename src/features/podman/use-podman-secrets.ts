@@ -9,6 +9,7 @@ import type { PodmanSecret } from '@/sdk/models/podman/PodmanSecret';
 import { Permission } from '@/sdk/models/role/Permission';
 import { useClientManager } from '@/stores/client-manager';
 import { useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
+import { useChangedSinceOpen, useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useDebounced } from '@/features/containers/hooks';
@@ -147,6 +148,8 @@ export function usePodmanSecretForm() {
 	const trimmedName = name.trim();
 	const trimmedDriver = driver.trim();
 
+	const hasChanges = useChangedSinceOpen({ name, data, driver });
+	const leave = useUnsavedChanges(hasChanges);
 	const dismiss = () => {
 		if (router.canGoBack()) router.back();
 	};
@@ -158,7 +161,7 @@ export function usePodmanSecretForm() {
 		await withCleanup(
 			async () => {
 				try {
-					if (await saveSecret(environmentID, existingName, request)) dismiss();
+					if (await saveSecret(environmentID, existingName, request)) leave();
 				} catch (error) {
 					setErrorMessage(friendlyErrorMessage(error));
 				}
@@ -181,7 +184,6 @@ export function usePodmanSecretForm() {
 		errorMessage,
 		footer: "Podman can't show secret values after they're stored.",
 		canSave: !isSaving && data !== '' && (isReplacing || trimmedName !== ''),
-		dismissDisabled: isSaving || data !== '',
 		cancel: dismiss,
 		save: () => void save()
 	};

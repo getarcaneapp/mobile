@@ -57,6 +57,7 @@ import {
 	useDeleteConfirmation,
 	useItemDeleteConfirmation
 } from '@/ui/components/delete-confirmation';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import {
@@ -274,7 +275,6 @@ export function useProjectFilesWorkspace() {
 		jump: CodeEditorJumpTarget;
 	}>();
 	const [pendingDrafts, setPendingDrafts] = useState<PendingFileDrafts>({ managed: {} });
-	const [showDiscard, setShowDiscard] = useState(false);
 	const [showReloadConfirmation, setShowReloadConfirmation] = useState(false);
 	const [pendingDelete, setPendingDelete] = useState<ManagedProjectFileEntry>();
 	const [previewSession] = useState(() => makeComposePreviewSession(storage.bool));
@@ -750,6 +750,7 @@ export function useProjectFilesWorkspace() {
 		if (draftScope) composeDraftStore.clearProjectDrafts(draftScope);
 		setPendingDrafts({ managed: {} });
 	};
+	useUnsavedChanges(hasChanges, { isValid: sessionCurrent, onDiscard: clearAllDrafts });
 
 	const restoreComposeDraft = () => {
 		const saved = pendingDrafts.compose;
@@ -1159,24 +1160,6 @@ export function useProjectFilesWorkspace() {
 	};
 
 	useDeleteConfirmation(
-		showDiscard,
-		setShowDiscard,
-		{
-			title: 'Discard unsaved changes?',
-			actions: [
-				{
-					title: 'Discard',
-					action: () => {
-						clearAllDrafts();
-						dismiss();
-					}
-				}
-			],
-			dismissOnConfirm: false
-		},
-		projectFilesConfirmationHost
-	);
-	useDeleteConfirmation(
 		showReloadConfirmation,
 		setShowReloadConfirmation,
 		{
@@ -1417,7 +1400,7 @@ export function useProjectFilesWorkspace() {
 		emptyStateMessage: canEdit
 			? 'Add files or folders here with the + button.'
 			: 'This folder is empty.',
-		done: () => (hasChanges ? setShowDiscard(true) : dismiss()),
+		done: dismiss,
 		reload: () => (hasChanges ? setShowReloadConfirmation(true) : void loadFiles()),
 		refresh: async () => {
 			if (hasChanges) setShowReloadConfirmation(true);

@@ -6,6 +6,7 @@ import { showToast, Toasts } from '@/ui/toast';
 
 import { draftHasChanges, useDraft, useEnvironmentSettingsDraft } from './settings-form-draft';
 import { categoryFields, type SettingsCategoryDef } from './settings-form.types';
+import { useUnsavedChanges } from './use-unsaved-changes';
 
 export function useSettingsCategory(
 	category: SettingsCategoryDef,
@@ -18,6 +19,7 @@ export function useSettingsCategory(
 	);
 	const clientGeneration = useClientManager((s) => s.clientGeneration);
 	const hasChanges = useDraft(draft, draftHasChanges);
+	useUnsavedChanges(hasChanges);
 	const isSaving = useDraft(draft, (s) => s.isSaving);
 	const isLoading = useDraft(draft, (s) => s.isLoading);
 	const hasLoaded = useDraft(draft, (s) => s.hasLoaded);

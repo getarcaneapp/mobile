@@ -17,13 +17,11 @@ import { AndroidResourceActionsToolbar } from './android-toolbar';
 import { M3Section, SwitchRow, ValueRow } from './android-material';
 import {
 	configRows,
+	containerPortRows,
 	healthPresentation,
 	hostConfigRows,
 	networkRows,
-	portKey,
-	publishedPortAddress,
-	runtimeRows,
-	sortedPorts
+	runtimeRows
 } from './container-detail-logic';
 import { ContainerProcessesView } from './container-processes-view';
 import { ContainerStatsView } from './container-stats-view';
@@ -161,13 +159,12 @@ function OverviewTab({ model }: { model: ContainerDetailModel }) {
 					) : null}
 					{details.ports.length > 0 ? (
 						<M3Section title="Ports">
-							{sortedPorts(details.ports).map((port) => {
-								const address = publishedPortAddress(port);
+							{containerPortRows(details.ports).map(({ id, title, address }) => {
 								return (
-									<View key={portKey(port)} style={{ flexDirection: 'row', alignItems: 'center' }}>
+									<View key={id} style={{ flexDirection: 'row', alignItems: 'center' }}>
 										<View style={{ flex: 1 }}>
 											<ValueRow
-												title={`${port.privatePort}/${port.type}`}
+												title={title}
 												value={address ?? 'Internal'}
 												monospaced={!!address}
 											/>
@@ -288,7 +285,6 @@ export function ContainerDetailScreen() {
 			<Stack.Screen options={{ title: model.displayedName }} />
 			<AndroidResourceActionsToolbar
 				primary={model.toolbar.primary}
-				secondary={model.toolbar.secondary}
 				overflow={model.toolbar.overflow}
 				runningItemID={model.runningActionID}
 				isDisabled={model.isActioning}

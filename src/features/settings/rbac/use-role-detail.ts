@@ -7,6 +7,7 @@ import type { PermissionsManifest } from '@/sdk/models/role/PermissionsManifest'
 import type { Role } from '@/sdk/models/role/Role';
 import { useClientManager } from '@/stores/client-manager';
 import { useFormError } from '@/ui/components/form-error-state';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { settingsPayloads, useSettingsNavigation } from '../shared/settings-routes';
@@ -69,6 +70,7 @@ export function useRoleDetail(fallbackMode: RoleDetailMode) {
 			description !== (role.description ?? '') ||
 			!sameSet(selectedPermissions, new Set(role.permissions))
 		: name !== '' || description !== '' || selectedPermissions.size > 0;
+	const leave = useUnsavedChanges(hasChanges);
 
 	const canSave = name !== '' && selectedPermissions.size > 0;
 
@@ -111,7 +113,7 @@ export function useRoleDetail(fallbackMode: RoleDetailMode) {
 					}
 					showToast(Toasts.success(successMessage));
 					if (payload) await payload.onUpdate();
-					nav.back();
+					leave();
 				} catch (error) {
 					const fields = validationFields(error);
 					setFormError(fields ? formatValidationFields(fields) : friendlyErrorMessage(error));

@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('expo-application', () => ({}));
 vi.mock('expo-clipboard', () => ({}));
+vi.mock('@/ui/components/use-unsaved-changes', () => ({}));
 vi.mock('@/ui/toast', () => ({}));
 vi.mock('@/core/firebase-config', () => ({ validateFirebaseSettings: () => undefined }));
 vi.mock('@/stores/push-notification-coordinator', () => ({

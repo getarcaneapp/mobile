@@ -30,6 +30,7 @@ import {
 	type ContainerLifecycleAction
 } from './container-actions';
 import { uptimeText } from './container-detail-logic';
+import { orderedContainerMenu, type ContainerMenuActionID } from './container-menu';
 import { boundedContainerInspectWithAutoUpdate } from './container-inspect';
 import { attachConfirmation, attachSupport } from './terminal-mode';
 import {
@@ -43,6 +44,8 @@ import {
 } from './container-model';
 import { containerCache, useContainerNavigation } from './container-routes';
 import { downloadAndShare } from './share-file';
+
+type ContainerMenuItem = ActionButtonItem & { id: ContainerMenuActionID };
 
 export type DetailTab = 'overview' | 'stats' | 'logs' | 'processes';
 
@@ -406,11 +409,11 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 
 	const currentUpdateInfo = details?.updateInfo ?? container.updateInfo;
 	const updateBlockedReason = ImageUpdateInfo.blockedReason(currentUpdateInfo);
-	const actionSecondary: ActionButtonItem[] = [
+	const actionSecondary: ContainerMenuItem[] = [
 		...(currentUpdateInfo?.hasUpdate === true && updateBlockedReason === undefined && canAutoUpdate
 			? [
 					{
-						id: 'update',
+						id: 'update' as const,
 						title: 'Update',
 						systemImage: 'arrow.up.circle.fill',
 						tint: systemColors.blue,
@@ -421,14 +424,14 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 		...(isRunning && !isPaused
 			? [
 					{
-						id: 'restart',
+						id: 'restart' as const,
 						title: 'Restart',
 						systemImage: 'arrow.clockwise',
 						tint: systemColors.orange,
 						action: () => void performAction('restart', 'restart')
 					},
 					{
-						id: 'pause',
+						id: 'pause' as const,
 						title: 'Pause',
 						systemImage: 'pause.fill',
 						tint: systemColors.orange,
@@ -445,7 +448,7 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 		}
 	];
 
-	const actionOverflow: ActionButtonItem[] = [
+	const actionOverflow: ContainerMenuItem[] = [
 		{
 			id: 'inspect',
 			title: 'Inspect',
@@ -463,7 +466,7 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 		...(canEdit
 			? [
 					{
-						id: 'edit',
+						id: 'edit' as const,
 						title: 'Edit',
 						systemImage: 'slider.horizontal.3',
 						tint: accent,
@@ -474,7 +477,7 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 		...(canCommit
 			? [
 					{
-						id: 'commit',
+						id: 'commit' as const,
 						title: 'Commit to Image',
 						systemImage: 'square.3.layers.3d.top.filled',
 						tint: accent,
@@ -485,7 +488,7 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 		...(isRunning && !isPaused
 			? [
 					{
-						id: 'terminal',
+						id: 'terminal' as const,
 						title: 'Terminal',
 						systemImage: 'terminal.fill',
 						tint: accent,
@@ -494,7 +497,7 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 					...(attach && canExec
 						? [
 								{
-									id: 'attach',
+									id: 'attach' as const,
 									title: 'Attach',
 									systemImage: 'link',
 									tint: accent,
@@ -508,7 +511,7 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 		...(isRunning && canKill
 			? [
 					{
-						id: 'kill',
+						id: 'kill' as const,
 						title: 'Kill',
 						systemImage: 'bolt.fill',
 						tint: systemColors.red,
@@ -598,7 +601,10 @@ export function useContainerDetail(environmentID: EnvironmentID, initialID: stri
 		isSavingAutoUpdate,
 		setAutoUpdate: (enabled: boolean) => void setAutoUpdate(enabled),
 		loadDetails,
-		toolbar: { primary: actionPrimary, secondary: actionSecondary, overflow: actionOverflow },
+		toolbar: {
+			primary: actionPrimary,
+			overflow: orderedContainerMenu([...actionSecondary, ...actionOverflow])
+		},
 		openSubpage: nav.openSubpage,
 		openLogsFullScreen: (storeToken: string) =>
 			nav.openLogs(environmentID, container.id, displayedName, storeToken)

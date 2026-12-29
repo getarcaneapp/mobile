@@ -56,7 +56,9 @@ export const releaseNotes: ReleaseNote[] = [
 			{
 				text: 'Schedules set by picking an interval, day or time, or custom cron.',
 				appliesTo: 'both'
-			}
+			},
+			{ text: 'Container menus grouped, with Kill away from Delete.', appliesTo: 'both' },
+			{ text: 'Needs Attention count tile renamed to Attention Count.', appliesTo: 'both' }
 		],
 		removed: [
 			{ text: 'Timeouts page.', appliesTo: 'both' },
@@ -78,13 +80,18 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Needs Attention popover text all in the accent color on iOS.', appliesTo: 'both' },
 			{ text: 'Security patch and export buttons missing on iOS.', appliesTo: 'both' },
 			{ text: 'Failed form submissions showing no visible error.', appliesTo: 'both' },
+			{ text: 'Unsaved changes lost without a warning when leaving a page.', appliesTo: 'both' },
 			{ text: 'Editing a project container not linking to its project.', appliesTo: 'both' },
 			{ text: 'Number fields hard to type in and stuck behind the keypad.', appliesTo: 'both' },
 			{ text: 'Discord asking for a webhook ID and token instead of the URL.', appliesTo: 'both' },
 			{ text: 'Old join tokens still showing after leaving a swarm.', appliesTo: 'both' },
+			{
+				text: 'Locked swarms showing as not in a swarm, with no way to unlock.',
+				appliesTo: 'both'
+			},
 			{ text: 'Automation schedules not saving.', appliesTo: 'v3' },
 			{ text: 'New backup policies rejected for their default schedule.', appliesTo: 'v3' },
-			{ text: 'Locked swarms showing as not in a swarm, with no way to unlock.', appliesTo: 'both' }
+			{ text: 'Ports listed twice, once for IPv4 and once for IPv6.', appliesTo: 'both' }
 		]
 	},
 	{

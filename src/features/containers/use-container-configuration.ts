@@ -11,6 +11,7 @@ import { isArcaneError } from '@/sdk/errors/ArcaneError';
 import type { ContainerEditConfig } from '@/sdk/models/container/ContainerEditing';
 import { Permission } from '@/sdk/models/role/Permission';
 import { useClientManager } from '@/stores/client-manager';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { containersChanged } from './container-actions';
@@ -47,7 +48,6 @@ async function submitConfiguration({
 	draft,
 	original,
 	onSaved,
-	back,
 	setError,
 	setBusy
 }: {
@@ -58,8 +58,7 @@ async function submitConfiguration({
 	containerID: string | undefined;
 	draft: ContainerConfigurationDraft;
 	original: ContainerConfigurationDraft;
-	onSaved: ((id: string) => boolean | void) | undefined;
-	back: () => void;
+	onSaved: (id: string) => void;
 	setError: (error: string | undefined) => void;
 	setBusy: (busy: boolean) => void;
 }) {
@@ -85,7 +84,7 @@ async function submitConfiguration({
 		showToast(
 			Toasts.success(containerID === undefined ? 'Container created' : 'Container updated')
 		);
-		if (onSaved?.(id) !== true) back();
+		onSaved(id);
 	} catch (e) {
 		if (controller.signal.aborted || isCancellation(e)) return;
 		setError(errorText(e));
@@ -148,19 +147,16 @@ export function useContainerConfiguration() {
 			hasPermission(Permission.Projects.read, environmentID)
 	);
 
-	const dismiss = () => {
-		abort.current?.abort();
-		router.back();
-	};
+	const leave = useUnsavedChanges(!draftsEqual(draft, original));
 
 	const dismissIfContextChanged = useEffectEvent(
 		(currentGeneration: number, currentEnvironmentID: EnvironmentID) => {
-			if (currentGeneration !== initial.current.generation) dismiss();
+			if (currentGeneration !== initial.current.generation) leave();
 			else if (
 				currentEnvironmentID !== initial.current.activeEnvironmentID &&
 				currentEnvironmentID !== environmentID
 			)
-				dismiss();
+				leave();
 		}
 	);
 	useEffect(() => {
@@ -237,8 +233,10 @@ export function useContainerConfiguration() {
 			containerID,
 			draft,
 			original,
-			onSaved,
-			back: () => router.back(),
+			onSaved: (id) =>
+				leave(() => {
+					if (onSaved?.(id) !== true) router.back();
+				}),
 			setError,
 			setBusy
 		});
@@ -329,7 +327,7 @@ export function useContainerConfiguration() {
 		addNetwork: () => update({ networks: [...draft.networks, newNetworkDraft()] }),
 		removeItem,
 		confirm,
-		cancel: () => (review ? setReview(false) : dismiss())
+		cancel: () => (review ? setReview(false) : router.back())
 	};
 }
 

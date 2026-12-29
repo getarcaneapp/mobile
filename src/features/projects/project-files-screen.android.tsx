@@ -1097,7 +1097,6 @@ export function ProjectFilesScreen() {
 			<Stack.Screen
 				options={{
 					title: loading ? 'Project Files' : destinationTitle(model, current),
-					gestureEnabled: !model.hasChanges,
 					headerBackVisible: false
 				}}
 			/>

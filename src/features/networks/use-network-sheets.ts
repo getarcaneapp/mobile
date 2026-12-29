@@ -9,6 +9,7 @@ import type { EnvironmentID } from '@/sdk/client/environment';
 import type { ContainerSummary } from '@/sdk/models/container/ContainerSummary';
 import { useClientManager } from '@/stores/client-manager';
 import { useFormError } from '@/ui/components/form-error-state';
+import { useChangedSinceOpen, useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { containerDisplayName } from '@/features/containers/container-model';
@@ -70,6 +71,8 @@ export function useCreateNetwork(environmentID: EnvironmentID) {
 	const [subnet, setSubnet] = useState('');
 	const [gateway, setGateway] = useState('');
 	const [ipRange, setIPRange] = useState('');
+	const hasChanges = useChangedSinceOpen({ name, driver, isInternal, subnet, gateway, ipRange });
+	const leave = useUnsavedChanges(hasChanges);
 	const [isLoading, setIsLoading] = useState(false);
 	const [formError, setFormError] = useFormError();
 
@@ -87,7 +90,7 @@ export function useCreateNetwork(environmentID: EnvironmentID) {
 					});
 					networksChanged(environmentID);
 					showToast(Toasts.success('Network created'));
-					dismiss();
+					leave();
 				} catch (error) {
 					setFormError(friendlyErrorMessage(error));
 				}

@@ -40,13 +40,8 @@ import { useToolbarIcons } from '@/ui/toolbar-icon';
 
 import { useEnvironmentRowColor } from '@/features/containers/hooks';
 
-import {
-	hostString,
-	protocolTint,
-	usePortsList,
-	type PortItem,
-	type PortsListProps
-} from './use-ports-list';
+import { hostString, type PortItem } from './port-rows';
+import { protocolTint, usePortsList, type PortsListProps } from './use-ports-list';
 
 const mono = (weight?: 'semibold') =>
 	font({ textStyle: 'subheadline', weight, design: 'monospaced' });
@@ -199,11 +194,7 @@ export function PortsScreen(props: PortsListProps) {
 								>{`(${group.ports.length})`}</Text>
 								<Spacer minLength={8} />
 								{index === 0 ? (
-									<ResourceCountLabel
-										loadedCount={ports.length}
-										totalCount={snapshot.totalItems}
-										hasMore={snapshot.hasMore}
-									/>
+									<ResourceCountLabel loadedCount={ports.length} hasMore={snapshot.hasMore} />
 								) : null}
 							</HStack>
 						}

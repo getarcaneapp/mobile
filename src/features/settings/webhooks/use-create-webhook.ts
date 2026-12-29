@@ -12,6 +12,7 @@ import type { ProjectDetails } from '@/sdk/models/project/Project';
 import type { CreateWebhook, WebhookCreated } from '@/sdk/models/webhook/Webhook';
 import { useClientManager } from '@/stores/client-manager';
 import { useFormError } from '@/ui/components/form-error-state';
+import { useChangedSinceOpen, useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 import { containerDisplayName } from '@/features/containers/container-model';
 
@@ -143,9 +144,13 @@ export function useCreateWebhook() {
 	const needsTargetId = targetType !== 'updater';
 	const targetID = selectedIDs[0] ?? '';
 	const targetTypes = webhookTargetTypes.filter((type) => canList(type.value));
-	const dismiss = () => {
-		if (router.canGoBack()) router.back();
-	};
+	const hasChanges = useChangedSinceOpen({
+		name,
+		targetType,
+		actionType,
+		selectedIDs: [...selectedIDs].sort()
+	});
+	const leave = useUnsavedChanges(hasChanges);
 
 	const setTargetType = (next: WebhookTargetType) => {
 		if (next === targetType) return;
@@ -197,7 +202,7 @@ export function useCreateWebhook() {
 				payload?.onCreated(outcome.webhook);
 				break;
 		}
-		dismiss();
+		leave();
 	};
 
 	const projectOptions: TargetOption[] = projects.map((project) => ({
@@ -242,7 +247,9 @@ export function useCreateWebhook() {
 		formError,
 		saveDisabled: name === '' || isLoading || (needsTargetId && selectedIDs.length === 0),
 		save: () => void save(),
-		cancel: dismiss
+		cancel: () => {
+			if (router.canGoBack()) router.back();
+		}
 	};
 }
 

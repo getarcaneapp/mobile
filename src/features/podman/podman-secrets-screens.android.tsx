@@ -140,7 +140,7 @@ function PodmanSecretFormScreenContent() {
 	const model = usePodmanSecretForm();
 	return (
 		<>
-			<Stack.Screen options={{ title: model.title, gestureEnabled: !model.dismissDisabled }} />
+			<Stack.Screen options={{ title: model.title }} />
 			<AndroidToolbar
 				placement="left"
 				items={[

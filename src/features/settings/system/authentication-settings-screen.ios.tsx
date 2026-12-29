@@ -9,7 +9,8 @@ import {
 	FormNumberField,
 	FormPicker,
 	FormSecureField,
-	FormTextField
+	FormTextField,
+	FormValueRow
 } from '@/ui/components/form-fields';
 
 import { DiscardChangesSection, SaveToolbar } from '../shared/save-toolbar';
@@ -43,6 +44,11 @@ export function AuthenticationDestination() {
 			<Host style={{ flex: 1 }}>
 				<FormErrorLayout error={model.formError}>
 					<Form>
+						{model.otherAgentName !== undefined ? (
+							<Section>
+								<FormValueRow title="Applying settings for" value={model.otherAgentName} />
+							</Section>
+						) : null}
 						<Section
 							header={<Label title="Local Authentication" systemImage="person.badge.key" />}
 							footer={

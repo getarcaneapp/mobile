@@ -23,12 +23,15 @@ Ports of the reference app's shared SwiftUI components. **SwiftUI-tree** = retur
 ## Presenters
 
 - `DeleteConfirmationHost`, `SheetConfirmationHost`, `presentDeleteConfirmation`, `useDeleteConfirmation`, `useItemDeleteConfirmation`, `singleActionConfig` — `delete-confirmation/` — zustand store + Standalone host (card: SwiftUI on iOS, M3 dialog on Android) — Views/Components/DeleteConfirmation.swift
+- `useUnsavedChanges`, `useChangedSinceOpen` — `use-unsaved-changes.ts` — hooks — asks "Discard unsaved changes?" on every way out of a form (back, swipes, Cancel, tab reselect, replace). Call `const leave = useUnsavedChanges(hasChanges)` once in the form's shared hook, keep Cancel as a plain `router.back()`, and navigate with `leave()` or `leave(run)` after a successful save. A `run` that may fail to leave returns a promise of whether it did, and the form is guarded again if it didn't. Pass `isValid: false` when the session or agent changed underneath, and `onDiscard` to clear stored drafts. Leave `gestureEnabled` alone while there are changes: the swipe has to start for the prompt to open. Not for Android `formSheet` screens, where a swipe closes the sheet before JS can stop it
+- `useHardwareBack` — `use-hardware-back.ts` — hook (Android) — back closes an editor shown inside the same screen
 - `useAllEnvironmentsMaintenanceConfirmation`, `AllEnvironmentsMaintenanceToolbarActions`, `maintenanceActionInfo` — `all-environments-maintenance.tsx` — Standalone (`Stack.Toolbar` items) — Views/Components/AllEnvironmentsMaintenanceConfirmation.swift, Types/AllEnvironmentsMaintenanceAction.swift
 - `AllEnvironmentsMaintenanceButtons` — `all-environments-maintenance-swiftui.ios.tsx` — SwiftUI-tree — Views/Components/AllEnvironmentsMaintenanceConfirmation.swift
 
 ## Toolbars & environment
 
 - `AppToolbar`, `ResourceActionsToolbar`, `EnvironmentToolbarAction`, `ActionButtonItem` — `toolbar.tsx` — Standalone (`Stack.Toolbar`) — Views/Components/AppToolbarItem.swift, ResourceActionToolbar.swift, EnvironmentLabel.swift (`EnvironmentActionButton`), Types/ActionButtonItem.swift
+- `menuSections`, `inlineMenuSections` — `menu-sections.ts` — group menu items by their `section`; `ResourceActionsToolbar` and the Android menus draw a divider between sections
 - `EnvironmentSwitcherToolbarButton` — `environment-switcher-button.tsx` — Standalone (`Stack.Toolbar`) — Views/Components/EnvironmentContextBar.swift
 - `EnvironmentContextPicker` — `environment-context.{ios,android}.tsx` — Standalone (sheet content) — Views/Components/EnvironmentContextBar.swift
 - `EnvironmentLabel`, `EnvironmentFilterSection`, `EnvironmentLoadFailuresSection`, `EnvironmentActionButton` — `environment-label.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Components/EnvironmentLabel.swift

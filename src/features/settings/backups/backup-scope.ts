@@ -1,5 +1,5 @@
 import { useNavigation } from 'expo-router';
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { usePermissionCheck } from '@/core/auth/permissions';
 import { CancellationError } from '@/sdk/errors/ArcaneError';
@@ -35,11 +35,12 @@ export function useAliveRef() {
 	return alive;
 }
 
-export function useBackupSessionScope() {
+export function useBackupSessionScope(): boolean {
 	const navigation = useNavigation();
 	const generation = useClientManager((s) => s.clientGeneration);
 	const environmentID = useClientManager((s) => s.activeEnvironmentID);
-	const initial = useRef({ generation, environmentID });
+	const [opened] = useState({ generation, environmentID });
+	const initial = useRef(opened);
 	useEffect(() => {
 		if (
 			initial.current.generation === generation &&
@@ -49,6 +50,7 @@ export function useBackupSessionScope() {
 		initial.current = { generation, environmentID };
 		if (navigation.canGoBack()) navigation.goBack();
 	}, [generation, environmentID, navigation]);
+	return opened.generation === generation && opened.environmentID === environmentID;
 }
 
 export function useGlobalPermissions() {
