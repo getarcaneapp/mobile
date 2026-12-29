@@ -1,28 +1,15 @@
-import { Chart, HStack, LabeledContent, Spacer, Text } from '@expo/ui/swift-ui';
-import {
-	accessibilityElement,
-	accessibilityHidden,
-	font,
-	foregroundStyle,
-	frame,
-	monospacedDigit
-} from '@expo/ui/swift-ui/modifiers';
+import { accessibilityHidden, font, foregroundStyle, frame } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import { useAccentColor } from '@/theme/accent';
-import { systemColors, withOpacity } from '@/theme/colors';
+import { systemColors } from '@/theme/colors';
 import { AppToolbar } from '@/ui/app-toolbar';
 import { LineChartSwiftUI } from '@/ui/charts/line-chart-swiftui';
 import { GlanceCardHeader } from '@/ui/components/glance-card';
 import { Image } from '@/ui/components/swiftui-image';
 
-import {
-	diagnosticsSections,
-	pauseBars,
-	type DiagnosticRow,
-	type DiagnosticsSection
-} from './diagnostics-model';
+import { diagnosticsSections, type DiagnosticsSection } from './diagnostics-model';
 import type { DiagnosticsStore } from './diagnostics-store';
 import { liveChartProps, type LiveChartProps } from './live-chart';
 import { useDiagnosticsValue } from './use-diagnostics';
@@ -44,48 +31,6 @@ export function CardHeader({ section }: { section: DiagnosticsSection }) {
 
 export function LiveChartView(props: LiveChartProps) {
 	return <LineChartSwiftUI {...liveChartProps(props)} />;
-}
-
-export function PauseChart({ pauses, height }: { pauses: readonly number[]; height: number }) {
-	const tint = systemColors[diagnosticsSections.gc.tint];
-	const bars = pauseBars(pauses);
-	return (
-		<HStack
-			modifiers={[
-				frame({ maxWidth: Infinity, minHeight: height, maxHeight: height }),
-				accessibilityHidden(true)
-			]}
-		>
-			{bars.length > 0 ? (
-				<Chart
-					type="bar"
-					showGrid={false}
-					animate={false}
-					barStyle={{ cornerRadius: height > 60 ? 4 : 2 }}
-					data={bars.map((bar) => ({
-						x: bar.id,
-						y: bar.value,
-						color: bar.isLatest ? tint : withOpacity(tint, 0.4)
-					}))}
-					modifiers={[accessibilityElement('ignore'), accessibilityHidden(true)]}
-				/>
-			) : (
-				<Spacer />
-			)}
-		</HStack>
-	);
-}
-
-export function ValueRows({ rows }: { rows: readonly DiagnosticRow[] }) {
-	return (
-		<>
-			{rows.map((row) => (
-				<LabeledContent key={row.label} label={row.label}>
-					<Text modifiers={[monospacedDigit()]}>{row.value}</Text>
-				</LabeledContent>
-			))}
-		</>
-	);
 }
 
 export function PauseToolbar({ store }: { store: DiagnosticsStore }) {
