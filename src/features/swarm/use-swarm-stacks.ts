@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
+import type { ArcaneClient } from '@/sdk';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { Permission } from '@/sdk/models/role/Permission';
 import type {
@@ -25,7 +26,7 @@ import { showToast, Toasts } from '@/ui/toast';
 
 import { useDebounced } from '@/features/containers/hooks';
 
-import { plural, swarmChanged, useCan } from './swarm-common';
+import { plural, swarmChanged, useCan, useSwarmVersion } from './swarm-common';
 import { useSwarmNavigation } from './swarm-routes';
 import { useSwarmPagedList } from './use-swarm-list';
 
@@ -94,6 +95,7 @@ export function useSwarmStackDetail() {
 	const [source, setSource] = useState<SwarmStackSource>();
 	const [sourceError, setSourceError] = useState<string>();
 	const [runningActionID, setRunningActionID] = useState<string>();
+	const [serviceCount, setServiceCount] = useState<number>();
 	const canManage = can(Permission.Swarm.stacks);
 	const [advanced] = useAdvancedFeatures();
 	const isV3 = useClientManager((s) => s.apiGeneration === 'v3');
@@ -125,34 +127,37 @@ export function useSwarmStackDetail() {
 		}
 	}, [name, environmentID]);
 
-	const deleteStack = async () => {
+	const showsPower = isV3 && canManage;
+	const swarmVersion = useSwarmVersion(environmentID);
+	useEffect(() => {
 		const client = useClientManager.getState().client;
-		if (!client) return;
-		setRunningActionID('delete');
-		await withCleanup(
-			async () => {
-				try {
-					await client.swarm.deleteStack({ name, envID: environmentID });
-					swarmChanged(environmentID);
-					showToast(Toasts.success('Stack deleted'));
-				} catch (error) {
-					showToast(Toasts.error(friendlyErrorMessage(error)));
-				}
+		if (!client || !showsPower) return;
+		let cancelled = false;
+		client.swarm.stack({ name, envID: environmentID }).then(
+			(stack) => {
+				if (!cancelled) setServiceCount(stack.services);
 			},
-			() => setRunningActionID(undefined)
+			() => undefined
 		);
-	};
+		return () => {
+			cancelled = true;
+		};
+	}, [name, environmentID, showsPower, swarmVersion]);
 
-	const forceUpdate = async () => {
+	const run = async (
+		id: string,
+		successMessage: string,
+		action: (client: ArcaneClient) => Promise<unknown>
+	) => {
 		const client = useClientManager.getState().client;
 		if (!client) return;
-		setRunningActionID('force-update');
+		setRunningActionID(id);
 		await withCleanup(
 			async () => {
 				try {
-					await client.swarm.forceUpdateStack({ name, envID: environmentID });
+					await action(client);
 					swarmChanged(environmentID);
-					showToast(Toasts.success('Force update started'));
+					showToast(Toasts.success(successMessage));
 				} catch (error) {
 					showToast(Toasts.error(friendlyErrorMessage(error)));
 				}
@@ -160,6 +165,7 @@ export function useSwarmStackDetail() {
 			() => setRunningActionID(undefined)
 		);
 	};
+	const target = { name, envID: environmentID };
 
 	const primary: ActionButtonItem | undefined =
 		canManage && advanced
@@ -171,9 +177,36 @@ export function useSwarmStackDetail() {
 					action: () => swarm.openStackEditor(environmentID, name)
 				}
 			: undefined;
+	const power: ActionButtonItem[] =
+		!showsPower || serviceCount === undefined
+			? []
+			: serviceCount > 0
+				? [
+						{
+							id: 'stop',
+							title: 'Stop',
+							systemImage: 'stop.fill',
+							tint: systemColors.red,
+							confirmationMessage:
+								'Removes the stack’s services, networks, configs and secrets. Its saved source is kept.',
+							action: () =>
+								void run('stop', 'Stack stopped', (client) => client.swarm.downStack(target))
+						}
+					]
+				: [
+						{
+							id: 'start',
+							title: 'Start',
+							systemImage: 'play.fill',
+							tint: systemColors.green,
+							action: () =>
+								void run('start', 'Stack started', (client) => client.swarm.upStack(target))
+						}
+					];
 	const overflow: ActionButtonItem[] = canManage
 		? [
-				...(isV3
+				...power,
+				...(isV3 && serviceCount !== 0
 					? [
 							{
 								id: 'force-update',
@@ -182,7 +215,10 @@ export function useSwarmStackDetail() {
 								tint: accent,
 								confirmationMessage:
 									'Restart every service’s tasks on the newest image for its current tag.',
-								action: () => void forceUpdate()
+								action: () =>
+									void run('force-update', 'Force update started', (client) =>
+										client.swarm.forceUpdateStack(target)
+									)
 							}
 						]
 					: []),
@@ -193,7 +229,8 @@ export function useSwarmStackDetail() {
 					tint: systemColors.red,
 					role: 'destructive',
 					confirmationMessage: 'This removes every service in the stack.',
-					action: () => void deleteStack()
+					action: () =>
+						void run('delete', 'Stack deleted', (client) => client.swarm.deleteStack(target))
 				}
 			]
 		: [];

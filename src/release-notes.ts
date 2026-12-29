@@ -21,7 +21,8 @@ export const releaseNotes: ReleaseNote[] = [
 				text: 'App Information page with app, server and framework versions.',
 				appliesTo: 'both'
 			},
-			{ text: 'Activities page in More.', appliesTo: 'both' }
+			{ text: 'Activities page in More.', appliesTo: 'both' },
+			{ text: 'Start and Stop for Swarm stacks.', appliesTo: 'v3' }
 		],
 		changed: [
 			{ text: 'Redesigned Diagnostics with live charts and detail pages.', appliesTo: 'both' },

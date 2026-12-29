@@ -276,6 +276,18 @@ export class SwarmService {
 		);
 	}
 
+	upStack(args: { name: string; envID?: EnvironmentID }): Promise<MessageResponse> {
+		return this.rest.post(this.rest.environmentPath(args.envID, `swarm/stacks/${args.name}/up`), {
+			decode: MessageResponse.decode
+		});
+	}
+
+	downStack(args: { name: string; envID?: EnvironmentID }): Promise<MessageResponse> {
+		return this.rest.post(this.rest.environmentPath(args.envID, `swarm/stacks/${args.name}/down`), {
+			decode: MessageResponse.decode
+		});
+	}
+
 	deleteStack(args: { name: string; envID?: EnvironmentID }): Promise<void> {
 		return this.rest.deleteVoid(this.rest.environmentPath(args.envID, `swarm/stacks/${args.name}`));
 	}
