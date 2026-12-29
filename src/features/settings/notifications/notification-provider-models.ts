@@ -10,6 +10,8 @@ import {
 	type NotificationTestType
 } from '@/sdk/models/notification/Notification';
 
+import { parseDiscordWebhookURL } from './discord-webhook';
+
 export const providerDisplayName: Record<NotificationProvider, string> = {
 	discord: 'Discord',
 	email: 'Email',
@@ -230,9 +232,23 @@ const localizedStandardCompare = (lhs: string, rhs: string) =>
 
 export function hasStoredCredential(existing: NotificationSettings | undefined): boolean {
 	const config = existing?.config;
+	if (config?.kind === 'discord') return config.value.token !== undefined;
 	if (config?.kind === 'slack') return config.value.token !== undefined;
 	if (config?.kind === 'googlechat') return config.value.webhookUrl !== undefined;
 	return false;
+}
+
+export const keepsDiscordWebhook = (
+	state: Pick<NotificationProviderFormState, 'webhookID' | 'token'>,
+	hasStoredCredential: boolean
+) => state.webhookID !== '' && (state.token !== '' || hasStoredCredential);
+
+export function withDiscordWebhook(
+	state: NotificationProviderFormState
+): NotificationProviderFormState | undefined {
+	if (state.webhookURL.trim() === '') return state;
+	const webhook = parseDiscordWebhookURL(state.webhookURL);
+	return webhook && { ...state, webhookID: webhook.webhookID, token: webhook.token };
 }
 
 export const NotificationProviderFormState = {
@@ -549,7 +565,7 @@ export const NotificationProviderFormState = {
 		const hasPort = parseWholeNumber(state.port) !== undefined;
 		switch (provider) {
 			case 'discord':
-				return state.webhookID !== '';
+				return state.webhookURL.trim() !== '' || keepsDiscordWebhook(state, hasStoredCredential);
 			case 'email':
 				return (
 					state.host !== '' &&

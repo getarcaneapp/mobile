@@ -1,4 +1,5 @@
 import {
+	Button,
 	LabeledContent,
 	Picker,
 	SecureField,
@@ -6,11 +7,13 @@ import {
 	Text,
 	TextField,
 	VStack,
-	HStack
+	HStack,
+	type TextFieldRef
 } from '@expo/ui/swift-ui';
 import {
 	accessibilityLabel,
 	autocorrectionDisabled as autocorrectionDisabledModifier,
+	buttonStyle,
 	disabled as disabledModifier,
 	fixedSize,
 	font,
@@ -25,16 +28,19 @@ import {
 	tag,
 	tint,
 	textContentType as textContentTypeModifier,
+	textFieldStyle,
 	textInputAutocapitalization,
 	textSelection,
 	type ModifierConfig
 } from '@expo/ui/swift-ui/modifiers';
+import { useEffect, useRef, useState } from 'react';
+import { useWindowDimensions } from 'react-native';
 
 import { colors } from '@/theme/colors';
 import {
-	adjustNumber,
-	numberFieldValue,
+	boundedNumber,
 	resolvedLayout,
+	stepperRange,
 	type FormNumberFieldProps,
 	type FormPickerProps,
 	type FormSecureFieldProps,
@@ -58,7 +64,7 @@ function HelperCaption({ helper }: { helper?: string }) {
 	);
 }
 
-const unboundedStepperMaximum = 2_147_483_647;
+const numberFieldWidth = 92;
 
 const bodyFont = (monospaced?: boolean) =>
 	font({ textStyle: 'body', design: monospaced ? 'monospaced' : 'default' });
@@ -169,38 +175,53 @@ export function FormNumberField({
 	onChangeText,
 	minValue,
 	maxValue,
-	step = 1,
 	helper,
 	disabled = false
 }: FormNumberFieldProps) {
 	const { state, onTextChange } = useSyncedNativeText(text, onChangeText);
+	const field = useRef<TextFieldRef>(null);
+	const [isFocused, setIsFocused] = useState(false);
+	const { fontScale } = useWindowDimensions();
+	const range = stepperRange(minValue, maxValue);
+	useEffect(() => {
+		if (!isFocused && state.get() !== text) state.set(text);
+	}, [isFocused, state, text]);
 	return (
 		<VStack alignment="trailing" spacing={4}>
 			<LabeledContent label={title}>
 				<HStack spacing={8}>
 					<TextField
+						ref={field}
 						text={state}
 						placeholder={placeholder}
 						onTextChange={onTextChange}
+						onFocusChange={setIsFocused}
 						modifiers={[
+							textFieldStyle('roundedBorder'),
 							multilineTextAlignment('trailing'),
 							keyboardTypeModifier('numeric'),
 							foregroundStyle(disabled ? { type: 'hierarchical', style: 'secondary' } : 'primary'),
+							frame({ minWidth: 64, maxWidth: numberFieldWidth * Math.max(fontScale, 1) }),
+							accessibilityLabel(title),
 							disabledModifier(disabled)
 						]}
 					/>
-					<Stepper
-						label={title}
-						value={numberFieldValue(text, minValue)}
-						step={step}
-						min={minValue ?? 0}
-						max={maxValue ?? unboundedStepperMaximum}
-						onValueChange={(value) => {
-							const delta = value - numberFieldValue(text, minValue);
-							onChangeText(adjustNumber(text, delta, minValue, maxValue));
-						}}
-						modifiers={[labelsHidden(), fixedSize(), disabledModifier(disabled)]}
-					/>
+					{isFocused ? (
+						<Button
+							label="Done"
+							onPress={() => void field.current?.blur().catch(() => {})}
+							modifiers={[buttonStyle('bordered'), fixedSize()]}
+						/>
+					) : range ? (
+						<Stepper
+							label={title}
+							value={boundedNumber(text, range.min, range.max)}
+							min={range.min}
+							max={range.max}
+							onValueChange={(value) => onChangeText(String(value))}
+							modifiers={[labelsHidden(), fixedSize(), disabledModifier(disabled)]}
+						/>
+					) : null}
 				</HStack>
 			</LabeledContent>
 			<HelperCaption helper={helper} />

@@ -48,7 +48,9 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Needs Attention popover text all in the accent color on iOS.', appliesTo: 'both' },
 			{ text: 'Security patch and export buttons missing on iOS.', appliesTo: 'both' },
 			{ text: 'Failed form submissions showing no visible error.', appliesTo: 'both' },
-			{ text: 'Editing a project container not linking to its project.', appliesTo: 'both' }
+			{ text: 'Editing a project container not linking to its project.', appliesTo: 'both' },
+			{ text: 'Number fields hard to type in and stuck behind the keypad.', appliesTo: 'both' },
+			{ text: 'Discord asking for a webhook ID and token instead of the URL.', appliesTo: 'both' }
 		]
 	},
 	{

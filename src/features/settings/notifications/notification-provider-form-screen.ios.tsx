@@ -42,8 +42,10 @@ import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-sw
 
 import { SettingsSaveBar, SettingsSaveBarSpacer } from '../shared/settings-save-bar';
 import { BoundTextField } from '../shared/swiftui-text-field';
+import { discordThreadNote } from './discord-webhook';
 import { testTypeDisplayName, type StableStringRow } from './notification-provider-models';
 import {
+	discordWebhookPlaceholder,
 	secretPlaceholder,
 	useNotificationProviderForm,
 	type NotificationProviderFormModel
@@ -307,20 +309,15 @@ function ConfigurationSections({ model }: { model: NotificationProviderFormModel
 	) => <Toggle label={title} isOn={state[key]} onIsOnChange={(isOn) => update(key, isOn)} />;
 
 	switch (model.provider) {
-		case 'discord':
+		case 'discord': {
+			const threadNote = discordThreadNote(state.webhookURL);
 			return (
-				<Section title="Discord">
-					<TextRow
-						title="Webhook ID"
-						prompt="Required"
-						value={state.webhookID}
-						onChange={set('webhookID')}
-					/>
-					<SecureRow
-						model={model}
-						title="Webhook Token"
-						value={state.token}
-						onChange={set('token')}
+				<Section title="Discord" footer={threadNote ? <Text>{threadNote}</Text> : undefined}>
+					<URLRow
+						title="Webhook URL"
+						value={state.webhookURL}
+						onChange={set('webhookURL')}
+						placeholder={discordWebhookPlaceholder(model)}
 					/>
 					<Advanced model={model}>
 						<TextRow title="Username" value={state.username} onChange={set('username')} />
@@ -328,6 +325,7 @@ function ConfigurationSections({ model }: { model: NotificationProviderFormModel
 					</Advanced>
 				</Section>
 			);
+		}
 		case 'email':
 			return (
 				<>

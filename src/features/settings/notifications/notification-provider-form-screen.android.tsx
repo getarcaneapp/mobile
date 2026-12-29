@@ -15,8 +15,10 @@ import { Icon } from '@/ui/Icon';
 
 import { M3Section, SwitchRow, TextButtonRow } from '../shared/android-material';
 import { SettingsSaveBar, settingsSaveBarHeight } from '../shared/settings-save-bar';
+import { discordThreadNote } from './discord-webhook';
 import { testTypeDisplayName, type StableStringRow } from './notification-provider-models';
 import {
+	discordWebhookPlaceholder,
 	secretPlaceholder,
 	useNotificationProviderForm,
 	type NotificationProviderFormModel
@@ -292,18 +294,12 @@ function ConfigurationSections({ model }: { model: NotificationProviderFormModel
 	switch (model.provider) {
 		case 'discord':
 			return (
-				<M3Section title="Discord">
-					<Field
-						title="Webhook ID"
-						prompt="Required"
-						value={state.webhookID}
-						onChange={set('webhookID')}
-					/>
-					<SecretField
-						model={model}
-						title="Webhook Token"
-						value={state.token}
-						onChange={set('token')}
+				<M3Section title="Discord" footer={discordThreadNote(state.webhookURL)}>
+					<URLField
+						title="Webhook URL"
+						value={state.webhookURL}
+						onChange={set('webhookURL')}
+						prompt={discordWebhookPlaceholder(model)}
 					/>
 					<Advanced model={model}>
 						<Field title="Username" value={state.username} onChange={set('username')} />

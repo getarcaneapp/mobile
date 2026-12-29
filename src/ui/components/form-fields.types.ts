@@ -65,20 +65,29 @@ export type FormNumberFieldProps = {
 	onChangeText: (text: string) => void;
 	minValue?: number;
 	maxValue?: number;
-	step?: number;
 	helper?: string;
 	disabled?: boolean;
 };
 
-export function numberFieldValue(text: string, minValue?: number) {
+function numberFieldValue(text: string, minValue: number) {
 	const parsed = parseInt(text.trim(), 10);
-	return Number.isNaN(parsed) ? (minValue ?? 0) : parsed;
+	return Number.isNaN(parsed) ? minValue : parsed;
 }
 
-export function adjustNumber(text: string, delta: number, minValue?: number, maxValue?: number) {
-	let next = Math.max(numberFieldValue(text, minValue) + delta, minValue ?? 0);
-	if (maxValue !== undefined) next = Math.min(next, maxValue);
-	return String(next);
+const clamp = (value: number, minValue: number, maxValue: number) =>
+	Math.min(Math.max(value, minValue), maxValue);
+
+export const adjustNumber = (text: string, delta: number, minValue: number, maxValue: number) =>
+	String(clamp(numberFieldValue(text, minValue) + delta, minValue, maxValue));
+
+export const boundedNumber = (text: string, minValue: number, maxValue: number) =>
+	clamp(numberFieldValue(text, minValue), minValue, maxValue);
+
+const widestStepperRange = 50;
+
+export function stepperRange(minValue?: number, maxValue?: number) {
+	if (minValue === undefined || maxValue === undefined) return undefined;
+	return maxValue - minValue <= widestStepperRange ? { min: minValue, max: maxValue } : undefined;
 }
 
 export type FormValueRowProps = {
