@@ -8,13 +8,14 @@ import { m3 } from '@/ui/components/material-colors';
 import { m3Type } from '@/ui/components/type-scale';
 
 import { M3Section } from '../shared/android-material';
-import { SettingsSaveBar, settingsSaveBarHeight } from '../shared/settings-save-bar';
+import { AndroidSaveToolbar } from '../shared/android-save-toolbar';
 
 import { PermissionPicker } from './permission-picker';
 import type { RoleDetailModel } from './use-role-detail';
 
 export function RoleDetailForm({ model }: { model: RoleDetailModel }) {
 	const { isReadOnly } = model;
+	const isCreating = model.mode === 'create';
 	return (
 		<View style={{ flex: 1 }}>
 			<Stack.Screen
@@ -27,10 +28,41 @@ export function RoleDetailForm({ model }: { model: RoleDetailModel }) {
 					}
 				}}
 			/>
+			{isReadOnly ? null : (
+				<AndroidSaveToolbar
+					title={isCreating ? 'Create' : 'Save'}
+					hasChanges={model.hasChanges}
+					isSaving={model.isSaving}
+					canSave={model.canSave}
+					alwaysVisible={isCreating}
+					onSave={model.save}
+					items={
+						!isCreating && model.hasChanges
+							? [
+									{
+										kind: 'menu',
+										id: 'more',
+										icon: 'ellipsis.circle',
+										label: 'More options',
+										items: [
+											{
+												id: 'discard',
+												title: 'Discard Changes',
+												destructive: true,
+												disabled: model.isSaving,
+												onPress: model.revertChanges
+											}
+										]
+									}
+								]
+							: []
+					}
+				/>
+			)}
 			<FormErrorLayout error={model.formError}>
 				<ScrollView
 					style={{ backgroundColor: colors.systemGroupedBackground }}
-					contentContainerStyle={{ paddingBottom: (isReadOnly ? 0 : settingsSaveBarHeight) + 16 }}
+					contentContainerStyle={{ paddingBottom: 32 }}
 					keyboardShouldPersistTaps="handled"
 				>
 					<M3Section
@@ -88,16 +120,6 @@ export function RoleDetailForm({ model }: { model: RoleDetailModel }) {
 					</Text>
 				</ScrollView>
 			</FormErrorLayout>
-			<SettingsSaveBar
-				isPresented={!isReadOnly}
-				reservesTabBarSpace={model.mode !== 'create'}
-				hasChanges={model.hasChanges}
-				isSaving={model.isSaving}
-				canSave={model.canSave}
-				saveAccessibilityLabel={model.mode === 'create' ? 'Create' : 'Save'}
-				onSave={model.save}
-				onRevert={model.revertChanges}
-			/>
 		</View>
 	);
 }

@@ -27,9 +27,9 @@ import {
 	type ContainerMultiSelectParams
 } from './settings-form-navigation';
 import {
-	SettingsSaveBar,
-	settingsSaveBarHeight as settingsSaveBarClearance
-} from '@/features/settings/shared/settings-save-bar';
+	AndroidSaveToolbar,
+	DiscardChangesSection
+} from '@/features/settings/shared/android-save-toolbar';
 import {
 	containerSelectRows,
 	excludedCountLabel,
@@ -475,10 +475,6 @@ export function SettingsErrorLayout({
 	return <FormErrorLayout error={error}>{children}</FormErrorLayout>;
 }
 
-export function SaveBarClearanceSection() {
-	return <View style={{ height: settingsSaveBarClearance }} />;
-}
-
 export function SettingsCategoryView({
 	category,
 	environmentID,
@@ -493,9 +489,16 @@ export function SettingsCategoryView({
 	const model = useSettingsCategory(category, environmentID, environmentName);
 	const [refreshing, setRefreshing] = useState(false);
 	const { draft } = model;
+	const action = {
+		hasChanges: model.hasChanges,
+		isSaving: model.isSaving,
+		canSave: !readOnly,
+		isInteractionDisabled: model.isLoading
+	};
 	return (
 		<>
 			<Stack.Screen options={{ title: category.title }} />
+			<AndroidSaveToolbar {...action} onSave={model.save} />
 			<View style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}>
 				<SettingsErrorLayout draft={draft}>
 					<ScrollView
@@ -518,7 +521,7 @@ export function SettingsCategoryView({
 							draft={draft}
 							draftToken={model.draftToken}
 						/>
-						<SaveBarClearanceSection />
+						<DiscardChangesSection {...action} onDiscard={model.revert} />
 					</ScrollView>
 				</SettingsErrorLayout>
 				{model.isLoading && !model.hasLoaded ? (
@@ -537,14 +540,6 @@ export function SettingsCategoryView({
 						<ArcaneLoadingView label="Loading…" />
 					</View>
 				) : null}
-				<SettingsSaveBar
-					hasChanges={model.hasChanges}
-					canSave={!readOnly}
-					isSaving={model.isSaving}
-					isInteractionDisabled={model.isLoading}
-					onSave={model.save}
-					onRevert={model.revert}
-				/>
 			</View>
 		</>
 	);

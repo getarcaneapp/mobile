@@ -9,11 +9,7 @@ import { UserAvatarCircle } from '@/ui/components/user-avatar';
 import { MaterialListItem } from '@/ui/material/list';
 
 import { M3Section, ValueRow } from '../shared/android-material';
-import { AndroidToolbar } from '../shared/android-toolbar';
-import {
-	SettingsSaveBar,
-	settingsSaveBarHeight as saveBarHeight
-} from '../shared/settings-save-bar';
+import { AndroidSaveToolbar, DiscardChangesSection } from '../shared/android-save-toolbar';
 import { useProfile } from './use-profile';
 
 function Pill({ text, color }: { text: string; color: string }) {
@@ -33,11 +29,18 @@ function Pill({ text, color }: { text: string; color: string }) {
 
 export function ProfileScreen() {
 	const model = useProfile();
+	const action = {
+		hasChanges: model.hasChanges,
+		isSaving: model.isSaving,
+		canSave: model.canSave
+	};
 
 	return (
 		<>
 			<Stack.Screen options={{ title: 'Account' }} />
-			<AndroidToolbar
+			<AndroidSaveToolbar
+				{...action}
+				onSave={model.save}
 				items={[
 					{
 						kind: 'menu',
@@ -65,7 +68,7 @@ export function ProfileScreen() {
 				<FormErrorLayout error={model.formError}>
 					<ScrollView
 						style={{ backgroundColor: colors.systemGroupedBackground }}
-						contentContainerStyle={{ paddingBottom: saveBarHeight + 24 }}
+						contentContainerStyle={{ paddingBottom: 24 }}
 						keyboardShouldPersistTaps="handled"
 					>
 						<M3Section>
@@ -160,6 +163,8 @@ export function ProfileScreen() {
 							</M3Section>
 						) : null}
 
+						<DiscardChangesSection {...action} onDiscard={model.revertChanges} />
+
 						{model.showsSecurity ? (
 							<M3Section title="Security">
 								<MaterialListItem
@@ -186,13 +191,6 @@ export function ProfileScreen() {
 						</M3Section>
 					</ScrollView>
 				</FormErrorLayout>
-				<SettingsSaveBar
-					hasChanges={model.hasChanges}
-					isSaving={model.isSaving}
-					canSave={model.canSave}
-					onSave={model.save}
-					onRevert={model.revertChanges}
-				/>
 			</View>
 		</>
 	);

@@ -89,7 +89,9 @@ export function useGlobalSearch() {
 	const setQuery = (text: string) => setInput({ session, text });
 	const trimmed = query.trim();
 	const debounced = useDebounced(trimmed, searchDebounceMs);
-	const { searchResults, visibleTabs, available, hasServerSettings } = useMoreDestinations(trimmed);
+	const { searchResults, visibleTabs, available, showsServerSettings } =
+		useMoreDestinations(trimmed);
+	const editsDashboard = useClientManager((s) => s.refreshedDashboardPreview);
 	const recent = useSearchHistory((s) => recentItems(s, scope));
 	const client = useClientManager((s) => s.client);
 	const activeEnvironmentID = useClientManager((s) => s.activeEnvironmentID);
@@ -148,10 +150,22 @@ export function useGlobalSearch() {
 	const sections = useMemo((): SearchSection[] => {
 		if (!trimmed) return initialSections(recent, available);
 		return [
-			...localSections(trimmed, searchResults, visibleTabs, hasServerSettings),
+			...localSections(trimmed, searchResults, visibleTabs, {
+				serverSettings: showsServerSettings,
+				editDashboard: editsDashboard && available.has('dashboard')
+			}),
 			...resourceSections
 		];
-	}, [trimmed, recent, available, searchResults, visibleTabs, hasServerSettings, resourceSections]);
+	}, [
+		trimmed,
+		recent,
+		available,
+		searchResults,
+		visibleTabs,
+		showsServerSettings,
+		editsDashboard,
+		resourceSections
+	]);
 
 	const failedEnvironmentNames = useMemo(() => {
 		const names = new Map(environments.map((e) => [e.id, environmentDisplayName(e)]));

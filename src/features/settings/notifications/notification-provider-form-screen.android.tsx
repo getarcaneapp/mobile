@@ -14,7 +14,7 @@ import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 
 import { M3Section, SwitchRow, TextButtonRow } from '../shared/android-material';
-import { SettingsSaveBar, settingsSaveBarHeight } from '../shared/settings-save-bar';
+import { AndroidSaveToolbar, DiscardChangesSection } from '../shared/android-save-toolbar';
 import { discordThreadNote } from './discord-webhook';
 import { testTypeDisplayName, type StableStringRow } from './notification-provider-models';
 import {
@@ -742,13 +742,24 @@ function useSaveBeforeTestDialog(model: NotificationProviderFormModel) {
 export function NotificationProviderFormScreen() {
 	const model = useNotificationProviderForm();
 	const { state } = model;
+	const action = {
+		hasChanges: model.hasChanges,
+		isSaving: model.isSaving,
+		canSave: model.isValid,
+		isInteractionDisabled: model.isTesting
+	};
 	useSaveBeforeTestDialog(model);
 	return (
 		<View style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}>
 			<Stack.Screen options={{ title: model.title }} />
+			<AndroidSaveToolbar
+				{...action}
+				title={model.isNew ? 'Save' : 'Update'}
+				onSave={model.saveAndDismiss}
+			/>
 			<FormErrorLayout error={model.formError}>
 				<ScrollView
-					contentContainerStyle={{ paddingBottom: settingsSaveBarHeight + 24 }}
+					contentContainerStyle={{ paddingBottom: 32 }}
 					keyboardShouldPersistTaps="handled"
 				>
 					<M3Section title="Status">
@@ -793,17 +804,9 @@ export function NotificationProviderFormScreen() {
 							) : null}
 						</M3Section>
 					) : null}
+					<DiscardChangesSection {...action} onDiscard={model.revertChanges} />
 				</ScrollView>
 			</FormErrorLayout>
-			<SettingsSaveBar
-				hasChanges={model.hasChanges}
-				isSaving={model.isSaving}
-				canSave={model.isValid}
-				isInteractionDisabled={model.isTesting}
-				saveAccessibilityLabel={model.isNew ? 'Save' : 'Update'}
-				onSave={model.saveAndDismiss}
-				onRevert={model.revertChanges}
-			/>
 		</View>
 	);
 }

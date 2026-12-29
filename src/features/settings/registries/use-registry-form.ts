@@ -201,11 +201,6 @@ export function useRegistryForm() {
 		if (router.canGoBack()) router.back();
 	};
 
-	const revertChanges = () => {
-		setDraft(populate(registry));
-		setFormError(undefined);
-	};
-
 	const saveRegistry = async () => {
 		if (!client) return;
 		setIsLoading(true);
@@ -239,13 +234,12 @@ export function useRegistryForm() {
 		isLoading,
 		formError,
 		title: isEditing ? 'Edit Registry' : 'Add Registry',
-		saveAccessibilityLabel: isEditing ? 'Save' : 'Add',
+		saveTitle: isEditing ? 'Save' : 'Add',
 		addRepositoryRow: () => updateRows((rows) => [...rows, makeRow()]),
 		updateRepositoryRow: (id: string, value: string) =>
 			updateRows((rows) => rows.map((row) => (row.id === id ? { ...row, value } : row))),
 		removeRepositoryRow: (id: string) => updateRows((rows) => rows.filter((row) => row.id !== id)),
 		save: () => void saveRegistry(),
-		revertChanges,
 		cancel: dismiss
 	};
 }

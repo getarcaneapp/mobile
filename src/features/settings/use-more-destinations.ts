@@ -6,12 +6,11 @@ import { useClientManager } from '@/stores/client-manager';
 import { resolveTabs, useNavTabsStore } from '@/stores/nav-tabs-store';
 
 import {
+	destinationGroups,
 	filterMoreGroups,
-	moreGroups,
-	moreTiles,
-	resourcesTitle,
-	serverSettingsGroups,
-	workspaceGroups
+	hasServerSettings,
+	moreTileGroups,
+	serverSettingsGroups
 } from './more-groups';
 
 export type { MoreDestinationGroup } from './more-groups';
@@ -46,39 +45,17 @@ function useDestinationAccess() {
 export function useMoreDestinations(search = '') {
 	const { available, visibleTabs, open } = useDestinationAccess();
 	const isSearching = search.trim() !== '';
-	const listed = useMemo(
-		() =>
-			isSearching ? available : new Set([...available].filter((tab) => !visibleTabs.has(tab))),
+	const tileGroups = useMemo(
+		() => (isSearching ? [] : moreTileGroups(available, visibleTabs)),
 		[isSearching, available, visibleTabs]
 	);
-	const tileGroups = useMemo(
-		() =>
-			isSearching
-				? []
-				: filterMoreGroups(
-						[{ title: resourcesTitle, tabs: moreTiles }, ...workspaceGroups],
-						listed,
-						''
-					),
-		[isSearching, listed]
-	);
 	const searchResults = useMemo(
-		() =>
-			isSearching
-				? filterMoreGroups(
-						[{ title: resourcesTitle, tabs: moreTiles }, ...moreGroups],
-						listed,
-						search
-					)
-				: [],
-		[isSearching, search, listed]
+		() => (isSearching ? filterMoreGroups(destinationGroups, available, search) : []),
+		[isSearching, search, available]
 	);
-	const hasServerSettings = useMemo(
-		() => serverSettingsGroups.some((group) => group.tabs.some((tab) => available.has(tab))),
-		[available]
-	);
+	const showsServerSettings = useMemo(() => hasServerSettings(available), [available]);
 
-	return { available, tileGroups, searchResults, hasServerSettings, visibleTabs, open };
+	return { available, tileGroups, searchResults, showsServerSettings, visibleTabs, open };
 }
 
 export function useServerSettingsDestinations() {

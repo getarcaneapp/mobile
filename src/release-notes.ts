@@ -32,6 +32,7 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Redesigned Security overview with interactive charts.', appliesTo: 'both' },
 			{ text: 'Patch Images opens for the agent shown in Security.', appliesTo: 'both' },
 			{ text: 'Matching charts, rings and usage bars across the app.', appliesTo: 'both' },
+			{ text: 'Save is at the top right on every settings page.', appliesTo: 'both' },
 			{ text: 'Material 3 Expressive menus on Android.', appliesTo: 'both' },
 			{ text: 'Local network permission prompt on Android 17.', appliesTo: 'both' },
 			{
@@ -43,7 +44,14 @@ export const releaseNotes: ReleaseNote[] = [
 				appliesTo: 'both'
 			},
 			{ text: 'Builds became Build Image, without its server settings.', appliesTo: 'both' },
-			{ text: 'Full-screen Compose and .env editors in Create Project.', appliesTo: 'both' }
+			{ text: 'Full-screen Compose and .env editors in Create Project.', appliesTo: 'both' },
+			{
+				text: 'Server Settings row in More, including Git Repositories and Webhooks.',
+				appliesTo: 'both'
+			},
+			{ text: 'Topology is a view in Networks.', appliesTo: 'both' },
+			{ text: 'Agent Colors moved to Appearance.', appliesTo: 'both' },
+			{ text: 'Tab bar labels on by default.', appliesTo: 'both' }
 		],
 		removed: [
 			{ text: 'Timeouts page.', appliesTo: 'both' },

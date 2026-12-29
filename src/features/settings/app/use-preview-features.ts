@@ -31,9 +31,7 @@ export function usePreviewFeatures() {
 		usesV3Defaults,
 		showDashboardIntroduction: () =>
 			navigation.push(AppSettingsRoutes.refreshedDashboardIntroduction),
-		showIntroduction: () => navigation.push(AppSettingsRoutes.allEnvironmentsIntroduction),
-		openDashboardEditor: () => navigation.push(AppSettingsRoutes.dashboardWidgets),
-		openEnvironmentColors: () => navigation.push(AppSettingsRoutes.environmentColors)
+		showIntroduction: () => navigation.push(AppSettingsRoutes.allEnvironmentsIntroduction)
 	};
 }
 

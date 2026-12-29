@@ -15,7 +15,7 @@ import { View } from 'react-native';
 import { FormTextField } from '@/ui/components/form-fields';
 import { ToastHost } from '@/ui/toast';
 
-import { SettingsSaveBar, SettingsSaveBarSpacer } from '../shared/settings-save-bar';
+import { SaveToolbarItem } from '../shared/save-toolbar';
 
 import { useTemplateRegistryForm } from './use-template-registry-form';
 import { sheetGlassModifiers } from '@/ui/components/swiftui-surfaces';
@@ -68,26 +68,23 @@ export function TemplateRegistryFormScreen() {
 										onIsOnChange={(enabled) => update({ enabled })}
 									/>
 								</Section>
-								<SettingsSaveBarSpacer />
 							</Form>
 						</FormErrorLayout>
 						<Toolbar.Content>
 							<ToolbarItem placement="cancellationAction">
 								<Button label="Cancel" onPress={model.cancel} />
 							</ToolbarItem>
+							<SaveToolbarItem
+								title={model.saveTitle}
+								hasChanges={model.hasChanges}
+								isSaving={model.isLoading}
+								canSave={model.canSave}
+								onSave={model.save}
+							/>
 						</Toolbar.Content>
 					</Toolbar>
 				</NavigationStack>
 			</Host>
-			<SettingsSaveBar
-				hasChanges={model.hasChanges}
-				isSaving={model.isLoading}
-				canSave={model.canSave}
-				saveAccessibilityLabel={model.saveAccessibilityLabel}
-				onSave={model.save}
-				onRevert={model.revertChanges}
-				reservesTabBarSpace={false}
-			/>
 			<ToastHost reservesTabBarSpace={false} />
 		</View>
 	);

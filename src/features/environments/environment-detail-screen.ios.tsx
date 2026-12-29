@@ -46,19 +46,14 @@ import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-sw
 import { ErrorBanner } from '@/ui/components/error-banner';
 import { ResourceStatusBadge } from '@/ui/components/resource-status-badge';
 import { ScrollableTabBar } from '@/ui/components/scrollable-tab-bar';
-import {
-	SaveBarClearanceSection,
-	SettingsSectionsView,
-	AgentScopeRow
-} from '@/ui/components/settings-form';
-import { SettingsSaveBar } from '@/features/settings/shared/settings-save-bar';
+import { SettingsSectionsView, AgentScopeRow } from '@/ui/components/settings-form';
+import { SaveToolbar } from '@/features/settings/shared/save-toolbar';
 import {
 	environmentSecuritySectionCases,
 	environmentSecuritySections,
 	type EnvironmentSecuritySection,
 	type SettingsSectionDef
 } from '@/ui/components/settings-form.types';
-import { AppToolbar } from '@/ui/components/toolbar';
 import { DisclosureChevron } from '@/ui/settings-row';
 
 import { HostMetricsSummary } from '@/features/metrics/host-metrics-summary';
@@ -370,15 +365,33 @@ export function EnvironmentDetailScreen(props: { id?: string; name?: string }) {
 			<Stack.Screen
 				options={{ title: model.title, headerLargeTitleEnabled: false, headerTransparent: false }}
 			/>
-			{model.isAdmin ? (
-				<AppToolbar>
+			<SaveToolbar
+				hasChanges={model.hasChanges}
+				isSaving={model.isSaving}
+				canSave={model.canEditSettings}
+				isInteractionDisabled={model.draftIsLoading}
+				onSave={model.saveSettings}
+			>
+				{model.isAdmin || model.hasChanges ? (
 					<Stack.Toolbar.Menu icon="ellipsis.circle" accessibilityLabel="More options">
-						<Stack.Toolbar.MenuAction icon="arrow.up.circle" onPress={model.openUpgrade}>
-							Upgrade Arcane
-						</Stack.Toolbar.MenuAction>
+						{model.isAdmin ? (
+							<Stack.Toolbar.MenuAction icon="arrow.up.circle" onPress={model.openUpgrade}>
+								Upgrade Arcane
+							</Stack.Toolbar.MenuAction>
+						) : null}
+						{model.hasChanges ? (
+							<Stack.Toolbar.MenuAction
+								icon="arrow.uturn.backward"
+								destructive
+								disabled={model.discardDisabled}
+								onPress={model.revertSettings}
+							>
+								Discard Changes
+							</Stack.Toolbar.MenuAction>
+						) : null}
 					</Stack.Toolbar.Menu>
-				</AppToolbar>
-			) : null}
+				) : null}
+			</SaveToolbar>
 			<View style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}>
 				<Host style={{ flex: 1 }}>
 					<FormErrorLayout error={model.settingsError}>
@@ -407,19 +420,9 @@ export function EnvironmentDetailScreen(props: { id?: string; name?: string }) {
 								</VStack>
 							</Section>
 							<TabContent model={model} />
-							{model.showsSaveBar ? <SaveBarClearanceSection /> : null}
 						</List>
 					</FormErrorLayout>
 				</Host>
-				<SettingsSaveBar
-					isPresented={model.showsSaveBar}
-					hasChanges={model.hasChanges}
-					isSaving={model.isSaving}
-					canSave={model.canEditSettings}
-					isInteractionDisabled={model.draftIsLoading}
-					onSave={model.saveSettings}
-					onRevert={model.revertSettings}
-				/>
 			</View>
 		</>
 	);

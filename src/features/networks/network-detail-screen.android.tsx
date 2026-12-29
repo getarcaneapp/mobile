@@ -139,11 +139,13 @@ export function NetworkDetailScreen() {
 									<ValueRow title="IPv6" value={inspect.enableIPv6 ? 'Enabled' : 'Disabled'} />
 								</>
 							) : null}
-							<LinkItem
-								title="Topology"
-								icon="point.topleft.down.curvedto.point.bottomright.up"
-								onPress={model.openTopology}
-							/>
+							{model.canViewTopology ? (
+								<LinkItem
+									title="Topology"
+									icon="point.topleft.down.curvedto.point.bottomright.up"
+									onPress={model.openTopology}
+								/>
+							) : null}
 						</M3Section>
 						{peers.length > 0 ? (
 							<M3Section title={titled('Peers', peers.length)}>
