@@ -2,8 +2,7 @@ import { useState } from 'react';
 
 import { serviceImage } from '@/features/compose/compose-actions';
 import { ComposeDocument } from '@/features/compose/model/compose-document';
-
-import { parseEnvDefaults } from './project-model';
+import { EnvDocument } from '@/features/compose/model/env-document';
 
 export type ProjectDraftFile = 'compose' | 'env';
 
@@ -40,9 +39,7 @@ export function composeFileDetail(text: string): string {
 }
 
 export function envFileDetail(text: string): string {
-	const names = Object.keys(parseEnvDefaults(text)).map((name) =>
-		name.startsWith('export ') ? name.slice('export '.length).trim() : name
-	);
+	const { names } = new EnvDocument(text);
 	if (names.length === 0) return 'No variables';
 	const shown = names.slice(0, maximumVariableNames).join(', ');
 	const remaining = names.length - maximumVariableNames;

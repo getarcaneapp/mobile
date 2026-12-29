@@ -44,6 +44,18 @@ describe('envFileDetail', () => {
 		assert.equal(detail, 'DB_USER, DB_PASSWORD, EMPTY');
 	});
 
+	it.each(['"', "'"])('hides every line of a multiline value in %s quotes', (quote) => {
+		const key = `-----BEGIN KEY-----\nc2VjcmV0==\nTOKEN=hunter2\n-----END KEY-----`;
+		assert.equal(
+			envFileDetail(`USER=admin\nPRIVATE_KEY=${quote}${key}${quote}\nPORT=80\n`),
+			'USER, PRIVATE_KEY, PORT'
+		);
+		assert.equal(
+			envFileDetail(`USER=admin\nPRIVATE_KEY=${quote}${key}\nPORT=80\n`),
+			'USER, PRIVATE_KEY'
+		);
+	});
+
 	it('counts the names that do not fit', () => {
 		const text = Array.from({ length: 8 }, (_, i) => `V${i}=${i}`).join('\n');
 		assert.equal(envFileDetail(text), 'V0, V1, V2, V3, V4, V5 +2 more');
