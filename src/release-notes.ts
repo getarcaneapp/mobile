@@ -35,13 +35,13 @@ export const releaseNotes: ReleaseNote[] = [
 				text: 'Activity History settings moved to Server Settings as Activity Retention.',
 				appliesTo: 'both'
 			},
-			{ text: 'Builds became Build Image, without its server settings.', appliesTo: 'both' },
-			{ text: 'OIDC Role Mappings and Federated Credentials are view-only.', appliesTo: 'both' },
-			{ text: 'LDAP settings are view-only.', appliesTo: 'v3' }
+			{ text: 'Builds became Build Image, without its server settings.', appliesTo: 'both' }
 		],
 		removed: [
 			{ text: 'Timeouts page.', appliesTo: 'both' },
 			{ text: 'Agent Tunnel and Branding pages.', appliesTo: 'v3' },
+			{ text: 'OIDC Role Mappings and Federated Credentials pages.', appliesTo: 'both' },
+			{ text: 'LDAP settings page.', appliesTo: 'v3' },
 			{ text: 'Goroutines, GC Pauses and Actors in Diagnostics.', appliesTo: 'both' }
 		],
 		fixed: [

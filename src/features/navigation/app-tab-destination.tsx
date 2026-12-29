@@ -26,10 +26,8 @@ import { GitRepositoriesDestination } from '@/features/customize/gitops/git-repo
 import { VariablesDestination } from '@/features/customize/variables/variables-destination';
 import { APIKeysDestination } from '@/features/settings/api-keys/api-keys-screen';
 import { SystemBackupsDestination } from '@/features/settings/backups/system-backups-destination';
-import { FederatedCredentialsDestination } from '@/features/settings/federated/federated-credentials-screen';
 import { MoreScreen } from '@/features/settings/more-screen';
 import { NotificationsDestination } from '@/features/settings/notifications/notification-settings-screen';
-import { OIDCRoleMappingsDestination } from '@/features/settings/rbac/oidc-role-mappings-screen';
 import { GroupsDestination } from '@/features/settings/rbac/groups-screen';
 import { RolesDestination } from '@/features/settings/rbac/roles-screen';
 import { ContainerRegistriesDestination } from '@/features/settings/registries/container-registries-destination';
@@ -111,10 +109,6 @@ export function AppTabDestination({ tab }: { tab: AppTab }) {
 			return <DiagnosticsDestination />;
 		case 'systemBackups':
 			return <SystemBackupsDestination />;
-		case 'federatedCredentials':
-			return <FederatedCredentialsDestination />;
-		case 'oidcRoleMappings':
-			return <OIDCRoleMappingsDestination />;
 		default:
 			return <NotYetPorted title={tabTitle[tab]} />;
 	}

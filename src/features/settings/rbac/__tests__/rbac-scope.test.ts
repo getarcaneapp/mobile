@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vite-plus/test';
 import {
 	environmentsWithProjectScopes,
 	manualAssignmentInputs,
-	mappingSourceLabel,
 	mergedMemberIDs,
 	projectNameKey,
 	resourceScopeCaption,
@@ -95,12 +94,6 @@ describe('captions', () => {
 		expect(sourceCaption('oidc')).toBe('From SSO');
 		expect(sourceCaption('ldap')).toBe('From LDAP');
 		expect(sourceCaption('manual')).toBeUndefined();
-	});
-
-	it('labels where an OIDC role mapping comes from', () => {
-		expect(mappingSourceLabel('manual')).toBe('Manual');
-		expect(mappingSourceLabel('env')).toBe('Environment variable');
-		expect(mappingSourceLabel('other')).toBe('other');
 	});
 
 	it('names project scopes when the project is known', () => {
