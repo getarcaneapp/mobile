@@ -165,11 +165,36 @@ describe('canAccessTab', () => {
 		assert.equal(canOpenPodman('podman:read', 'podman-kube:create', 'podman-pods:list'), true);
 		assert.equal(canOpenPodman('podman:read', 'podman-secrets:list'), true);
 	});
-	it('hides branding, tunnel and diagnostics unless the server lists their surfaces', () => {
+	it('hides diagnostics unless the server lists its surface', () => {
 		const admin = user({ roles: ['admin'] } as never);
-		for (const tab of ['branding', 'tunnel', 'diagnostics'] as const)
-			assert.equal(canAccessTab(tab, context({ currentUser: admin })), false);
+		assert.equal(canAccessTab('diagnostics', context({ currentUser: admin })), false);
 
+		const base = context({
+			currentUser: user({
+				permissionsByEnv: { [User.globalPermissionsKey]: ['diagnostics:read'] }
+			} as never),
+			serverCapabilities: ServerCapabilities.make('rbac'),
+			permissionsManifest: {
+				resources: [],
+				presets: [],
+				accessSurfaces: [
+					{
+						id: 'settings.category.diagnostics',
+						kind: 'settings-category',
+						label: 'Diagnostics',
+						accessMode: 'permissions',
+						matchMode: 'any-of',
+						scopeMode: 'global-only',
+						permissions: ['diagnostics:read'],
+						children: []
+					}
+				]
+			} as never
+		});
+		assert.equal(canAccessTab('diagnostics', base), true);
+		assert.equal(canAccessTab('diagnostics', { ...base, currentUser: user() }), false);
+	});
+	it('shows Build Image to people who can build on the selected agent', () => {
 		const surface = (id: string, scopeMode: string, permission: string) => ({
 			id,
 			kind: 'settings-category',
@@ -184,27 +209,24 @@ describe('canAccessTab', () => {
 			resources: [],
 			presets: [],
 			accessSurfaces: [
-				surface('settings.category.branding', 'global-only', 'settings:update'),
-				surface('settings.category.diagnostics', 'global-only', 'diagnostics:read'),
-				surface('settings.category.tunnel', 'selected-env-plus-global', 'environment-settings:read')
+				surface('settings.category.build', 'global-only', 'settings:read'),
+				surface('route.images.builds', 'selected-env-plus-global', 'images:build')
 			]
 		} as never;
-		const reader = user({
-			permissionsByEnv: {
-				[User.globalPermissionsKey]: ['diagnostics:read'],
-				'1': ['environment-settings:read']
-			}
+		const builder = user({ permissionsByEnv: { '1': ['images:build'] } } as never);
+		const settingsReader = user({
+			permissionsByEnv: { [User.globalPermissionsKey]: ['settings:read'] }
 		} as never);
 		const base = context({
-			currentUser: reader,
+			currentUser: builder,
 			serverCapabilities: ServerCapabilities.make('rbac'),
-			permissionsManifest: manifest
+			permissionsManifest: manifest,
+			activeEnvironmentID: '1'
 		});
-		assert.equal(canAccessTab('diagnostics', base), true);
-		assert.equal(canAccessTab('branding', base), false);
-		assert.equal(canAccessTab('tunnel', { ...base, activeEnvironmentID: '0' }), false);
-		assert.equal(canAccessTab('tunnel', { ...base, activeEnvironmentID: '1' }), true);
-		assert.equal(canAccessTab('tunnel', { ...base, advancedFeatures: false }), false);
+		assert.equal(canAccessTab('builds', base), true);
+		assert.equal(canAccessTab('builds', { ...base, activeEnvironmentID: '0' }), false);
+		assert.equal(canAccessTab('builds', { ...base, advancedFeatures: false }), false);
+		assert.equal(canAccessTab('builds', { ...base, currentUser: settingsReader }), false);
 	});
 });
 

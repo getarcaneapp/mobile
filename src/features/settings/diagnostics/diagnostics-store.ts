@@ -4,14 +4,8 @@ import { deepEqual } from '@/core/deep-equal';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
 import { sleep } from '@/core/sleep';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
-import { EnvironmentID } from '@/sdk/client/environment';
 import type { WebSocketConnectionInfo } from '@/sdk/models/system/WebSocketMetrics';
-import type {
-	ActorDiagnostics,
-	DiagnosticsSnapshot,
-	GoroutineProfile,
-	ServerLogEntry
-} from '@/sdk/models/diagnostics/Diagnostics';
+import type { DiagnosticsSnapshot, ServerLogEntry } from '@/sdk/models/diagnostics/Diagnostics';
 import { nextReconnect, StreamBackoff } from '@/stores/dashboard-stream-logic';
 
 import {
@@ -23,7 +17,7 @@ import {
 	type DiagnosticsSample
 } from './diagnostics-model';
 
-export type DiagnosticsChannel = 'snapshot' | 'actors' | 'logs' | 'goroutines';
+export type DiagnosticsChannel = 'snapshot' | 'logs';
 
 export type DiagnosticsState = {
 	snapshot: DiagnosticsSnapshot | undefined;
@@ -31,21 +25,14 @@ export type DiagnosticsState = {
 	history: readonly DiagnosticsSample[];
 	isPaused: boolean;
 	generation: number;
-	actors: ActorDiagnostics[] | undefined;
-	actorsError: string | undefined;
 	logs: readonly DiagnosticLogRow[];
 	logsError: string | undefined;
-	goroutines: GoroutineProfile | undefined;
-	goroutinesError: string | undefined;
-	isLoadingGoroutines: boolean;
 
 	setPaused: (paused: boolean) => void;
 	clearLogs: () => void;
 	refresh: (channel: DiagnosticsChannel) => Promise<void>;
 	connectSnapshot: (client: ArcaneClient) => () => void;
-	connectActors: (client: ArcaneClient) => () => void;
 	connectLogs: (client: ArcaneClient) => () => void;
-	loadGoroutines: (client: ArcaneClient) => Promise<void>;
 };
 
 export type DiagnosticsStore = StoreApi<DiagnosticsState>;
@@ -57,13 +44,8 @@ const emptyData = {
 	snapshot: undefined,
 	snapshotError: undefined,
 	history: [],
-	actors: undefined,
-	actorsError: undefined,
 	logs: [],
-	logsError: undefined,
-	goroutines: undefined,
-	goroutinesError: undefined,
-	isLoadingGoroutines: false
+	logsError: undefined
 } satisfies Partial<DiagnosticsState>;
 
 export function shareConnections(
@@ -121,21 +103,8 @@ async function followStream<Element>(
 	}
 }
 
-async function fetchGoroutines(
-	client: ArcaneClient
-): Promise<{ profile: GoroutineProfile } | { message: string }> {
-	try {
-		return {
-			profile: await client.diagnostics.goroutines({ envID: EnvironmentID.localDocker })
-		};
-	} catch (error) {
-		return { message: friendlyErrorMessage(error) };
-	}
-}
-
 export function createDiagnosticsStore(): DiagnosticsStore {
 	let nextLogID = 0;
-	let goroutineGeneration = 0;
 	let connectedClient: ArcaneClient | undefined;
 	const waiting = new Map<DiagnosticsChannel, Set<() => void>>();
 
@@ -206,29 +175,6 @@ export function createDiagnosticsStore(): DiagnosticsStore {
 			return () => controller.abort();
 		},
 
-		connectActors: (client) => {
-			const controller = new AbortController();
-			void followStream(
-				(scoped) => scoped.diagnostics.actorsStream(),
-				client,
-				controller.signal,
-				(actors) => {
-					settle('actors');
-					const state = get();
-					if (state.actors && deepEqual(state.actors, actors)) {
-						if (state.actorsError !== undefined) set({ actorsError: undefined });
-						return;
-					}
-					set({ actors, actorsError: undefined });
-				},
-				(error) => {
-					set({ actorsError: error });
-					settle('actors');
-				}
-			);
-			return () => controller.abort();
-		},
-
 		connectLogs: (client) => {
 			const controller = new AbortController();
 			let pending: DiagnosticLogRow[] = [];
@@ -263,18 +209,6 @@ export function createDiagnosticsStore(): DiagnosticsStore {
 				controller.abort();
 				if (timer !== undefined) clearTimeout(timer);
 			};
-		},
-
-		loadGoroutines: async (client) => {
-			goroutineGeneration += 1;
-			const generation = goroutineGeneration;
-			set({ isLoadingGoroutines: true });
-			const result = await fetchGoroutines(client);
-			if (generation !== goroutineGeneration) return;
-			if ('profile' in result)
-				set({ goroutines: result.profile, goroutinesError: undefined, isLoadingGoroutines: false });
-			else set({ goroutinesError: result.message, isLoadingGoroutines: false });
-			settle('goroutines');
 		}
 	}));
 }

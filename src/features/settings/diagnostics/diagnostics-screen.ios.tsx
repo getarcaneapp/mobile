@@ -1,11 +1,9 @@
-import { Button, Divider, HStack, ScrollView, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import { Divider, HStack, ScrollView, Text, VStack } from '@expo/ui/swift-ui';
 import {
 	accessibilityElement,
 	accessibilityHidden,
 	accessibilityLabel,
 	background,
-	buttonStyle,
-	contentShape,
 	contentTransition,
 	font,
 	foregroundStyle,
@@ -13,56 +11,41 @@ import {
 	lineLimit,
 	minimumScaleFactor,
 	padding,
-	refreshable,
-	shapes
+	refreshable
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
 
 import { formatCount } from '@/core/number-formatting';
-import { colors, systemColors, withOpacity } from '@/theme/colors';
+import { colors, systemColors } from '@/theme/colors';
 import { Motion, Radius } from '@/theme/tokens';
 import { SegmentLegend, SegmentedBar } from '@/ui/charts/segmented-bar';
 import { segmentTotal } from '@/ui/charts/segmented-bar.types';
 import { useReduceMotion } from '@/ui/components/accessibility';
 import { ErrorBanner } from '@/ui/components/error-banner';
 import { BigValue, GlanceCard } from '@/ui/components/glance-card';
-import { RowIcon } from '@/ui/components/row-icon';
 import { SkeletonRect, SkeletonShimmer } from '@/ui/components/skeleton';
 import { CardEntrance, hashKey, motionAwareAnimation } from '@/ui/components/swiftui-motion';
 import { Host } from '@/ui/host';
-import { DisclosureChevron } from '@/ui/settings-row';
 
 import {
 	connectionSegments,
-	diagnosticsSections,
 	formatUptime,
 	heapSegments,
 	hostFacts,
-	leakedGoroutinesTitle,
 	measureBytes,
-	measurePause,
 	type DiagnosticsSection
 } from './diagnostics-model';
-import {
-	CardHeader,
-	LiveChartView,
-	PauseChart,
-	PauseToolbar,
-	secondaryStyle,
-	StatusSymbol
-} from './diagnostics-parts';
+import { CardHeader, LiveChartView, PauseToolbar, secondaryStyle } from './diagnostics-parts';
 import type { DiagnosticsStore } from './diagnostics-store';
 import {
 	useDiagnosticsOverview,
 	useDiagnosticsValue,
-	useLivePoints,
+	useMemoryPoints,
 	type DiagnosticsOverviewModel
 } from './use-diagnostics';
 
 type OpenSection = (section: DiagnosticsSection) => void;
 type CardProps = { store: DiagnosticsStore; open: OpenSection };
-
-const tileChartHeight = 44;
 
 function UptimeCard({ store }: { store: DiagnosticsStore }) {
 	const reduceMotion = useReduceMotion();
@@ -127,40 +110,9 @@ function UptimeCard({ store }: { store: DiagnosticsStore }) {
 	);
 }
 
-function LeakBanner({ store, open }: CardProps) {
-	const leaked = useDiagnosticsValue(store, (s) => s.snapshot?.runtime.leakedGoroutines ?? 0);
-	if (leaked === 0) return null;
-	return (
-		<Button onPress={() => open('goroutines')} modifiers={[buttonStyle('plain')]}>
-			<HStack
-				spacing={10}
-				modifiers={[
-					padding({ horizontal: 16, vertical: 14 }),
-					frame({ maxWidth: Infinity }),
-					background(
-						withOpacity(systemColors.orange, 0.15),
-						shapes.roundedRectangle({
-							cornerRadius: Radius.card,
-							roundedCornerStyle: 'continuous'
-						})
-					),
-					contentShape(shapes.rectangle())
-				]}
-			>
-				<StatusSymbol systemImage="exclamationmark.triangle.fill" tint={systemColors.orange} />
-				<Text modifiers={[font({ textStyle: 'subheadline', weight: 'semibold' })]}>
-					{leakedGoroutinesTitle(leaked)}
-				</Text>
-				<Spacer minLength={8} />
-				<DisclosureChevron />
-			</HStack>
-		</Button>
-	);
-}
-
 function MemoryCard({ store, open }: CardProps) {
 	const memory = useDiagnosticsValue(store, (s) => s.snapshot?.memory);
-	const points = useLivePoints(store, 'heapInUse');
+	const points = useMemoryPoints(store);
 	if (!memory) return null;
 	const segments = heapSegments(memory);
 	return (
@@ -170,29 +122,6 @@ function MemoryCard({ store, open }: CardProps) {
 			<LiveChartView points={points} tint={systemColors.indigo} height={96} />
 			<SegmentedBar segments={segments} />
 			<SegmentLegend segments={segments} />
-		</GlanceCard>
-	);
-}
-
-function GoroutinesTile({ store, open }: CardProps) {
-	const count = useDiagnosticsValue(store, (s) => s.snapshot?.runtime.goroutines ?? 0);
-	const points = useLivePoints(store, 'goroutines');
-	return (
-		<GlanceCard onPress={() => open('goroutines')}>
-			<CardHeader section="goroutines" />
-			<BigValue value={{ amount: formatCount(count), unit: '' }} />
-			<LiveChartView points={points} tint={systemColors.teal} height={tileChartHeight} />
-		</GlanceCard>
-	);
-}
-
-function PausesTile({ store, open }: CardProps) {
-	const pauses = useDiagnosticsValue(store, (s) => s.snapshot?.gc.recentPausesNs);
-	return (
-		<GlanceCard onPress={() => open('gc')}>
-			<CardHeader section="gc" />
-			<BigValue value={measurePause(pauses?.[0])} />
-			<PauseChart pauses={pauses ?? []} height={tileChartHeight} />
 		</GlanceCard>
 	);
 }
@@ -214,20 +143,11 @@ function ConnectionsCard({ store, open }: CardProps) {
 	);
 }
 
-function LinkRow({ section, open }: { section: DiagnosticsSection; open: OpenSection }) {
-	const { title, systemImage, tint } = diagnosticsSections[section];
+function LogsCard({ open }: { open: OpenSection }) {
 	return (
-		<Button onPress={() => open(section)} modifiers={[buttonStyle('plain')]}>
-			<HStack
-				spacing={12}
-				modifiers={[frame({ maxWidth: Infinity }), contentShape(shapes.rectangle())]}
-			>
-				<RowIcon systemImage={systemImage} tint={systemColors[tint]} size={32} />
-				<Text>{title}</Text>
-				<Spacer minLength={8} />
-				<DisclosureChevron />
-			</HStack>
-		</Button>
+		<GlanceCard onPress={() => open('logs')}>
+			<CardHeader section="logs" />
+		</GlanceCard>
 	);
 }
 
@@ -237,10 +157,6 @@ function OverviewSkeleton() {
 			<VStack spacing={16} modifiers={[accessibilityHidden(true)]}>
 				<SkeletonRect height={150} cornerRadius={Radius.card} />
 				<SkeletonRect height={260} cornerRadius={Radius.card} />
-				<HStack spacing={16}>
-					<SkeletonRect height={140} cornerRadius={Radius.card} />
-					<SkeletonRect height={140} cornerRadius={Radius.card} />
-				</HStack>
 				<SkeletonRect height={150} cornerRadius={Radius.card} />
 			</VStack>
 		</SkeletonShimmer>
@@ -261,28 +177,17 @@ function OverviewContent({ model }: { model: DiagnosticsOverviewModel }) {
 					<CardEntrance id="diagnostics-uptime">
 						<UptimeCard store={store} />
 					</CardEntrance>
-					<LeakBanner store={store} open={open} />
 					<CardEntrance id="diagnostics-memory" index={1}>
 						<MemoryCard store={store} open={open} />
 					</CardEntrance>
-					<CardEntrance id="diagnostics-tiles" index={2}>
-						<HStack spacing={16}>
-							<GoroutinesTile store={store} open={open} />
-							<PausesTile store={store} open={open} />
-						</HStack>
-					</CardEntrance>
-					<CardEntrance id="diagnostics-connections" index={3}>
+					<CardEntrance id="diagnostics-connections" index={2}>
 						<ConnectionsCard store={store} open={open} />
 					</CardEntrance>
 				</>
 			) : error ? null : (
 				<OverviewSkeleton />
 			)}
-			<GlanceCard>
-				<LinkRow section="actors" open={open} />
-				<Divider />
-				<LinkRow section="logs" open={open} />
-			</GlanceCard>
+			<LogsCard open={open} />
 		</VStack>
 	);
 }

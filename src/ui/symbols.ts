@@ -1,6 +1,5 @@
 export const sfToMaterial: Record<string, string> = {
 	'antenna.radiowaves.left.and.right': 'cell_tower',
-	'app.fill': 'apps',
 	archivebox: 'inventory_2',
 	'archivebox.fill': 'inventory_2',
 	'arrow.clockwise': 'refresh',
@@ -38,7 +37,6 @@ export const sfToMaterial: Record<string, string> = {
 	'bolt.slash': 'flash_off',
 	'bubble.left.and.bubble.right.fill': 'forum',
 	'bubble.left.fill': 'chat_bubble',
-	'cable.connector': 'cable',
 	calendar: 'calendar_today',
 	'calendar.badge.clock': 'event_upcoming',
 	'character.cursor.ibeam': 'text_fields',

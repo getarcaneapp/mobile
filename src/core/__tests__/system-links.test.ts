@@ -41,3 +41,13 @@ it('only switches to an agent that exists once agents are loaded', () => {
 	open('gone');
 	expect(manager.setActiveEnvironment).toHaveBeenLastCalledWith('gone', 'gone');
 });
+
+it('opens the dashboard for links to removed pages and still opens builds', () => {
+	const openTab = (tab: string, initial: boolean) =>
+		redirectSystemPath({ path: `arcane-mobile://open?tab=${tab}`, initial });
+	for (const removed of ['timeouts', 'tunnel', 'branding']) {
+		expect(openTab(removed, false)).toBe('/(tabs)/(more)/dashboard');
+		expect(openTab(removed, true)).toBe('/(tabs)/(more)/dashboard');
+	}
+	expect(openTab('builds', false)).toBe('/(tabs)/(more)/builds');
+});
