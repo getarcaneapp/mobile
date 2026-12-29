@@ -51,7 +51,7 @@ export function useBackupPolicyEditor(target: BackupPolicyEditorTarget) {
 	const environmentID = target.kind === 'volume' ? target.environmentID : undefined;
 	const systemVolumes = target.kind === 'systemVolumes';
 
-	const leave = useUnsavedChanges(loaded && !deepEqual(policies, savedPolicies), {
+	const leave = useUnsavedChanges(!deepEqual(policies, savedPolicies), {
 		isValid: isCurrent
 	});
 
@@ -59,12 +59,12 @@ export function useBackupPolicyEditor(target: BackupPolicyEditorTarget) {
 		const scope = backupRequestScope(() => alive.current);
 		if (!client) return;
 		setLoaded(false);
-		setPolicies([]);
-		setFormError(undefined);
 		const showSaved = (saved: BackupPolicyDraft[]) => {
 			setPolicies(saved);
 			setSavedPolicies(saved);
 		};
+		showSaved([]);
+		setFormError(undefined);
 		try {
 			if (volumeName !== undefined) {
 				const result = await client.volumes.backupPolicies({

@@ -24,7 +24,7 @@ const leavePrompts = createLeavePrompts(({ onDiscard, onClose }) => {
 export function useUnsavedChanges(
 	hasChanges: boolean,
 	{ isValid = true, onDiscard }: { isValid?: boolean; onDiscard?: () => void } = {}
-): (run?: () => void) => void {
+): (run?: () => void | Promise<boolean>) => void {
 	const id = useId();
 	const navigation = useNavigation();
 	const isMounted = useRef(false);
@@ -62,8 +62,13 @@ export function useUnsavedChanges(
 		leavePrompts.drop(id);
 		setIsReleased(true);
 		stopPreventing();
-		if (run) run();
-		else if (navigation.canGoBack()) navigation.goBack();
+		if (!run) {
+			if (navigation.canGoBack()) navigation.goBack();
+			return;
+		}
+		void run()?.then((hasLeft) => {
+			if (!hasLeft && isMounted.current) setIsReleased(false);
+		});
 	};
 }
 

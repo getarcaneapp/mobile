@@ -16,6 +16,11 @@ export type PendingSignOut = 'signOut' | 'signOutAndChangeServer';
 
 export const minimumPasswordLength = 8;
 
+async function signOut(): Promise<boolean> {
+	await useClientManager.getState().logout();
+	return useClientManager.getState().authState !== 'authenticated';
+}
+
 export function useProfile() {
 	const user = useClientManager((s) => s.currentUser);
 	const supportsPost26MobileFeatures = useClientManager((s) => s.supportsPost26MobileFeatures);
@@ -111,7 +116,7 @@ export function useProfile() {
 					actions: [
 						{
 							title: 'Sign Out',
-							action: () => leave(() => void useClientManager.getState().logout())
+							action: () => leave(signOut)
 						}
 					]
 				}

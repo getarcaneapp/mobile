@@ -29,7 +29,9 @@ function ContainerConfigurationScreenContent() {
 	const set = (key: keyof ContainerConfigurationDraft) => (text: string) =>
 		update({ [key]: text } as Partial<ContainerConfigurationDraft>);
 	const editable = !model.review;
-	useHardwareBack(model.review, model.cancel);
+	useHardwareBack(model.review, () => {
+		if (!model.busy) model.cancel();
+	});
 	const field = (
 		label: string,
 		key: keyof ContainerConfigurationDraft,

@@ -29,7 +29,7 @@ export function useBackupPolicyEditor(environmentID: EnvironmentID, volumeName: 
 	const [busy, setBusy] = useState(false);
 	const [formError, setFormError] = useFormError();
 
-	const leave = useUnsavedChanges(loaded && !deepEqual(policies, savedPolicies), {
+	const leave = useUnsavedChanges(!deepEqual(policies, savedPolicies), {
 		isValid: isCurrent
 	});
 
@@ -39,6 +39,7 @@ export function useBackupPolicyEditor(environmentID: EnvironmentID, volumeName: 
 		if (!client) return;
 		setLoaded(false);
 		setPolicies([]);
+		setSavedPolicies([]);
 		setFormError(undefined);
 		try {
 			const result = await client.volumes.backupPolicies({

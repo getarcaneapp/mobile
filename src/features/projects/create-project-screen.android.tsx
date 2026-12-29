@@ -206,7 +206,7 @@ function CreateProjectScreenContent() {
 		model.envContent,
 		openFile !== undefined || !isFocused
 	);
-	useHardwareBack(isFocused && openFile !== undefined, () => model.showFile(undefined));
+	useHardwareBack(openFile !== undefined, () => model.showFile(undefined));
 	const openCompose = () =>
 		nav.openComposeEditor(
 			encodeComposeDestination({

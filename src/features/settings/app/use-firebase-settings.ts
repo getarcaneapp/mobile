@@ -86,7 +86,7 @@ export function useFirebaseSettings() {
 			}
 			const next = ArcaneFirebase.getOptions();
 			setSaved(next);
-			setSettings(next ?? settings);
+			setSettings((current) => (current === settings && next ? next : current));
 			showToast(Toasts.success('Firebase settings saved'));
 		})();
 	};

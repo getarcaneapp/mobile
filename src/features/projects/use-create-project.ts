@@ -218,7 +218,9 @@ export function useCreateProject() {
 	const selectedTemplate = templates.find((template) => template.id === selectedTemplateID);
 	const draftSnapshot: ProjectDraftSnapshot = { compose: composeContent, environment: envContent };
 	const hasDraftChanges =
-		name !== (payload.prefilledName ?? '') || !snapshotsEqual(draftSnapshot, baseline);
+		name !== (payload.prefilledName ?? '') ||
+		selectedTemplateID !== '' ||
+		!snapshotsEqual(draftSnapshot, baseline);
 
 	const latest = useRef({
 		name,
