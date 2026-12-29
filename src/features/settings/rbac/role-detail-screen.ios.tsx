@@ -2,7 +2,7 @@ import { Host } from '@/ui/host';
 import { Stack } from 'expo-router';
 import { View } from 'react-native';
 
-import { SettingsSaveBar } from '../shared/settings-save-bar';
+import { SaveToolbar } from '../shared/save-toolbar';
 
 import { RoleDetailForm } from './role-detail-form';
 import { useRoleDetail } from './use-role-detail';
@@ -23,18 +23,30 @@ export function RoleDetailScreen() {
 					}
 				}}
 			/>
+			{model.isReadOnly ? null : (
+				<SaveToolbar
+					hasChanges={model.hasChanges}
+					isSaving={model.isSaving}
+					canSave={model.canSave}
+					onSave={model.save}
+				>
+					{model.hasChanges ? (
+						<Stack.Toolbar.Menu icon="ellipsis.circle" accessibilityLabel="More options">
+							<Stack.Toolbar.MenuAction
+								icon="arrow.uturn.backward"
+								destructive
+								disabled={model.isSaving}
+								onPress={model.revertChanges}
+							>
+								Discard Changes
+							</Stack.Toolbar.MenuAction>
+						</Stack.Toolbar.Menu>
+					) : null}
+				</SaveToolbar>
+			)}
 			<Host style={{ flex: 1 }}>
 				<RoleDetailForm model={model} />
 			</Host>
-			<SettingsSaveBar
-				isPresented={!model.isReadOnly}
-				hasChanges={model.hasChanges}
-				isSaving={model.isSaving}
-				canSave={model.canSave}
-				saveAccessibilityLabel="Save"
-				onSave={model.save}
-				onRevert={model.revertChanges}
-			/>
 		</View>
 	);
 }

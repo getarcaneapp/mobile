@@ -4,8 +4,6 @@ import { scaleEffect, type ModifierConfig } from '@expo/ui/swift-ui/modifiers';
 import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { FormTextField, FormValueRow } from '@/ui/components/form-fields';
 
-import { SettingsSaveBarSpacer } from '../shared/settings-save-bar';
-
 import { PermissionPicker } from './permission-picker';
 import type { RoleDetailModel } from './use-role-detail';
 
@@ -82,7 +80,6 @@ export function RoleDetailForm({
 				>
 					{null}
 				</Section>
-				<SettingsSaveBarSpacer isPresented={!isReadOnly} />
 			</Form>
 		</FormErrorLayout>
 	);

@@ -182,15 +182,6 @@ export function useEditAPIKey() {
 		name.trim() !== '' &&
 		(!showsPermissionPicker || selectedPermissions.size > 0);
 
-	const revertChanges = () => {
-		setName(apiKey?.name ?? '');
-		setDescription(apiKey?.description ?? '');
-		setHasExpiration(originalExpiresAt !== undefined);
-		setExpiresAt(initialExpiresAt);
-		setSelectedPermissions(initialPermissions);
-		setFormError(undefined);
-	};
-
 	const save = async () => {
 		const client = useClientManager.getState().client;
 		if (!client || !apiKey || !payload) return;
@@ -249,7 +240,6 @@ export function useEditAPIKey() {
 		hasChanges,
 		canSave,
 		save: () => void save(),
-		revertChanges,
 		cancel: dismiss
 	};
 }

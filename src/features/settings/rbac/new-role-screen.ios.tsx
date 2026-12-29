@@ -9,7 +9,7 @@ import { View } from 'react-native';
 
 import { ToastHost } from '@/ui/toast';
 
-import { SettingsSaveBar } from '../shared/settings-save-bar';
+import { SaveToolbarItem } from '../shared/save-toolbar';
 
 import { RoleDetailForm } from './role-detail-form';
 import { useRoleDetail } from './use-role-detail';
@@ -40,19 +40,17 @@ export function NewRoleScreen() {
 							<ToolbarItem placement="cancellationAction">
 								<Button label="Cancel" onPress={model.cancel} />
 							</ToolbarItem>
+							<SaveToolbarItem
+								title="Create"
+								hasChanges={model.hasChanges}
+								isSaving={model.isSaving}
+								canSave={model.canSave}
+								onSave={model.save}
+							/>
 						</Toolbar.Content>
 					</Toolbar>
 				</NavigationStack>
 			</Host>
-			<SettingsSaveBar
-				reservesTabBarSpace={false}
-				hasChanges={model.hasChanges}
-				isSaving={model.isSaving}
-				canSave={model.canSave}
-				saveAccessibilityLabel="Create"
-				onSave={model.save}
-				onRevert={model.revertChanges}
-			/>
 			<ToastHost reservesTabBarSpace={false} />
 		</View>
 	);

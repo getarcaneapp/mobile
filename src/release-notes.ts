@@ -32,6 +32,7 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Redesigned Security overview with interactive charts.', appliesTo: 'both' },
 			{ text: 'Patch Images opens for the agent shown in Security.', appliesTo: 'both' },
 			{ text: 'Matching charts, rings and usage bars across the app.', appliesTo: 'both' },
+			{ text: 'Save is at the top right on every settings page.', appliesTo: 'both' },
 			{ text: 'Material 3 Expressive menus on Android.', appliesTo: 'both' },
 			{ text: 'Local network permission prompt on Android 17.', appliesTo: 'both' },
 			{

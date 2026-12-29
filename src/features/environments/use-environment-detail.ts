@@ -323,7 +323,7 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 		draftHasLoaded,
 		draftError: draftError.message,
 		settingsError: draftHasLoaded && (showsSettingsTab || hasChanges) ? draftError : noFormError,
-		showsSaveBar: selectedTab === 'Security' || hasChanges,
+		discardDisabled: isSaving || draftIsLoading,
 		rows,
 		compare,
 		canBuildImages,
