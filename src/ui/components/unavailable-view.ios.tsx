@@ -1,7 +1,9 @@
 import { Button, ContentUnavailableView, Group, ProgressView, VStack } from '@expo/ui/swift-ui';
 import type { ModifierConfig } from '@expo/ui/swift-ui/modifiers';
-import { disabled, fixedSize, font, frame, padding } from '@expo/ui/swift-ui/modifiers';
+import { disabled, fixedSize, font, frame, padding, tint } from '@expo/ui/swift-ui/modifiers';
 import type { SFSymbol } from 'sf-symbols-typescript';
+
+import { systemColors } from '@/theme/colors';
 
 import type { UnavailableViewProps } from './unavailable-view.types';
 
@@ -45,8 +47,13 @@ export function UnavailableView({
 							<Button
 								key={action.title}
 								label={action.title}
+								role={action.isDestructive ? 'destructive' : undefined}
 								onPress={action.onPress}
-								modifiers={[font({ textStyle: 'subheadline' }), disabled(action.disabled ?? false)]}
+								modifiers={[
+									font({ textStyle: 'subheadline' }),
+									disabled(action.disabled ?? false),
+									...(action.isDestructive ? [tint(systemColors.red)] : [])
+								]}
 							/>
 						)
 					)}

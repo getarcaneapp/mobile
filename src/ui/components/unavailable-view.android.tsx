@@ -57,7 +57,11 @@ export function UnavailableView({
 							opacity: action.disabled ? 0.5 : 1
 						}}
 					>
-						<Text style={[m3Type.labelLarge, { color: m3.primary }]}>{action.title}</Text>
+						<Text
+							style={[m3Type.labelLarge, { color: action.isDestructive ? m3.error : m3.primary }]}
+						>
+							{action.title}
+						</Text>
 					</Pressable>
 				)
 			)}

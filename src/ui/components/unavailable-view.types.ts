@@ -5,6 +5,7 @@ export type UnavailableAction = {
 	onPress: () => void;
 	disabled?: boolean;
 	isBusy?: boolean;
+	isDestructive?: boolean;
 };
 
 export type UnavailableViewProps = {

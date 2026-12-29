@@ -2,20 +2,18 @@ import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
 import { friendlyErrorMessage } from '@/core/errors';
-import { withCleanup } from '@/core/with-cleanup';
 import { Permission } from '@/sdk/models/role/Permission';
 import type { SwarmInfo } from '@/sdk/models/swarm/SwarmInfo';
 import type { SwarmJoinTokens } from '@/sdk/models/swarm/SwarmJoinTokens';
 import { useClientManager } from '@/stores/client-manager';
-import {
-	useDeleteConfirmation,
-	useItemDeleteConfirmation
-} from '@/ui/components/delete-confirmation';
+import { useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useDismissScreen } from '@/features/projects/use-dismiss-screen';
 
-import { capitalized, swarmChanged, swarmDate, useCan } from './swarm-common';
+import { capitalized, swarmDate, useCan } from './swarm-common';
+import { useSwarmLeave } from './use-swarm-leave';
+import { useSwarmUnlock } from './use-swarm-unlock';
 
 type TokenRole = 'worker' | 'manager';
 
@@ -23,7 +21,6 @@ export function useSwarmCluster() {
 	const { envID = '0' } = useLocalSearchParams<{ envID?: string }>();
 	const environmentID = envID;
 	const dismissScreen = useDismissScreen();
-	const can = useCan(environmentID);
 	const client = useClientManager((s) => s.client);
 	const [info, setInfo] = useState<SwarmInfo>();
 	const [tokens, setTokens] = useState<SwarmJoinTokens>();
@@ -31,12 +28,7 @@ export function useSwarmCluster() {
 	const [revealed, setRevealed] = useState<ReadonlySet<string>>(new Set());
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [pendingRotation, setPendingRotation] = useState<TokenRole>();
-	const [showLeave, setShowLeave] = useState(false);
-	const [showUnlock, setShowUnlock] = useState(false);
-	const [unlockInput, setUnlockInput] = useState('');
-	const [isWorking, setIsWorking] = useState(false);
-	const canUnlock = can(Permission.Swarm.unlock);
-	const canLeave = can(Permission.Swarm.leave);
+	const canUnlock = useCan(environmentID)(Permission.Swarm.unlock);
 
 	const load = useCallback(async () => {
 		const current = useClientManager.getState().client;
@@ -53,6 +45,11 @@ export function useSwarmCluster() {
 	useEffect(() => {
 		void load();
 	}, [load, client]);
+
+	const unlock = useSwarmUnlock(environmentID, { onUnlocked: () => void load() });
+	const { canLeave, isLeaving, requestLeave } = useSwarmLeave(environmentID, {
+		onLeft: dismissScreen
+	});
 
 	const toggleRevealed = (title: string) =>
 		setRevealed((current) => {
@@ -89,39 +86,6 @@ export function useSwarmCluster() {
 		}
 	};
 
-	const unlock = async () => {
-		const current = useClientManager.getState().client;
-		if (!current) return;
-		const key = unlockInput.trim();
-		if (key === '') return;
-		try {
-			await current.swarm.unlock({ key, envID: environmentID });
-			swarmChanged(environmentID);
-			showToast(Toasts.success('Swarm unlocked'));
-		} catch (error) {
-			showToast(Toasts.error(friendlyErrorMessage(error)));
-		}
-	};
-
-	const leave = async (force: boolean) => {
-		const current = useClientManager.getState().client;
-		if (!current) return;
-		setIsWorking(true);
-		await withCleanup(
-			async () => {
-				try {
-					await current.swarm.leave({ force, envID: environmentID });
-					swarmChanged(environmentID);
-					showToast(Toasts.success('Left the swarm'));
-					dismissScreen();
-				} catch (error) {
-					showToast(Toasts.error(friendlyErrorMessage(error)));
-				}
-			},
-			() => setIsWorking(false)
-		);
-	};
-
 	useItemDeleteConfirmation(pendingRotation, setPendingRotation, (role) => ({
 		title: `Rotate ${capitalized(role)} Token`,
 		message: `The current ${role} token stops working. Nodes already in the swarm aren't affected.`,
@@ -130,45 +94,22 @@ export function useSwarmCluster() {
 		dismissOnConfirm: false
 	}));
 
-	useDeleteConfirmation(showLeave, setShowLeave, {
-		title: 'Leave Swarm',
-		message:
-			'A manager must be forced to leave, which can break quorum for the rest of the cluster.',
-		icon: 'rectangle.portrait.and.arrow.right',
-		actions: [
-			{ title: 'Leave', action: () => void leave(false) },
-			{ title: 'Force Leave', action: () => void leave(true) }
-		]
-	});
-
 	return {
 		info,
 		tokens,
 		unlockKey,
 		revealed,
 		errorMessage,
-		isWorking,
-		canUnlock,
+		unlock,
 		canLeave,
+		isLeaving,
+		requestLeave,
 		load,
 		createdText: info ? swarmDate(info.createdAt) : '',
 		updatedText: info ? swarmDate(info.updatedAt) : '',
 		toggleRevealed,
 		loadUnlockKey: () => void loadUnlockKey(),
-		requestRotation: (role: TokenRole) => setPendingRotation(role),
-		requestLeave: () => setShowLeave(true),
-		showUnlock,
-		setShowUnlock,
-		unlockInput,
-		setUnlockInput,
-		beginUnlock: () => {
-			setUnlockInput('');
-			setShowUnlock(true);
-		},
-		commitUnlock: () => {
-			setShowUnlock(false);
-			void unlock();
-		}
+		requestRotation: (role: TokenRole) => setPendingRotation(role)
 	};
 }
 

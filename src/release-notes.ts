@@ -68,7 +68,8 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Editing a project container not linking to its project.', appliesTo: 'both' },
 			{ text: 'Number fields hard to type in and stuck behind the keypad.', appliesTo: 'both' },
 			{ text: 'Discord asking for a webhook ID and token instead of the URL.', appliesTo: 'both' },
-			{ text: 'Old join tokens still showing after leaving a swarm.', appliesTo: 'both' }
+			{ text: 'Old join tokens still showing after leaving a swarm.', appliesTo: 'both' },
+			{ text: 'Locked swarms showing as not in a swarm, with no way to unlock.', appliesTo: 'both' }
 		]
 	},
 	{
