@@ -6,25 +6,13 @@ import { withCleanup } from '@/core/with-cleanup';
 import { isArcaneError } from '@/sdk/errors/ArcaneError';
 import { SortOrder } from '@/sdk/models/base/pagination';
 import type { FederatedCredential } from '@/sdk/models/federated/FederatedCredential';
-import { User } from '@/sdk/models/user/User';
 import { useClientManager } from '@/stores/client-manager';
-import { useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
-import { showToast, Toasts } from '@/ui/toast';
 
 import { settingsPayloads, useSettingsNavigation } from '../shared/settings-routes';
-import type {
-	FederatedCredentialDetailPayload,
-	FederatedCredentialFormPayload
-} from './federated-credential-form';
-
-export function useCanManageFederated(): boolean {
-	const user = useClientManager((s) => s.currentUser);
-	return user !== undefined && User.isGlobalAdmin(user);
-}
+import type { FederatedCredentialDetailPayload } from './use-federated-credential-detail';
 
 export function useFederatedCredentials() {
 	const navigation = useSettingsNavigation();
-	const canManage = useCanManageFederated();
 	const canRead = usePermission('federated:read', null);
 	const clientGeneration = useClientManager((s) => s.clientGeneration);
 	const baseURL = useClientManager((s) => s.client?.configuration.baseURL ?? '');
@@ -38,7 +26,6 @@ export function useFederatedCredentials() {
 	const [errorMessage, setErrorMessage] = useState<string>();
 	const [loadMoreError, setLoadMoreError] = useState<string>();
 	const [unsupported, setUnsupported] = useState(false);
-	const [pendingDelete, setPendingDelete] = useState<FederatedCredential>();
 
 	const live = useRef({ identity, credentials, search });
 	useLayoutEffect(() => {
@@ -115,43 +102,12 @@ export function useFederatedCredentials() {
 		void latestLoad.current(true);
 	}, [identity]);
 
-	useItemDeleteConfirmation(pendingDelete, setPendingDelete, (credential) => ({
-		title: 'Delete Credential',
-		message: `Delete ${credential.name} and its service user?`,
-		icon: 'trash',
-		actions: [
-			{
-				title: 'Delete',
-				action: () => {
-					void (async () => {
-						const client = useClientManager.getState().client;
-						const user = useClientManager.getState().currentUser;
-						if (!user || !User.isGlobalAdmin(user) || !client) return;
-						try {
-							await client.federatedCredentials.delete({ id: credential.id });
-							await reload();
-							showToast(Toasts.success('Credential deleted'));
-						} catch (error) {
-							showToast(Toasts.error(friendlyErrorMessage(error)));
-						}
-					})();
-				}
-			}
-		]
-	}));
-
-	const showCreate = () => {
-		const payload: FederatedCredentialFormPayload = { onSaved: reload };
-		navigation.push('settings/federated/form', { token: settingsPayloads.put(payload) });
-	};
-
 	const openDetail = (credential: FederatedCredential) => {
-		const payload: FederatedCredentialDetailPayload = { credential, onSaved: reload };
+		const payload: FederatedCredentialDetailPayload = { credential };
 		navigation.push('settings/federated/detail', { token: settingsPayloads.put(payload) });
 	};
 
 	return {
-		canManage,
 		canRead,
 		search,
 		setSearch,
@@ -163,9 +119,7 @@ export function useFederatedCredentials() {
 		unsupported,
 		reload,
 		loadMore: () => void latestLoad.current(false),
-		showCreate,
-		openDetail,
-		requestDelete: setPendingDelete
+		openDetail
 	};
 }
 

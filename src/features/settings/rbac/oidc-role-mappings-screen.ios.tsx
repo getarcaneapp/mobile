@@ -1,77 +1,61 @@
 import { Host } from '@/ui/host';
-import {
-	Button,
-	ContentUnavailableView,
-	HStack,
-	List,
-	Section,
-	Spacer,
-	SwipeActions,
-	Text,
-	VStack
-} from '@expo/ui/swift-ui';
+import { ContentUnavailableView, HStack, List, Section, Text, VStack } from '@expo/ui/swift-ui';
 import { Image } from '@/ui/components/swiftui-image';
 import {
-	buttonStyle,
-	contentShape,
+	accessibilityHidden,
 	font,
 	foregroundStyle,
 	frame,
 	listStyle,
 	padding,
 	refreshable,
-	shapes,
-	tint
+	textSelection
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
-import { AppToolbar } from '@/ui/app-toolbar';
 
-import { OidcRoleMapping, OidcRoleMappingSource } from '@/sdk/models/role/OidcRoleMapping';
-import type { Role } from '@/sdk/models/role/Role';
-import { useAccentColor } from '@/theme/accent';
+import type { OidcRoleMapping } from '@/sdk/models/role/OidcRoleMapping';
 import { systemColors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { ResourceCountSectionHeader } from '@/ui/components/labels';
 import { RowIcon } from '@/ui/components/row-icon';
 
-import { ActionErrorAlert } from '../shared/action-error-alert';
-
 import { displayScopeLabel, roleDisplayName, roleIconColor, roleSystemImage } from './rbac-models';
-import {
-	isManualMapping,
-	useOIDCRoleMappings,
-	type OIDCRoleMappingsModel
-} from './use-oidc-role-mappings';
+import { mappingSourceLabel } from './rbac-scope';
+import { useOIDCRoleMappings, type OIDCRoleMappingsModel } from './use-oidc-role-mappings';
 
 function MappingRow({
-	mapping,
-	role,
-	environmentLabel
+	model,
+	mapping
 }: {
+	model: OIDCRoleMappingsModel;
 	mapping: OidcRoleMapping;
-	role: Role | undefined;
-	environmentLabel: string;
 }) {
+	const role = model.roleFor(mapping);
+	const scope = displayScopeLabel(mapping.environmentId, model.availableEnvironments);
 	return (
-		<HStack spacing={12} modifiers={[padding({ vertical: 2 })]}>
+		<HStack
+			spacing={12}
+			modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' }), padding({ vertical: 2 })]}
+		>
 			<RowIcon
 				systemImage={role ? roleSystemImage(role) : 'person.badge.key'}
 				tint={role ? roleIconColor(role) : systemColors.indigo}
 				size={30}
 			/>
 			<VStack alignment="leading" spacing={3}>
+				<Text modifiers={[font({ textStyle: 'body', design: 'monospaced' }), textSelection(true)]}>
+					{mapping.claimValue}
+				</Text>
 				<HStack spacing={4}>
-					<Text modifiers={[font({ textStyle: 'body', design: 'monospaced' })]}>
-						{mapping.claimValue}
-					</Text>
 					<Image
 						systemName="arrow.right"
 						modifiers={[
 							font({ textStyle: 'caption2' }),
-							foregroundStyle({ type: 'hierarchical', style: 'tertiary' })
+							foregroundStyle({ type: 'hierarchical', style: 'tertiary' }),
+							accessibilityHidden(true)
 						]}
 					/>
-					<Text modifiers={[font({ textStyle: 'body', weight: 'semibold' })]}>
+					<Text modifiers={[font({ textStyle: 'subheadline', weight: 'semibold' })]}>
 						{role ? roleDisplayName(role) : mapping.roleId}
 					</Text>
 				</HStack>
@@ -81,69 +65,24 @@ function MappingRow({
 						foregroundStyle({ type: 'hierarchical', style: 'secondary' })
 					]}
 				>
-					{environmentLabel}
+					{`${scope} · ${mappingSourceLabel(mapping.source)}`}
 				</Text>
 			</VStack>
-			<Spacer />
-			{OidcRoleMapping.sourceKind(mapping) === OidcRoleMappingSource.env ? (
-				<Image
-					systemName="lock.fill"
-					modifiers={[
-						font({ textStyle: 'caption' }),
-						foregroundStyle({ type: 'hierarchical', style: 'tertiary' })
-					]}
-				/>
-			) : null}
 		</HStack>
-	);
-}
-
-function MappingItem({
-	model,
-	mapping
-}: {
-	model: OIDCRoleMappingsModel;
-	mapping: OidcRoleMapping;
-}) {
-	const button = (
-		<Button onPress={() => model.openEdit(mapping)} modifiers={[buttonStyle('plain')]}>
-			<HStack modifiers={[contentShape(shapes.rectangle())]}>
-				<MappingRow
-					mapping={mapping}
-					role={model.roleFor(mapping)}
-					environmentLabel={displayScopeLabel(mapping.environmentId, model.availableEnvironments)}
-				/>
-			</HStack>
-		</Button>
-	);
-	if (!isManualMapping(mapping)) return button;
-	return (
-		<SwipeActions>
-			{button}
-			<SwipeActions.Actions edge="trailing" allowsFullSwipe={false}>
-				<Button
-					label="Delete"
-					systemImage="trash"
-					onPress={() => model.requestDelete(mapping)}
-					modifiers={[tint(systemColors.red)]}
-				/>
-			</SwipeActions.Actions>
-		</SwipeActions>
 	);
 }
 
 export function OIDCRoleMappingsDestination() {
 	const model = useOIDCRoleMappings();
-	const accent = useAccentColor();
 	const { mappings } = model;
 
 	let content;
-	if (!model.canManage) {
+	if (!model.canView) {
 		content = (
 			<ContentUnavailableView
 				title="Admin Required"
 				systemImage="lock.fill"
-				description="Only global administrators can manage OIDC role mappings."
+				description="Only global administrators can view OIDC role mappings."
 			/>
 		);
 	} else if (model.isLoading && mappings.length === 0) {
@@ -165,7 +104,7 @@ export function OIDCRoleMappingsDestination() {
 			<ContentUnavailableView
 				title="No Mappings"
 				systemImage="person.badge.key"
-				description="Map an SSO claim value to a role to grant it on login."
+				description="SSO claim values that grant a role at sign-in appear here."
 			/>
 		);
 	} else {
@@ -175,7 +114,7 @@ export function OIDCRoleMappingsDestination() {
 					header={<ResourceCountSectionHeader title="Mappings" loadedCount={mappings.length} />}
 				>
 					{mappings.map((mapping) => (
-						<MappingItem key={mapping.id} model={model} mapping={mapping} />
+						<MappingRow key={mapping.id} model={model} mapping={mapping} />
 					))}
 				</Section>
 			</List>
@@ -185,23 +124,7 @@ export function OIDCRoleMappingsDestination() {
 	return (
 		<>
 			<Stack.Screen options={{ title: 'OIDC Role Mappings' }} />
-			{model.canManage ? (
-				<AppToolbar placement="right" tintColor={accent}>
-					<Stack.Toolbar.Button
-						icon="plus"
-						accessibilityLabel="Add Role Mapping"
-						onPress={model.openCreate}
-					/>
-				</AppToolbar>
-			) : null}
-			<Host style={{ flex: 1 }}>
-				{content}
-				<ActionErrorAlert
-					title="Couldn't Delete Mapping"
-					message={model.actionErrorMessage}
-					onDismiss={model.dismissActionError}
-				/>
-			</Host>
+			<Host style={{ flex: 1 }}>{content}</Host>
 		</>
 	);
 }

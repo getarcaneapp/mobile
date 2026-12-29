@@ -152,7 +152,7 @@ export function RolesDestination() {
 			kind: 'button',
 			id: 'oidc',
 			icon: 'gearshape',
-			label: 'Manage OIDC Role Mappings',
+			label: 'OIDC Role Mappings',
 			onPress: model.openOIDCMappings
 		});
 	}

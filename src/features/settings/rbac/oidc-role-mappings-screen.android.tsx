@@ -2,7 +2,7 @@ import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 
-import { OidcRoleMapping, OidcRoleMappingSource } from '@/sdk/models/role/OidcRoleMapping';
+import type { OidcRoleMapping } from '@/sdk/models/role/OidcRoleMapping';
 import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { ResourceCountSectionHeader } from '@/ui/components/labels';
@@ -12,19 +12,13 @@ import { m3Type, monoFamily } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 import { MaterialListGroup } from '@/ui/material/list';
 
-import { ActionErrorAlert } from '../shared/action-error-alert';
 import { CenteredMessage } from '../shared/android-material';
-import { AndroidToolbar } from '../shared/android-toolbar';
-import { LongPressMenu } from '../shared/long-press-menu';
 
 import { displayScopeLabel, roleDisplayName, roleIconColor, roleSystemImage } from './rbac-models';
-import {
-	isManualMapping,
-	useOIDCRoleMappings,
-	type OIDCRoleMappingsModel
-} from './use-oidc-role-mappings';
+import { mappingSourceLabel } from './rbac-scope';
+import { useOIDCRoleMappings, type OIDCRoleMappingsModel } from './use-oidc-role-mappings';
 
-function MappingItem({
+function MappingRow({
 	model,
 	mapping
 }: {
@@ -32,25 +26,9 @@ function MappingItem({
 	mapping: OidcRoleMapping;
 }) {
 	const role = model.roleFor(mapping);
-	const roleName = role ? roleDisplayName(role) : mapping.roleId;
-	const manual = isManualMapping(mapping);
+	const scope = displayScopeLabel(mapping.environmentId, model.availableEnvironments);
 	return (
-		<LongPressMenu
-			title={mapping.claimValue}
-			accessibilityLabel={`${mapping.claimValue} to ${roleName}`}
-			onPress={manual ? () => model.openEdit(mapping) : undefined}
-			items={
-				manual
-					? [
-							{
-								id: 'delete',
-								title: 'Delete',
-								destructive: true,
-								onPress: () => model.requestDelete(mapping)
-							}
-						]
-					: []
-			}
+		<View
 			style={{
 				flexDirection: 'row',
 				alignItems: 'center',
@@ -66,23 +44,23 @@ function MappingItem({
 				size={30}
 			/>
 			<View style={{ flex: 1, gap: 2 }}>
-				<View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
-					<Text style={[m3Type.bodyLarge, { color: colors.label, fontFamily: monoFamily }]}>
-						{mapping.claimValue}
-					</Text>
+				<Text
+					selectable
+					style={[m3Type.bodyLarge, { color: colors.label, fontFamily: monoFamily }]}
+				>
+					{mapping.claimValue}
+				</Text>
+				<View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
 					<Icon name="arrow.right" size={14} color={colors.tertiaryLabel} />
-					<Text style={[m3Type.bodyLarge, { color: colors.label, fontWeight: '600' }]}>
-						{roleName}
+					<Text style={[m3Type.titleSmall, { color: colors.label, flexShrink: 1 }]}>
+						{role ? roleDisplayName(role) : mapping.roleId}
 					</Text>
 				</View>
 				<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
-					{displayScopeLabel(mapping.environmentId, model.availableEnvironments)}
+					{`${scope} · ${mappingSourceLabel(mapping.source)}`}
 				</Text>
 			</View>
-			{OidcRoleMapping.sourceKind(mapping) === OidcRoleMappingSource.env ? (
-				<Icon name="lock.fill" size={16} color={colors.tertiaryLabel} />
-			) : null}
-		</LongPressMenu>
+		</View>
 	);
 }
 
@@ -92,12 +70,12 @@ export function OIDCRoleMappingsDestination() {
 	const { mappings } = model;
 
 	let content;
-	if (!model.canManage) {
+	if (!model.canView) {
 		content = (
 			<CenteredMessage
 				icon="lock.fill"
 				title="Admin Required"
-				message="Only global administrators can manage OIDC role mappings."
+				message="Only global administrators can view OIDC role mappings."
 			/>
 		);
 	} else if (model.isLoading && mappings.length === 0) {
@@ -115,7 +93,7 @@ export function OIDCRoleMappingsDestination() {
 			<CenteredMessage
 				icon="person.badge.key"
 				title="No Mappings"
-				message="Map an SSO claim value to a role to grant it on login."
+				message="SSO claim values that grant a role at sign-in appear here."
 			/>
 		);
 	} else {
@@ -128,7 +106,7 @@ export function OIDCRoleMappingsDestination() {
 							{index > 0 ? (
 								<View style={{ height: 0.5, marginLeft: 62, backgroundColor: colors.separator }} />
 							) : null}
-							<MappingItem model={model} mapping={mapping} />
+							<MappingRow model={model} mapping={mapping} />
 						</View>
 					))}
 				</MaterialListGroup>
@@ -139,19 +117,6 @@ export function OIDCRoleMappingsDestination() {
 	return (
 		<>
 			<Stack.Screen options={{ title: 'OIDC Role Mappings' }} />
-			{model.canManage ? (
-				<AndroidToolbar
-					items={[
-						{
-							kind: 'button',
-							id: 'add',
-							icon: 'plus',
-							label: 'Add Role Mapping',
-							onPress: model.openCreate
-						}
-					]}
-				/>
-			) : null}
 			<ScrollView
 				style={{ backgroundColor: colors.systemGroupedBackground }}
 				contentContainerStyle={{ flexGrow: 1, paddingBottom: 32 }}
@@ -168,11 +133,6 @@ export function OIDCRoleMappingsDestination() {
 			>
 				{content}
 			</ScrollView>
-			<ActionErrorAlert
-				title="Couldn't Delete Mapping"
-				message={model.actionErrorMessage}
-				onDismiss={model.dismissActionError}
-			/>
 		</>
 	);
 }

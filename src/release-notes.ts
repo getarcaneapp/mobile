@@ -34,7 +34,9 @@ export const releaseNotes: ReleaseNote[] = [
 			{
 				text: 'Activity History settings moved to Server Settings as Activity Retention.',
 				appliesTo: 'both'
-			}
+			},
+			{ text: 'OIDC Role Mappings and Federated Credentials are view-only.', appliesTo: 'both' },
+			{ text: 'LDAP settings are view-only.', appliesTo: 'v3' }
 		],
 		fixed: [
 			{ text: 'List titles covering rows while scrolling on iOS.', appliesTo: 'both' },

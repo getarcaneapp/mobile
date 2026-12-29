@@ -35,6 +35,17 @@ export function sourceCaption(source: string): string | undefined {
 	}
 }
 
+export function mappingSourceLabel(source: string): string {
+	switch (source) {
+		case 'manual':
+			return 'Manual';
+		case 'env':
+			return 'Environment variable';
+		default:
+			return source;
+	}
+}
+
 export function toAssignmentInput(assignment: UserAssignmentInput): UserAssignmentInput {
 	const input: UserAssignmentInput = { roleId: assignment.roleId };
 	if (assignment.environmentId !== undefined) input.environmentId = assignment.environmentId;

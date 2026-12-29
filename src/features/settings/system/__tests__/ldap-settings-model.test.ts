@@ -1,114 +1,68 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import {
-	initialLdapForm,
-	ldapSettingsBody,
-	ldapStateFromSettings,
-	ldapValidationError,
-	sameLdapForm,
-	storedBindPasswordAfterSave
-} from '../ldap-settings-model';
+import { ldapConfiguration, type LdapConfiguration } from '../ldap-settings-model';
+
+const bindDn = 'cn=arcane,ou=service accounts,dc=example,dc=com';
 
 const configured = {
 	ldapEnabled: 'true',
 	ldapUrl: 'ldaps://ldap.example.com',
-	ldapBindDn: 'cn=arcane,dc=example,dc=com',
-	ldapBindPassword: '********',
+	ldapBindDn: bindDn,
+	ldapBindPassword: 'hunter2',
 	ldapBase: 'dc=example,dc=com',
 	ldapAttributeUserUniqueIdentifier: 'entryUUID',
-	ldapAttributeUserUsername: 'uid',
-	ldapSyncInterval: '0 * * * *',
+	ldapAttributeUserEmail: ' ',
 	ldapStartTls: 'false',
-	authLocalEnabled: 'false',
-	oidcEnabled: 'false'
+	ldapSyncInterval: '*/30 * * * *'
 };
 
-describe('LDAP settings state', () => {
-	it('reads settings and keeps server defaults for missing keys', () => {
-		const state = ldapStateFromSettings(configured);
-		expect(state.supported).toBe(true);
-		expect(state.hasStoredBindPassword).toBe(true);
-		expect(state.localAuthEnabled).toBe(false);
-		expect(state.form.ldapEnabled).toBe(true);
-		expect(state.form.ldapStartTls).toBe(false);
-		expect(state.form.ldapSoftDeleteUsers).toBe(true);
-		expect(state.form.ldapAttributeGroupMember).toBe('member');
-		expect(state.form.ldapBindPassword).toBe('');
+const row = (configuration: LdapConfiguration, label: string) =>
+	[...configuration.status, ...configuration.sections.flatMap((section) => section.rows)].find(
+		(item) => item.label === label
+	);
+
+describe('LDAP configuration', () => {
+	it('reads the stored settings', () => {
+		const configuration = ldapConfiguration(configured);
+		expect(configuration.supported).toBe(true);
+		expect(configuration.enabled).toBe(true);
+		expect(row(configuration, 'Status')?.value).toBe('Enabled');
+		expect(row(configuration, 'Bind DN')).toEqual({
+			label: 'Bind DN',
+			value: bindDn,
+			stacked: 'code'
+		});
+		expect(row(configuration, 'Unique Identifier')?.value).toBe('entryUUID');
+		expect(row(configuration, 'StartTLS')?.value).toBe('Off');
+		expect(row(configuration, 'Sync Schedule')?.value).toBe('*/30 * * * *');
+	});
+
+	it('keeps server defaults for missing keys', () => {
+		const configuration = ldapConfiguration({ ldapEnabled: 'false' });
+		expect(configuration.enabled).toBe(false);
+		expect(row(configuration, 'Status')?.value).toBe('Disabled');
+		expect(row(configuration, 'User Filter')?.value).toBe('(objectClass=person)');
+		expect(row(configuration, 'StartTLS')?.value).toBe('On');
+		expect(row(configuration, 'Skip TLS Verify')?.value).toBe('Off');
+		expect(row(configuration, 'Group Member')?.value).toBe('member');
+	});
+
+	it('names empty settings', () => {
+		const configuration = ldapConfiguration({ ...configured, ldapBase: '' });
+		expect(row(configuration, 'Base DN')).toEqual({ label: 'Base DN', value: 'Not set' });
+		expect(row(configuration, 'Email')?.value).toBe('Not set');
+	});
+
+	it('never exposes the bind password', () => {
+		const configuration = ldapConfiguration(configured);
+		expect(row(configuration, 'Bind Password')?.value).toBe('Stored');
+		expect(JSON.stringify(configuration)).not.toContain('hunter2');
+		expect(
+			row(ldapConfiguration({ ...configured, ldapBindPassword: '' }), 'Bind Password')?.value
+		).toBe('Not set');
 	});
 
 	it('reports servers without LDAP', () => {
-		expect(ldapStateFromSettings({ authLocalEnabled: 'true' }).supported).toBe(false);
-	});
-
-	it('compares forms field by field', () => {
-		expect(sameLdapForm(initialLdapForm, { ...initialLdapForm })).toBe(true);
-		expect(sameLdapForm(initialLdapForm, { ...initialLdapForm, ldapUrl: 'x' })).toBe(false);
-	});
-});
-
-describe('LDAP validation', () => {
-	const state = ldapStateFromSettings(configured);
-
-	it('accepts a complete configuration with a stored password', () => {
-		expect(ldapValidationError(state.form, state)).toBeUndefined();
-	});
-
-	it('lists missing required fields', () => {
-		const error = ldapValidationError({ ...state.form, ldapUrl: ' ', ldapBase: '' }, state);
-		expect(error).toBe('Required when LDAP is enabled: Server URL, Base DN.');
-	});
-
-	it('requires a new password when clearing the stored one', () => {
-		const error = ldapValidationError({ ...state.form, ldapClearBindPassword: true }, state);
-		expect(error).toContain('Bind Password');
-	});
-
-	it('keeps at least one sign-in method', () => {
-		expect(ldapValidationError({ ...state.form, ldapEnabled: false }, state)).toBe(
-			'Keep at least one sign-in method enabled.'
-		);
-		expect(
-			ldapValidationError(
-				{ ...state.form, ldapEnabled: false },
-				{ ...state, localAuthEnabled: true }
-			)
-		).toBeUndefined();
-	});
-});
-
-describe('LDAP settings body', () => {
-	it('sends every LDAP key and omits an unchanged password', () => {
-		const body = ldapSettingsBody({ ...initialLdapForm, ldapUrl: ' ldaps://x ' });
-		expect(body.ldapUrl).toBe('ldaps://x');
-		expect(body.ldapStartTls).toBe('true');
-		expect(body.ldapSyncInterval).toBe('0 * * * *');
-		expect('ldapBindPassword' in body).toBe(false);
-		expect('ldapClearBindPassword' in body).toBe(false);
-	});
-
-	it('sends a new password or clears the stored one', () => {
-		expect(
-			ldapSettingsBody({ ...initialLdapForm, ldapBindPassword: 's3cret' }).ldapBindPassword
-		).toBe('s3cret');
-		expect(
-			ldapSettingsBody({
-				...initialLdapForm,
-				ldapBindPassword: 'ignored',
-				ldapClearBindPassword: true
-			}).ldapBindPassword
-		).toBe('');
-	});
-});
-
-describe('stored bind password after save', () => {
-	it('tracks whether a password remains on the server', () => {
-		expect(storedBindPasswordAfterSave(initialLdapForm, true)).toBe(true);
-		expect(storedBindPasswordAfterSave(initialLdapForm, false)).toBe(false);
-		expect(storedBindPasswordAfterSave({ ...initialLdapForm, ldapBindPassword: 'x' }, false)).toBe(
-			true
-		);
-		expect(
-			storedBindPasswordAfterSave({ ...initialLdapForm, ldapClearBindPassword: true }, true)
-		).toBe(false);
+		expect(ldapConfiguration({ authLocalEnabled: 'true' }).supported).toBe(false);
 	});
 });

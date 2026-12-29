@@ -5,7 +5,6 @@ import {
 	HStack,
 	Label,
 	List,
-	SwipeActions,
 	Text,
 	VStack
 } from '@expo/ui/swift-ui';
@@ -25,7 +24,6 @@ import { Stack } from 'expo-router';
 import type { FederatedCredential } from '@/sdk/models/federated/FederatedCredential';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { PaginatedListFooter } from '@/ui/components/paginated-list';
-import { AppToolbar } from '@/ui/components/toolbar';
 import { DisclosureChevron } from '@/ui/settings-row';
 
 import { ContentUnavailableWithActions } from '../shared/content-unavailable-actions';
@@ -41,7 +39,7 @@ function CredentialRow({
 	model: FederatedCredentialsModel;
 	credential: FederatedCredential;
 }) {
-	const link = (
+	return (
 		<Button
 			onPress={() => model.openDetail(credential)}
 			modifiers={[buttonStyle('plain'), disabled(!model.canRead)]}
@@ -72,20 +70,6 @@ function CredentialRow({
 			</HStack>
 		</Button>
 	);
-	if (!model.canManage) return link;
-	return (
-		<SwipeActions>
-			{link}
-			<SwipeActions.Actions edge="trailing" allowsFullSwipe={false}>
-				<Button
-					role="destructive"
-					label="Delete"
-					systemImage="trash"
-					onPress={() => model.requestDelete(credential)}
-				/>
-			</SwipeActions.Actions>
-		</SwipeActions>
-	);
 }
 
 export function FederatedCredentialsDestination() {
@@ -98,7 +82,7 @@ export function FederatedCredentialsDestination() {
 			<ContentUnavailableView
 				title="Federated Credentials Unavailable"
 				systemImage="key.slash"
-				description="This server does not support federated credential management."
+				description="This server does not support federated credentials."
 			/>
 		);
 	} else if (model.loading && credentials.length === 0) {
@@ -126,11 +110,10 @@ export function FederatedCredentialsDestination() {
 		);
 	} else if (credentials.length === 0) {
 		content = (
-			<ContentUnavailableWithActions
+			<ContentUnavailableView
 				title="No Federated Credentials"
 				systemImage="key"
-				description="Create a credential to let workloads sign in with tokens from an external OIDC issuer."
-				actions={model.canManage ? [{ title: 'Create Credential', onPress: model.showCreate }] : []}
+				description="Workloads that sign in with tokens from an external OIDC issuer appear here."
 			/>
 		);
 	} else {
@@ -161,15 +144,6 @@ export function FederatedCredentialsDestination() {
 					}
 				}}
 			/>
-			{model.canManage && !model.unsupported ? (
-				<AppToolbar>
-					<Stack.Toolbar.Button
-						icon="plus"
-						accessibilityLabel="Create Credential"
-						onPress={model.showCreate}
-					/>
-				</AppToolbar>
-			) : null}
 			<Host style={{ flex: 1 }}>{content}</Host>
 		</>
 	);

@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { withCleanup } from '@/core/with-cleanup';
 import { colors, systemColors } from '@/theme/colors';
@@ -11,8 +11,6 @@ import { Icon } from '@/ui/Icon';
 import { MaterialListGroup } from '@/ui/material/list';
 
 import { CenteredMessage } from '../shared/android-material';
-import { AndroidToolbar } from '../shared/android-toolbar';
-import { LongPressMenu } from '../shared/long-press-menu';
 import { useFederatedCredentials } from './use-federated-credentials';
 
 export function FederatedCredentialsDestination() {
@@ -36,7 +34,7 @@ export function FederatedCredentialsDestination() {
 			<CenteredMessage
 				icon="key.slash"
 				title="Federated Credentials Unavailable"
-				message="This server does not support federated credential management."
+				message="This server does not support federated credentials."
 			/>
 		);
 	} else if (model.loading && credentials.length === 0) {
@@ -67,10 +65,7 @@ export function FederatedCredentialsDestination() {
 			<CenteredMessage
 				icon="key"
 				title="No Federated Credentials"
-				message="Create a credential to let workloads sign in with tokens from an external OIDC issuer."
-				action={
-					model.canManage ? { title: 'Create Credential', onPress: model.showCreate } : undefined
-				}
+				message="Workloads that sign in with tokens from an external OIDC issuer appear here."
 			/>
 		);
 	} else {
@@ -82,21 +77,11 @@ export function FederatedCredentialsDestination() {
 							{index > 0 ? (
 								<View style={{ height: 0.5, marginLeft: 56, backgroundColor: colors.separator }} />
 							) : null}
-							<LongPressMenu
-								title={credential.name}
-								onPress={model.canRead ? () => model.openDetail(credential) : undefined}
-								items={
-									model.canManage
-										? [
-												{
-													id: 'delete',
-													title: 'Delete',
-													destructive: true,
-													onPress: () => model.requestDelete(credential)
-												}
-											]
-										: []
-								}
+							<Pressable
+								onPress={() => model.openDetail(credential)}
+								disabled={!model.canRead}
+								accessibilityRole="button"
+								android_ripple={{ color: colors.separator as string }}
 								style={{
 									flexDirection: 'row',
 									alignItems: 'center',
@@ -115,7 +100,7 @@ export function FederatedCredentialsDestination() {
 										{credential.enabled ? 'Enabled' : 'Disabled'}
 									</Text>
 								</View>
-							</LongPressMenu>
+							</Pressable>
 						</View>
 					))}
 				</MaterialListGroup>
@@ -141,19 +126,6 @@ export function FederatedCredentialsDestination() {
 					}
 				}}
 			/>
-			{model.canManage && !model.unsupported ? (
-				<AndroidToolbar
-					items={[
-						{
-							kind: 'button',
-							id: 'create',
-							icon: 'plus',
-							label: 'Create Credential',
-							onPress: model.showCreate
-						}
-					]}
-				/>
-			) : null}
 			<ScrollView
 				contentInsetAdjustmentBehavior="automatic"
 				style={{ backgroundColor: colors.systemGroupedBackground }}

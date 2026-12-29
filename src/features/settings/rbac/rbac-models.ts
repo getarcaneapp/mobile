@@ -96,12 +96,6 @@ export function useCanManageRoles(): boolean {
 	return User.isGlobalAdmin(user) || User.hasPermission(user, Permission.Roles.list);
 }
 
-export function useCanManageOIDCMappings(): boolean {
-	const user = useClientManager((s) => s.currentUser);
-	if (!user) return false;
-	return User.isGlobalAdmin(user);
-}
-
 export function useIsGlobalAdmin(): boolean {
 	const user = useClientManager((s) => s.currentUser);
 	return user ? User.isGlobalAdmin(user) : false;

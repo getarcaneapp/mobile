@@ -193,7 +193,7 @@ export function RolesDestination() {
 					{model.canAccessOIDCMappings ? (
 						<Stack.Toolbar.Button
 							icon="gearshape"
-							accessibilityLabel="Manage OIDC Role Mappings"
+							accessibilityLabel="OIDC Role Mappings"
 							onPress={model.openOIDCMappings}
 						/>
 					) : null}
