@@ -74,7 +74,11 @@ export function useJobSchedule(
 		try {
 			const loaded = await loadSchedule(client, environmentID, key, canReadSettings);
 			const isOutdated = saveCount.current !== savesAtStart;
-			setSaved((latest) => (isOutdated && latest ? { ...loaded, value: latest.value } : loaded));
+			if (isOutdated) {
+				setSaved((latest) => latest && { ...loaded, value: latest.value });
+				return;
+			}
+			setSaved(loaded);
 			setFormError(undefined);
 		} catch (error) {
 			setFormError(friendlyErrorMessage(error));
