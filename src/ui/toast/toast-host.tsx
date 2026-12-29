@@ -9,7 +9,7 @@ import { useNavigationLayout } from '@/features/navigation/use-navigation-layout
 import { useClientManager } from '@/stores/client-manager';
 import { colors, systemColors } from '@/theme/colors';
 import { useAccentColor } from '@/theme/accent';
-import { ArcaneProgressBar } from '@/ui/components/arcane-progress-bar';
+import { ArcaneProgressFill } from '@/ui/components/arcane-progress-fill';
 import { GlassSurface } from '@/ui/glass';
 import { Icon } from '@/ui/Icon';
 
@@ -22,15 +22,19 @@ const dockInset = Platform.OS === 'ios' ? 21 : edgeInset;
 const searchBarInset = Platform.OS === 'ios' ? 28 : edgeInset;
 const capsule = { borderRadius: 999, borderCurve: 'continuous' } as const;
 
+const isWorking = (toast: Toast) =>
+	toast.activityState === 'running' || (toast.isPersistent === true && !toast.activityState);
+
 function ToastProgress({ toast }: { toast: Toast }) {
 	const accent = useAccentColor();
-	const progress = toast.activityProgress;
-	const isWorking =
-		toast.activityState === 'running' || (toast.isPersistent && !toast.activityState);
-	if (progress === undefined && !isWorking) return null;
-	const stateColor =
-		isWorking && toast.symbolTint !== systemColors.red ? undefined : toast.symbolTint;
-	return <ArcaneProgressBar color={stateColor ?? accent} progress={progress} />;
+	const isRunning = isWorking(toast);
+	if (!isRunning && toast.activityState === undefined) return null;
+	const isFailing = toast.symbolTint === systemColors.red;
+	const color = isRunning && !isFailing ? accent : toast.symbolTint;
+	if (color === undefined) return null;
+	return (
+		<ArcaneProgressFill color={color} progress={toast.activityProgress} isRunning={isRunning} />
+	);
 }
 
 export function ToastHost({
@@ -95,24 +99,23 @@ function ToastCapsule({ toast, inset }: { toast: Toast; inset: number }) {
 			{toast.symbol ? (
 				<Icon
 					name={toast.symbol}
-					color={toast.symbolTint ?? colors.label}
+					color={(isActivity && isWorking(toast) ? undefined : toast.symbolTint) ?? colors.label}
 					size={isActivity ? 17 : 20}
 				/>
 			) : null}
-			<View style={{ flex: 1, gap: 6, paddingVertical: 8 }}>
-				<Text
-					numberOfLines={isActivity ? 1 : 2}
-					style={{
-						color: colors.label,
-						fontSize: isActivity ? 15 : 17,
-						fontWeight: isActivity ? '500' : '400'
-					}}
-				>
-					{toast.title}
-				</Text>
-				<ToastProgress toast={toast} />
-			</View>
-			{toast.activityProgress !== undefined ? (
+			<Text
+				numberOfLines={isActivity ? 1 : 2}
+				style={{
+					flex: 1,
+					paddingVertical: 8,
+					color: colors.label,
+					fontSize: isActivity ? 15 : 17,
+					fontWeight: isActivity ? '500' : '400'
+				}}
+			>
+				{toast.title}
+			</Text>
+			{toast.activityProgress !== undefined && isWorking(toast) ? (
 				<Text style={{ fontSize: 12, color: colors.secondaryLabel, fontVariant: ['tabular-nums'] }}>
 					{`${Math.round(toast.activityProgress * 100)}%`}
 				</Text>
@@ -141,6 +144,7 @@ function ToastCapsule({ toast, inset }: { toast: Toast; inset: number }) {
 			>
 				<GlassSurface style={capsule}>
 					<View style={{ ...capsule, overflow: 'hidden' }}>
+						<ToastProgress toast={toast} />
 						{tapAction ? (
 							<Pressable
 								accessibilityRole="button"

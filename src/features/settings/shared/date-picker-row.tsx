@@ -1,5 +1,5 @@
 import { Host } from '@/ui/host';
-import { DatePickerDialog, TimePickerDialog } from '@expo/ui/jetpack-compose';
+import { DatePickerDialog } from '@expo/ui/jetpack-compose';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -16,36 +16,28 @@ export function DatePickerRow({
 	value,
 	onChange,
 	minimumDate,
-	includesTime = false,
 	disabled = false
 }: {
 	title: string;
 	value: Date;
 	onChange: (date: Date) => void;
 	minimumDate?: Date;
-	includesTime?: boolean;
 	disabled?: boolean;
 }) {
-	const [step, setStep] = useState<'closed' | 'date' | 'time'>('closed');
-	const label = formatDate(value, 'abbreviated', includesTime ? 'shortened' : 'omitted');
+	const [isPicking, setIsPicking] = useState(false);
+	const label = formatDate(value, 'abbreviated', 'omitted');
 
 	const pickDate = (picked: Date) => {
 		const next = new Date(value);
 		next.setFullYear(picked.getUTCFullYear(), picked.getUTCMonth(), picked.getUTCDate());
 		onChange(next);
-		setStep(includesTime ? 'time' : 'closed');
-	};
-	const pickTime = (picked: Date) => {
-		const next = new Date(value);
-		next.setHours(picked.getHours(), picked.getMinutes(), 0, 0);
-		onChange(next);
-		setStep('closed');
+		setIsPicking(false);
 	};
 
 	return (
 		<View>
 			<Pressable
-				onPress={() => setStep('date')}
+				onPress={() => setIsPicking(true)}
 				disabled={disabled}
 				accessibilityRole="button"
 				accessibilityLabel={`${title}, ${label}`}
@@ -62,22 +54,13 @@ export function DatePickerRow({
 				<Text style={[m3Type.bodyLarge, { color: colors.label, flex: 1 }]}>{title}</Text>
 				<Text style={[m3Type.labelLarge, { color: m3.primary }]}>{label}</Text>
 			</Pressable>
-			{step === 'date' ? (
+			{isPicking ? (
 				<Host matchContents>
 					<DatePickerDialog
 						initialDate={localDayAsUTC(value).toISOString()}
 						selectableDates={minimumDate ? { start: localDayAsUTC(minimumDate) } : undefined}
 						onDateSelected={pickDate}
-						onDismissRequest={() => setStep('closed')}
-					/>
-				</Host>
-			) : null}
-			{step === 'time' ? (
-				<Host matchContents>
-					<TimePickerDialog
-						initialDate={value.toISOString()}
-						onDateSelected={pickTime}
-						onDismissRequest={() => setStep('closed')}
+						onDismissRequest={() => setIsPicking(false)}
 					/>
 				</Host>
 			) : null}

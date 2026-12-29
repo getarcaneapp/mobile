@@ -23,7 +23,7 @@ it('restores the saved tab bar', async () => {
 	expect(await pinnedTabs()).toEqual(saved.tabs);
 });
 
-it.each(['timeouts', 'tunnel', 'branding'])(
+it.each(['timeouts', 'tunnel', 'branding', 'oidcRoleMappings', 'federatedCredentials'])(
 	'falls back to the default tab bar when it holds the removed %s tab',
 	async (removed) => {
 		saved.tabs = [removed, 'containers', 'images', 'projects'];

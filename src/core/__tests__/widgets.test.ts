@@ -189,7 +189,13 @@ describe('widget links', () => {
 			environmentName: undefined
 		});
 		assert.equal(parseWidgetLink('arcane-mobile://open?tab=nope')?.tab, 'dashboard');
-		for (const removed of ['timeouts', 'tunnel', 'branding'])
+		for (const removed of [
+			'timeouts',
+			'tunnel',
+			'branding',
+			'oidcRoleMappings',
+			'federatedCredentials'
+		])
 			assert.equal(parseWidgetLink(`arcane-mobile://open?tab=${removed}`)?.tab, 'dashboard');
 		assert.equal(parseWidgetLink('arcane-mobile://opener?tab=updates'), undefined);
 		assert.equal(parseWidgetLink('arcane-mobile://passkey-callback?state=x'), undefined);

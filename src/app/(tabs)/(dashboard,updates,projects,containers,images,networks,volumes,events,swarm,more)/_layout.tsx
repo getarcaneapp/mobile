@@ -64,14 +64,12 @@ export default function TabStackLayout({ segment }: { segment?: string }) {
 				<Stack.Screen name="settings/users/create" options={plainLargeSheetOptions} />
 				<Stack.Screen name="settings/rbac/new-role" options={plainLargeSheetOptions} />
 				<Stack.Screen name="settings/rbac/add-role-assignment" options={plainLargeSheetOptions} />
-				<Stack.Screen name="settings/rbac/oidc-mapping" options={plainLargeSheetOptions} />
 				<Stack.Screen name="settings/rbac/new-group" options={plainLargeSheetOptions} />
 				<Stack.Screen name="settings/rbac/add-group-members" options={plainLargeSheetOptions} />
 				<Stack.Screen name="settings/rbac/group-claim-mapping" options={plainLargeSheetOptions} />
 				<Stack.Screen name="settings/api-keys/create" options={plainLargeSheetOptions} />
 				<Stack.Screen name="settings/api-keys/edit" options={plainLargeSheetOptions} />
 				<Stack.Screen name="settings/api-keys/secret" options={plainLargeSheetOptions} />
-				<Stack.Screen name="settings/federated/form" options={plainLargeSheetOptions} />
 				<Stack.Screen name="settings/webhooks/create" options={plainLargeSheetOptions} />
 				<Stack.Screen name="settings/webhooks/token" options={plainLargeSheetOptions} />
 				<Stack.Screen name="settings/registries/form" options={plainLargeSheetOptions} />

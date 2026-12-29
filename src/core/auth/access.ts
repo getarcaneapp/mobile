@@ -65,8 +65,6 @@ export function canAccessTab(tab: AppTab, context: AccessContext): boolean {
 	if (!context.advancedFeatures && isAdvancedTab(tab)) return false;
 
 	switch (tab) {
-		case 'federatedCredentials':
-			return User.hasPermission(user, 'federated:list');
 		case 'groups':
 			if (context.apiGeneration !== 'v3' || !Group.isSupported(context.permissionsManifest))
 				return false;

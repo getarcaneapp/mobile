@@ -22,8 +22,6 @@ export function useRolesList() {
 	const nav = useSettingsNavigation();
 	const client = useClientManager((s) => s.client);
 	const canManageRoles = useCanManageRoles();
-	const canAccessOIDCMappings = useClientManager((s) => s.canAccess('oidcRoleMappings'));
-	useClientManager((s) => s.accessGeneration);
 
 	const [searchText, setSearchText] = useState('');
 	const debouncedSearch = useDebounced(searchText, ListUX.searchDebounce);
@@ -111,12 +109,10 @@ export function useRolesList() {
 		builtIns,
 		customs,
 		canManageRoles,
-		canAccessOIDCMappings,
 		searchText,
 		setSearchText,
 		openRole,
 		openCreate,
-		openOIDCMappings: () => nav.push('oidcRoleMappings'),
 		requestDelete: setPendingDeleteRole,
 		actionErrorMessage,
 		dismissActionError: () => setActionErrorMessage(undefined)

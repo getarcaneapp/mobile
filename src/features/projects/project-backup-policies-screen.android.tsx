@@ -50,11 +50,8 @@ function PolicySection({
 					autocorrectionDisabled
 				/>
 				<FormNumberField
-					title={
-						policy.retentionCount === 0
-							? 'Keep all backups'
-							: `Keep ${policy.retentionCount} backups`
-					}
+					title="Backups to keep"
+					helper={policy.retentionCount === 0 ? 'Keeps all backups' : undefined}
 					placeholder="7"
 					text={String(policy.retentionCount)}
 					onChangeText={(text) => model.update(policy.id, { retentionCount: clampRetention(text) })}
