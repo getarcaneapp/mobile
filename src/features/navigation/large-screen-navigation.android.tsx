@@ -1,4 +1,4 @@
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { systemImage, tabBarTitle, type PinnableTab } from '@/core/app-tab';
@@ -92,21 +92,27 @@ function NavigationRail() {
 			style={{
 				width: railWidth + insets.left,
 				paddingLeft: insets.left,
-				paddingTop: insets.top + 44,
-				paddingBottom: insets.bottom + 16,
-				gap: 12,
 				backgroundColor: colors.systemBackground
 			}}
 		>
-			{destinations.map((destination) => (
-				<RailItem
-					key={destination.id}
-					destination={destination}
-					selected={focusedGroup === destination.id}
-					labeled={showTabLabels}
-					onPress={() => selectTab(destination.id)}
-				/>
-			))}
+			<ScrollView
+				showsVerticalScrollIndicator={false}
+				contentContainerStyle={{
+					paddingTop: insets.top + 44,
+					paddingBottom: insets.bottom + 16,
+					gap: 12
+				}}
+			>
+				{destinations.map((destination) => (
+					<RailItem
+						key={destination.id}
+						destination={destination}
+						selected={focusedGroup === destination.id}
+						labeled={showTabLabels}
+						onPress={() => selectTab(destination.id)}
+					/>
+				))}
+			</ScrollView>
 		</View>
 	);
 }
