@@ -8,7 +8,9 @@ import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { PublicSetting } from '@/sdk/models/settings/Settings';
 import { useClientManager } from '@/stores/client-manager';
+import { useEnvironmentName } from '@/stores/environments-store';
 import { useFormError } from '@/ui/components/form-error-state';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { parseWholeNumber } from '@/core/text';
@@ -215,6 +217,9 @@ async function persistAuthenticationSettings(
 export function useAuthenticationSettings() {
 	const client = useClientManager((s) => s.client);
 	const activeEnvironmentID = useClientManager((s) => s.activeEnvironmentID);
+	const isServerWide = useClientManager((s) => s.apiGeneration === 'v3');
+	const [environmentID, setEnvironmentID] = useState(activeEnvironmentID);
+	const environmentName = useEnvironmentName(environmentID);
 	const cached = useCachedClient();
 
 	const [form, setForm] = useState<AuthenticationForm>(initialForm);
@@ -232,6 +237,9 @@ export function useAuthenticationSettings() {
 	});
 
 	const hasChanges = !isLoading && originalState !== undefined && !sameForm(form, originalState);
+	useUnsavedChanges(hasChanges);
+	if (environmentID !== activeEnvironmentID && !hasChanges && !isSaving)
+		setEnvironmentID(activeEnvironmentID);
 
 	const update = useCallback(
 		<Key extends keyof AuthenticationForm>(key: Key, value: AuthenticationForm[Key]) => {
@@ -250,7 +258,7 @@ export function useAuthenticationSettings() {
 		await withCleanup(
 			async () => {
 				try {
-					const loaded = await loadAuthenticationState(client, activeEnvironmentID);
+					const loaded = await loadAuthenticationState(client, environmentID);
 					if (request !== loadRequest.current) return;
 					setForm(loaded.form);
 					setOidcEnvForced(loaded.oidcEnvForced);
@@ -264,7 +272,7 @@ export function useAuthenticationSettings() {
 				if (request === loadRequest.current) setIsLoading(false);
 			}
 		);
-	}, [client, activeEnvironmentID, setFormError]);
+	}, [client, environmentID, setFormError]);
 
 	useEffect(() => {
 		void loadSettings();
@@ -296,7 +304,7 @@ export function useAuthenticationSettings() {
 		await withCleanup(
 			async () => {
 				try {
-					await persistAuthenticationSettings(client, activeEnvironmentID, body, cached);
+					await persistAuthenticationSettings(client, environmentID, body, cached);
 					showToast(Toasts.success('Authentication settings saved'));
 					if (request !== loadRequest.current) return;
 					setOriginalState({ ...current, oidcClientSecret: '' });
@@ -312,7 +320,7 @@ export function useAuthenticationSettings() {
 			},
 			() => setIsSaving(false)
 		);
-	}, [client, activeEnvironmentID, cached, originalState, setFormError]);
+	}, [client, environmentID, cached, originalState, setFormError]);
 
 	return {
 		form,
@@ -320,6 +328,8 @@ export function useAuthenticationSettings() {
 		isLoading,
 		isSaving,
 		formError,
+		otherAgentName:
+			isServerWide || environmentID === activeEnvironmentID ? undefined : environmentName,
 		oidcEnvForced,
 		oidcSecretPlaceholder: hasStoredOidcSecret ? 'Keep current value' : 'OIDC client secret',
 		hasChanges,

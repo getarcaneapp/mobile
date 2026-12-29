@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
 import { useClientManager } from '@/stores/client-manager';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { settingsPayloads, useSettingsNavigation } from '../shared/settings-routes';
@@ -22,6 +23,7 @@ export function useNewGroup() {
 	const [isSaving, setIsSaving] = useState(false);
 	const [errorMessage, setErrorMessage] = useState<string>();
 
+	const leave = useUnsavedChanges(name !== '' || description !== '');
 	const trimmedName = name.trim();
 	const canSave = trimmedName !== '' && !isSaving;
 
@@ -41,7 +43,7 @@ export function useNewGroup() {
 					await client.groups.create({ body });
 					showToast(Toasts.success('Group created'));
 					if (payload) await payload.onCreated();
-					nav.back();
+					leave();
 				} catch (error) {
 					const fields = validationFields(error);
 					setErrorMessage(fields ? formatValidationFields(fields) : friendlyErrorMessage(error));

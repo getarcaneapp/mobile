@@ -15,11 +15,13 @@ import {
 	filterSecretRows,
 	initialChoice,
 	initialDraft,
+	providerDraftHasChanges,
 	providerStatus,
 	providerUpdateRequest,
 	secretRows,
 	testedKeysPreview,
-	validateDraft
+	validateDraft,
+	type SecretProviderDraft
 } from '../secret-providers-logic';
 
 const vault: SecretProviderDefinition = {
@@ -192,6 +194,34 @@ describe('validateDraft', () => {
 		const draft = { ...initialDraft(provider), allEnvironments: false };
 		const errors = validateDraft({ draft, definition: vault, provider, drops: false });
 		expect(errors.scope).toBe('Select at least one agent.');
+	});
+});
+
+describe('providerDraftHasChanges', () => {
+	const presets = [{ definition: vault, source: 'id: vault-kv2' }];
+	const changed = (patch: Partial<SecretProviderDraft>) => {
+		const draft = { ...initialDraft(provider), ...patch };
+		const choice = draft.choice || initialChoice(provider, presets);
+		return providerDraftHasChanges({ draft, choice, provider, presets });
+	};
+
+	it('is clean until something differs from the saved provider', () => {
+		expect(changed({})).toBe(false);
+		expect(changed({ name: 'Vault 2' })).toBe(true);
+		expect(changed({ inputs: { baseUrl: 'https://other.example' } })).toBe(true);
+		expect(changed({ credentials: { token: 's.1' } })).toBe(true);
+		expect(changed({ clearedCredentials: { namespace: true } })).toBe(true);
+		expect(changed({ environmentIDs: ['1'] })).toBe(true);
+	});
+
+	it('is clean again after restoring the original values', () => {
+		expect(changed({ choice: 'vault-kv2', customYAML: 'id: vault-kv2' })).toBe(false);
+		expect(changed({ credentials: { token: '' } })).toBe(false);
+		expect(changed({ clearedCredentials: { namespace: false } })).toBe(false);
+	});
+
+	it('counts a custom definition as a change', () => {
+		expect(changed({ choice: customDefinitionChoice, customYAML: 'id: mine' })).toBe(true);
 	});
 });
 

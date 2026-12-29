@@ -288,9 +288,7 @@ function PodmanQuadletEditorScreenContent() {
 				: (colors.secondaryLabel as string);
 	return (
 		<>
-			<Stack.Screen
-				options={{ title: model.title, gestureEnabled: !(model.hasChanges || model.isSaving) }}
-			/>
+			<Stack.Screen options={{ title: model.title }} />
 			<AndroidToolbar
 				placement="left"
 				items={[

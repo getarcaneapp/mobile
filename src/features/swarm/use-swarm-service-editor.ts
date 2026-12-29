@@ -8,6 +8,7 @@ import type { EnvironmentID } from '@/sdk/client/environment';
 import type { SwarmServiceInspect } from '@/sdk/models/swarm/SwarmServices';
 import { useClientManager } from '@/stores/client-manager';
 import { useFormError } from '@/ui/components/form-error-state';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { screenCache } from '@/features/networks/tab-routes';
@@ -69,6 +70,7 @@ export function useSwarmServiceEditor() {
 
 	const isEditing = existing !== undefined;
 	const hasChanges = !draftsEqual(draft, initialDraft);
+	const leave = useUnsavedChanges(hasChanges);
 	const dismiss = () => {
 		if (router.canGoBack()) router.back();
 	};
@@ -114,7 +116,7 @@ export function useSwarmServiceEditor() {
 					swarmChanged(envID);
 					showToast(Toasts.success(successMessage));
 					if (warning) showToast(Toasts.info(warning));
-					dismiss();
+					leave();
 				} catch (error) {
 					setFormError(friendlyErrorMessage(error));
 				}

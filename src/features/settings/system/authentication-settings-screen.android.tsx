@@ -7,7 +7,8 @@ import {
 	FormNumberField,
 	FormPicker,
 	FormSecureField,
-	FormTextField
+	FormTextField,
+	FormValueRow
 } from '@/ui/components/form-fields';
 
 import { M3Section, SwitchRow } from '../shared/android-material';
@@ -38,6 +39,11 @@ export function AuthenticationDestination() {
 					contentContainerStyle={{ paddingBottom: 24 }}
 					keyboardShouldPersistTaps="handled"
 				>
+					{model.otherAgentName !== undefined ? (
+						<M3Section>
+							<FormValueRow title="Applying settings for" value={model.otherAgentName} />
+						</M3Section>
+					) : null}
 					<M3Section
 						title="Local Authentication"
 						footer={

@@ -7,6 +7,7 @@ import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { GitCredential } from '@/sdk/models/gitOps/GitCredential';
 import { useClientManager } from '@/stores/client-manager';
 import { useFormError } from '@/ui/components/form-error-state';
+import { useChangedSinceOpen, useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useRoutePayload } from '../dynamic-resources/dynamic-resource-routes';
@@ -42,6 +43,7 @@ export function useGitCredentialForm() {
 	const payload = useRoutePayload<GitCredentialFormPayload>();
 	const credential = payload?.credential;
 	const [form, setForm] = useState(() => gitCredentialForm(credential));
+	const leave = useUnsavedChanges(useChangedSinceOpen(form));
 	const [saving, setSaving] = useState(false);
 	const [formError, setFormError] = useFormError();
 
@@ -59,7 +61,7 @@ export function useGitCredentialForm() {
 				}
 				showToast(Toasts.success(credential ? 'Credential saved' : 'Credential created'));
 				payload?.onSaved();
-				nav.back();
+				leave();
 			},
 			() => setSaving(false)
 		);

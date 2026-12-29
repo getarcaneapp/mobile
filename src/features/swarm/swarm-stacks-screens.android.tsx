@@ -7,7 +7,6 @@ import type { SwarmStackSummary } from '@/sdk/models/swarm/SwarmStack';
 import { colors, systemColors } from '@/theme/colors';
 import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
-import { DeleteConfirmationHost } from '@/ui/components/delete-confirmation';
 import { FormPicker, FormTextField } from '@/ui/components/form-fields';
 import { GroupedFlashList, groupPosition } from '@/ui/components/grouped-flash-list';
 import { ResourceCountLabel } from '@/ui/components/labels';
@@ -15,6 +14,7 @@ import { PaginatedListFooter } from '@/ui/components/paginated-list';
 import { RowIcon } from '@/ui/components/row-icon';
 import { ScrollableTabBar } from '@/ui/components/scrollable-tab-bar';
 import { m3Type, monoFamily } from '@/ui/components/type-scale';
+import { useHardwareBack } from '@/ui/components/use-hardware-back';
 import { Icon } from '@/ui/Icon';
 
 import { CenteredMessage, M3Section, SwitchRow } from '@/features/containers/android-material';
@@ -31,7 +31,6 @@ import { EmbeddedSwarmServices } from './swarm-services-view';
 import { SwarmTasksList } from './swarm-tasks-view';
 import {
 	resolveImageOptions,
-	stackEditorConfirmationHost,
 	useSwarmStackDetail,
 	useSwarmStackEditor,
 	useSwarmStacks,
@@ -261,15 +260,14 @@ export function SwarmStackDetailScreen() {
 function SwarmStackEditorScreenContent() {
 	const model = useSwarmStackEditor();
 	const [editingFile, setEditingFile] = useState<'compose' | 'env'>();
+	useHardwareBack(editingFile !== undefined, () => setEditingFile(undefined));
 	const validation = model.validation;
 
 	if (editingFile) {
 		const isEnvironment = editingFile === 'env';
 		return (
 			<>
-				<Stack.Screen
-					options={{ title: isEnvironment ? '.env' : 'compose.yaml', gestureEnabled: false }}
-				/>
+				<Stack.Screen options={{ title: isEnvironment ? '.env' : 'compose.yaml' }} />
 				<AndroidToolbar
 					placement="left"
 					items={[
@@ -313,9 +311,7 @@ function SwarmStackEditorScreenContent() {
 
 	return (
 		<>
-			<Stack.Screen
-				options={{ title: model.title, gestureEnabled: !(model.hasChanges || model.isSaving) }}
-			/>
+			<Stack.Screen options={{ title: model.title }} />
 			<AndroidToolbar
 				placement="left"
 				items={[
@@ -458,7 +454,6 @@ function SwarmStackEditorScreenContent() {
 					</View>
 				</ScrollView>
 			</FormErrorLayout>
-			<DeleteConfirmationHost hostID={stackEditorConfirmationHost} />
 		</>
 	);
 }

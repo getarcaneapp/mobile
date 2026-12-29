@@ -11,6 +11,7 @@ import type {
 } from '@/sdk/models/containerRegistry/ContainerRegistry';
 import { useClientManager } from '@/stores/client-manager';
 import { useFormError } from '@/ui/components/form-error-state';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { settingsPayloads } from '../shared/settings-routes';
@@ -197,6 +198,7 @@ export function useRegistryForm() {
 		);
 	})();
 
+	const leave = useUnsavedChanges(hasChanges);
 	const dismiss = () => {
 		if (router.canGoBack()) router.back();
 	};
@@ -212,7 +214,7 @@ export function useRegistryForm() {
 					await persistRegistry(client, registry, draft, supportsPost26);
 					showToast(Toasts.success(successMessage));
 					if (payload) await payload.onSuccess();
-					dismiss();
+					leave();
 				} catch (error) {
 					setFormError(friendlyErrorMessage(error));
 				}

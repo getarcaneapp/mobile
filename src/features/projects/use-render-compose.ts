@@ -1,6 +1,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 
+import { useChangedSinceOpen, useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
+
 import { scanComposeVariables, substituteComposeVariables } from './project-model';
 import { routePayloads, type RenderComposePayload } from './project-routes';
 
@@ -15,6 +17,7 @@ export function useRenderCompose() {
 	const [values, setValues] = useState<Record<string, string>>(() =>
 		Object.fromEntries(scan.order.map((name) => [name, scan.defaults[name] ?? '']))
 	);
+	const leave = useUnsavedChanges(useChangedSinceOpen(values));
 	const [resolved, setResolved] = useState('');
 	const [showPreview, setShowPreview] = useState(false);
 
@@ -40,7 +43,7 @@ export function useRenderCompose() {
 		},
 		useResolved: () => {
 			payload?.onApply(substitute());
-			dismiss();
+			leave();
 		}
 	};
 }
