@@ -20,6 +20,8 @@ export interface OperationStreamEvent {
 	stream?: string;
 	phase?: string;
 	service?: string;
+	state?: string;
+	health?: string;
 }
 
 export const OperationStreamEvent = {
@@ -41,7 +43,9 @@ export const OperationStreamEvent = {
 			progressDetail: detail,
 			stream: D.optString(o, 'stream'),
 			phase: D.optString(o, 'phase'),
-			service: D.optString(o, 'service')
+			service: D.optString(o, 'service'),
+			state: D.optString(o, 'state'),
+			health: D.optString(o, 'health')
 		};
 	},
 

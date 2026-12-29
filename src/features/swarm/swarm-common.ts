@@ -99,11 +99,6 @@ export function useCan(environmentID: EnvironmentID) {
 export const nodeIsManager = (node: SwarmNode) => node.role.toLowerCase() === 'manager';
 export const nodeIsLeader = (node: SwarmNode) => node.managerStatus?.toLowerCase() === 'leader';
 
-export function optionalTrimmed(value: string): string | undefined {
-	const trimmed = value.trim();
-	return trimmed === '' ? undefined : trimmed;
-}
-
 export const shortID = (id: string) => id.slice(0, 12);
 
 export const plural = (count: number, singular: string, pluralForm = `${singular}s`) =>

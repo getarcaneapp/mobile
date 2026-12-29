@@ -35,6 +35,7 @@ Ports of the reference app's shared SwiftUI components. **SwiftUI-tree** = retur
 - `EnvironmentLabel`, `EnvironmentFilterSection`, `EnvironmentLoadFailuresSection`, `EnvironmentActionButton` — `environment-label.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Components/EnvironmentLabel.swift
 - `DemoBanner` — `demo-banner.{ios,android}.tsx` — Standalone (`placement="accessory"`: iOS tab bar accessory) — Views/Components/DemoBanner.swift
 - `InstallStreamSheet` — `install-stream-sheet.{ios,android}.tsx` — Standalone (sheet content) — Views/Components/InstallStreamSheet.swift
+- `StreamLog`, `StreamActions` — `install-stream-sheet.{ios,android}.tsx` — SwiftUI-tree / Standalone — the log and the bottom buttons of `InstallStreamSheet`, shared with the deployment sheet
 
 ## Rows, labels, badges
 

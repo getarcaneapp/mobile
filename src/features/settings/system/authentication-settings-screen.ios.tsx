@@ -1,18 +1,16 @@
-import { Button, Form, HStack, Label, Section, Spacer, Text, Toggle } from '@expo/ui/swift-ui';
+import { Form, Label, Section, Text, Toggle } from '@expo/ui/swift-ui';
 import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Host } from '@/ui/host';
-import { buttonStyle, contentShape, disabled, shapes } from '@expo/ui/swift-ui/modifiers';
+import { disabled } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
 import { View } from 'react-native';
 
-import { systemColors } from '@/theme/colors';
 import {
 	FormNumberField,
 	FormPicker,
 	FormSecureField,
 	FormTextField
 } from '@/ui/components/form-fields';
-import { DisclosureChevron, SettingsRow } from '@/ui/settings-row';
 
 import { SettingsSaveBar, SettingsSaveBarSpacer } from '../shared/settings-save-bar';
 import {
@@ -209,22 +207,6 @@ export function AuthenticationDestination() {
 								onIsOnChange={(isOn) => update('oidcMergeAccounts', isOn)}
 							/>
 						</Section>
-
-						{model.ldapSupported ? (
-							<Section title="Directory">
-								<Button onPress={model.openLdap} modifiers={[buttonStyle('plain')]}>
-									<HStack modifiers={[contentShape(shapes.rectangle())]}>
-										<SettingsRow
-											title="LDAP"
-											systemImage="server.rack"
-											color={systemColors.indigo}
-										/>
-										<Spacer />
-										<DisclosureChevron />
-									</HStack>
-								</Button>
-							</Section>
-						) : null}
 
 						<SettingsSaveBarSpacer />
 					</Form>

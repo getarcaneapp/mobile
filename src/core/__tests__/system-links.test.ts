@@ -45,7 +45,13 @@ it('only switches to an agent that exists once agents are loaded', () => {
 it('opens the dashboard for links to removed pages and still opens builds', () => {
 	const openTab = (tab: string, initial: boolean) =>
 		redirectSystemPath({ path: `arcane-mobile://open?tab=${tab}`, initial });
-	for (const removed of ['timeouts', 'tunnel', 'branding']) {
+	for (const removed of [
+		'timeouts',
+		'tunnel',
+		'branding',
+		'oidcRoleMappings',
+		'federatedCredentials'
+	]) {
 		expect(openTab(removed, false)).toBe('/(tabs)/(more)/dashboard');
 		expect(openTab(removed, true)).toBe('/(tabs)/(more)/dashboard');
 	}

@@ -9,8 +9,6 @@ export const advancedTabs: ReadonlySet<AppTab> = new Set<AppTab>([
 	'webhooks',
 	'roles',
 	'groups',
-	'oidcRoleMappings',
-	'federatedCredentials',
 	'authentication',
 	'jobs'
 ]);

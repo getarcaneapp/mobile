@@ -13,8 +13,6 @@ import { showToast, Toasts } from '@/ui/toast';
 
 import { parseWholeNumber } from '@/core/text';
 
-import { useSettingsNavigation } from '../shared/settings-routes';
-
 export const AuthenticationSettingsValidation = {
 	sessionTimeoutMinutes: { lowerBound: 15, upperBound: 525_600 },
 	passwordMinLength: { lowerBound: 8, upperBound: 128 },
@@ -117,10 +115,6 @@ export function formFromSettings(dict: Record<string, string>): AuthenticationFo
 	};
 }
 
-type LdapAvailability = { supported: boolean };
-
-const ldapUnavailable: LdapAvailability = { supported: false };
-
 const formKeys = Object.keys(initialForm) as (keyof AuthenticationForm)[];
 const sameForm = (lhs: AuthenticationForm, rhs: AuthenticationForm) =>
 	formKeys.every((key) => lhs[key] === rhs[key]);
@@ -132,7 +126,6 @@ async function fetchAuthenticationForm(
 	form: AuthenticationForm;
 	hasStoredOidcSecret: boolean;
 	oidcLocked: boolean;
-	ldap: LdapAvailability;
 }> {
 	const dtos =
 		(await client.apiGeneration()) === 'v3'
@@ -141,12 +134,10 @@ async function fetchAuthenticationForm(
 	const dict: Record<string, string> = {};
 	for (const dto of dtos) dict[dto.key] = dto.value;
 	const oidcLocked = PublicSetting.isLocked(dtos.find((dto) => dto.key === 'oidcEnabled'));
-	const ldap: LdapAvailability = { supported: dict.ldapEnabled !== undefined };
 	return {
 		form: formFromSettings(dict),
 		hasStoredOidcSecret: (dict.oidcClientSecret ?? '') !== '',
-		oidcLocked,
-		ldap
+		oidcLocked
 	};
 }
 
@@ -233,8 +224,6 @@ export function useAuthenticationSettings() {
 	const [formError, setFormError] = useFormError();
 	const [oidcEnvForced, setOidcEnvForced] = useState(false);
 	const [hasStoredOidcSecret, setHasStoredOidcSecret] = useState(false);
-	const [ldap, setLdap] = useState<LdapAvailability>(ldapUnavailable);
-	const nav = useSettingsNavigation();
 
 	const loadRequest = useRef(0);
 	const latestForm = useRef(form);
@@ -266,7 +255,6 @@ export function useAuthenticationSettings() {
 					setForm(loaded.form);
 					setOidcEnvForced(loaded.oidcEnvForced);
 					setHasStoredOidcSecret(loaded.hasStoredOidcSecret);
-					setLdap(loaded.ldap);
 					setOriginalState(loaded.form);
 				} catch (error) {
 					if (request === loadRequest.current) setFormError(friendlyErrorMessage(error));
@@ -334,8 +322,6 @@ export function useAuthenticationSettings() {
 		formError,
 		oidcEnvForced,
 		oidcSecretPlaceholder: hasStoredOidcSecret ? 'Keep current value' : 'OIDC client secret',
-		ldapSupported: ldap.supported,
-		openLdap: () => nav.push('settings/system/ldap'),
 		hasChanges,
 		save,
 		revertChanges

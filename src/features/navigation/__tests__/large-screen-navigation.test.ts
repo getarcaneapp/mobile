@@ -114,7 +114,13 @@ describe('sidebar destinations', () => {
 			'app-settings'
 		);
 		assert.equal(sidebarSelection(root('(more)', { '(more)': stack('m', ['more']) })), undefined);
-		for (const removed of ['timeouts', 'tunnel', 'branding'])
+		for (const removed of [
+			'timeouts',
+			'tunnel',
+			'branding',
+			'oidcRoleMappings',
+			'federatedCredentials'
+		])
 			assert.equal(
 				sidebarSelection(root('(more)', { '(more)': stack('m', ['more', removed]) })),
 				undefined

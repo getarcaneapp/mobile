@@ -37,6 +37,7 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import * as Clipboard from 'expo-clipboard';
 import { memo, useEffect, useState } from 'react';
+import type { ColorValue } from 'react-native';
 
 import { useAccentColor } from '@/theme/accent';
 import { systemColors, withOpacity } from '@/theme/colors';
@@ -52,7 +53,9 @@ import {
 	phaseTint,
 	servicePrefixEnd,
 	type InstallStreamLine,
-	type InstallStreamSheetProps
+	type InstallStreamSheetProps,
+	type StreamActionsProps,
+	type StreamLogProps
 } from './install-stream.types';
 import { hashKey, motionAwareAnimation } from './swiftui-motion';
 
@@ -92,6 +95,179 @@ const LineRow = memo(function LineRow({
 	);
 });
 
+function useBreathing(isActive: boolean) {
+	const reduceMotion = useReduceMotion();
+	const [isOn, setIsOn] = useState(false);
+	const isBreathing = isActive && !reduceMotion;
+	useEffect(() => {
+		setIsOn(isBreathing);
+	}, [isBreathing]);
+	const dimmed = isOn && isActive;
+	return { dimmed, pulse: isBreathing ? [animation(breathing, dimmed)] : [] };
+}
+
+export function StreamLog({ lines, isRunning, showsCursor = true, header }: StreamLogProps) {
+	const accent = useAccentColor();
+	const { dimmed, pulse } = useBreathing(isRunning);
+	return (
+		<ScrollView
+			modifiers={[
+				frame({ maxWidth: Infinity, maxHeight: Infinity }),
+				background(palette.background),
+				environment({ key: 'colorScheme', value: 'dark' }),
+				defaultScrollAnchorForRole('bottom', 'sizeChanges')
+			]}
+		>
+			<LazyVStack
+				alignment="leading"
+				spacing={4}
+				modifiers={[
+					frame({ maxWidth: Infinity, alignment: 'leading' }),
+					padding({ horizontal: 20, vertical: 14 })
+				]}
+			>
+				{header ? <VStack modifiers={[padding({ bottom: 8 })]}>{header}</VStack> : null}
+				{lines.map((line) => (
+					<LineRow key={line.id} line={line} accent={accent} />
+				))}
+				{isRunning && showsCursor ? (
+					<Text
+						modifiers={[
+							mono('caption'),
+							foregroundStyle(lines.length === 0 ? palette.dim : palette.text),
+							opacity(dimmed ? 0.25 : 1),
+							...pulse
+						]}
+					>
+						{lines.length === 0 ? 'starting ▊' : '▊'}
+					</Text>
+				) : showsCursor && lines.length === 0 ? (
+					<Text modifiers={[mono('caption'), foregroundStyle(palette.dim)]}>no output</Text>
+				) : null}
+			</LazyVStack>
+		</ScrollView>
+	);
+}
+
+async function copyLog(lines: readonly InstallStreamLine[]) {
+	await Clipboard.setStringAsync(lines.map((line) => line.text).join('\n'));
+	showToast(Toasts.copied('Logs copied'));
+}
+
+function ActionButton({
+	title,
+	color,
+	fill,
+	onPress
+}: {
+	title: string;
+	color: ColorValue;
+	fill: ColorValue;
+	onPress: () => void;
+}) {
+	return (
+		<Button onPress={onPress} modifiers={[buttonStyle('plain')]}>
+			<Text
+				modifiers={[
+					font({ textStyle: 'subheadline', weight: 'semibold' }),
+					foregroundStyle(color),
+					frame({ maxWidth: Infinity, minHeight: 46, maxHeight: 46 }),
+					background(fill, shapes.capsule())
+				]}
+			>
+				{title}
+			</Text>
+		</Button>
+	);
+}
+
+export function StreamActions({
+	status,
+	copyableLines,
+	tint,
+	colors,
+	onCancel,
+	onDone,
+	onHide,
+	onRetry
+}: StreamActionsProps) {
+	const accent = useAccentColor();
+	const isRunning = !isTerminal(status);
+	const finish = () => {
+		onDone();
+		onHide();
+	};
+	return (
+		<VStack spacing={8} modifiers={[padding({ horizontal: 20, top: 12, bottom: 16 })]}>
+			<HStack spacing={10}>
+				{copyableLines ? (
+					<Button
+						onPress={() => void copyLog(copyableLines)}
+						modifiers={[
+							buttonStyle('plain'),
+							disabled(copyableLines.length === 0),
+							opacity(copyableLines.length === 0 ? 0.4 : 1),
+							accessibilityLabel('Copy log to clipboard')
+						]}
+					>
+						<Image
+							systemName="doc.on.clipboard"
+							modifiers={[
+								font({ textStyle: 'subheadline', weight: 'semibold' }),
+								foregroundStyle(colors.label),
+								frame({ width: 46, height: 46 }),
+								background(colors.fill, shapes.circle())
+							]}
+						/>
+					</Button>
+				) : null}
+				{isRunning ? (
+					<>
+						<ActionButton
+							key="Cancel"
+							title="Cancel"
+							color={systemColors.red}
+							fill={colors.fill}
+							onPress={onCancel}
+						/>
+						<ActionButton key="Hide" title="Hide" color="white" fill={accent} onPress={onHide} />
+					</>
+				) : status.kind === 'failure' && onRetry ? (
+					<>
+						<ActionButton
+							key="Close"
+							title="Close"
+							color={colors.label}
+							fill={colors.fill}
+							onPress={finish}
+						/>
+						<ActionButton key="Retry" title="Retry" color="white" fill={accent} onPress={onRetry} />
+					</>
+				) : (
+					<ActionButton
+						key={doneLabel(status)}
+						title={doneLabel(status)}
+						color="white"
+						fill={tint}
+						onPress={finish}
+					/>
+				)}
+			</HStack>
+			{isRunning ? (
+				<Text modifiers={[mono('caption2'), foregroundStyle(colors.caption)]}>
+					Hiding keeps the operation running.
+				</Text>
+			) : null}
+		</VStack>
+	);
+}
+
+const consoleColors = {
+	label: palette.text,
+	fill: palette.buttonFill,
+	caption: palette.dim
+};
+
 export function InstallStreamSheet({
 	operation,
 	onCancel,
@@ -105,34 +281,8 @@ export function InstallStreamSheet({
 	const terminal = isTerminal(status);
 	const isStatusMode = operation.presentation === 'status';
 	const tint = phaseTint(status) ?? accent;
-	const [cursorOn, setCursorOn] = useState(false);
 	const [ruleWidth, setRuleWidth] = useState(0);
-
-	useEffect(() => {
-		setCursorOn(!terminal && !reduceMotion);
-	}, [terminal, reduceMotion]);
-	const dimmed = cursorOn && !terminal;
-	const pulse = terminal || reduceMotion ? [] : [animation(breathing, dimmed)];
-
-	const copyTranscript = async () => {
-		await Clipboard.setStringAsync(operation.lines.map((l) => l.text).join('\n'));
-		showToast(Toasts.copied('Logs copied'));
-	};
-
-	const flatButton = (title: string, textColor: string, fill: string, onPress: () => void) => (
-		<Button key={title} onPress={onPress} modifiers={[buttonStyle('plain')]}>
-			<Text
-				modifiers={[
-					font({ textStyle: 'subheadline', weight: 'semibold' }),
-					foregroundStyle(textColor),
-					frame({ maxWidth: Infinity, minHeight: 46, maxHeight: 46 }),
-					background(fill, shapes.capsule())
-				]}
-			>
-				{title}
-			</Text>
-		</Button>
-	);
+	const { dimmed, pulse } = useBreathing(!terminal);
 
 	const statusBanner = (() => {
 		if (status.kind === 'failure') {
@@ -337,90 +487,22 @@ export function InstallStreamSheet({
 					) : null}
 				</ZStack>
 
-				<ScrollView
-					modifiers={[
-						frame({ maxWidth: Infinity, maxHeight: Infinity }),
-						defaultScrollAnchorForRole('bottom', 'sizeChanges')
-					]}
-				>
-					<LazyVStack
-						alignment="leading"
-						spacing={4}
-						modifiers={[
-							frame({ maxWidth: Infinity, alignment: 'leading' }),
-							padding({ horizontal: 20, vertical: 14 })
-						]}
-					>
-						{statusBanner ? (
-							<VStack modifiers={[padding({ bottom: 8 })]}>{statusBanner}</VStack>
-						) : null}
-						{operation.lines.map((line) => (
-							<LineRow key={line.id} line={line} accent={accent} />
-						))}
-						{!terminal && !isStatusMode ? (
-							<Text
-								modifiers={[
-									mono('caption'),
-									foregroundStyle(operation.lines.length === 0 ? palette.dim : palette.text),
-									opacity(dimmed ? 0.25 : 1),
-									...pulse
-								]}
-							>
-								{operation.lines.length === 0 ? 'starting ▊' : '▊'}
-							</Text>
-						) : terminal && !isStatusMode && operation.lines.length === 0 ? (
-							<Text modifiers={[mono('caption'), foregroundStyle(palette.dim)]}>no output</Text>
-						) : null}
-					</LazyVStack>
-				</ScrollView>
-
-				<VStack spacing={8} modifiers={[padding({ horizontal: 20, top: 12, bottom: 16 })]}>
-					<HStack spacing={10}>
-						<Button
-							onPress={() => void copyTranscript()}
-							modifiers={[
-								buttonStyle('plain'),
-								disabled(operation.lines.length === 0),
-								opacity(operation.lines.length === 0 ? 0.4 : 1),
-								accessibilityLabel('Copy log to clipboard')
-							]}
-						>
-							<Image
-								systemName="doc.on.clipboard"
-								modifiers={[
-									font({ textStyle: 'subheadline', weight: 'semibold' }),
-									foregroundStyle(palette.text),
-									frame({ width: 46, height: 46 }),
-									background(palette.buttonFill, shapes.circle())
-								]}
-							/>
-						</Button>
-						{!terminal ? (
-							<>
-								{flatButton('Cancel', systemColors.red, palette.buttonFill, onCancel)}
-								{flatButton('Hide', 'white', accent, onHide)}
-							</>
-						) : status.kind === 'failure' && onRetry ? (
-							<>
-								{flatButton('Close', palette.text, palette.buttonFill, () => {
-									onDone();
-									onHide();
-								})}
-								{flatButton('Retry', 'white', accent, onRetry)}
-							</>
-						) : (
-							flatButton(doneLabel(status), 'white', tint, () => {
-								onDone();
-								onHide();
-							})
-						)}
-					</HStack>
-					{!terminal ? (
-						<Text modifiers={[mono('caption2'), foregroundStyle(palette.dim)]}>
-							Hiding keeps the operation running.
-						</Text>
-					) : null}
-				</VStack>
+				<StreamLog
+					lines={operation.lines}
+					isRunning={!terminal}
+					showsCursor={!isStatusMode}
+					header={statusBanner}
+				/>
+				<StreamActions
+					status={status}
+					copyableLines={operation.lines}
+					tint={tint}
+					colors={consoleColors}
+					onCancel={onCancel}
+					onDone={onDone}
+					onHide={onHide}
+					onRetry={onRetry}
+				/>
 			</VStack>
 		</Host>
 	);
