@@ -2,7 +2,7 @@ import { AdvancedGate } from '@/features/navigation/advanced-gate';
 import { FormNumberField, FormPicker, FormTextField } from '@/ui/components/form-fields';
 
 import { M3Section, SwitchRow, TextButtonRow } from '../shared/android-material';
-import { AndroidErrorText, AndroidFormScreen } from './backup-android';
+import { AndroidFormScreen } from './backup-android';
 import { BackupDestinationPicker } from './backup-forms-screens';
 import { usePolicyEditorParam } from './backup-routes';
 import { policyVolumeSelectionOptions, useBackupPolicyEditor } from './use-backup-policy-editor';
@@ -11,11 +11,11 @@ function BackupPolicyEditorScreenContent() {
 	const model = useBackupPolicyEditor(usePolicyEditorParam());
 	return (
 		<AndroidFormScreen
+			error={model.formError}
 			title="Backup Policies"
 			disabled={model.busy}
 			confirm={{ label: 'Save', disabled: model.saveDisabled, onPress: model.save }}
 		>
-			<AndroidErrorText message={model.errorMessage} />
 			{model.policies.map((policy) => {
 				const set = (patch: Parameters<typeof model.update>[1]) => model.update(policy.id, patch);
 				return (

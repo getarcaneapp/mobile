@@ -1,3 +1,4 @@
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Host } from '@/ui/host';
 import {
 	Button,
@@ -15,7 +16,6 @@ import {
 	controlSize,
 	disabled,
 	font,
-	foregroundStyle,
 	frame,
 	scrollEdgeEffectStyle,
 	textInputAutocapitalization,
@@ -71,88 +71,81 @@ export function PodmanKubeScreen() {
 		<>
 			<Stack.Screen options={{ title: 'Kube', headerLargeTitleEnabled: false }} />
 			<Host style={{ flex: 1 }}>
-				<Form modifiers={[scrollEdgeEffectStyle('soft', 'top')]}>
-					<Section
-						title="Kubernetes YAML"
-						footer={
-							model.generatedFrom ? (
-								<Text>{`Generated from ${model.generatedFrom}.`}</Text>
-							) : undefined
-						}
-					>
-						{model.running === 'generate' ? (
-							<ProgressView />
-						) : (
-							<BoundTextField
-								placeholder="apiVersion: v1"
-								value={model.yaml}
-								onChangeText={model.setYAML}
-								axis="vertical"
-								modifiers={[
-									font({ textStyle: 'caption', design: 'monospaced' }),
-									textInputAutocapitalization('never'),
-									autocorrectionDisabled(),
-									disabled(model.isBusy),
-									frame({ minHeight: 260, alignment: 'topLeading' })
-								]}
-							/>
-						)}
-					</Section>
-					{model.canPlay ? (
-						<Section title="Play">
-							<Toggle label="Start Pods" isOn={model.start} onIsOnChange={model.setStart} />
-							<Toggle
-								label="Replace Existing"
-								isOn={model.replace}
-								onIsOnChange={model.setReplace}
-							/>
-							<RunButton
-								title="Play"
-								systemImage="play.fill"
-								running={model.running === 'play'}
-								isDisabled={!model.canSubmitPlay}
-								onPress={model.play}
-							/>
-						</Section>
-					) : null}
-					{model.canDown ? (
-						<Section title="Tear Down">
-							<Toggle label="Remove Volumes" isOn={model.force} onIsOnChange={model.setForce} />
-							<RunButton
-								title="Tear Down"
-								systemImage="stop.circle"
-								running={model.running === 'down'}
-								isDisabled={!model.canSubmitDown}
-								destructive
-								onPress={model.requestDown}
-							/>
-						</Section>
-					) : null}
-					{model.resultLines.length > 0 ? (
-						<Section title="Result">
-							{model.resultLines.map((line, index) => (
-								<Text
-									key={`${index}:${line}`}
+				<FormErrorLayout error={model.formError}>
+					<Form modifiers={[scrollEdgeEffectStyle('soft', 'top')]}>
+						<Section
+							title="Kubernetes YAML"
+							footer={
+								model.generatedFrom ? (
+									<Text>{`Generated from ${model.generatedFrom}.`}</Text>
+								) : undefined
+							}
+						>
+							{model.running === 'generate' ? (
+								<ProgressView />
+							) : (
+								<BoundTextField
+									placeholder="apiVersion: v1"
+									value={model.yaml}
+									onChangeText={model.setYAML}
+									axis="vertical"
 									modifiers={[
-										font({ textStyle: 'callout', design: 'monospaced' }),
-										textSelection(true)
+										font({ textStyle: 'caption', design: 'monospaced' }),
+										textInputAutocapitalization('never'),
+										autocorrectionDisabled(),
+										disabled(model.isBusy),
+										frame({ minHeight: 260, alignment: 'topLeading' })
 									]}
-								>
-									{line}
-								</Text>
-							))}
+								/>
+							)}
 						</Section>
-					) : null}
-					{model.errorMessage ? (
-						<Section>
-							<Label
-								title={model.errorMessage}
-								systemImage="exclamationmark.triangle.fill"
-								modifiers={[foregroundStyle(systemColors.red), font({ textStyle: 'callout' })]}
-							/>
-						</Section>
-					) : null}
-				</Form>
+						{model.canPlay ? (
+							<Section title="Play">
+								<Toggle label="Start Pods" isOn={model.start} onIsOnChange={model.setStart} />
+								<Toggle
+									label="Replace Existing"
+									isOn={model.replace}
+									onIsOnChange={model.setReplace}
+								/>
+								<RunButton
+									title="Play"
+									systemImage="play.fill"
+									running={model.running === 'play'}
+									isDisabled={!model.canSubmitPlay}
+									onPress={model.play}
+								/>
+							</Section>
+						) : null}
+						{model.canDown ? (
+							<Section title="Tear Down">
+								<Toggle label="Remove Volumes" isOn={model.force} onIsOnChange={model.setForce} />
+								<RunButton
+									title="Tear Down"
+									systemImage="stop.circle"
+									running={model.running === 'down'}
+									isDisabled={!model.canSubmitDown}
+									destructive
+									onPress={model.requestDown}
+								/>
+							</Section>
+						) : null}
+						{model.resultLines.length > 0 ? (
+							<Section title="Result">
+								{model.resultLines.map((line, index) => (
+									<Text
+										key={`${index}:${line}`}
+										modifiers={[
+											font({ textStyle: 'callout', design: 'monospaced' }),
+											textSelection(true)
+										]}
+									>
+										{line}
+									</Text>
+								))}
+							</Section>
+						) : null}
+					</Form>
+				</FormErrorLayout>
 			</Host>
 		</>
 	);

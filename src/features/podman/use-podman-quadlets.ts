@@ -16,6 +16,7 @@ import {
 import { Permission } from '@/sdk/models/role/Permission';
 import { useClientManager } from '@/stores/client-manager';
 import { systemColors } from '@/theme/colors';
+import { useFormError } from '@/ui/components/form-error-state';
 import { useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import type { ActionButtonItem } from '@/ui/components/toolbar';
 import { showToast, Toasts } from '@/ui/toast';
@@ -420,7 +421,7 @@ export function usePodmanQuadletEditor() {
 	const [name, setName] = useState(isEditing ? existingName : '');
 	const [content, setContent] = useState(() => (isEditing ? original : quadletTemplate));
 	const [isSaving, setIsSaving] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 	const [previewState, setPreviewState] = useState<PreviewState>();
 	const trimmedName = name.trim();
 	const nameError = isEditing ? undefined : quadletFileNameError(trimmedName);
@@ -456,15 +457,15 @@ export function usePodmanQuadletEditor() {
 
 	const save = async () => {
 		setIsSaving(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		await withCleanup(
 			async () => {
 				try {
 					const outcome = await saveQuadlet(environmentID, existingName, trimmedName, content);
-					if (outcome.failure !== undefined) setErrorMessage(outcome.failure);
+					if (outcome.failure !== undefined) setFormError(outcome.failure);
 					else if (outcome.saved) dismiss();
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setIsSaving(false)
@@ -481,7 +482,7 @@ export function usePodmanQuadletEditor() {
 		content,
 		setContent,
 		isSaving,
-		errorMessage,
+		formError,
 		hasChanges,
 		problems: diagnostics.slice(0, maxShownProblems),
 		hiddenProblemCount: Math.max(0, diagnostics.length - maxShownProblems),

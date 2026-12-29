@@ -6,6 +6,7 @@ import { withCleanup } from '@/core/with-cleanup';
 import { useDebounced, useOnChange } from '@/features/containers/hooks';
 import type { User } from '@/sdk/models/user/User';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { ListUX } from '@/ui/components/paginated-list.types';
 import { showToast, Toasts } from '@/ui/toast';
 
@@ -36,7 +37,7 @@ export function useAddGroupMembers() {
 	const debouncedSearch = useDebounced(searchText, ListUX.searchDebounce);
 	const [selection, setSelection] = useState<ReadonlySet<string>>(() => new Set());
 	const [isSaving, setIsSaving] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 
 	const list = useProgressiveList<User>({
 		pageSize,
@@ -63,7 +64,7 @@ export function useAddGroupMembers() {
 		const current = useClientManager.getState().client;
 		if (!current || !payload || selection.size === 0) return;
 		setIsSaving(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		const userIds = mergedMemberIDs(payload.manualMemberIDs, selection);
 		const successMessage =
 			selection.size === 1 ? 'Member added' : `${selection.size} members added`;
@@ -76,7 +77,7 @@ export function useAddGroupMembers() {
 					nav.back();
 				} catch (error) {
 					const conflict = conflictMessage(error);
-					setErrorMessage(conflict?.message ?? friendlyErrorMessage(error));
+					setFormError(conflict?.message ?? friendlyErrorMessage(error));
 				}
 			},
 			() => setIsSaving(false)
@@ -93,7 +94,7 @@ export function useAddGroupMembers() {
 		toggle,
 		selectedCount: selection.size,
 		canSave: selection.size > 0 && !isSaving,
-		errorMessage,
+		formError,
 		save: () => void save(),
 		cancel: nav.back
 	};

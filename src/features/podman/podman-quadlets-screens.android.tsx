@@ -7,6 +7,7 @@ import { Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 're
 import { PodmanContainer, QuadletDetail } from '@/sdk/models/podman/Quadlet';
 import { useAccentColor } from '@/theme/accent';
 import { colors, systemColors } from '@/theme/colors';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Icon } from '@/ui/Icon';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { FormTextField } from '@/ui/components/form-fields';
@@ -23,7 +24,7 @@ import {
 	AndroidToolbar
 } from '@/features/containers/android-toolbar';
 import { LongPressMenu } from '@/features/containers/long-press-menu';
-import { SectionTitle, SheetError } from '@/features/networks/android-parts';
+import { SectionTitle } from '@/features/networks/android-parts';
 import { SwarmListState } from '@/features/swarm/swarm-parts';
 
 import { podmanStateVariant } from './podman-logic';
@@ -317,115 +318,116 @@ function PodmanQuadletEditorScreenContent() {
 							}
 				]}
 			/>
-			<ScrollView
-				style={{ backgroundColor: colors.systemGroupedBackground }}
-				contentContainerStyle={{ paddingBottom: 32 }}
-				keyboardShouldPersistTaps="handled"
-			>
-				{!model.isEditing ? (
-					<M3Section footer={model.nameError}>
-						<FormTextField
-							title="File Name"
-							placeholder="web.container"
-							text={model.name}
-							onChangeText={model.setName}
-							autocapitalization="never"
-							autocorrectionDisabled
+			<FormErrorLayout error={model.formError}>
+				<ScrollView
+					style={{ backgroundColor: colors.systemGroupedBackground }}
+					contentContainerStyle={{ paddingBottom: 32 }}
+					keyboardShouldPersistTaps="handled"
+				>
+					{!model.isEditing ? (
+						<M3Section footer={model.nameError}>
+							<FormTextField
+								title="File Name"
+								placeholder="web.container"
+								text={model.name}
+								onChangeText={model.setName}
+								autocapitalization="never"
+								autocorrectionDisabled
+							/>
+						</M3Section>
+					) : null}
+					<M3Section title="Contents">
+						<TextInput
+							value={model.content}
+							onChangeText={model.setContent}
+							editable={!model.isSaving}
+							multiline
+							autoCapitalize="none"
+							autoCorrect={false}
+							accessibilityLabel="Contents"
+							placeholder="[Container]"
+							placeholderTextColor={colors.secondaryLabel}
+							style={{
+								minHeight: 320,
+								margin: 16,
+								padding: 12,
+								borderWidth: 1,
+								borderColor: m3.outline,
+								borderRadius: 4,
+								fontFamily: monoFamily,
+								fontSize: 13,
+								color: colors.label,
+								textAlignVertical: 'top'
+							}}
 						/>
 					</M3Section>
-				) : null}
-				<M3Section title="Contents">
-					<TextInput
-						value={model.content}
-						onChangeText={model.setContent}
-						editable={!model.isSaving}
-						multiline
-						autoCapitalize="none"
-						autoCorrect={false}
-						accessibilityLabel="Contents"
-						placeholder="[Container]"
-						placeholderTextColor={colors.secondaryLabel}
-						style={{
-							minHeight: 320,
-							margin: 16,
-							padding: 12,
-							borderWidth: 1,
-							borderColor: m3.outline,
-							borderRadius: 4,
-							fontFamily: monoFamily,
-							fontSize: 13,
-							color: colors.label,
-							textAlignVertical: 'top'
-						}}
-					/>
-				</M3Section>
-				{model.problems.length > 0 ? (
-					<M3Section
-						title="Problems"
-						footer={model.hiddenProblemCount > 0 ? `${model.hiddenProblemCount} more` : undefined}
-					>
-						{model.problems.map((problem) => (
-							<View key={`${problem.from}:${problem.message}`} style={rowStyle}>
-								<Icon
-									name="exclamationmark.triangle.fill"
-									size={20}
-									color={problem.severity === 'error' ? m3.error : systemColors.orange}
-								/>
-								<Text style={[m3Type.bodyMedium, { color: colors.label, flex: 1 }]}>
-									{`Line ${problem.line}: ${problem.message}`}
-								</Text>
-								{problem.fix !== undefined ? (
-									<Pressable
-										accessibilityRole="button"
-										onPress={() => model.applyFix(problem)}
-										android_ripple={{ color: colors.separator as string }}
-										style={{ paddingHorizontal: 8, paddingVertical: 6 }}
-									>
-										<Text
-											style={[m3Type.labelLarge, { color: accent }]}
-										>{`Use ${problem.fix}`}</Text>
-									</Pressable>
-								) : null}
-							</View>
-						))}
-					</M3Section>
-				) : null}
-				<M3Section title="Generator Preview">
-					<Pressable
-						accessibilityRole="button"
-						disabled={!model.canPreview}
-						onPress={model.runPreview}
-						android_ripple={{ color: colors.separator as string }}
-						style={[rowStyle, { minHeight: 56, opacity: model.canPreview ? 1 : 0.38 }]}
-					>
-						<Icon name="checkmark.seal" size={24} color={accent} />
-						<Text style={[m3Type.bodyLarge, { color: accent, flex: 1 }]}>
-							{model.isPreviewing ? 'Checking…' : 'Check with Podman'}
-						</Text>
-					</Pressable>
-					{summary ? (
-						<View style={rowStyle}>
-							<Icon name={summary.systemImage} size={20} color={summaryColor} />
-							<Text style={[m3Type.bodyMedium, { color: summaryColor, flex: 1 }]}>
-								{summary.title}
+					{model.problems.length > 0 ? (
+						<M3Section
+							title="Problems"
+							footer={model.hiddenProblemCount > 0 ? `${model.hiddenProblemCount} more` : undefined}
+						>
+							{model.problems.map((problem) => (
+								<View key={`${problem.from}:${problem.message}`} style={rowStyle}>
+									<Icon
+										name="exclamationmark.triangle.fill"
+										size={20}
+										color={problem.severity === 'error' ? m3.error : systemColors.orange}
+									/>
+									<Text style={[m3Type.bodyMedium, { color: colors.label, flex: 1 }]}>
+										{`Line ${problem.line}: ${problem.message}`}
+									</Text>
+									{problem.fix !== undefined ? (
+										<Pressable
+											accessibilityRole="button"
+											onPress={() => model.applyFix(problem)}
+											android_ripple={{ color: colors.separator as string }}
+											style={{ paddingHorizontal: 8, paddingVertical: 6 }}
+										>
+											<Text
+												style={[m3Type.labelLarge, { color: accent }]}
+											>{`Use ${problem.fix}`}</Text>
+										</Pressable>
+									) : null}
+								</View>
+							))}
+						</M3Section>
+					) : null}
+					<M3Section title="Generator Preview">
+						<Pressable
+							accessibilityRole="button"
+							disabled={!model.canPreview}
+							onPress={model.runPreview}
+							android_ripple={{ color: colors.separator as string }}
+							style={[rowStyle, { minHeight: 56, opacity: model.canPreview ? 1 : 0.38 }]}
+						>
+							<Icon name="checkmark.seal" size={24} color={accent} />
+							<Text style={[m3Type.bodyLarge, { color: accent, flex: 1 }]}>
+								{model.isPreviewing ? 'Checking…' : 'Check with Podman'}
 							</Text>
-						</View>
-					) : null}
-					{summary?.diagnostics ? (
-						<Text selectable style={[monoTextStyle, { padding: 16 }]}>
-							{summary.diagnostics}
-						</Text>
-					) : null}
-				</M3Section>
-				{summary?.generated ? (
-					<M3Section title="Generated Units">
-						<Text selectable style={[monoTextStyle, { padding: 16 }]}>
-							{summary.generated}
-						</Text>
+						</Pressable>
+						{summary ? (
+							<View style={rowStyle}>
+								<Icon name={summary.systemImage} size={20} color={summaryColor} />
+								<Text style={[m3Type.bodyMedium, { color: summaryColor, flex: 1 }]}>
+									{summary.title}
+								</Text>
+							</View>
+						) : null}
+						{summary?.diagnostics ? (
+							<Text selectable style={[monoTextStyle, { padding: 16 }]}>
+								{summary.diagnostics}
+							</Text>
+						) : null}
 					</M3Section>
-				) : null}
-				<SheetError message={model.errorMessage} />
-			</ScrollView>
+					{summary?.generated ? (
+						<M3Section title="Generated Units">
+							<Text selectable style={[monoTextStyle, { padding: 16 }]}>
+								{summary.generated}
+							</Text>
+						</M3Section>
+					) : null}
+				</ScrollView>
+			</FormErrorLayout>
 		</>
 	);
 }

@@ -12,6 +12,8 @@ import {
 } from 'react-native';
 
 import { colors, systemColors } from '@/theme/colors';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
+import { noFormError, type FormError } from '@/ui/components/form-error-state';
 import { m3 } from '@/ui/components/material-colors';
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
@@ -26,6 +28,7 @@ export function FullScreenDialog({
 	onConfirm,
 	confirmDisabled,
 	scrolls = true,
+	error = noFormError,
 	children
 }: {
 	visible: boolean;
@@ -35,6 +38,7 @@ export function FullScreenDialog({
 	onConfirm?: () => void;
 	confirmDisabled?: boolean;
 	scrolls?: boolean;
+	error?: FormError;
 	children: ReactNode;
 }) {
 	return (
@@ -85,12 +89,14 @@ export function FullScreenDialog({
 					) : null}
 				</View>
 				{scrolls ? (
-					<ScrollView
-						contentContainerStyle={{ paddingBottom: 48 }}
-						keyboardShouldPersistTaps="handled"
-					>
-						{children}
-					</ScrollView>
+					<FormErrorLayout error={error}>
+						<ScrollView
+							contentContainerStyle={{ paddingBottom: 48 }}
+							keyboardShouldPersistTaps="handled"
+						>
+							{children}
+						</ScrollView>
+					</FormErrorLayout>
 				) : (
 					<View style={{ flex: 1 }}>{children}</View>
 				)}

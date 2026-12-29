@@ -4,7 +4,6 @@ import { disabled } from '@expo/ui/swift-ui/modifiers';
 import { FormTextField } from '@/ui/components/form-fields';
 
 import { BackupFormChrome } from '@/features/settings/backups/backup-form-chrome';
-import { RedText } from '@/features/settings/backups/backup-rows';
 
 import { ProjectVolumeChecklist } from './project-volume-checklist';
 import { useProjectBackupRestore } from './use-project-backup-restore';
@@ -14,13 +13,13 @@ export function ProjectBackupRestoreScreen() {
 	if (!model.available) return null;
 	return (
 		<BackupFormChrome
+			error={model.formError}
 			title={model.title}
 			presentation="sheet"
 			disabled={model.busy}
 			onCancel={model.cancel}
 			confirm={{ label: 'Restore', disabled: !model.canSubmit, onPress: model.submit }}
 		>
-			{model.errorMessage !== undefined ? <RedText>{model.errorMessage}</RedText> : null}
 			{model.isNew ? (
 				<Section>
 					<FormTextField

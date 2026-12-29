@@ -4,6 +4,7 @@ import { withCleanup } from '@/core/with-cleanup';
 import { friendlyErrorMessage } from '@/core/errors';
 import { User } from '@/sdk/models/user/User';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import { showToast, Toasts } from '@/ui/toast';
 
@@ -29,7 +30,7 @@ export function useProfile() {
 	const [confirmPassword, setConfirmPassword] = useState('');
 
 	const [isSaving, setIsSaving] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 	const [pendingSignOut, setPendingSignOut] = useState<PendingSignOut>();
 
 	const isOIDCUser = !!user?.oidcSubjectId;
@@ -60,14 +61,14 @@ export function useProfile() {
 		setCurrentPassword('');
 		setNewPassword('');
 		setConfirmPassword('');
-		setErrorMessage(undefined);
+		setFormError(undefined);
 	};
 
 	const save = async () => {
 		const { client, currentUser } = useClientManager.getState();
 		if (!client || !currentUser) return;
 		setIsSaving(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		const changesPassword = wantsPasswordChange && passwordValid;
 		await withCleanup(
 			async () => {
@@ -92,7 +93,7 @@ export function useProfile() {
 					}
 					if (savedSomething) showToast(Toasts.success('Account updated'));
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setIsSaving(false)
@@ -148,7 +149,7 @@ export function useProfile() {
 		passwordFooter,
 
 		isSaving,
-		errorMessage,
+		formError,
 		canSave,
 		hasChanges,
 		save: () => void save(),

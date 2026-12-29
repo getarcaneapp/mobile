@@ -1,3 +1,4 @@
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Host } from '@/ui/host';
 import {
 	Button,
@@ -14,7 +15,6 @@ import { View } from 'react-native';
 import { FormTextField } from '@/ui/components/form-fields';
 import { ToastHost } from '@/ui/toast';
 
-import { FormErrorSection } from '../shared/form-error-section';
 import { SettingsSaveBar, SettingsSaveBarSpacer } from '../shared/settings-save-bar';
 
 import { RolePicker, ScopeSection } from './scope-pickers';
@@ -28,45 +28,46 @@ export function OIDCMappingFormScreen() {
 			<Host style={{ flex: 1 }}>
 				<NavigationStack>
 					<Toolbar>
-						<Form
-							modifiers={[
-								...sheetGlassModifiers(),
-								navigationTitle(model.title),
-								navigationBarTitleDisplayMode('inline')
-							]}
-						>
-							<Section
-								header={<Text>Claim Value</Text>}
-								footer={<Text>Enter the exact value from the configured OIDC claim.</Text>}
+						<FormErrorLayout error={model.formError}>
+							<Form
+								modifiers={[
+									...sheetGlassModifiers(),
+									navigationTitle(model.title),
+									navigationBarTitleDisplayMode('inline')
+								]}
 							>
-								<FormTextField
-									title="Claim Value"
-									placeholder="docker-admins"
-									text={model.claimValue}
-									onChangeText={model.setClaimValue}
-									autocapitalization="never"
-									autocorrectionDisabled
+								<Section
+									header={<Text>Claim Value</Text>}
+									footer={<Text>Enter the exact value from the configured OIDC claim.</Text>}
+								>
+									<FormTextField
+										title="Claim Value"
+										placeholder="docker-admins"
+										text={model.claimValue}
+										onChangeText={model.setClaimValue}
+										autocapitalization="never"
+										autocorrectionDisabled
+									/>
+								</Section>
+								<Section title="Role">
+									<RolePicker
+										roles={model.availableRoles}
+										selection={model.roleId}
+										onSelectionChange={model.setRoleId}
+									/>
+								</Section>
+								<ScopeSection
+									scope={model.scope}
+									onScopeChange={model.setScope}
+									environments={model.availableEnvironments}
+									environmentId={model.environmentId}
+									onEnvironmentChange={model.setEnvironmentId}
+									globalFooter="Global mappings apply across every agent."
+									environmentFooter="Agent mappings only apply inside the selected agent."
 								/>
-							</Section>
-							<Section title="Role">
-								<RolePicker
-									roles={model.availableRoles}
-									selection={model.roleId}
-									onSelectionChange={model.setRoleId}
-								/>
-							</Section>
-							<ScopeSection
-								scope={model.scope}
-								onScopeChange={model.setScope}
-								environments={model.availableEnvironments}
-								environmentId={model.environmentId}
-								onEnvironmentChange={model.setEnvironmentId}
-								globalFooter="Global mappings apply across every agent."
-								environmentFooter="Agent mappings only apply inside the selected agent."
-							/>
-							<FormErrorSection message={model.errorMessage} />
-							<SettingsSaveBarSpacer />
-						</Form>
+								<SettingsSaveBarSpacer />
+							</Form>
+						</FormErrorLayout>
 						<Toolbar.Content>
 							<ToolbarItem placement="cancellationAction">
 								<Button label="Cancel" onPress={model.cancel} />

@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-nativ
 
 import { M3Section, SwitchRow } from '@/features/containers/android-material';
 import { colors } from '@/theme/colors';
+import { useFormError } from '@/ui/components/form-error-state';
 import { m3 } from '@/ui/components/material-colors';
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
@@ -95,9 +96,10 @@ export function NativeValueSheet({
 	const [name, setName] = useState('');
 	const [kind, setKind] = useState(initialKind);
 	const [value, setValue] = useState(initialValue);
-	const [error, setError] = useState<string>();
+	const [error, setError] = useFormError();
 	return (
 		<FullScreenDialog
+			error={error}
 			visible
 			title={ComposeDisplayText.title(title)}
 			onClose={onClose}
@@ -144,7 +146,6 @@ export function NativeValueSheet({
 					<SecondaryText>Add items after creating this list.</SecondaryText>
 				) : null}
 				{kind === 'null' ? <SecondaryText>Store an empty value.</SecondaryText> : null}
-				<ErrorText error={error} />
 			</M3Section>
 		</FullScreenDialog>
 	);
@@ -479,9 +480,10 @@ export function SettingEditor({
 	save: (draft: ComposeSettingDraft) => string | undefined;
 }) {
 	const [draft, setDraft] = useState(initial);
-	const [error, setError] = useState<string>();
+	const [error, setError] = useFormError();
 	return (
 		<FullScreenDialog
+			error={error}
 			visible
 			title={needsName ? 'New setting' : ComposeDisplayText.title(draft.name)}
 			onClose={onClose}
@@ -505,11 +507,6 @@ export function SettingEditor({
 			<M3Section>
 				<SettingFields draft={draft} onChange={setDraft} root />
 			</M3Section>
-			{error ? (
-				<M3Section>
-					<ErrorText error={error} />
-				</M3Section>
-			) : null}
 		</FullScreenDialog>
 	);
 }
@@ -841,7 +838,7 @@ export function EntrySheet({
 	});
 	const [draft, setDraft] = useState(initial.draft);
 	const [supported, setSupported] = useState(initial.supported);
-	const [error, setError] = useState<string>();
+	const [error, setError] = useFormError();
 	const [reveal, setReveal] = useState(false);
 	const [showResources, setShowResources] = useState(false);
 	const [externalResource, setExternalResource] = useState<string>();
@@ -890,6 +887,7 @@ export function EntrySheet({
 	return (
 		<>
 			<FullScreenDialog
+				error={error}
 				visible
 				title={original === '' ? 'Add entry' : 'Edit entry'}
 				onClose={onClose}
@@ -1012,7 +1010,6 @@ export function EntrySheet({
 							}}
 						/>
 					) : null}
-					<ErrorText error={error} />
 				</M3Section>
 			</FullScreenDialog>
 			{nativeWrapper !== undefined ? (

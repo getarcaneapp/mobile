@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
 import { useSettingsNavigation } from '@/features/settings/shared/settings-routes';
+import { useFormError } from '@/ui/components/form-error-state';
 
 import {
 	backendFieldVisible,
@@ -41,7 +42,7 @@ export function useDynamicForm() {
 	const payload = useRoutePayload<DynamicFormPayload>();
 	const [state, setState] = useState(() => initialState(payload));
 	const [isSaving, setIsSaving] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 
 	const fields = (payload?.fields ?? []).filter((field) =>
 		backendFieldVisible(field, state.values)
@@ -66,14 +67,14 @@ export function useDynamicForm() {
 	const save = async () => {
 		if (!payload) return;
 		setIsSaving(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		await withCleanup(
 			async () => {
 				try {
 					await payload.onSubmit(formBody(state.values, state.toggles, fields));
 					nav.back();
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setIsSaving(false)
@@ -91,7 +92,7 @@ export function useDynamicForm() {
 			setState((s) => ({ ...s, toggles: { ...s.toggles, [id]: isOn } })),
 		placeholder,
 		isSaving,
-		errorMessage,
+		formError,
 		saveDisabled: isSaving || !canSave,
 		save,
 		cancel: nav.back

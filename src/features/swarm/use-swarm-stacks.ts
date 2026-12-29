@@ -14,6 +14,7 @@ import type {
 import { useClientManager } from '@/stores/client-manager';
 import { useAccentColor } from '@/theme/accent';
 import { systemColors } from '@/theme/colors';
+import { useFormError } from '@/ui/components/form-error-state';
 import {
 	useDeleteConfirmation,
 	useItemDeleteConfirmation
@@ -256,7 +257,7 @@ export function useSwarmStackEditor() {
 	const [isSaving, setIsSaving] = useState(false);
 	const [isValidating, setIsValidating] = useState(false);
 	const [validation, setValidation] = useState<SwarmStackRenderConfigResponse>();
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 	const [confirmDiscard, setConfirmDiscard] = useState(false);
 
 	const isEditing = stackName !== undefined;
@@ -278,7 +279,7 @@ export function useSwarmStackEditor() {
 		if (stackName === undefined) return;
 		const client = useClientManager.getState().client;
 		if (!client) return;
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		try {
 			const source = await client.swarm.stackSource({ name: stackName, envID: environmentID });
 			setName(stackName);
@@ -288,9 +289,9 @@ export function useSwarmStackEditor() {
 			setOriginalEnvironment(sourceEnvironment(source));
 			setIsLoaded(true);
 		} catch (error) {
-			setErrorMessage(friendlyErrorMessage(error));
+			setFormError(friendlyErrorMessage(error));
 		}
-	}, [stackName, environmentID]);
+	}, [stackName, environmentID, setFormError]);
 
 	useEffect(() => {
 		void load();
@@ -300,7 +301,7 @@ export function useSwarmStackEditor() {
 		const client = useClientManager.getState().client;
 		if (!client) return;
 		setIsValidating(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		const request = {
 			name: trimmedName === '' ? 'stack' : trimmedName,
 			composeContent: compose,
@@ -317,7 +318,7 @@ export function useSwarmStackEditor() {
 					);
 				} catch (error) {
 					setValidation(undefined);
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setIsValidating(false)
@@ -328,7 +329,7 @@ export function useSwarmStackEditor() {
 		const client = useClientManager.getState().client;
 		if (!client || !canSave) return;
 		setIsSaving(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		const envContent = environment === '' ? undefined : environment;
 		const shouldDeploy = !isEditing || redeploy;
 		const successMessage = shouldDeploy ? 'Stack deployed' : 'Stack saved';
@@ -361,7 +362,7 @@ export function useSwarmStackEditor() {
 					showToast(Toasts.success(successMessage));
 					dismiss();
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setIsSaving(false)
@@ -400,7 +401,7 @@ export function useSwarmStackEditor() {
 		isSaving,
 		isValidating,
 		validation,
-		errorMessage,
+		formError,
 		hasChanges,
 		canSave,
 		showsDeployOptions: !isEditing || redeploy,

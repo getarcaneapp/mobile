@@ -23,6 +23,7 @@ import {
 	useDraft,
 	useEnvironmentSettingsDraft
 } from '@/ui/components/settings-form-draft';
+import { noFormError } from '@/ui/components/form-error-state';
 import type { EnvironmentSecuritySection } from '@/ui/components/settings-form.types';
 import { showToast, Toasts } from '@/ui/toast';
 
@@ -74,7 +75,7 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 	const draftIsLoading = useDraft(draft, (s) => s.isLoading);
 	const draftHasLoaded = useDraft(draft, (s) => s.hasLoaded);
 	const values = useDraft(draft, (s) => s.original);
-	const draftError = useDraft(draft, (s) => s.errorMessage);
+	const draftError = useDraft(draft, (s) => s.formError);
 
 	const environment = details?.environment ?? storeEnvironment;
 	const title = environment?.name ?? environmentName;
@@ -102,6 +103,9 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 	const selectedTab = sections.includes(requestedTab)
 		? requestedTab
 		: (sections[0] ?? requestedTab);
+
+	const showsSettingsTab =
+		selectedTab === 'Settings' || selectedTab === 'Security' || selectedTab === 'Automations';
 
 	const isLoadingRef = useRef(false);
 	const runRef = useRef(0);
@@ -317,7 +321,8 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 		isSaving,
 		draftIsLoading,
 		draftHasLoaded,
-		draftError,
+		draftError: draftError.message,
+		settingsError: draftHasLoaded && (showsSettingsTab || hasChanges) ? draftError : noFormError,
 		showsSaveBar: selectedTab === 'Security' || hasChanges,
 		rows,
 		compare,

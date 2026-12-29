@@ -1,3 +1,4 @@
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { useAppAccentToolbarSymbol } from '@/ui/components/swiftui-toolbar';
 import { Host } from '@/ui/host';
 import {
@@ -205,165 +206,161 @@ function CreateProjectScreenContent() {
 			<Host style={{ flex: 1 }}>
 				<NavigationStack path={path} onPathChange={setPath}>
 					<Toolbar>
-						<Form
-							modifiers={[
-								...sheetGlassModifiers(),
-								navigationTitle('Create Project'),
-								navigationBarTitleDisplayMode('inline'),
-								disabled(model.isLoading)
-							]}
+						<FormErrorLayout
+							error={model.formError}
+							action={
+								model.validationError?.location
+									? { title: 'Go to Error', onPress: goToError }
+									: undefined
+							}
 						>
-							{model.hasPendingDraft ? (
-								<Section>
-									<Label
-										title="Unsaved project draft available"
-										systemImage="clock.arrow.circlepath"
-										modifiers={[
-											font({ textStyle: 'subheadline' }),
-											foregroundStyle(systemColors.orange)
-										]}
-									/>
-									<Button label="Restore Draft" onPress={model.restoreDraft} />
-									<Button
-										label="Discard Draft"
-										role="destructive"
-										onPress={model.discardPendingDraft}
-										modifiers={[tint(systemColors.red)]}
+							<Form
+								modifiers={[
+									...sheetGlassModifiers(),
+									navigationTitle('Create Project'),
+									navigationBarTitleDisplayMode('inline'),
+									disabled(model.isLoading)
+								]}
+							>
+								{model.hasPendingDraft ? (
+									<Section>
+										<Label
+											title="Unsaved project draft available"
+											systemImage="clock.arrow.circlepath"
+											modifiers={[
+												font({ textStyle: 'subheadline' }),
+												foregroundStyle(systemColors.orange)
+											]}
+										/>
+										<Button label="Restore Draft" onPress={model.restoreDraft} />
+										<Button
+											label="Discard Draft"
+											role="destructive"
+											onPress={model.discardPendingDraft}
+											modifiers={[tint(systemColors.red)]}
+										/>
+									</Section>
+								) : null}
+
+								<Section title="Project Name">
+									<FormTextField
+										title="Name"
+										placeholder="my-app"
+										text={model.name}
+										onChangeText={model.setName}
+										autocapitalization="never"
+										autocorrectionDisabled
 									/>
 								</Section>
-							) : null}
 
-							<Section title="Project Name">
-								<FormTextField
-									title="Name"
-									placeholder="my-app"
-									text={model.name}
-									onChangeText={model.setName}
-									autocapitalization="never"
-									autocorrectionDisabled
-								/>
-							</Section>
-
-							{model.isPrefilled ? (
-								model.templateLabel !== undefined ? (
-									<Section title="Template">
-										<HStack>
-											<Image
-												systemName="doc.text.fill"
-												modifiers={[foregroundStyle(systemColors.indigo)]}
-											/>
-											<Text>{model.templateLabel}</Text>
-											<Spacer />
-											<Text
-												modifiers={[
-													font({ textStyle: 'caption' }),
-													foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-												]}
-											>
-												Loaded
-											</Text>
-										</HStack>
-									</Section>
-								) : null
-							) : model.canBrowseTemplates ? (
-								<Section title="Template">
-									{model.isLoadingTemplates ? (
-										<ArcaneLoadingViewSwiftUI label="Loading templates..." />
-									) : model.templates.length === 0 ? (
-										<Text
-											modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}
-										>
-											No templates available
-										</Text>
-									) : (
-										<>
-											<Picker
-												label="Use Template"
-												modifiers={[tint(colors.secondaryLabel)]}
-												selection={model.selectedTemplateID}
-												onSelectionChange={(value: string) => model.selectTemplate(value)}
-											>
-												<Text modifiers={[tag('')]}>Blank</Text>
-												{model.templates.map((template) => (
-													<Text key={template.id} modifiers={[tag(template.id)]}>
-														{template.name}
-													</Text>
-												))}
-											</Picker>
-											{model.selectedTemplate ? (
+								{model.isPrefilled ? (
+									model.templateLabel !== undefined ? (
+										<Section title="Template">
+											<HStack>
+												<Image
+													systemName="doc.text.fill"
+													modifiers={[foregroundStyle(systemColors.indigo)]}
+												/>
+												<Text>{model.templateLabel}</Text>
+												<Spacer />
 												<Text
 													modifiers={[
 														font({ textStyle: 'caption' }),
 														foregroundStyle({ type: 'hierarchical', style: 'secondary' })
 													]}
 												>
-													{model.selectedTemplate.description}
+													Loaded
 												</Text>
-											) : null}
-										</>
-									)}
-								</Section>
-							) : null}
-
-							{model.previewEnabled ? (
-								<ComposePreviewSection
-									model={model}
-									composeSession={composeSession}
-									envSession={envSession}
-								/>
-							) : (
-								<>
-									<Section
-										header={
-											<HStack>
-												<Text>Compose File</Text>
-												<Spacer />
-												<Button
-													onPress={model.openVariables}
-													modifiers={[disabled(model.composeContent === '')]}
-												>
-													<Label
-														title="Variables"
-														systemImage="curlybraces"
-														modifiers={[font({ textStyle: 'caption' })]}
-													/>
-												</Button>
 											</HStack>
-										}
-									>
-										<EditorRow
-											text={model.composeContent}
-											onChangeText={model.setComposeContent}
-											language="yaml"
-											height={220}
-											jumpTo={model.composeJump}
-										/>
+										</Section>
+									) : null
+								) : model.canBrowseTemplates ? (
+									<Section title="Template">
+										{model.isLoadingTemplates ? (
+											<ArcaneLoadingViewSwiftUI label="Loading templates..." />
+										) : model.templates.length === 0 ? (
+											<Text
+												modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}
+											>
+												No templates available
+											</Text>
+										) : (
+											<>
+												<Picker
+													label="Use Template"
+													modifiers={[tint(colors.secondaryLabel)]}
+													selection={model.selectedTemplateID}
+													onSelectionChange={(value: string) => model.selectTemplate(value)}
+												>
+													<Text modifiers={[tag('')]}>Blank</Text>
+													{model.templates.map((template) => (
+														<Text key={template.id} modifiers={[tag(template.id)]}>
+															{template.name}
+														</Text>
+													))}
+												</Picker>
+												{model.selectedTemplate ? (
+													<Text
+														modifiers={[
+															font({ textStyle: 'caption' }),
+															foregroundStyle({ type: 'hierarchical', style: 'secondary' })
+														]}
+													>
+														{model.selectedTemplate.description}
+													</Text>
+												) : null}
+											</>
+										)}
 									</Section>
+								) : null}
 
-									<Section title=".env">
-										<EditorRow
-											text={model.envContent}
-											onChangeText={model.setEnvContent}
-											language="env"
-											height={140}
-										/>
-									</Section>
-								</>
-							)}
-
-							{model.errorMessage !== undefined ? (
-								<Section>
-									<Label
-										title={model.errorMessage}
-										systemImage="exclamationmark.triangle"
-										modifiers={[foregroundStyle(systemColors.red)]}
+								{model.previewEnabled ? (
+									<ComposePreviewSection
+										model={model}
+										composeSession={composeSession}
+										envSession={envSession}
 									/>
-									{model.validationError?.location !== undefined ? (
-										<Button label="Go to Error" onPress={goToError} />
-									) : null}
-								</Section>
-							) : null}
-						</Form>
+								) : (
+									<>
+										<Section
+											header={
+												<HStack>
+													<Text>Compose File</Text>
+													<Spacer />
+													<Button
+														onPress={model.openVariables}
+														modifiers={[disabled(model.composeContent === '')]}
+													>
+														<Label
+															title="Variables"
+															systemImage="curlybraces"
+															modifiers={[font({ textStyle: 'caption' })]}
+														/>
+													</Button>
+												</HStack>
+											}
+										>
+											<EditorRow
+												text={model.composeContent}
+												onChangeText={model.setComposeContent}
+												language="yaml"
+												height={220}
+												jumpTo={model.composeJump}
+											/>
+										</Section>
+
+										<Section title=".env">
+											<EditorRow
+												text={model.envContent}
+												onChangeText={model.setEnvContent}
+												language="env"
+												height={140}
+											/>
+										</Section>
+									</>
+								)}
+							</Form>
+						</FormErrorLayout>
 						<Toolbar.Content>
 							<ToolbarItem placement="cancellationAction">
 								<Button label="Cancel" onPress={model.cancel} modifiers={toolbarSymbol} />

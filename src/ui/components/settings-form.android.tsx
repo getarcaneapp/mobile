@@ -1,13 +1,14 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { Fragment, useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { CronExpression } from '@/features/jobs/cron-expression';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
-import { colors, systemColors } from '@/theme/colors';
+import { colors } from '@/theme/colors';
 import { Icon } from '@/ui/Icon';
 import { MaterialListGroup, MaterialSectionHeader } from '@/ui/material/list';
 
 import { ArcaneLoadingView } from './arcane-loading-view';
+import { FormErrorLayout } from './form-error-layout';
 import { FormNumberField, FormPicker, FormSecureField, FormTextField } from './form-fields';
 import { GroupedFlashList, groupPosition } from './grouped-flash-list';
 import { m3 } from './material-colors';
@@ -463,19 +464,15 @@ export function SettingsSectionsView({
 	);
 }
 
-export function SettingsErrorSection({ draft }: { draft: EnvironmentSettingsDraft }) {
-	const error = useDraft(draft, (s) => s.errorMessage);
-	if (!error) return null;
-	return (
-		<View style={{ paddingTop: 16 }}>
-			<MaterialListGroup>
-				<View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
-					<Icon name="exclamationmark.triangle" size={22} color={systemColors.red} />
-					<Text style={[m3Type.bodyMedium, { color: systemColors.red, flex: 1 }]}>{error}</Text>
-				</View>
-			</MaterialListGroup>
-		</View>
-	);
+export function SettingsErrorLayout({
+	draft,
+	children
+}: {
+	draft: EnvironmentSettingsDraft;
+	children: ReactNode;
+}) {
+	const error = useDraft(draft, (s) => s.formError);
+	return <FormErrorLayout error={error}>{children}</FormErrorLayout>;
 }
 
 export function SaveBarClearanceSection() {
@@ -500,29 +497,30 @@ export function SettingsCategoryView({
 		<>
 			<Stack.Screen options={{ title: category.title }} />
 			<View style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}>
-				<ScrollView
-					contentContainerStyle={{ paddingBottom: 16 }}
-					keyboardShouldPersistTaps="handled"
-					refreshControl={
-						<RefreshControl
-							refreshing={refreshing}
-							onRefresh={() => {
-								setRefreshing(true);
-								void model.load().finally(() => setRefreshing(false));
-							}}
+				<SettingsErrorLayout draft={draft}>
+					<ScrollView
+						contentContainerStyle={{ paddingBottom: 16 }}
+						keyboardShouldPersistTaps="handled"
+						refreshControl={
+							<RefreshControl
+								refreshing={refreshing}
+								onRefresh={() => {
+									setRefreshing(true);
+									void model.load().finally(() => setRefreshing(false));
+								}}
+							/>
+						}
+					>
+						<AgentScopeRow draft={draft} />
+						<SettingsSectionsView
+							sections={category.sections}
+							disabled={readOnly || !model.hasLoaded || model.isLoading || model.isSaving}
+							draft={draft}
+							draftToken={model.draftToken}
 						/>
-					}
-				>
-					<AgentScopeRow draft={draft} />
-					<SettingsSectionsView
-						sections={category.sections}
-						disabled={readOnly || !model.hasLoaded || model.isLoading || model.isSaving}
-						draft={draft}
-						draftToken={model.draftToken}
-					/>
-					<SettingsErrorSection draft={draft} />
-					<SaveBarClearanceSection />
-				</ScrollView>
+						<SaveBarClearanceSection />
+					</ScrollView>
+				</SettingsErrorLayout>
 				{model.isLoading && !model.hasLoaded ? (
 					<View
 						pointerEvents="none"

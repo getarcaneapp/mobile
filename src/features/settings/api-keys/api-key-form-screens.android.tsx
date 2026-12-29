@@ -3,7 +3,8 @@ import { Stack } from 'expo-router';
 import type { ReactNode } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
-import { colors, systemColors } from '@/theme/colors';
+import { colors } from '@/theme/colors';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { FormTextField } from '@/ui/components/form-fields';
 import { PartialDataNotice } from '@/ui/components/resource-detail';
@@ -54,15 +55,6 @@ function InlineNotice({ icon, color, text }: { icon: string; color: string; text
 	);
 }
 
-function ErrorSection({ message }: { message: string | undefined }) {
-	if (!message) return null;
-	return (
-		<M3Section>
-			<InlineNotice icon="exclamationmark.triangle" color={systemColors.red} text={message} />
-		</M3Section>
-	);
-}
-
 function PermissionsBlock({
 	search,
 	setSearch,
@@ -109,71 +101,72 @@ function CreateAPIKeyScreenContent() {
 					}
 				]}
 			/>
-			<ScrollView
-				style={{ backgroundColor: colors.systemGroupedBackground }}
-				contentContainerStyle={{ paddingBottom: 48 }}
-				keyboardShouldPersistTaps="handled"
-				pointerEvents={model.isLoading ? 'none' : 'auto'}
-			>
-				<M3Section
-					title="Key Details"
-					footer="Use a name that identifies where this key will be used."
+			<FormErrorLayout error={model.formError}>
+				<ScrollView
+					style={{ backgroundColor: colors.systemGroupedBackground }}
+					contentContainerStyle={{ paddingBottom: 48 }}
+					keyboardShouldPersistTaps="handled"
+					pointerEvents={model.isLoading ? 'none' : 'auto'}
 				>
-					<KeyDetailsFields
-						name={model.name}
-						setName={model.setName}
-						description={model.description}
-						setDescription={model.setDescription}
-					/>
-				</M3Section>
-				<M3Section
-					title="Expiration"
-					footer={
-						model.hasExpiration
-							? 'The key stops working after this date.'
-							: 'The key remains active until it is deleted or rotated.'
-					}
-				>
-					<SwitchRow
-						title="Set Expiration"
-						value={model.hasExpiration}
-						onValueChange={model.setHasExpiration}
-					/>
-					{model.hasExpiration ? (
-						<DatePickerRow
-							title="Expiration Date"
-							value={model.expiresAt}
-							minimumDate={model.minimumExpiresAt}
-							onChange={model.setExpiresAt}
+					<M3Section
+						title="Key Details"
+						footer="Use a name that identifies where this key will be used."
+					>
+						<KeyDetailsFields
+							name={model.name}
+							setName={model.setName}
+							description={model.description}
+							setDescription={model.setDescription}
 						/>
-					) : null}
-				</M3Section>
-				{model.manifest ? (
-					<PermissionsBlock search={model.permissionSearch} setSearch={model.setPermissionSearch}>
-						<PermissionPicker
-							manifest={model.manifest}
-							selected={model.selectedPermissions}
-							onSelectedChange={model.setSelectedPermissions}
-							search={model.permissionSearch}
-						/>
-					</PermissionsBlock>
-				) : (
-					<M3Section>
-						<View style={{ padding: 16, alignItems: 'center' }}>
-							{model.isLoadingPermissions ? (
-								<ArcaneLoadingView label="Loading permissions…" />
-							) : (
-								<InlineNotice
-									icon="exclamationmark.triangle"
-									color={colors.secondaryLabel as string}
-									text="Permissions unavailable"
-								/>
-							)}
-						</View>
 					</M3Section>
-				)}
-				<ErrorSection message={model.errorMessage} />
-			</ScrollView>
+					<M3Section
+						title="Expiration"
+						footer={
+							model.hasExpiration
+								? 'The key stops working after this date.'
+								: 'The key remains active until it is deleted or rotated.'
+						}
+					>
+						<SwitchRow
+							title="Set Expiration"
+							value={model.hasExpiration}
+							onValueChange={model.setHasExpiration}
+						/>
+						{model.hasExpiration ? (
+							<DatePickerRow
+								title="Expiration Date"
+								value={model.expiresAt}
+								minimumDate={model.minimumExpiresAt}
+								onChange={model.setExpiresAt}
+							/>
+						) : null}
+					</M3Section>
+					{model.manifest ? (
+						<PermissionsBlock search={model.permissionSearch} setSearch={model.setPermissionSearch}>
+							<PermissionPicker
+								manifest={model.manifest}
+								selected={model.selectedPermissions}
+								onSelectedChange={model.setSelectedPermissions}
+								search={model.permissionSearch}
+							/>
+						</PermissionsBlock>
+					) : (
+						<M3Section>
+							<View style={{ padding: 16, alignItems: 'center' }}>
+								{model.isLoadingPermissions ? (
+									<ArcaneLoadingView label="Loading permissions…" />
+								) : (
+									<InlineNotice
+										icon="exclamationmark.triangle"
+										color={colors.secondaryLabel as string}
+										text="Permissions unavailable"
+									/>
+								)}
+							</View>
+						</M3Section>
+					)}
+				</ScrollView>
+			</FormErrorLayout>
 		</>
 	);
 }
@@ -183,75 +176,76 @@ function EditAPIKeyScreenContent() {
 	return (
 		<View style={{ flex: 1 }}>
 			<Stack.Screen options={{ title: 'Edit API Key', headerBackVisible: !model.isSaving }} />
-			<ScrollView
-				style={{ backgroundColor: colors.systemGroupedBackground }}
-				contentContainerStyle={{ paddingBottom: settingsSaveBarHeight + 24 }}
-				keyboardShouldPersistTaps="handled"
-				pointerEvents={model.isSaving ? 'none' : 'auto'}
-			>
-				<M3Section title="Key Details">
-					<KeyDetailsFields
-						name={model.name}
-						setName={model.setName}
-						description={model.description}
-						setDescription={model.setDescription}
-					/>
-				</M3Section>
-				<M3Section
-					title="Expiration"
-					footer={
-						model.hadExpiration
-							? 'The expiration date can be changed but cannot be removed from an existing key.'
-							: undefined
-					}
+			<FormErrorLayout error={model.formError}>
+				<ScrollView
+					style={{ backgroundColor: colors.systemGroupedBackground }}
+					contentContainerStyle={{ paddingBottom: settingsSaveBarHeight + 24 }}
+					keyboardShouldPersistTaps="handled"
+					pointerEvents={model.isSaving ? 'none' : 'auto'}
 				>
-					{!model.hadExpiration ? (
-						<SwitchRow
-							title="Set Expiration"
-							value={model.hasExpiration}
-							onValueChange={model.setHasExpiration}
-						/>
-					) : null}
-					{model.hasExpiration ? (
-						<DatePickerRow
-							title="Expiration Date"
-							value={model.expiresAt}
-							onChange={model.setExpiresAt}
-						/>
-					) : (
-						<ValueRow title="Expiration" value="Never" />
-					)}
-				</M3Section>
-				{model.isPersonal ? (
-					<M3Section title="Permissions">
-						<InlineNotice
-							icon="person.badge.key.fill"
-							color={colors.secondaryLabel as string}
-							text="Personal keys inherit the assigned user's role permissions."
+					<M3Section title="Key Details">
+						<KeyDetailsFields
+							name={model.name}
+							setName={model.setName}
+							description={model.description}
+							setDescription={model.setDescription}
 						/>
 					</M3Section>
-				) : model.manifest && model.metadata?.permissions !== undefined ? (
-					<PermissionsBlock search={model.permissionSearch} setSearch={model.setPermissionSearch}>
-						<PermissionPicker
-							manifest={model.manifest}
-							selected={model.selectedPermissions}
-							onSelectedChange={model.setSelectedPermissions}
-							search={model.permissionSearch}
-						/>
-					</PermissionsBlock>
-				) : (
-					<M3Section title="Permissions">
-						{model.isLoadingPermissions ? (
-							<View style={{ padding: 16, alignItems: 'center' }}>
-								<ArcaneLoadingView label="Loading permissions…" />
-							</View>
+					<M3Section
+						title="Expiration"
+						footer={
+							model.hadExpiration
+								? 'The expiration date can be changed but cannot be removed from an existing key.'
+								: undefined
+						}
+					>
+						{!model.hadExpiration ? (
+							<SwitchRow
+								title="Set Expiration"
+								value={model.hasExpiration}
+								onValueChange={model.setHasExpiration}
+							/>
+						) : null}
+						{model.hasExpiration ? (
+							<DatePickerRow
+								title="Expiration Date"
+								value={model.expiresAt}
+								onChange={model.setExpiresAt}
+							/>
 						) : (
-							<PartialDataNotice message="Existing permissions will be preserved because they could not be loaded." />
+							<ValueRow title="Expiration" value="Never" />
 						)}
 					</M3Section>
-				)}
-				<ErrorSection message={model.errorMessage} />
-			</ScrollView>
+					{model.isPersonal ? (
+						<M3Section title="Permissions">
+							<InlineNotice
+								icon="person.badge.key.fill"
+								color={colors.secondaryLabel as string}
+								text="Personal keys inherit the assigned user's role permissions."
+							/>
+						</M3Section>
+					) : model.manifest && model.metadata?.permissions !== undefined ? (
+						<PermissionsBlock search={model.permissionSearch} setSearch={model.setPermissionSearch}>
+							<PermissionPicker
+								manifest={model.manifest}
+								selected={model.selectedPermissions}
+								onSelectedChange={model.setSelectedPermissions}
+								search={model.permissionSearch}
+							/>
+						</PermissionsBlock>
+					) : (
+						<M3Section title="Permissions">
+							{model.isLoadingPermissions ? (
+								<View style={{ padding: 16, alignItems: 'center' }}>
+									<ArcaneLoadingView label="Loading permissions…" />
+								</View>
+							) : (
+								<PartialDataNotice message="Existing permissions will be preserved because they could not be loaded." />
+							)}
+						</M3Section>
+					)}
+				</ScrollView>
+			</FormErrorLayout>
 			<SettingsSaveBar
 				hasChanges={model.hasChanges}
 				isSaving={model.isSaving}

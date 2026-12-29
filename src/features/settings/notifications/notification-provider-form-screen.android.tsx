@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { EmailAuthMode, EmailTLSMode } from '@/sdk/models/notification/Notification';
 import { colors } from '@/theme/colors';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { presentDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import { FormPicker, FormSecureField, FormTextField } from '@/ui/components/form-fields';
@@ -12,7 +13,6 @@ import { m3 } from '@/ui/components/material-colors';
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 
-import { ErrorSection } from '../shared/android-error-section';
 import { M3Section, SwitchRow, TextButtonRow } from '../shared/android-material';
 import { SettingsSaveBar, settingsSaveBarHeight } from '../shared/settings-save-bar';
 import { testTypeDisplayName, type StableStringRow } from './notification-provider-models';
@@ -752,55 +752,55 @@ export function NotificationProviderFormScreen() {
 	return (
 		<View style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}>
 			<Stack.Screen options={{ title: model.title }} />
-			<ScrollView
-				contentContainerStyle={{ paddingBottom: settingsSaveBarHeight + 24 }}
-				keyboardShouldPersistTaps="handled"
-			>
-				<M3Section title="Status">
-					<SwitchRow
-						title="Enabled"
-						value={state.enabled}
-						onValueChange={(isOn) => model.update('enabled', isOn)}
-					/>
-				</M3Section>
-
-				{state.enabled ? (
-					<>
-						<ConfigurationSections model={model} />
-						<EventSection model={model} />
-					</>
-				) : null}
-
-				{model.errorMessage ? <ErrorSection message={model.errorMessage} /> : null}
-
-				{state.enabled || model.isTesting ? (
-					<M3Section title="Actions">
-						{state.enabled ? (
-							<FormPicker
-								title="Test Type"
-								selection={model.selectedTestType}
-								onSelectionChange={model.setSelectedTestType}
-								options={model.testTypeOptions.map((type) => ({
-									label: testTypeDisplayName[type],
-									value: type
-								}))}
-							/>
-						) : null}
-						{state.enabled ? (
-							<TextButtonRow
-								title="Send Test Notification"
-								onPress={model.sendTest}
-								disabled={model.isSaving || model.isTesting || !model.isValid}
-							/>
-						) : null}
-						{model.isTesting ? (
-							<View style={{ padding: 16 }}>
-								<ArcaneLoadingView label="Sending test…" variant="inline" />
-							</View>
-						) : null}
+			<FormErrorLayout error={model.formError}>
+				<ScrollView
+					contentContainerStyle={{ paddingBottom: settingsSaveBarHeight + 24 }}
+					keyboardShouldPersistTaps="handled"
+				>
+					<M3Section title="Status">
+						<SwitchRow
+							title="Enabled"
+							value={state.enabled}
+							onValueChange={(isOn) => model.update('enabled', isOn)}
+						/>
 					</M3Section>
-				) : null}
-			</ScrollView>
+
+					{state.enabled ? (
+						<>
+							<ConfigurationSections model={model} />
+							<EventSection model={model} />
+						</>
+					) : null}
+
+					{state.enabled || model.isTesting ? (
+						<M3Section title="Actions">
+							{state.enabled ? (
+								<FormPicker
+									title="Test Type"
+									selection={model.selectedTestType}
+									onSelectionChange={model.setSelectedTestType}
+									options={model.testTypeOptions.map((type) => ({
+										label: testTypeDisplayName[type],
+										value: type
+									}))}
+								/>
+							) : null}
+							{state.enabled ? (
+								<TextButtonRow
+									title="Send Test Notification"
+									onPress={model.sendTest}
+									disabled={model.isSaving || model.isTesting || !model.isValid}
+								/>
+							) : null}
+							{model.isTesting ? (
+								<View style={{ padding: 16 }}>
+									<ArcaneLoadingView label="Sending test…" variant="inline" />
+								</View>
+							) : null}
+						</M3Section>
+					) : null}
+				</ScrollView>
+			</FormErrorLayout>
 			<SettingsSaveBar
 				hasChanges={model.hasChanges}
 				isSaving={model.isSaving}

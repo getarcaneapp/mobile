@@ -24,6 +24,7 @@ import { View } from 'react-native';
 
 import { pluralCount } from '@/core/plural';
 import { systemColors } from '@/theme/colors';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { FormPicker, FormSecureField, FormTextField } from '@/ui/components/form-fields';
 import { sheetGlassModifiers } from '@/ui/components/swiftui-surfaces';
 import { useAppAccentToolbarSymbol } from '@/ui/components/swiftui-toolbar';
@@ -282,16 +283,6 @@ function EditorForm({ model }: { model: SecretProviderEditorModel }) {
 			</Section>
 
 			<TestSection model={model} />
-
-			{model.errorMessage !== undefined ? (
-				<Section>
-					<Label
-						title={model.errorMessage}
-						systemImage="exclamationmark.triangle.fill"
-						modifiers={[foregroundStyle(systemColors.red)]}
-					/>
-				</Section>
-			) : null}
 		</>
 	);
 }
@@ -305,16 +296,18 @@ export function SecretProviderEditorScreen() {
 			<Host style={{ flex: 1 }}>
 				<NavigationStack>
 					<Toolbar>
-						<Form
-							modifiers={[
-								...sheetGlassModifiers(),
-								navigationTitle(model.title),
-								navigationBarTitleDisplayMode('inline'),
-								disabled(model.isSaving)
-							]}
-						>
-							<EditorForm model={model} />
-						</Form>
+						<FormErrorLayout error={model.formError}>
+							<Form
+								modifiers={[
+									...sheetGlassModifiers(),
+									navigationTitle(model.title),
+									navigationBarTitleDisplayMode('inline'),
+									disabled(model.isSaving)
+								]}
+							>
+								<EditorForm model={model} />
+							</Form>
+						</FormErrorLayout>
 						<Toolbar.Content>
 							<ToolbarItem placement="cancellationAction">
 								<Button

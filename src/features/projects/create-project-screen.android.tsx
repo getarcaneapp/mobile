@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { colors, systemColors } from '@/theme/colors';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { CodeEditor } from '@/ui/components/code-editor';
 import { FormPicker, FormTextField } from '@/ui/components/form-fields';
@@ -181,158 +182,146 @@ function CreateProjectScreenContent() {
 							}
 				]}
 			/>
-			<ScrollView
-				style={{ backgroundColor: colors.systemGroupedBackground }}
-				contentContainerStyle={{ paddingBottom: 32 }}
-				keyboardShouldPersistTaps="handled"
-				pointerEvents={model.isLoading ? 'none' : 'auto'}
+			<FormErrorLayout
+				error={model.formError}
+				action={
+					model.validationError?.location ? { title: 'Go to Error', onPress: goToError } : undefined
+				}
 			>
-				{model.hasPendingDraft ? (
-					<M3Section>
-						<View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
-							<Icon name="clock.arrow.circlepath" size={18} color={systemColors.orange} />
-							<Text style={[m3Type.bodyMedium, { color: colors.label, flex: 1 }]}>
-								Unsaved project draft available
-							</Text>
-						</View>
-						<TextAction title="Restore Draft" onPress={model.restoreDraft} />
-						<TextAction title="Discard Draft" onPress={model.discardPendingDraft} destructive />
-					</M3Section>
-				) : null}
-
-				<M3Section title="Project Name">
-					<FormTextField
-						title="Name"
-						placeholder="my-app"
-						text={model.name}
-						onChangeText={model.setName}
-						autocapitalization="never"
-						autocorrectionDisabled
-					/>
-				</M3Section>
-
-				{model.isPrefilled ? (
-					model.templateLabel !== undefined ? (
-						<M3Section title="Template">
+				<ScrollView
+					style={{ backgroundColor: colors.systemGroupedBackground }}
+					contentContainerStyle={{ paddingBottom: 32 }}
+					keyboardShouldPersistTaps="handled"
+					pointerEvents={model.isLoading ? 'none' : 'auto'}
+				>
+					{model.hasPendingDraft ? (
+						<M3Section>
 							<View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
-								<Icon name="doc.text.fill" size={20} color={systemColors.indigo} />
-								<Text style={[m3Type.bodyLarge, { color: colors.label, flex: 1 }]}>
-									{model.templateLabel}
+								<Icon name="clock.arrow.circlepath" size={18} color={systemColors.orange} />
+								<Text style={[m3Type.bodyMedium, { color: colors.label, flex: 1 }]}>
+									Unsaved project draft available
 								</Text>
-								<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>Loaded</Text>
 							</View>
+							<TextAction title="Restore Draft" onPress={model.restoreDraft} />
+							<TextAction title="Discard Draft" onPress={model.discardPendingDraft} destructive />
 						</M3Section>
-					) : null
-				) : model.canBrowseTemplates ? (
-					<M3Section title="Template">
-						{model.isLoadingTemplates ? (
-							<View style={{ padding: 16, alignItems: 'center' }}>
-								<ArcaneLoadingView label="Loading templates..." />
-							</View>
-						) : model.templates.length === 0 ? (
-							<Text style={[m3Type.bodyLarge, { color: colors.secondaryLabel, padding: 16 }]}>
-								No templates available
-							</Text>
-						) : (
-							<>
-								<FormPicker
-									title="Use Template"
-									selection={model.selectedTemplateID}
-									onSelectionChange={model.selectTemplate}
-									options={[
-										{ label: 'Blank', value: '' },
-										...model.templates.map((t) => ({ label: t.name, value: t.id }))
-									]}
-								/>
-								{model.selectedTemplate ? (
-									<Text
-										style={[
-											m3Type.bodySmall,
-											{ color: colors.secondaryLabel, paddingHorizontal: 16, paddingBottom: 12 }
-										]}
-									>
-										{model.selectedTemplate.description}
-									</Text>
-								) : null}
-							</>
-						)}
+					) : null}
+
+					<M3Section title="Project Name">
+						<FormTextField
+							title="Name"
+							placeholder="my-app"
+							text={model.name}
+							onChangeText={model.setName}
+							autocapitalization="never"
+							autocorrectionDisabled
+						/>
 					</M3Section>
-				) : null}
 
-				{model.previewEnabled ? (
-					<ComposePreviewSection
-						model={model}
-						composeSession={composeSession}
-						envSession={envSession}
-					/>
-				) : (
-					<>
-						<View>
-							<View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: 16 }}>
-								<View style={{ flex: 1 }}>
-									<MaterialSectionHeader title="Compose File" />
+					{model.isPrefilled ? (
+						model.templateLabel !== undefined ? (
+							<M3Section title="Template">
+								<View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
+									<Icon name="doc.text.fill" size={20} color={systemColors.indigo} />
+									<Text style={[m3Type.bodyLarge, { color: colors.label, flex: 1 }]}>
+										{model.templateLabel}
+									</Text>
+									<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>Loaded</Text>
 								</View>
-								<Pressable
-									onPress={model.openVariables}
-									disabled={model.composeContent === ''}
-									accessibilityRole="button"
-									hitSlop={16}
-									style={{
-										flexDirection: 'row',
-										alignItems: 'center',
-										gap: 4,
-										paddingTop: 14,
-										opacity: model.composeContent === '' ? 0.4 : 1
-									}}
-								>
-									<Icon name="curlybraces" size={14} color={m3.primary} />
-									<Text style={[m3Type.labelMedium, { color: m3.primary }]}>Variables</Text>
-								</Pressable>
+							</M3Section>
+						) : null
+					) : model.canBrowseTemplates ? (
+						<M3Section title="Template">
+							{model.isLoadingTemplates ? (
+								<View style={{ padding: 16, alignItems: 'center' }}>
+									<ArcaneLoadingView label="Loading templates..." />
+								</View>
+							) : model.templates.length === 0 ? (
+								<Text style={[m3Type.bodyLarge, { color: colors.secondaryLabel, padding: 16 }]}>
+									No templates available
+								</Text>
+							) : (
+								<>
+									<FormPicker
+										title="Use Template"
+										selection={model.selectedTemplateID}
+										onSelectionChange={model.selectTemplate}
+										options={[
+											{ label: 'Blank', value: '' },
+											...model.templates.map((t) => ({ label: t.name, value: t.id }))
+										]}
+									/>
+									{model.selectedTemplate ? (
+										<Text
+											style={[
+												m3Type.bodySmall,
+												{ color: colors.secondaryLabel, paddingHorizontal: 16, paddingBottom: 12 }
+											]}
+										>
+											{model.selectedTemplate.description}
+										</Text>
+									) : null}
+								</>
+							)}
+						</M3Section>
+					) : null}
+
+					{model.previewEnabled ? (
+						<ComposePreviewSection
+							model={model}
+							composeSession={composeSession}
+							envSession={envSession}
+						/>
+					) : (
+						<>
+							<View>
+								<View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: 16 }}>
+									<View style={{ flex: 1 }}>
+										<MaterialSectionHeader title="Compose File" />
+									</View>
+									<Pressable
+										onPress={model.openVariables}
+										disabled={model.composeContent === ''}
+										accessibilityRole="button"
+										hitSlop={16}
+										style={{
+											flexDirection: 'row',
+											alignItems: 'center',
+											gap: 4,
+											paddingTop: 14,
+											opacity: model.composeContent === '' ? 0.4 : 1
+										}}
+									>
+										<Icon name="curlybraces" size={14} color={m3.primary} />
+										<Text style={[m3Type.labelMedium, { color: m3.primary }]}>Variables</Text>
+									</Pressable>
+								</View>
+								<MaterialListGroup>
+									<CodeEditor
+										text={model.composeContent}
+										onChangeText={model.setComposeContent}
+										language="yaml"
+										height={220}
+										jumpTo={model.composeJump}
+									/>
+								</MaterialListGroup>
 							</View>
-							<MaterialListGroup>
-								<CodeEditor
-									text={model.composeContent}
-									onChangeText={model.setComposeContent}
-									language="yaml"
-									height={220}
-									jumpTo={model.composeJump}
-								/>
-							</MaterialListGroup>
-						</View>
 
-						<View>
-							<MaterialSectionHeader title=".env" />
-							<MaterialListGroup>
-								<CodeEditor
-									text={model.envContent}
-									onChangeText={model.setEnvContent}
-									language="env"
-									height={140}
-								/>
-							</MaterialListGroup>
-						</View>
-					</>
-				)}
-
-				{model.errorMessage !== undefined ? (
-					<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16 }}>
-						<Icon name="exclamationmark.triangle" size={18} color={systemColors.red} />
-						<Text style={[m3Type.bodyMedium, { color: systemColors.red, flex: 1 }]}>
-							{model.errorMessage}
-						</Text>
-						{model.validationError?.location !== undefined ? (
-							<Pressable
-								onPress={goToError}
-								accessibilityRole="button"
-								android_ripple={{ color: m3.primaryContainer, borderless: true }}
-								style={{ paddingHorizontal: 8, minHeight: 48, justifyContent: 'center' }}
-							>
-								<Text style={[m3Type.labelLarge, { color: m3.primary }]}>Go to Error</Text>
-							</Pressable>
-						) : null}
-					</View>
-				) : null}
-			</ScrollView>
+							<View>
+								<MaterialSectionHeader title=".env" />
+								<MaterialListGroup>
+									<CodeEditor
+										text={model.envContent}
+										onChangeText={model.setEnvContent}
+										language="env"
+										height={140}
+									/>
+								</MaterialListGroup>
+							</View>
+						</>
+					)}
+				</ScrollView>
+			</FormErrorLayout>
 			<DockerRunDialog model={model} />
 			<DeleteConfirmationHost hostID={createProjectConfirmationHost} />
 		</>

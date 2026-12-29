@@ -1,12 +1,11 @@
 import { Stack } from 'expo-router';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView } from 'react-native';
 
 import { AndroidToolbar } from '@/features/settings/shared/android-toolbar';
 import { M3Section, SwitchRow } from '@/features/settings/shared/android-material';
-import { colors, systemColors } from '@/theme/colors';
+import { colors } from '@/theme/colors';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { FormPicker, FormSecureField, FormTextField } from '@/ui/components/form-fields';
-import { m3Type } from '@/ui/components/type-scale';
-import { Icon } from '@/ui/Icon';
 
 import { useDynamicForm, type DynamicFormModel } from './use-dynamic-form';
 import { choiceOptions, type BackendFormField } from './dynamic-resource';
@@ -99,27 +98,19 @@ export function DynamicFormScreen() {
 							}
 				]}
 			/>
-			<ScrollView
-				style={{ backgroundColor: colors.systemGroupedBackground }}
-				contentContainerStyle={{ paddingBottom: 48 }}
-				keyboardShouldPersistTaps="handled"
-			>
-				<M3Section>
-					{model.fields.map((field) => (
-						<FieldView key={field.id} model={model} field={field} />
-					))}
-				</M3Section>
-				{model.errorMessage !== undefined ? (
+			<FormErrorLayout error={model.formError}>
+				<ScrollView
+					style={{ backgroundColor: colors.systemGroupedBackground }}
+					contentContainerStyle={{ paddingBottom: 48 }}
+					keyboardShouldPersistTaps="handled"
+				>
 					<M3Section>
-						<View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
-							<Icon name="exclamationmark.triangle" size={20} color={systemColors.red} />
-							<Text style={[m3Type.bodyLarge, { color: systemColors.red, flex: 1 }]}>
-								{model.errorMessage}
-							</Text>
-						</View>
+						{model.fields.map((field) => (
+							<FieldView key={field.id} model={model} field={field} />
+						))}
 					</M3Section>
-				) : null}
-			</ScrollView>
+				</ScrollView>
+			</FormErrorLayout>
 		</>
 	);
 }

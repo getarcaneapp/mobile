@@ -10,6 +10,7 @@ import type { EnvironmentID } from '@/sdk/client/environment';
 import { Permission } from '@/sdk/models/role/Permission';
 import { useClientManager } from '@/stores/client-manager';
 import { systemColors } from '@/theme/colors';
+import { useFormError } from '@/ui/components/form-error-state';
 import { useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import type { ActionButtonItem } from '@/ui/components/toolbar';
 import { showToast, Toasts } from '@/ui/toast';
@@ -262,7 +263,7 @@ export function useSwarmKeyValueCreate() {
 	const [name, setName] = useState('');
 	const [data, setData] = useState('');
 	const [isSaving, setIsSaving] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 	const trimmedName = name.trim();
 	const dismiss = () => {
 		if (router.canGoBack()) router.back();
@@ -272,7 +273,7 @@ export function useSwarmKeyValueCreate() {
 		const client = useClientManager.getState().client;
 		if (!client) return;
 		setIsSaving(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		const spec = { Name: trimmedName, Data: base64UTF8(data) };
 		await withCleanup(
 			async () => {
@@ -284,7 +285,7 @@ export function useSwarmKeyValueCreate() {
 					showToast(Toasts.success(`${KeyValueKind.singular(kind)} created`));
 					dismiss();
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setIsSaving(false)
@@ -298,7 +299,7 @@ export function useSwarmKeyValueCreate() {
 		data,
 		setData,
 		isSaving,
-		errorMessage,
+		formError,
 		title: `Create ${KeyValueKind.singular(kind)}`,
 		namePlaceholder: kind === 'config' ? 'nginx.conf' : 'db_password',
 		footer: `${KeyValueKind.title(kind)} can't be changed after they're created.`,

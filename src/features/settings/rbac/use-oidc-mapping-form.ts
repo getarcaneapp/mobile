@@ -7,6 +7,7 @@ import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
 import type { OidcRoleMapping } from '@/sdk/models/role/OidcRoleMapping';
 import type { Role } from '@/sdk/models/role/Role';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { settingsPayloads, useSettingsNavigation } from '../shared/settings-routes';
@@ -34,7 +35,7 @@ export function useOIDCMappingForm() {
 	const [scope, setScope] = useState<AssignmentScope>(scopeOf(editing));
 	const [environmentId, setEnvironmentId] = useState(editing?.environmentId ?? '');
 	const [isSaving, setIsSaving] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 
 	const canSave =
 		claimValue !== '' && roleId !== '' && (scope === 'global' || environmentId !== '') && !isSaving;
@@ -52,14 +53,14 @@ export function useOIDCMappingForm() {
 		setRoleId(editing?.roleId ?? '');
 		setScope(scopeOf(editing));
 		setEnvironmentId(editing?.environmentId ?? '');
-		setErrorMessage(undefined);
+		setFormError(undefined);
 	};
 
 	const save = async () => {
 		const client = useClientManager.getState().client;
 		if (!client) return;
 		setIsSaving(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		const body = {
 			claimValue,
 			roleId,
@@ -79,7 +80,7 @@ export function useOIDCMappingForm() {
 					nav.back();
 				} catch (error) {
 					const fields = validationFields(error);
-					setErrorMessage(fields ? formatValidationFields(fields) : friendlyErrorMessage(error));
+					setFormError(fields ? formatValidationFields(fields) : friendlyErrorMessage(error));
 				}
 			},
 			() => setIsSaving(false)
@@ -99,7 +100,7 @@ export function useOIDCMappingForm() {
 		environmentId,
 		setEnvironmentId,
 		isSaving,
-		errorMessage,
+		formError,
 		canSave,
 		hasChanges,
 		revertChanges,

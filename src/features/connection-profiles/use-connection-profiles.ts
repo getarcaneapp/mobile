@@ -19,6 +19,7 @@ import { useClientManager } from '@/stores/client-manager';
 import { useConnectionProfileSelection } from '@/stores/connection-profile-selection';
 import { syncStateDescription, useConnectionProfileStore } from '@/stores/connection-profile-store';
 import { presentDeleteConfirmation } from '@/ui/components/delete-confirmation';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 export const connectionProfilesConfirmationHost =
@@ -209,7 +210,7 @@ export function useConnectionProfileEditor() {
 	const [headers, setHeaders] = useState<HeaderDraft[]>([]);
 	const [hasExistingHeaders, setHasExistingHeaders] = useState(false);
 	const [headersNotice, setHeadersNotice] = useState<string>();
-	const [validationMessage, setValidationMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 	const [fieldsRevision, setFieldsRevision] = useState(0);
 
 	const loadCredential = () => {
@@ -218,11 +219,11 @@ export function useConnectionProfileEditor() {
 			return;
 		}
 		setCredentialLoadState('loading');
-		setValidationMessage(undefined);
+		setFormError(undefined);
 		const loaded = readSavedProfileSecrets(profile);
 		if (!loaded.ok) {
 			setCredentialLoadState('failed');
-			setValidationMessage(errorText(loaded.error));
+			setFormError(errorText(loaded.error));
 			return;
 		}
 		const { credential, savedHeaders } = loaded;
@@ -273,7 +274,7 @@ export function useConnectionProfileEditor() {
 			showToast(Toasts.success(savedMessage));
 			closeScreen(router);
 		} catch (error) {
-			setValidationMessage(errorText(error));
+			setFormError(errorText(error));
 		}
 	};
 
@@ -289,7 +290,7 @@ export function useConnectionProfileEditor() {
 		credentialLoadState,
 		hasExistingCredential,
 		signInNotice,
-		validationMessage,
+		formError,
 		headers,
 		headersNotice,
 		headersFirst: params.headers === '1',
@@ -301,7 +302,7 @@ export function useConnectionProfileEditor() {
 		),
 		addHeader: () => {
 			setHeaders((current) => [...current, { id: randomUUID(), name: '', value: '' }]);
-			setValidationMessage(undefined);
+			setFormError(undefined);
 		},
 		addHeaderPreset: (preset: ConnectionHeaderPreset) => {
 			setHeaders((current) => [
@@ -313,36 +314,30 @@ export function useConnectionProfileEditor() {
 					)
 					.map((name) => ({ id: randomUUID(), name, value: '' }))
 			]);
-			setValidationMessage(undefined);
+			setFormError(undefined);
 		},
 		setHeaderName: (id: string, value: string) => {
 			setHeaders((current) =>
 				current.map((header) => (header.id === id ? { ...header, name: value } : header))
 			);
-			setValidationMessage(undefined);
 		},
 		setHeaderValue: (id: string, value: string) => {
 			setHeaders((current) =>
 				current.map((header) => (header.id === id ? { ...header, value } : header))
 			);
-			setValidationMessage(undefined);
 		},
 		removeHeader: (id: string) => {
 			setHeaders((current) => current.filter((header) => header.id !== id));
-			setValidationMessage(undefined);
+			setFormError(undefined);
 		},
 		initialFocus:
 			params.headers === '1'
 				? undefined
 				: ((profile === undefined && !serverURL ? 'serverURL' : 'name') as 'serverURL' | 'name'),
 		canSave: serverURL.trim() !== '' && credentialLoadState === 'ready',
-		setName: (value: string) => {
-			setNameState(value);
-			setValidationMessage(undefined);
-		},
+		setName: setNameState,
 		setServerURL: (value: string) => {
 			setServerURLState(value);
-			setValidationMessage(undefined);
 			if (!profile || (!hasExistingCredential && !hasExistingHeaders)) return;
 			try {
 				if (ConnectionProfileSync.normalizedServerURL(value) === profile.serverURL) return;
@@ -357,14 +352,8 @@ export function useConnectionProfileEditor() {
 				setHeadersNotice(serverAddressChangedNotice);
 			}
 		},
-		setUsername: (value: string) => {
-			setUsernameState(value);
-			setValidationMessage(undefined);
-		},
-		setPassword: (value: string) => {
-			setPasswordState(value);
-			setValidationMessage(undefined);
-		},
+		setUsername: setUsernameState,
+		setPassword: setPasswordState,
 		removeSavedSignIn: () => clearCredential('The saved sign-in will be removed when you save.'),
 		loadCredential,
 		save,

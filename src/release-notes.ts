@@ -42,6 +42,7 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'What’s New blocking the app after the session ended.', appliesTo: 'both' },
 			{ text: 'Needs Attention popover text all in the accent color on iOS.', appliesTo: 'both' },
 			{ text: 'Security patch and export buttons missing on iOS.', appliesTo: 'both' },
+			{ text: 'Failed form submissions showing no visible error.', appliesTo: 'both' },
 			{ text: 'Editing a project container not linking to its project.', appliesTo: 'both' }
 		]
 	},

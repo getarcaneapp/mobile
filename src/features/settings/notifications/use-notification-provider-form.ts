@@ -5,6 +5,7 @@ import { withCleanup } from '@/core/with-cleanup';
 import { friendlyErrorMessage } from '@/core/errors';
 import { NotificationTestType, NotificationProvider } from '@/sdk/models/notification/Notification';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { settingsPayloads, useSettingsNavigation } from '../shared/settings-routes';
@@ -49,7 +50,7 @@ export function useNotificationProviderForm() {
 	const [originalState, setOriginalState] = useState(state);
 	const [isSaving, setIsSaving] = useState(false);
 	const [isTesting, setIsTesting] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 	const [selectedTestType, setSelectedTestType] = useState<NotificationTestType>(
 		NotificationTestType.simple
 	);
@@ -114,7 +115,7 @@ export function useNotificationProviderForm() {
 
 	const revertChanges = () => {
 		setState(latest.current.originalState);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 	};
 
 	const save = async (dismissAfterSave: boolean): Promise<boolean> => {
@@ -125,7 +126,7 @@ export function useNotificationProviderForm() {
 			NotificationProviderFormState.isValid(current, provider, storedCredential);
 		if (!client || !currentIsValid) return false;
 		setIsSaving(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		const notifySaved = async () => {
 			await payload?.onSaved();
 		};
@@ -151,7 +152,7 @@ export function useNotificationProviderForm() {
 					}
 					return true;
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 					return false;
 				}
 			},
@@ -210,7 +211,7 @@ export function useNotificationProviderForm() {
 		isValid,
 		isSaving,
 		isTesting,
-		errorMessage,
+		formError,
 		selectedTestType,
 		setSelectedTestType,
 		isAdvancedExpanded,

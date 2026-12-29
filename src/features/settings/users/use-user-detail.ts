@@ -5,6 +5,7 @@ import { friendlyErrorMessage } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
 import { User, type UpdateUser, type UserGroupSummary } from '@/sdk/models/user/User';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useSupportsGroups } from '../rbac/rbac-models';
@@ -22,7 +23,7 @@ export function useUserDetail() {
 	const [email, setEmail] = useState(payload?.user.email ?? '');
 	const [displayName, setDisplayName] = useState(payload?.user.displayName ?? '');
 	const [isSaving, setIsSaving] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 	const supportsGroups = useSupportsGroups();
 
 	useEffect(() => {
@@ -39,12 +40,12 @@ export function useUserDetail() {
 				setDisplayName(loaded.displayName ?? '');
 			})
 			.catch((error: unknown) => {
-				if (!cancelled) setErrorMessage(friendlyErrorMessage(error));
+				if (!cancelled) setFormError(friendlyErrorMessage(error));
 			});
 		return () => {
 			cancelled = true;
 		};
-	}, [user, params.id]);
+	}, [user, params.id, setFormError]);
 
 	const hasChanges =
 		user !== undefined &&
@@ -54,14 +55,14 @@ export function useUserDetail() {
 		if (!user) return;
 		setEmail(user.email ?? '');
 		setDisplayName(user.displayName ?? '');
-		setErrorMessage(undefined);
+		setFormError(undefined);
 	};
 
 	const saveUser = async () => {
 		const client = useClientManager.getState().client;
 		if (!client || !user) return;
 		setIsSaving(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		const body: UpdateUser = {
 			displayName: displayName === (user.displayName ?? '') ? undefined : displayName,
 			email: email === (user.email ?? '') ? undefined : email
@@ -77,7 +78,7 @@ export function useUserDetail() {
 					await notifyUpdate();
 					nav.back();
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setIsSaving(false)
@@ -108,7 +109,7 @@ export function useUserDetail() {
 		displayName,
 		setDisplayName,
 		isSaving,
-		errorMessage,
+		formError,
 		hasChanges,
 		revertChanges,
 		save: () => void saveUser(),

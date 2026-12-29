@@ -12,6 +12,7 @@ import type {
 	SecretProviderTestResult
 } from '@/sdk/models/variable/SecretProvider';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useRoutePayload } from '../dynamic-resources/dynamic-resource-routes';
@@ -99,7 +100,7 @@ export function useSecretProviderEditor() {
 	const [errors, setErrors] = useState<Record<string, string>>({});
 	const [test, setTest] = useState<TestState>({ kind: 'idle' });
 	const [isSaving, setIsSaving] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 	const testRun = useRef(0);
 
 	useEffect(() => {
@@ -212,10 +213,19 @@ export function useSecretProviderEditor() {
 	const submit = async () => {
 		if (!client || !payload) return;
 		const resolved = await resolveDefinition();
-		if (!resolved) return;
+		if (!resolved) {
+			setFormError('The definition needs attention.');
+			return;
+		}
 		const validation = validateDraft({ draft, definition: resolved, provider, drops });
 		setErrors(validation);
-		if (Object.keys(validation).length > 0) return;
+		const invalidCount = Object.keys(validation).length;
+		if (invalidCount > 0) {
+			setFormError(
+				invalidCount === 1 ? '1 field needs attention.' : `${invalidCount} fields need attention.`
+			);
+			return;
+		}
 		const input = buildProviderInput(draft, choice, resolved);
 		const response = provider
 			? await client.variables.updateProvider({
@@ -241,11 +251,11 @@ export function useSecretProviderEditor() {
 
 	const save = async () => {
 		setIsSaving(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		await withCleanup(
 			() =>
 				submit().catch((error: unknown) => {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}),
 			() => setIsSaving(false)
 		);
@@ -340,7 +350,7 @@ export function useSecretProviderEditor() {
 		runTest: () => void runTest(),
 		canSave: canSave && !isSaving && draft.name.trim() !== '',
 		isSaving,
-		errorMessage,
+		formError,
 		save: () => void save(),
 		cancel: nav.back
 	};

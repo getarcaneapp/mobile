@@ -22,6 +22,7 @@ import type { ContainerSummary } from '@/sdk/models/container/ContainerSummary';
 import type { PublicSetting, SettingLockReason } from '@/sdk/models/settings/Settings';
 import { showToast, Toasts } from '@/ui/toast';
 
+import { nextFormError, noFormError, type FormError } from './form-error-state';
 import type { SettingFieldDef } from './settings-form.types';
 
 export type EnvironmentSettingsDraftState = {
@@ -39,7 +40,7 @@ export type EnvironmentSettingsDraftState = {
 	hasLoaded: boolean;
 	isLoading: boolean;
 	isSaving: boolean;
-	errorMessage: string | undefined;
+	formError: FormError;
 	runningContainers: string[];
 	networkNames: string[];
 
@@ -162,6 +163,8 @@ export function createEnvironmentSettingsDraft(
 			} catch {}
 		};
 
+		const withError = (message: string | undefined) => nextFormError(get().formError, message);
+
 		const loadNetworks = async (client: ArcaneClient, generation: number) => {
 			try {
 				const networks = await PaginationLoader.collect(
@@ -221,7 +224,7 @@ export function createEnvironmentSettingsDraft(
 			hasLoaded: false,
 			isLoading: false,
 			isSaving: false,
-			errorMessage: undefined,
+			formError: noFormError,
 			runningContainers: [],
 			networkNames: [],
 
@@ -256,7 +259,7 @@ export function createEnvironmentSettingsDraft(
 					scope = '';
 				const multi = scopeOptions.length > 0 && scope === '';
 				target = scopeOptions.length > 0 && scope ? scope : environmentID;
-				set({ isLoading: true, errorMessage: undefined, scopeOptions, scope });
+				set({ isLoading: true, formError: withError(undefined), scopeOptions, scope });
 				try {
 					if (multi) {
 						const agents = await loadAgentSettings(client, scopeOptions);
@@ -289,7 +292,7 @@ export function createEnvironmentSettingsDraft(
 					});
 				} catch (error) {
 					if (generation !== loadGeneration) return;
-					set({ errorMessage: friendlyErrorMessage(error) });
+					set({ formError: withError(friendlyErrorMessage(error)) });
 					return;
 				} finally {
 					if (generation === loadGeneration) set({ isLoading: false });
@@ -304,8 +307,8 @@ export function createEnvironmentSettingsDraft(
 				if (get().isSaving) return;
 				if (entries.length) {
 					const grouped = agentSettingGroups(entries, loadedFields);
-					set({ ...grouped, original: grouped.values, errorMessage: undefined });
-				} else set((state) => ({ values: { ...state.original }, errorMessage: undefined }));
+					set({ ...grouped, original: grouped.values, formError: withError(undefined) });
+				} else set((state) => ({ values: { ...state.original }, formError: withError(undefined) }));
 			},
 
 			save: async (client, fields) => {
@@ -317,12 +320,12 @@ export function createEnvironmentSettingsDraft(
 					get().values
 				);
 				if (validationError) {
-					set({ errorMessage: validationError });
+					set({ formError: withError(validationError) });
 					return false;
 				}
 				for (const key of Object.keys(get().locks)) delete changes[key];
 				if (Object.keys(changes).length === 0) return true;
-				set({ isSaving: true, errorMessage: undefined });
+				set({ isSaving: true, formError: withError(undefined) });
 				try {
 					if (entries.length) {
 						await saveAgentSettings(client, entries, changes);
@@ -336,7 +339,7 @@ export function createEnvironmentSettingsDraft(
 					set((state) => ({ original: { ...state.original, ...changes } }));
 					return true;
 				} catch (error) {
-					set({ errorMessage: friendlyErrorMessage(error) });
+					set({ formError: withError(friendlyErrorMessage(error)) });
 					return false;
 				} finally {
 					set({ isSaving: false });

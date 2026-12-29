@@ -11,6 +11,7 @@ import type { GitOpsSync } from '@/sdk/models/gitOps/GitOps';
 import type { ProjectDetails } from '@/sdk/models/project/Project';
 import type { CreateWebhook, WebhookCreated } from '@/sdk/models/webhook/Webhook';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 import { containerDisplayName } from '@/features/containers/container-model';
 
@@ -127,7 +128,7 @@ export function useCreateWebhook() {
 		existing ? webhookTargetIDs(existing.webhook) : []
 	);
 	const [isLoading, setIsLoading] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 	const [loaded, setLoaded] = useState<{ key: string; targets: LoadedTargets }>();
 
 	const canListContainers = canList('container');
@@ -173,7 +174,7 @@ export function useCreateWebhook() {
 		const client = useClientManager.getState().client;
 		if (!client || isLoading) return;
 		setIsLoading(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		const outcome = await (existing
 			? updateWebhookTargets(client, envID, existing.webhook.id, selectedIDs)
 			: createWebhook(client, envID, {
@@ -185,7 +186,7 @@ export function useCreateWebhook() {
 		setIsLoading(false);
 		switch (outcome.kind) {
 			case 'failed':
-				setErrorMessage(outcome.message);
+				setFormError(outcome.message);
 				return;
 			case 'updated':
 				showToast(Toasts.success('Webhook updated'));
@@ -238,7 +239,7 @@ export function useCreateWebhook() {
 		})),
 		projectOptions,
 		syncOptions,
-		errorMessage,
+		formError,
 		saveDisabled: name === '' || isLoading || (needsTargetId && selectedIDs.length === 0),
 		save: () => void save(),
 		cancel: dismiss

@@ -13,6 +13,7 @@ import type {
 	ProjectVolume
 } from '@/sdk/models/project/ProjectBackup';
 import { useClientManager } from '@/stores/client-manager';
+import { formErrorOr, useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import {
@@ -82,7 +83,7 @@ export function useProjectBackupCreate() {
 		useState<NonNullable<CreateProjectBackupRequest['destination']>>('local');
 	const [s3ID, setS3ID] = useState('');
 	const [busy, setBusy] = useState(false);
-	const [submitError, setSubmitError] = useState<string>();
+	const [submitError, setSubmitError] = useFormError();
 
 	const load = useEffectEvent(async (isCancelled: () => boolean) => {
 		if (!client) return;
@@ -130,7 +131,7 @@ export function useProjectBackupCreate() {
 
 	return {
 		isLoading: current === undefined,
-		errorMessage: submitError ?? current?.errorMessage,
+		formError: formErrorOr(submitError, current?.errorMessage),
 		volumes,
 		isChecked: (volume: ProjectVolume) => projectVolumeChecked(volume, overrides),
 		isSelectable: projectVolumeSelectable,

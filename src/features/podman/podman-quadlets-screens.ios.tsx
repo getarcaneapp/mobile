@@ -1,4 +1,5 @@
 import { AdvancedGate } from '@/features/navigation/advanced-gate';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Host } from '@/ui/host';
 import { UnavailableView } from '@/ui/components/unavailable-view';
 import {
@@ -318,132 +319,125 @@ function PodmanQuadletEditorScreenContent() {
 			<Host style={{ flex: 1 }}>
 				<NavigationStack>
 					<Toolbar>
-						<Form
-							modifiers={[
-								...sheetGlassModifiers(),
-								disabled(model.isSaving),
-								navigationTitle(model.title),
-								navigationBarTitleDisplayMode('inline')
-							]}
-						>
-							{!model.isEditing ? (
-								<Section footer={model.nameError ? <Text>{model.nameError}</Text> : undefined}>
-									<FormTextField
-										title="File Name"
-										placeholder="web.container"
-										text={model.name}
-										onChangeText={model.setName}
-										autocapitalization="never"
-										autocorrectionDisabled
+						<FormErrorLayout error={model.formError}>
+							<Form
+								modifiers={[
+									...sheetGlassModifiers(),
+									disabled(model.isSaving),
+									navigationTitle(model.title),
+									navigationBarTitleDisplayMode('inline')
+								]}
+							>
+								{!model.isEditing ? (
+									<Section footer={model.nameError ? <Text>{model.nameError}</Text> : undefined}>
+										<FormTextField
+											title="File Name"
+											placeholder="web.container"
+											text={model.name}
+											onChangeText={model.setName}
+											autocapitalization="never"
+											autocorrectionDisabled
+										/>
+									</Section>
+								) : null}
+								<Section title="Contents">
+									<BoundTextField
+										placeholder="[Container]"
+										value={model.content}
+										onChangeText={model.setContent}
+										axis="vertical"
+										modifiers={[
+											font({ textStyle: 'caption', design: 'monospaced' }),
+											textInputAutocapitalization('never'),
+											autocorrectionDisabled(),
+											frame({ minHeight: 320, alignment: 'topLeading' })
+										]}
 									/>
 								</Section>
-							) : null}
-							<Section title="Contents">
-								<BoundTextField
-									placeholder="[Container]"
-									value={model.content}
-									onChangeText={model.setContent}
-									axis="vertical"
-									modifiers={[
-										font({ textStyle: 'caption', design: 'monospaced' }),
-										textInputAutocapitalization('never'),
-										autocorrectionDisabled(),
-										frame({ minHeight: 320, alignment: 'topLeading' })
-									]}
-								/>
-							</Section>
-							{model.problems.length > 0 ? (
-								<Section
-									title="Problems"
-									footer={
-										model.hiddenProblemCount > 0 ? (
-											<Text>{`${model.hiddenProblemCount} more`}</Text>
-										) : undefined
-									}
-								>
-									{model.problems.map((problem) => (
-										<VStack
-											key={`${problem.from}:${problem.message}`}
-											alignment="leading"
-											spacing={6}
-										>
-											<Label
-												title={`Line ${problem.line}: ${problem.message}`}
-												systemImage="exclamationmark.triangle.fill"
-												modifiers={[
-													foregroundStyle(
-														problem.severity === 'error' ? systemColors.red : systemColors.orange
-													),
-													font({ textStyle: 'callout' })
-												]}
-											/>
-											{problem.fix !== undefined ? (
-												<Button
-													label={`Use ${problem.fix}`}
-													onPress={() => model.applyFix(problem)}
-													modifiers={[buttonStyle('borderless'), font({ textStyle: 'callout' })]}
+								{model.problems.length > 0 ? (
+									<Section
+										title="Problems"
+										footer={
+											model.hiddenProblemCount > 0 ? (
+												<Text>{`${model.hiddenProblemCount} more`}</Text>
+											) : undefined
+										}
+									>
+										{model.problems.map((problem) => (
+											<VStack
+												key={`${problem.from}:${problem.message}`}
+												alignment="leading"
+												spacing={6}
+											>
+												<Label
+													title={`Line ${problem.line}: ${problem.message}`}
+													systemImage="exclamationmark.triangle.fill"
+													modifiers={[
+														foregroundStyle(
+															problem.severity === 'error' ? systemColors.red : systemColors.orange
+														),
+														font({ textStyle: 'callout' })
+													]}
 												/>
-											) : null}
-										</VStack>
-									))}
-								</Section>
-							) : null}
-							<Section title="Generator Preview">
-								<Button
-									label={model.isPreviewing ? 'Checking…' : 'Check with Podman'}
-									systemImage="checkmark.seal"
-									onPress={model.runPreview}
-									modifiers={[disabled(!model.canPreview)]}
-								/>
-								{model.previewSummary ? (
-									<Label
-										title={model.previewSummary.title}
-										systemImage={model.previewSummary.systemImage}
-										modifiers={[
-											foregroundStyle(
-												model.previewSummary.tone === 'success'
-													? systemColors.green
-													: model.previewSummary.tone === 'error'
-														? systemColors.red
-														: { type: 'hierarchical', style: 'secondary' }
-											),
-											font({ textStyle: 'callout' })
-										]}
-									/>
+												{problem.fix !== undefined ? (
+													<Button
+														label={`Use ${problem.fix}`}
+														onPress={() => model.applyFix(problem)}
+														modifiers={[buttonStyle('borderless'), font({ textStyle: 'callout' })]}
+													/>
+												) : null}
+											</VStack>
+										))}
+									</Section>
 								) : null}
-								{model.previewSummary?.diagnostics ? (
-									<Text
-										modifiers={[
-											font({ textStyle: 'caption', design: 'monospaced' }),
-											textSelection(true)
-										]}
-									>
-										{model.previewSummary.diagnostics}
-									</Text>
-								) : null}
-							</Section>
-							{model.previewSummary?.generated ? (
-								<Section title="Generated Units">
-									<Text
-										modifiers={[
-											font({ textStyle: 'caption', design: 'monospaced' }),
-											textSelection(true)
-										]}
-									>
-										{model.previewSummary.generated}
-									</Text>
-								</Section>
-							) : null}
-							{model.errorMessage ? (
-								<Section>
-									<Label
-										title={model.errorMessage}
-										systemImage="exclamationmark.triangle.fill"
-										modifiers={[foregroundStyle(systemColors.red), font({ textStyle: 'callout' })]}
+								<Section title="Generator Preview">
+									<Button
+										label={model.isPreviewing ? 'Checking…' : 'Check with Podman'}
+										systemImage="checkmark.seal"
+										onPress={model.runPreview}
+										modifiers={[disabled(!model.canPreview)]}
 									/>
+									{model.previewSummary ? (
+										<Label
+											title={model.previewSummary.title}
+											systemImage={model.previewSummary.systemImage}
+											modifiers={[
+												foregroundStyle(
+													model.previewSummary.tone === 'success'
+														? systemColors.green
+														: model.previewSummary.tone === 'error'
+															? systemColors.red
+															: { type: 'hierarchical', style: 'secondary' }
+												),
+												font({ textStyle: 'callout' })
+											]}
+										/>
+									) : null}
+									{model.previewSummary?.diagnostics ? (
+										<Text
+											modifiers={[
+												font({ textStyle: 'caption', design: 'monospaced' }),
+												textSelection(true)
+											]}
+										>
+											{model.previewSummary.diagnostics}
+										</Text>
+									) : null}
 								</Section>
-							) : null}
-						</Form>
+								{model.previewSummary?.generated ? (
+									<Section title="Generated Units">
+										<Text
+											modifiers={[
+												font({ textStyle: 'caption', design: 'monospaced' }),
+												textSelection(true)
+											]}
+										>
+											{model.previewSummary.generated}
+										</Text>
+									</Section>
+								) : null}
+							</Form>
+						</FormErrorLayout>
 						<Toolbar.Content>
 							<ToolbarItem placement="cancellationAction">
 								<Button

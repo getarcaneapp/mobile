@@ -5,6 +5,7 @@ import { withCleanup } from '@/core/with-cleanup';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import { PublicSetting } from '@/sdk/models/settings/Settings';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useIsGlobalAdmin } from '../rbac/rbac-models';
@@ -42,7 +43,7 @@ export function useLdapSettings() {
 	const [isLoading, setIsLoading] = useState(false);
 	const [isSaving, setIsSaving] = useState(false);
 	const [isSyncing, setIsSyncing] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 
 	const latestForm = useRef(form);
 	useLayoutEffect(() => {
@@ -56,7 +57,7 @@ export function useLdapSettings() {
 	const load = useCallback(async () => {
 		if (!client || !isV3) return;
 		setIsLoading(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		await withCleanup(
 			async () => {
 				try {
@@ -64,12 +65,12 @@ export function useLdapSettings() {
 					setForm(next.form);
 					setLoaded(next);
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setIsLoading(false)
 		);
-	}, [client, isV3]);
+	}, [client, isV3, setFormError]);
 
 	useEffect(() => {
 		void load();
@@ -80,20 +81,19 @@ export function useLdapSettings() {
 	const revertChanges = useCallback(() => {
 		if (!loaded) return;
 		setForm(loaded.form);
-		setErrorMessage(undefined);
-	}, [loaded]);
+		setFormError(undefined);
+	}, [loaded, setFormError]);
 
 	const save = useCallback(async () => {
 		if (!client || !loaded) return;
 		const current = latestForm.current;
 		const validationError = ldapValidationError(current, loaded);
 		if (validationError) {
-			setErrorMessage(validationError);
-			showToast(Toasts.error(validationError));
+			setFormError(validationError);
 			return;
 		}
 		setIsSaving(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		const body = ldapSettingsBody(current);
 		const hasStoredBindPassword = storedBindPasswordAfterSave(
 			current,
@@ -109,14 +109,12 @@ export function useLdapSettings() {
 					void useClientManager.getState().refreshLoginCapabilities();
 					showToast(Toasts.success('LDAP settings saved'));
 				} catch (error) {
-					const message = friendlyErrorMessage(error);
-					setErrorMessage(message);
-					showToast(Toasts.error(message));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setIsSaving(false)
 		);
-	}, [client, loaded]);
+	}, [client, loaded, setFormError]);
 
 	const syncNow = useCallback(async () => {
 		if (!client) return;
@@ -145,7 +143,7 @@ export function useLdapSettings() {
 		isLoading,
 		isSaving,
 		isSyncing,
-		errorMessage,
+		formError,
 		hasChanges,
 		save: () => void save(),
 		revertChanges,

@@ -5,6 +5,7 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 import { AndroidToolbar } from '@/features/containers/android-toolbar';
 import { useAccentColor } from '@/theme/accent';
 import { colors } from '@/theme/colors';
+import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { ErrorBanner } from '@/ui/components/error-banner';
 import { m3 } from '@/ui/components/material-colors';
@@ -12,7 +13,6 @@ import { ResourceStatusBadge } from '@/ui/components/resource-status-badge';
 import { ScrollableTabBar } from '@/ui/components/scrollable-tab-bar';
 import {
 	SaveBarClearanceSection,
-	SettingsErrorSection,
 	SettingsSectionsView,
 	AgentScopeRow
 } from '@/ui/components/settings-form';
@@ -258,7 +258,6 @@ function SettingsContent({
 					draftToken={model.draftToken}
 					disabled={!model.canEditSettings || model.draftIsLoading || model.isSaving}
 				/>
-				<SettingsErrorSection draft={model.draft} />
 			</>
 		);
 	}
@@ -366,7 +365,6 @@ function TabContent({ model }: { model: EnvironmentDetailModel }) {
 							onPress={model.openSchedules}
 						/>
 					)}
-					<SettingsErrorSection draft={model.draft} />
 				</>
 			);
 		case 'GitOps':
@@ -406,30 +404,32 @@ export function EnvironmentDetailScreen(props: { id?: string; name?: string }) {
 				/>
 			) : null}
 			<View style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}>
-				<ScrollView
-					keyboardShouldPersistTaps="handled"
-					contentContainerStyle={{ paddingBottom: 16 }}
-					refreshControl={
-						<RefreshControl
-							refreshing={refreshing}
-							colors={[accent]}
-							onRefresh={() => {
-								setRefreshing(true);
-								void model.refresh().finally(() => setRefreshing(false));
-							}}
+				<FormErrorLayout error={model.settingsError}>
+					<ScrollView
+						keyboardShouldPersistTaps="handled"
+						contentContainerStyle={{ paddingBottom: 16 }}
+						refreshControl={
+							<RefreshControl
+								refreshing={refreshing}
+								colors={[accent]}
+								onRefresh={() => {
+									setRefreshing(true);
+									void model.refresh().finally(() => setRefreshing(false));
+								}}
+							/>
+						}
+					>
+						<HeaderCard model={model} />
+						<ScrollableTabBar
+							selection={model.selectedTab}
+							onSelectionChange={model.setSelectedTab}
+							options={model.tabOptions}
+							accessibilityLabel="Agent detail sections"
 						/>
-					}
-				>
-					<HeaderCard model={model} />
-					<ScrollableTabBar
-						selection={model.selectedTab}
-						onSelectionChange={model.setSelectedTab}
-						options={model.tabOptions}
-						accessibilityLabel="Agent detail sections"
-					/>
-					<TabContent model={model} />
-					{model.showsSaveBar ? <SaveBarClearanceSection /> : null}
-				</ScrollView>
+						<TabContent model={model} />
+						{model.showsSaveBar ? <SaveBarClearanceSection /> : null}
+					</ScrollView>
+				</FormErrorLayout>
 				<SettingsSaveBar
 					isPresented={model.showsSaveBar}
 					hasChanges={model.hasChanges}

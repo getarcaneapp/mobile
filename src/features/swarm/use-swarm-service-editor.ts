@@ -7,6 +7,7 @@ import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import type { SwarmServiceInspect } from '@/sdk/models/swarm/SwarmServices';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { screenCache } from '@/features/networks/tab-routes';
@@ -64,7 +65,7 @@ export function useSwarmServiceEditor() {
 	const [initialDraft] = useState(() => (existing ? draftFromSpec(existing.spec) : emptyDraft()));
 	const [draft, setDraft] = useState<SwarmServiceSpecDraft>(initialDraft);
 	const [isSaving, setIsSaving] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 
 	const isEditing = existing !== undefined;
 	const hasChanges = !draftsEqual(draft, initialDraft);
@@ -100,11 +101,11 @@ export function useSwarmServiceEditor() {
 		if (!client) return;
 		const portsError = draftPortsError(draft);
 		if (portsError) {
-			setErrorMessage(portsError);
+			setFormError(portsError);
 			return;
 		}
 		setIsSaving(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		const successMessage = isEditing ? 'Service updated' : 'Service created';
 		await withCleanup(
 			async () => {
@@ -115,7 +116,7 @@ export function useSwarmServiceEditor() {
 					if (warning) showToast(Toasts.info(warning));
 					dismiss();
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setIsSaving(false)
@@ -135,7 +136,7 @@ export function useSwarmServiceEditor() {
 		isEditing,
 		hasChanges,
 		isSaving,
-		errorMessage,
+		formError,
 		canSave: !isSaving && draftIsValid(draft) && (!isEditing || hasChanges),
 		title: isEditing ? 'Edit Service' : 'Create Service',
 		saveTitle: isEditing ? 'Save' : 'Create',

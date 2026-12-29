@@ -10,6 +10,7 @@ import type { EnvironmentID } from '@/sdk/client/environment';
 import type { S3Destination } from '@/sdk/models/backup/S3Destination';
 import type { ProjectVolume } from '@/sdk/models/project/ProjectBackup';
 import { useClientManager } from '@/stores/client-manager';
+import { formErrorOr, useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { ProjectBackupPolicyDraft } from './project-backup-model';
@@ -84,7 +85,7 @@ export function useProjectBackupPolicies() {
 	const key = `${generation}:${envID}:${id}`;
 	const [loaded, setLoaded] = useState<Loaded>();
 	const [busy, setBusy] = useState(false);
-	const [saveError, setSaveError] = useState<string>();
+	const [saveError, setSaveError] = useFormError();
 
 	const load = useEffectEvent(async (isCancelled: () => boolean) => {
 		if (!client) return;
@@ -137,7 +138,7 @@ export function useProjectBackupPolicies() {
 		volumes,
 		destinations: current?.destinations ?? [],
 		busy,
-		errorMessage: saveError ?? current?.errorMessage,
+		formError: formErrorOr(saveError, current?.errorMessage),
 		canSave:
 			canEdit &&
 			(current?.ready ?? false) &&

@@ -7,6 +7,7 @@ import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { CreateS3Destination } from '@/sdk/models/backup/CreateS3Destination';
 import type { S3Destination } from '@/sdk/models/backup/S3Destination';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useBackupNavigation } from './backup-routes';
@@ -184,7 +185,7 @@ export function useS3DestinationEditor(destination: S3Destination | undefined) {
 	const [useSSL, setUseSSL] = useState(destination?.useSsl ?? true);
 	const [forcePathStyle, setForcePathStyle] = useState(destination?.forcePathStyle ?? true);
 	const [busy, setBusy] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 
 	const canSave = permissions.has(
 		destination === undefined ? 's3-destinations:create' : 's3-destinations:update'
@@ -220,7 +221,7 @@ export function useS3DestinationEditor(destination: S3Destination | undefined) {
 					scope.check();
 					showToast(Toasts.success('S3 connection test succeeded'));
 				} catch (error) {
-					if (!isCancellation(error)) setErrorMessage(friendlyErrorMessage(error));
+					if (!isCancellation(error)) setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => {
@@ -243,7 +244,7 @@ export function useS3DestinationEditor(destination: S3Destination | undefined) {
 					showToast(Toasts.success('S3 destination saved'));
 					dismiss();
 				} catch (error) {
-					if (!isCancellation(error)) setErrorMessage(friendlyErrorMessage(error));
+					if (!isCancellation(error)) setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => {
@@ -274,7 +275,7 @@ export function useS3DestinationEditor(destination: S3Destination | undefined) {
 		forcePathStyle,
 		setForcePathStyle,
 		busy,
-		errorMessage,
+		formError,
 		canSave,
 		canTest: permissions.has('s3-destinations:test'),
 		valid,

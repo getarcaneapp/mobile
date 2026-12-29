@@ -6,6 +6,7 @@ import { friendlyErrorMessage } from '@/core/errors';
 import { Role } from '@/sdk/models/role/Role';
 import type { CreateUser } from '@/sdk/models/user/User';
 import { useClientManager } from '@/stores/client-manager';
+import { useFormError } from '@/ui/components/form-error-state';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { collectAllRoles } from '../rbac/rbac-models';
@@ -27,7 +28,7 @@ export function useCreateUser() {
 		() => useClientManager.getState().client !== undefined
 	);
 	const [isLoading, setIsLoading] = useState(false);
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [formError, setFormError] = useFormError();
 
 	const canCreate = username !== '' && password !== '' && !isLoading && selectedRoleId !== '';
 
@@ -46,7 +47,7 @@ export function useCreateUser() {
 				);
 			})
 			.catch((error: unknown) => {
-				if (!cancelled) setErrorMessage(friendlyErrorMessage(error));
+				if (!cancelled) setFormError(friendlyErrorMessage(error));
 			})
 			.finally(() => {
 				if (!cancelled) setIsLoadingRoles(false);
@@ -54,13 +55,13 @@ export function useCreateUser() {
 		return () => {
 			cancelled = true;
 		};
-	}, []);
+	}, [setFormError]);
 
 	const createUser = async () => {
 		const client = useClientManager.getState().client;
 		if (!client) return;
 		setIsLoading(true);
-		setErrorMessage(undefined);
+		setFormError(undefined);
 		const body: CreateUser = {
 			username,
 			password,
@@ -90,7 +91,7 @@ export function useCreateUser() {
 					if (payload) await payload.onSuccess();
 					nav.back();
 				} catch (error) {
-					setErrorMessage(friendlyErrorMessage(error));
+					setFormError(friendlyErrorMessage(error));
 				}
 			},
 			() => setIsLoading(false)
@@ -108,7 +109,7 @@ export function useCreateUser() {
 		selectedRoleId,
 		setSelectedRoleId,
 		isLoadingRoles,
-		errorMessage,
+		formError,
 		canCreate,
 		create: () => void createUser(),
 		cancel: nav.back
