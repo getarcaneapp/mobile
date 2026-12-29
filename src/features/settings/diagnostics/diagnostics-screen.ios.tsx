@@ -18,12 +18,14 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
 
+import { formatCount } from '@/core/number-formatting';
 import { colors, systemColors, withOpacity } from '@/theme/colors';
 import { Motion, Radius } from '@/theme/tokens';
 import { SegmentLegend, SegmentedBar } from '@/ui/charts/segmented-bar';
 import { segmentTotal } from '@/ui/charts/segmented-bar.types';
 import { useReduceMotion } from '@/ui/components/accessibility';
 import { ErrorBanner } from '@/ui/components/error-banner';
+import { BigValue, GlanceCard } from '@/ui/components/glance-card';
 import { RowIcon } from '@/ui/components/row-icon';
 import { SkeletonRect, SkeletonShimmer } from '@/ui/components/skeleton';
 import { CardEntrance, hashKey, motionAwareAnimation } from '@/ui/components/swiftui-motion';
@@ -33,7 +35,6 @@ import { DisclosureChevron } from '@/ui/settings-row';
 import {
 	connectionSegments,
 	diagnosticsSections,
-	formatCount,
 	formatUptime,
 	heapSegments,
 	hostFacts,
@@ -43,8 +44,6 @@ import {
 	type DiagnosticsSection
 } from './diagnostics-model';
 import {
-	BigValue,
-	Card,
 	CardHeader,
 	LiveChartView,
 	PauseChart,
@@ -71,7 +70,7 @@ function UptimeCard({ store }: { store: DiagnosticsStore }) {
 	if (!runtime) return null;
 	const uptime = formatUptime(runtime.uptimeSeconds);
 	return (
-		<Card>
+		<GlanceCard>
 			<VStack
 				alignment="leading"
 				spacing={2}
@@ -124,7 +123,7 @@ function UptimeCard({ store }: { store: DiagnosticsStore }) {
 					</VStack>
 				))}
 			</HStack>
-		</Card>
+		</GlanceCard>
 	);
 }
 
@@ -165,13 +164,13 @@ function MemoryCard({ store, open }: CardProps) {
 	if (!memory) return null;
 	const segments = heapSegments(memory);
 	return (
-		<Card onPress={() => open('memory')}>
+		<GlanceCard onPress={() => open('memory')}>
 			<CardHeader section="memory" />
 			<BigValue value={measureBytes(memory.heapInuse)} caption="in use" />
 			<LiveChartView points={points} tint={systemColors.indigo} height={96} />
 			<SegmentedBar segments={segments} />
 			<SegmentLegend segments={segments} />
-		</Card>
+		</GlanceCard>
 	);
 }
 
@@ -179,22 +178,22 @@ function GoroutinesTile({ store, open }: CardProps) {
 	const count = useDiagnosticsValue(store, (s) => s.snapshot?.runtime.goroutines ?? 0);
 	const points = useLivePoints(store, 'goroutines');
 	return (
-		<Card onPress={() => open('goroutines')}>
+		<GlanceCard onPress={() => open('goroutines')}>
 			<CardHeader section="goroutines" />
 			<BigValue value={{ amount: formatCount(count), unit: '' }} />
 			<LiveChartView points={points} tint={systemColors.teal} height={tileChartHeight} />
-		</Card>
+		</GlanceCard>
 	);
 }
 
 function PausesTile({ store, open }: CardProps) {
 	const pauses = useDiagnosticsValue(store, (s) => s.snapshot?.gc.recentPausesNs);
 	return (
-		<Card onPress={() => open('gc')}>
+		<GlanceCard onPress={() => open('gc')}>
 			<CardHeader section="gc" />
 			<BigValue value={measurePause(pauses?.[0])} />
 			<PauseChart pauses={pauses ?? []} height={tileChartHeight} />
-		</Card>
+		</GlanceCard>
 	);
 }
 
@@ -203,7 +202,7 @@ function ConnectionsCard({ store, open }: CardProps) {
 	if (!counts) return null;
 	const segments = connectionSegments(counts);
 	return (
-		<Card onPress={() => open('connections')}>
+		<GlanceCard onPress={() => open('connections')}>
 			<CardHeader section="connections" />
 			<BigValue
 				value={{ amount: formatCount(segmentTotal(segments)), unit: '' }}
@@ -211,7 +210,7 @@ function ConnectionsCard({ store, open }: CardProps) {
 			/>
 			<SegmentedBar segments={segments} />
 			<SegmentLegend segments={segments} />
-		</Card>
+		</GlanceCard>
 	);
 }
 
@@ -279,11 +278,11 @@ function OverviewContent({ model }: { model: DiagnosticsOverviewModel }) {
 			) : error ? null : (
 				<OverviewSkeleton />
 			)}
-			<Card>
+			<GlanceCard>
 				<LinkRow section="actors" open={open} />
 				<Divider />
 				<LinkRow section="logs" open={open} />
-			</Card>
+			</GlanceCard>
 		</VStack>
 	);
 }

@@ -4,6 +4,8 @@ export type ChartLine = { id: string; tint: string; points: readonly ChartPoint[
 
 export type ChartDomain = 'fit' | 'zero' | readonly [low: number, high: number];
 
+export type ChartZone = { low: number; high: number; label: string; tint: string };
+
 export type ChartScale = { low: number; high: number; step: number; ticks: number[] };
 
 export type ChartWindow = { start: number; length: number };
@@ -77,4 +79,14 @@ export function timeLabels(
 	return [1 / 6, 1 / 2, 5 / 6]
 		.map((fraction) => ({ fraction, text: format(start + fraction * length) }))
 		.filter((label, index, labels) => label.text !== labels[index - 1]?.text);
+}
+
+export function nearestIndex(positions: readonly number[], target: number): number {
+	return positions.reduce(
+		(nearest, position, index) =>
+			Math.abs(position - target) < Math.abs((positions[nearest] ?? Infinity) - target)
+				? index
+				: nearest,
+		0
+	);
 }

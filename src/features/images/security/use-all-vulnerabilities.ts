@@ -32,14 +32,16 @@ import { showToast, Toasts } from '@/ui/toast';
 import {
 	securityFilterSnapshot,
 	useSecurityFilter,
-	useSecurityFilterStore
+	useSecurityFilterStore,
+	type SecurityFilterState
 } from './security-filter-store';
 import { useSecurityNavigation } from './security-routes';
 import { exportVulnerabilities } from './vulnerability-export';
 import {
 	severityQuery,
 	vulnerabilityFinding,
-	type VulnerabilityFinding
+	type VulnerabilityFinding,
+	type VulnerabilitySeverity
 } from './vulnerability-model';
 
 const pageSize = 50;
@@ -83,6 +85,7 @@ export function useAllVulnerabilities({
 
 	const [overview, setOverview] = useState<VulnerabilityRiskOverview>();
 	const [overviewError, setOverviewError] = useState<string>();
+	const [isOverviewLoading, setIsOverviewLoading] = useState(true);
 	const [summary, setSummary] = useState<EnvironmentVulnerabilitySummary>();
 	const [exportFile, setExportFile] = useState<File>();
 	const exportURI = exportFile?.uri;
@@ -191,7 +194,9 @@ export function useAllVulnerabilities({
 	};
 
 	const loadOverviewSection = async () => {
+		const target = currentOverviewEnvironmentID();
 		await Promise.all([loadOverview(), loadSummary()]);
+		if (target === currentOverviewEnvironmentID()) setIsOverviewLoading(false);
 	};
 
 	const loadImageOptions = async () => {
@@ -253,16 +258,21 @@ export function useAllVulnerabilities({
 		setOverview(undefined);
 		setOverviewError(undefined);
 		setSummary(undefined);
+		setIsOverviewLoading(true);
 		void loadOverviewSection();
 	};
 
-	const showVulnerability = (id: string) => {
+	const showFindings = (
+		filters: Partial<Pick<SecurityFilterState, 'selectedSeverities' | 'onlyFixAvailable'>> = {},
+		vulnerabilityID?: string
+	) => {
 		updateFilter(listKey, {
 			selectedSeverities: [],
 			selectedImage: undefined,
-			onlyFixAvailable: false
+			onlyFixAvailable: false,
+			...filters
 		});
-		setFocusedVulnerabilityID(id);
+		setFocusedVulnerabilityID(vulnerabilityID);
 		clearItems();
 		setSelectedSection('findings');
 		void reload();
@@ -337,6 +347,7 @@ export function useAllVulnerabilities({
 		snapshot,
 		overview,
 		overviewError,
+		isOverviewLoading,
 		summary,
 		overviewEnvironmentID,
 		enabledEnvironments,
@@ -354,13 +365,21 @@ export function useAllVulnerabilities({
 		reload: () => void reload(),
 		loadMore: () => void loadMore(),
 		selectOverviewEnvironment,
-		showVulnerability,
+		retryOverview: () => void loadOverviewSection(),
+		showAllFindings: () => showFindings(),
+		showSeverity: (severity: VulnerabilitySeverity) =>
+			showFindings({ selectedSeverities: [severity] }),
+		showFixable: () => showFindings({ onlyFixAvailable: true }),
+		showVulnerability: (id: string) => showFindings({}, id),
 		clearFocus,
 		exportCSV: (id: EnvironmentID) => void exportCSV(id),
 		shareExport,
 		openFilter: () => nav.openFilter(listKey),
 		openPatchTargets: (id: EnvironmentID) => nav.openPatchTargets(id),
 		openFinding: (item: FindingItem) => nav.openFindingDetail(item.value),
+		openPatchPriority: () => {
+			if (overview) nav.openPatchPriority(overviewEnvironmentID, overview);
+		},
 		openImageVulnerabilities: (imageID: string, imageName: string) =>
 			nav.openImageVulnerabilities(overviewEnvironmentID, imageID, imageName)
 	};

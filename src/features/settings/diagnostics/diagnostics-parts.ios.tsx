@@ -1,41 +1,27 @@
-import { Button, Chart, HStack, LabeledContent, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import { Chart, HStack, LabeledContent, Spacer, Text } from '@expo/ui/swift-ui';
 import {
 	accessibilityElement,
 	accessibilityHidden,
-	accessibilityLabel,
-	buttonStyle,
-	contentShape,
-	contentTransition,
 	font,
 	foregroundStyle,
 	frame,
-	lineLimit,
-	minimumScaleFactor,
-	monospacedDigit,
-	padding,
-	shapes
+	monospacedDigit
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
-import type { ReactNode } from 'react';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import { useAccentColor } from '@/theme/accent';
 import { systemColors, withOpacity } from '@/theme/colors';
-import { Motion } from '@/theme/tokens';
 import { AppToolbar } from '@/ui/app-toolbar';
 import { LineChartSwiftUI } from '@/ui/charts/line-chart-swiftui';
-import { useReduceMotion } from '@/ui/components/accessibility';
+import { GlanceCardHeader } from '@/ui/components/glance-card';
 import { Image } from '@/ui/components/swiftui-image';
-import { hashKey, motionAwareAnimation } from '@/ui/components/swiftui-motion';
-import { DashboardCardBackground } from '@/ui/components/swiftui-surfaces';
-import { DisclosureChevron } from '@/ui/settings-row';
 
 import {
 	diagnosticsSections,
 	pauseBars,
 	type DiagnosticRow,
-	type DiagnosticsSection,
-	type Measurement
+	type DiagnosticsSection
 } from './diagnostics-model';
 import type { DiagnosticsStore } from './diagnostics-store';
 import { liveChartProps, type LiveChartProps } from './live-chart';
@@ -44,109 +30,15 @@ import { useDiagnosticsValue } from './use-diagnostics';
 export const secondaryStyle = { type: 'hierarchical', style: 'secondary' } as const;
 export const tertiaryStyle = { type: 'hierarchical', style: 'tertiary' } as const;
 
-export function Card({
-	children,
-	onPress,
-	label
-}: {
-	children: ReactNode;
-	onPress?: () => void;
-	label?: string;
-}) {
-	const card = (
-		<DashboardCardBackground>
-			<VStack
-				alignment="leading"
-				spacing={12}
-				modifiers={[
-					padding({ all: 16 }),
-					frame({ maxWidth: Infinity, alignment: 'leading' }),
-					contentShape(shapes.rectangle())
-				]}
-			>
-				{children}
-			</VStack>
-		</DashboardCardBackground>
-	);
-	if (!onPress) return card;
-	return (
-		<Button
-			onPress={onPress}
-			modifiers={[buttonStyle('plain'), ...(label ? [accessibilityLabel(label)] : [])]}
-		>
-			{card}
-		</Button>
-	);
-}
-
 export function CardHeader({ section }: { section: DiagnosticsSection }) {
 	const { title, systemImage, tint } = diagnosticsSections[section];
 	return (
-		<HStack spacing={6}>
-			<Image
-				systemName={systemImage}
-				modifiers={[
-					font({ textStyle: 'subheadline', weight: 'semibold' }),
-					foregroundStyle(systemColors[tint]),
-					frame({ width: 20, height: 20 })
-				]}
-			/>
-			<Text
-				modifiers={[
-					font({ textStyle: 'subheadline', weight: 'semibold' }),
-					lineLimit(1),
-					minimumScaleFactor(0.75)
-				]}
-			>
-				{title}
-			</Text>
-			<Spacer minLength={4} />
-			<DisclosureChevron />
-		</HStack>
-	);
-}
-
-export function BigValue({
-	value,
-	size = 'title',
-	caption
-}: {
-	value: Measurement;
-	size?: 'title' | 'largeTitle';
-	caption?: string;
-}) {
-	const reduceMotion = useReduceMotion();
-	return (
-		<HStack
-			alignment="firstTextBaseline"
-			spacing={4}
-			modifiers={[
-				accessibilityElement('ignore'),
-				accessibilityLabel([value.amount, value.unit, caption].filter((part) => !!part).join(' '))
-			]}
-		>
-			<Text
-				modifiers={[
-					font({ textStyle: size, design: 'rounded', weight: 'semibold' }),
-					foregroundStyle({ type: 'hierarchical', style: 'primary' }),
-					lineLimit(1),
-					minimumScaleFactor(0.6),
-					contentTransition(reduceMotion ? 'identity' : 'numericText'),
-					...motionAwareAnimation(Motion.state, hashKey(value.amount), reduceMotion)
-				]}
-			>
-				{value.amount}
-			</Text>
-			<Text
-				modifiers={[
-					font({ textStyle: 'subheadline', design: 'rounded', weight: 'semibold' }),
-					foregroundStyle(secondaryStyle),
-					lineLimit(1)
-				]}
-			>
-				{[value.unit, caption].filter((part) => !!part).join(' ') || ' '}
-			</Text>
-		</HStack>
+		<GlanceCardHeader
+			title={title}
+			systemImage={systemImage}
+			tint={systemColors[tint]}
+			showsChevron
+		/>
 	);
 }
 

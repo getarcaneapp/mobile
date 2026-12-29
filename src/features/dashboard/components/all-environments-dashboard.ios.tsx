@@ -12,7 +12,7 @@ import {
 	ZStack
 } from '@expo/ui/swift-ui';
 import { LineChartSwiftUI } from '@/ui/charts/line-chart-swiftui';
-import { Meter } from '@/ui/charts/meter';
+import { MeterSwiftUI } from '@/ui/charts/meter-swiftui';
 import { MetricRing } from '@/ui/charts/metric-ring';
 import { Image } from '@/ui/components/swiftui-image';
 import {
@@ -114,23 +114,6 @@ import type { AllEnvironmentsDashboardProps } from './all-environments-dashboard
 import { DashboardRowChevron, DashboardSectionTitle } from './dashboard-parts';
 import { useEnvironmentCounts } from '../use-environment-counts';
 
-function MeterView({ fraction, tint }: { fraction: number; tint: string }) {
-	return (
-		<HStack
-			modifiers={[
-				frame({ maxWidth: Infinity, minHeight: 4, maxHeight: 4 }),
-				accessibilityHidden(true)
-			]}
-		>
-			<RNHostView>
-				<View style={{ flex: 1, height: 4 }}>
-					<Meter fraction={fraction} tint={tint} />
-				</View>
-			</RNHostView>
-		</HStack>
-	);
-}
-
 function HostStatColumn({
 	title,
 	value,
@@ -174,7 +157,7 @@ function HostStatColumn({
 				{value ?? '—'}
 			</Text>
 			<VStack modifiers={[opacity(meter ? 1 : 0)]}>
-				<MeterView fraction={fraction} tint={fill ?? systemColors.gray} />
+				<MeterSwiftUI fraction={fraction} tint={fill ?? systemColors.gray} />
 			</VStack>
 		</VStack>
 	);

@@ -33,6 +33,7 @@ import {
 import { Stack } from 'expo-router';
 import type { ReactNode } from 'react';
 
+import { formatCount } from '@/core/number-formatting';
 import { pluralCount } from '@/core/plural';
 import type { ActorDiagnostics, ActorTypeInfo } from '@/sdk/models/diagnostics/Diagnostics';
 import type { WebSocketConnectionInfo } from '@/sdk/models/system/WebSocketMetrics';
@@ -43,6 +44,7 @@ import { AppToolbar } from '@/ui/app-toolbar';
 import { SegmentDot, SegmentedBar } from '@/ui/charts/segmented-bar';
 import { segmentTotal, type BarSegment } from '@/ui/charts/segmented-bar.types';
 import { useReduceMotion } from '@/ui/components/accessibility';
+import { BigValue } from '@/ui/components/glance-card';
 import { RowIcon } from '@/ui/components/row-icon';
 import { Image } from '@/ui/components/swiftui-image';
 import { motionAwareAnimation } from '@/ui/components/swiftui-motion';
@@ -62,7 +64,6 @@ import {
 	filterLogRows,
 	formatAge,
 	formatBytes,
-	formatCount,
 	formatDiagnosticTime,
 	gcRows,
 	goroutineFacts,
@@ -84,7 +85,6 @@ import {
 	type GoroutineGroupRow
 } from './diagnostics-model';
 import {
-	BigValue,
 	LiveChartView,
 	PauseChart,
 	PauseToolbar,
@@ -188,7 +188,7 @@ function MemorySection({ model }: SectionProps) {
 				<>
 					<Section>
 						<VStack alignment="leading" spacing={14} modifiers={[padding({ vertical: 8 })]}>
-							<BigValue value={measureBytes(memory.heapInuse)} size="largeTitle" caption="in use" />
+							<BigValue value={measureBytes(memory.heapInuse)} size="page" caption="in use" />
 							<LiveChartView
 								points={points}
 								tint={systemColors.indigo}
@@ -230,11 +230,7 @@ function PausesSection({ model }: SectionProps) {
 				<>
 					<Section title="Recent Pauses">
 						<VStack alignment="leading" spacing={14} modifiers={[padding({ vertical: 8 })]}>
-							<BigValue
-								value={measurePause(gc.recentPausesNs[0])}
-								size="largeTitle"
-								caption="latest"
-							/>
+							<BigValue value={measurePause(gc.recentPausesNs[0])} size="page" caption="latest" />
 							<PauseChart pauses={gc.recentPausesNs} height={150} />
 						</VStack>
 						<ValueRows rows={pauseRows(gc.recentPausesNs)} />
@@ -299,7 +295,7 @@ function ConnectionsSection({ model }: SectionProps) {
 						<VStack alignment="leading" spacing={14} modifiers={[padding({ vertical: 8 })]}>
 							<BigValue
 								value={{ amount: formatCount(segmentTotal(segments)), unit: '' }}
-								size="largeTitle"
+								size="page"
 								caption="active"
 							/>
 							<SegmentedBar segments={segments} height={16} />
@@ -605,7 +601,7 @@ function GoroutineSummary({ model }: SectionProps) {
 			<VStack alignment="leading" spacing={14} modifiers={[padding({ vertical: 8 })]}>
 				<BigValue
 					value={{ amount: formatCount(runtime.goroutines), unit: '' }}
-					size="largeTitle"
+					size="page"
 					caption="running"
 				/>
 				<LiveChartView

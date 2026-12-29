@@ -24,6 +24,7 @@ export const releaseNotes: ReleaseNote[] = [
 		],
 		changed: [
 			{ text: 'Redesigned Diagnostics with live charts and detail pages.', appliesTo: 'both' },
+			{ text: 'Redesigned Security overview with interactive charts.', appliesTo: 'both' },
 			{ text: 'Matching charts, rings and usage bars across the app.', appliesTo: 'both' },
 			{ text: 'Material 3 Expressive menus on Android.', appliesTo: 'both' },
 			{ text: 'Local network permission prompt on Android 17.', appliesTo: 'both' },
@@ -38,7 +39,8 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Downloads continuing after leaving the screen.', appliesTo: 'both' },
 			{ text: 'Failed downloads showing a raw HTTP status.', appliesTo: 'both' },
 			{ text: 'What’s New blocking the app after the session ended.', appliesTo: 'both' },
-			{ text: 'Needs Attention popover text all in the accent color on iOS.', appliesTo: 'both' }
+			{ text: 'Needs Attention popover text all in the accent color on iOS.', appliesTo: 'both' },
+			{ text: 'Security patch and export buttons missing on iOS.', appliesTo: 'both' }
 		]
 	},
 	{

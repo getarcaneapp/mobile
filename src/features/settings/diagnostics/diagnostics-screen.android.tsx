@@ -1,10 +1,12 @@
 import { Stack } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { formatCount } from '@/core/number-formatting';
 import { colors, systemColors } from '@/theme/colors';
 import { SegmentLegend, SegmentedBar } from '@/ui/charts/segmented-bar';
 import { segmentTotal } from '@/ui/charts/segmented-bar.types';
 import { ErrorBanner } from '@/ui/components/error-banner';
+import { BigValue, GlanceCard } from '@/ui/components/glance-card';
 import { m3 } from '@/ui/components/material-colors';
 import { CardEntranceView } from '@/ui/components/motion-views';
 import { RowIcon } from '@/ui/components/row-icon';
@@ -12,11 +14,11 @@ import { SkeletonRect, SkeletonShimmer } from '@/ui/components/skeleton';
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 import { MaterialListItem } from '@/ui/material/list';
+import { useRefreshControl } from '@/ui/material/use-refresh-control';
 
 import {
 	connectionSegments,
 	diagnosticsSections,
-	formatCount,
 	formatUptime,
 	heapSegments,
 	hostFacts,
@@ -25,15 +27,7 @@ import {
 	measurePause,
 	type DiagnosticsSection
 } from './diagnostics-model';
-import {
-	BigValue,
-	Card,
-	CardHeader,
-	DiagnosticsToolbar,
-	LiveChart,
-	PauseChart,
-	useRefreshControl
-} from './android-parts';
+import { CardHeader, DiagnosticsToolbar, LiveChart, PauseChart } from './android-parts';
 import type { DiagnosticsStore } from './diagnostics-store';
 import {
 	useDiagnosticsOverview,
@@ -124,13 +118,13 @@ function MemoryCard({ store, open }: CardProps) {
 	if (!memory) return null;
 	const segments = heapSegments(memory);
 	return (
-		<Card onPress={() => open('memory')}>
+		<GlanceCard onPress={() => open('memory')}>
 			<CardHeader section="memory" />
-			<BigValue value={measureBytes(memory.heapInuse)} caption="in use" size={36} />
+			<BigValue value={measureBytes(memory.heapInuse)} caption="in use" />
 			<LiveChart points={points} tint={systemColors.indigo} height={96} />
 			<SegmentedBar segments={segments} />
 			<SegmentLegend segments={segments} />
-		</Card>
+		</GlanceCard>
 	);
 }
 
@@ -138,22 +132,22 @@ function GoroutinesTile({ store, open }: CardProps) {
 	const count = useDiagnosticsValue(store, (s) => s.snapshot?.runtime.goroutines ?? 0);
 	const points = useLivePoints(store, 'goroutines');
 	return (
-		<Card onPress={() => open('goroutines')}>
+		<GlanceCard onPress={() => open('goroutines')}>
 			<CardHeader section="goroutines" />
-			<BigValue value={{ amount: formatCount(count), unit: '' }} size={28} />
+			<BigValue value={{ amount: formatCount(count), unit: '' }} size="tile" />
 			<LiveChart points={points} tint={systemColors.teal} height={tileChartHeight} />
-		</Card>
+		</GlanceCard>
 	);
 }
 
 function PausesTile({ store, open }: CardProps) {
 	const pauses = useDiagnosticsValue(store, (s) => s.snapshot?.gc.recentPausesNs);
 	return (
-		<Card onPress={() => open('gc')}>
+		<GlanceCard onPress={() => open('gc')}>
 			<CardHeader section="gc" />
-			<BigValue value={measurePause(pauses?.[0])} size={28} />
+			<BigValue value={measurePause(pauses?.[0])} size="tile" />
 			<PauseChart pauses={pauses ?? []} height={tileChartHeight} />
-		</Card>
+		</GlanceCard>
 	);
 }
 
@@ -162,16 +156,15 @@ function ConnectionsCard({ store, open }: CardProps) {
 	if (!counts) return null;
 	const segments = connectionSegments(counts);
 	return (
-		<Card onPress={() => open('connections')}>
+		<GlanceCard onPress={() => open('connections')}>
 			<CardHeader section="connections" />
 			<BigValue
 				value={{ amount: formatCount(segmentTotal(segments)), unit: '' }}
 				caption="active"
-				size={36}
 			/>
 			<SegmentedBar segments={segments} />
 			<SegmentLegend segments={segments} />
-		</Card>
+		</GlanceCard>
 	);
 }
 

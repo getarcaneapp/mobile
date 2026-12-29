@@ -1,460 +1,565 @@
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
-import { shortDayLabel } from '@/core/date-formatting';
-import { M3Section } from '@/features/containers/android-material';
-import type {
-	VulnerabilityRiskFinding,
-	VulnerabilityRiskImage,
-	VulnerabilityRiskOverview
-} from '@/sdk/types/VulnerabilityRiskOverview';
+import { formatCount, formatPercent } from '@/core/number-formatting';
 import { nextInstanceKey } from '@/core/with-cleanup';
+import type { VulnerabilitySeveritySummary } from '@/sdk/models/vulnerability/Vulnerability';
+import type {
+	VulnerabilityRiskExposure,
+	VulnerabilityRiskOverview,
+	VulnerabilityRiskScoreDriver
+} from '@/sdk/types/VulnerabilityRiskOverview';
 import { colors, systemColors } from '@/theme/colors';
-import { indexedPoints } from '@/ui/charts/chart-math';
+import { ColumnChart } from '@/ui/charts/column-chart';
 import { LineChart } from '@/ui/charts/line-chart';
-import { SeverityBar } from '@/ui/components/severity-bar';
+import { Meter } from '@/ui/charts/meter';
+import { MetricRing } from '@/ui/charts/metric-ring';
+import { SegmentLegend, SegmentedBar } from '@/ui/charts/segmented-bar';
+import { segmentTotal } from '@/ui/charts/segmented-bar.types';
+import { ErrorBanner } from '@/ui/components/error-banner';
+import { BigValue, GlanceCard, GlanceCardHeader } from '@/ui/components/glance-card';
+import type { GlanceCardHeaderProps } from '@/ui/components/glance-card.types';
+import { m3 } from '@/ui/components/material-colors';
+import { CardEntranceView } from '@/ui/components/motion-views';
+import { ImageReferenceLine, RowIcon } from '@/ui/components/row-icon';
+import { SkeletonRect, SkeletonShimmer } from '@/ui/components/skeleton';
 import { m3Type, monoFamily } from '@/ui/components/type-scale';
+import { UnavailableView } from '@/ui/components/unavailable-view';
 import { Icon } from '@/ui/Icon';
 
+import { ChangeLabel } from './change-label';
 import { MaterialSegmentedButtons } from './material-segmented';
 import { releaseRiskScoreMemory, RiskScoreRing } from './risk-score-ring';
 import {
+	collapsedFindingCount,
 	deltaPresentation,
-	driverChange,
-	findingValue,
+	driverRows,
+	exposureSegments,
+	FindingRanks,
 	overviewPresentation,
+	rankedFindings,
+	rankedImages,
 	riskDomain,
-	RiskPanels,
-	TrendRanges,
-	trendPoints,
-	type RiskPanel
+	severityColumns,
+	severityFromColumn,
+	shareOf,
+	trendLine,
+	type FindingRank,
+	type RankedFinding,
+	type RankedImage
 } from './security-overview-logic';
+import {
+	scoreRingSize,
+	severityChartHeight,
+	tileRingSize,
+	trendCardHeight,
+	type SecurityOverviewProps
+} from './security-overview.types';
+import type { AllVulnerabilitiesModel } from './use-all-vulnerabilities';
 import { SeverityBadge } from './vulnerability-rows';
-import { capitalized, riskBandColor, severityFromRaw } from './vulnerability-model';
-import { pluralCount } from '@/core/plural';
 
-export type SecurityOverviewProps = {
-	overview: VulnerabilityRiskOverview;
-	selectVulnerability: (id: string) => void;
-	openImage: (imageID: string, imageName: string) => void;
-};
-
-const rowStyle = {
-	flexDirection: 'row',
-	alignItems: 'center',
-	gap: 8,
-	minHeight: 48,
-	paddingHorizontal: 16,
-	paddingVertical: 10
-} as const;
+const cardRadius = 28;
 const tabular = { fontVariant: ['tabular-nums' as const] };
+const mono = { fontFamily: monoFamily };
 
-function ExposureRow({ label, count, color }: { label: string; count: number; color: string }) {
-	return (
-		<View accessible style={rowStyle}>
-			<View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
-			<Text style={[m3Type.bodyLarge, { color: colors.label, flex: 1 }]}>{label}</Text>
-			<Text style={[m3Type.bodyLarge, tabular, { color: colors.secondaryLabel }]}>
-				{String(count)}
-			</Text>
-		</View>
-	);
-}
-
-function DriverRow({
-	label,
-	count,
-	previous,
-	unavailable
-}: {
-	label: string;
-	count: number;
-	previous?: number;
-	unavailable: boolean;
-}) {
-	const change = driverChange(count, previous);
-	return (
-		<View style={rowStyle}>
-			<Text style={[m3Type.bodyLarge, { color: colors.label, flex: 1 }]}>{label}</Text>
-			{unavailable ? (
-				<Text
-					accessibilityLabel="Unavailable"
-					style={[m3Type.bodyLarge, { color: colors.secondaryLabel }]}
-				>
-					–
-				</Text>
-			) : (
-				<>
-					<Text style={[m3Type.bodyLarge, tabular, { color: colors.label }]}>{String(count)}</Text>
-					{change ? (
-						<>
-							<Icon name={change.systemImage} size={12} color={change.color} />
-							<Text style={[m3Type.labelSmall, { color: colors.secondaryLabel }]}>
-								{change.amount}
-							</Text>
-						</>
-					) : null}
-				</>
-			)}
-		</View>
-	);
-}
-
-function FindingRow({
-	finding,
-	rankByPrevalence,
+function PriorityCard({
+	overview,
 	onPress
 }: {
-	finding: VulnerabilityRiskFinding;
-	rankByPrevalence: boolean;
+	overview: VulnerabilityRiskOverview;
 	onPress: () => void;
 }) {
-	const trailing = findingValue(finding, rankByPrevalence);
-	return (
-		<Pressable
-			onPress={onPress}
-			accessibilityRole="button"
-			android_ripple={{ color: colors.separator as string }}
-			style={{
-				flexDirection: 'row',
-				alignItems: 'center',
-				gap: 10,
-				paddingHorizontal: 16,
-				paddingVertical: 10
-			}}
-		>
-			<SeverityBadge severity={severityFromRaw(finding.severity.toUpperCase())} />
-			<View style={{ flex: 1, gap: 4 }}>
-				<Text style={[m3Type.titleSmall, { color: colors.label }]}>{finding.vulnerabilityId}</Text>
-				<Text
-					numberOfLines={1}
-					style={[m3Type.bodySmall, { color: colors.secondaryLabel, fontFamily: monoFamily }]}
-				>
-					{`${finding.pkgName} → ${finding.fixedVersion ?? 'No fix'}`}
-				</Text>
-				<Text style={[m3Type.labelSmall, { color: colors.secondaryLabel }]}>
-					{pluralCount(finding.imagesAffected, 'image')}
-				</Text>
-			</View>
-			<View style={{ alignItems: 'flex-end', gap: 2 }}>
-				<Text style={[m3Type.titleMedium, tabular, { color: colors.label }]}>{trailing.value}</Text>
-				<Text style={[m3Type.labelSmall, { color: colors.secondaryLabel }]}>
-					{trailing.caption}
-				</Text>
-			</View>
-		</Pressable>
-	);
-}
-
-function ImageRow({ image, onPress }: { image: VulnerabilityRiskImage; onPress: () => void }) {
-	const unavailable = image.scoreStatus === 'unavailable';
-	return (
-		<Pressable
-			onPress={onPress}
-			accessibilityRole="button"
-			android_ripple={{ color: colors.separator as string }}
-			style={{
-				flexDirection: 'row',
-				alignItems: 'center',
-				gap: 12,
-				paddingHorizontal: 16,
-				paddingVertical: 10
-			}}
-		>
-			<View style={{ flex: 1, gap: 4 }}>
-				<Text numberOfLines={1} style={[m3Type.titleSmall, { color: colors.label }]}>
-					{image.imageName}
-				</Text>
-				<Text
-					style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}
-				>{`${capitalized(image.exposure)} · ${image.findings} findings`}</Text>
-			</View>
-			<Text
-				style={[
-					m3Type.titleMedium,
-					tabular,
-					{ color: unavailable ? colors.secondaryLabel : riskBandColor(image.riskBand) }
-				]}
-			>
-				{unavailable ? '–' : String(image.riskScore)}
-			</Text>
-			<Icon name="chevron.right" size={20} color={colors.secondaryLabel} />
-		</Pressable>
-	);
-}
-
-function ScoreCard({
-	overview,
-	memoryKey,
-	selectVulnerability
-}: {
-	overview: VulnerabilityRiskOverview;
-	memoryKey: string;
-	selectVulnerability: (id: string) => void;
-}) {
+	const [memoryKey] = useState(() => nextInstanceKey('overview'));
+	useEffect(() => () => releaseRiskScoreMemory(memoryKey), [memoryKey]);
 	const p = overviewPresentation(overview);
-	const driver = overview.scoreDriver;
+	const points = trendLine(overview, 30);
+	const delta = overview.delta7d === undefined ? undefined : deltaPresentation(overview.delta7d);
 	return (
-		<View style={{ alignItems: 'center', gap: 16, paddingVertical: 12 }}>
-			<Text style={[m3Type.titleMedium, { color: colors.label, alignSelf: 'stretch' }]}>
-				Patch priority
-			</Text>
-			<View accessible accessibilityLabel={p.accessibility}>
+		<GlanceCard onPress={onPress} label={p.accessibility}>
+			<GlanceCardHeader
+				title="Patch Priority"
+				systemImage="gauge.with.dots.needle.33percent"
+				tint={systemColors.blue}
+			/>
+			<View style={{ flexDirection: 'row', alignItems: 'center', gap: 20 }}>
 				<RiskScoreRing
 					target={p.scoreTarget}
 					unavailable={p.scoreUnavailable}
 					color={p.scoreColor}
 					memoryKey={memoryKey}
+					size={scoreRingSize}
+					lineWidth={12}
 				/>
-			</View>
-			<Text style={[m3Type.titleSmall, { color: p.scoreColor ?? colors.secondaryLabel }]}>
-				{p.bandLabel}
-			</Text>
-			{driver ? (
-				<Pressable
-					onPress={() => selectVulnerability(driver.vulnerabilityId)}
-					accessibilityRole="button"
-					android_ripple={{ color: colors.separator as string }}
-					style={{ alignSelf: 'stretch', alignItems: 'center', gap: 4, paddingVertical: 4 }}
-				>
-					<Text
-						style={[m3Type.titleSmall, { color: colors.label }]}
-					>{`Top fix: ${driver.vulnerabilityId}`}</Text>
-					<Text numberOfLines={1} style={[m3Type.bodySmall, { color: colors.label }]}>
-						{driver.imageName}
-					</Text>
+				<View style={{ flex: 1, gap: 4 }}>
 					<Text
 						numberOfLines={1}
-						style={[m3Type.bodySmall, { color: colors.secondaryLabel, fontFamily: monoFamily }]}
+						adjustsFontSizeToFit
+						style={{ fontSize: 32, lineHeight: 40, color: colors.label }}
 					>
-						{`${driver.pkgName} → ${driver.fixedVersion}`}
+						{p.bandLabel}
+					</Text>
+					{delta ? (
+						<View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+							<Icon name={delta.systemImage} size={18} color={delta.color} />
+							<Text style={[m3Type.bodyMedium, { color: colors.secondaryLabel, flexShrink: 1 }]}>
+								{delta.title}
+							</Text>
+						</View>
+					) : null}
+				</View>
+			</View>
+			{points.length > 1 ? (
+				<LineChart
+					lines={[{ id: 'risk', tint: p.scoreColor ?? systemColors.gray, points }]}
+					height={trendCardHeight}
+					domain={riskDomain}
+				/>
+			) : null}
+		</GlanceCard>
+	);
+}
+
+function ExploitedSymbol() {
+	return (
+		<View accessible accessibilityLabel="Known exploited">
+			<Icon name="flame.fill" size={16} color={systemColors.red} />
+		</View>
+	);
+}
+
+function FixFirstCard({
+	driver,
+	onPress
+}: {
+	driver: VulnerabilityRiskScoreDriver;
+	onPress: () => void;
+}) {
+	return (
+		<GlanceCard onPress={onPress}>
+			<GlanceCardHeader
+				title="Fix First"
+				systemImage="wrench.and.screwdriver"
+				tint={systemColors.teal}
+			/>
+			<View style={{ gap: 6 }}>
+				<View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+					<Text style={[m3Type.titleLarge, { color: colors.label }]}>{driver.vulnerabilityId}</Text>
+					{driver.knownExploited ? <ExploitedSymbol /> : null}
+				</View>
+				<Text
+					numberOfLines={1}
+					style={[m3Type.bodySmall, mono, { color: colors.secondaryLabel }]}
+				>{`${driver.pkgName} → ${driver.fixedVersion}`}</Text>
+				<ImageReferenceLine reference={driver.imageName} />
+			</View>
+		</GlanceCard>
+	);
+}
+
+function FindingsCard({
+	summary,
+	model
+}: {
+	summary: VulnerabilitySeveritySummary;
+	model: AllVulnerabilitiesModel;
+}) {
+	const columns = severityColumns(summary);
+	return (
+		<GlanceCard>
+			<Pressable onPress={model.showAllFindings} accessibilityRole="button" style={{ gap: 14 }}>
+				<GlanceCardHeader
+					title="Findings"
+					systemImage="chart.bar.fill"
+					tint={systemColors.orange}
+				/>
+				<BigValue value={{ amount: formatCount(segmentTotal(columns)) }} caption="total" />
+			</Pressable>
+			<ColumnChart
+				columns={columns}
+				height={severityChartHeight}
+				onSelect={(id) => model.showSeverity(severityFromColumn(id))}
+			/>
+		</GlanceCard>
+	);
+}
+
+function RingTile({
+	title,
+	systemImage,
+	tint,
+	count,
+	total,
+	unit,
+	onPress
+}: GlanceCardHeaderProps & {
+	count: number;
+	total: number;
+	unit?: string;
+	onPress?: () => void;
+}) {
+	const fraction = shareOf(count, total);
+	const caption = `${formatCount(count)} of ${formatCount(total)}`;
+	return (
+		<GlanceCard
+			onPress={onPress}
+			label={[title, caption, unit].filter((part) => part !== undefined).join(' ')}
+		>
+			<GlanceCardHeader title={title} systemImage={systemImage} tint={tint} />
+			<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+				<View style={{ flex: 1 }}>
+					<BigValue value={{ amount: formatPercent(fraction) }} size="tile" />
+					<Text
+						numberOfLines={1}
+						adjustsFontSizeToFit
+						style={[m3Type.bodySmall, tabular, { color: colors.secondaryLabel }]}
+					>
+						{caption}
+					</Text>
+				</View>
+				<MetricRing progress={fraction} tint={tint} size={tileRingSize} lineWidth={7} />
+			</View>
+		</GlanceCard>
+	);
+}
+
+function ScannedTile({ scanned, total }: { scanned: number; total: number }) {
+	return (
+		<RingTile
+			title="Scanned"
+			unit="images"
+			systemImage="doc.text.magnifyingglass"
+			tint={systemColors.blue}
+			count={scanned}
+			total={total}
+		/>
+	);
+}
+
+function ExposureCard({ exposure }: { exposure: VulnerabilityRiskExposure }) {
+	const segments = exposureSegments(exposure);
+	return (
+		<GlanceCard>
+			<GlanceCardHeader
+				title="Exposure"
+				systemImage="shippingbox.fill"
+				tint={systemColors.indigo}
+			/>
+			<BigValue value={{ amount: formatCount(exposure.running) }} caption="in running images" />
+			<SegmentedBar segments={segments} />
+			<SegmentLegend segments={segments} />
+		</GlanceCard>
+	);
+}
+
+function DriversCard({ overview }: { overview: VulnerabilityRiskOverview }) {
+	const { driversFooter } = overviewPresentation(overview);
+	return (
+		<GlanceCard>
+			<GlanceCardHeader
+				title="Risk Drivers"
+				systemImage="exclamationmark.shield.fill"
+				tint={systemColors.red}
+			/>
+			{driverRows(overview).map((row) => (
+				<View
+					key={row.id}
+					accessible
+					style={{ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 44 }}
+				>
+					<RowIcon systemImage={row.systemImage} tint={systemColors[row.tint]} size={36} />
+					<Text style={[m3Type.bodyLarge, { flex: 1, color: colors.label }]}>{row.label}</Text>
+					{row.change ? <ChangeLabel change={row.change} /> : null}
+					<Text
+						accessibilityLabel={row.value ?? 'Unavailable'}
+						style={[
+							m3Type.titleMedium,
+							tabular,
+							{ color: row.value === undefined ? colors.secondaryLabel : colors.label }
+						]}
+					>
+						{row.value ?? '–'}
+					</Text>
+				</View>
+			))}
+			{driversFooter ? (
+				<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>{driversFooter}</Text>
+			) : null}
+		</GlanceCard>
+	);
+}
+
+const rankedRowStyle = {
+	marginHorizontal: -20,
+	paddingHorizontal: 20,
+	paddingVertical: 8,
+	gap: 10
+} as const;
+
+function FindingRow({ finding, onPress }: { finding: RankedFinding; onPress: () => void }) {
+	return (
+		<Pressable
+			onPress={onPress}
+			accessibilityRole="button"
+			android_ripple={{ color: colors.separator as string }}
+			style={rankedRowStyle}
+		>
+			<View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+				<SeverityBadge severity={finding.severity} />
+				<View style={{ flex: 1, gap: 2 }}>
+					<View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+						<Text style={[m3Type.titleSmall, { color: colors.label }]}>{finding.id}</Text>
+						{finding.knownExploited ? <ExploitedSymbol /> : null}
+					</View>
+					<Text
+						numberOfLines={1}
+						style={[m3Type.bodySmall, mono, { color: colors.secondaryLabel }]}
+					>
+						{finding.package}
+					</Text>
+				</View>
+				<View style={{ alignItems: 'flex-end' }}>
+					<Text style={[m3Type.titleMedium, tabular, { color: colors.label }]}>
+						{finding.value}
+					</Text>
+					<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
+						{finding.caption}
+					</Text>
+				</View>
+			</View>
+			<Meter fraction={finding.fraction} tint={finding.tint} height={5} />
+		</Pressable>
+	);
+}
+
+function TopVulnerabilitiesCard({
+	overview,
+	model
+}: {
+	overview: VulnerabilityRiskOverview;
+	model: AllVulnerabilitiesModel;
+}) {
+	const [rank, setRank] = useState<FindingRank>('risk');
+	const [showsAll, setShowsAll] = useState(false);
+	const findings = rankedFindings(overview, rank);
+	if (findings.length === 0) return null;
+	const visible = showsAll ? findings : findings.slice(0, collapsedFindingCount);
+	return (
+		<GlanceCard>
+			<GlanceCardHeader
+				title="Top Vulnerabilities"
+				systemImage="list.number"
+				tint={systemColors.pink}
+			/>
+			<MaterialSegmentedButtons options={FindingRanks} selection={rank} onSelect={setRank} />
+			<View>
+				{visible.map((finding) => (
+					<FindingRow
+						key={finding.id}
+						finding={finding}
+						onPress={() => model.showVulnerability(finding.id)}
+					/>
+				))}
+			</View>
+			{findings.length > collapsedFindingCount ? (
+				<Pressable
+					onPress={() => setShowsAll(!showsAll)}
+					accessibilityRole="button"
+					android_ripple={{ color: colors.separator as string }}
+					style={{
+						alignSelf: 'center',
+						paddingHorizontal: 24,
+						paddingVertical: 10,
+						borderRadius: 20,
+						overflow: 'hidden'
+					}}
+				>
+					<Text style={[m3Type.labelLarge, { color: m3.primary }]}>
+						{showsAll ? 'Show less' : 'Show all'}
 					</Text>
 				</Pressable>
 			) : null}
-			<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel, textAlign: 'center' }]}>
-				Higher scores mean more urgent fixes. Image use and known exploitation affect the score.
-			</Text>
-		</View>
+		</GlanceCard>
 	);
 }
 
-function TrendCard({
-	overview,
-	trendDays,
-	setTrendDays
-}: {
-	overview: VulnerabilityRiskOverview;
-	trendDays: number;
-	setTrendDays: (days: number) => void;
-}) {
-	const p = overviewPresentation(overview);
-	const points = trendPoints(overview, trendDays);
-	const delta = overview.delta7d !== undefined ? deltaPresentation(overview.delta7d) : undefined;
+function ImageRow({ image, onPress }: { image: RankedImage; onPress: () => void }) {
 	return (
-		<View style={{ gap: 12, paddingVertical: 4 }}>
-			<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-				<View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-					{delta ? (
-						<>
-							<Icon
-								name={delta.systemImage}
-								size={14}
-								color={delta.color ?? colors.secondaryLabel}
-							/>
-							<Text style={[m3Type.bodySmall, { color: delta.color ?? colors.secondaryLabel }]}>
-								{delta.title}
-							</Text>
-						</>
-					) : null}
-				</View>
-				<MaterialSegmentedButtons
-					options={TrendRanges}
-					selection={trendDays as (typeof TrendRanges)[number]['value']}
-					onSelect={setTrendDays}
-					style={{ alignSelf: 'auto', width: 160 }}
-				/>
-			</View>
-			{points.length > 1 ? (
-				<>
-					<LineChart
-						lines={[
-							{
-								id: 'risk',
-								tint: p.scoreColor ?? systemColors.gray,
-								points: indexedPoints(points.map((point) => point.riskScore))
-							}
-						]}
-						height={130}
-						domain={riskDomain}
-						formatTick={String}
-					/>
-					<View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-						<Text style={[m3Type.labelSmall, { color: colors.secondaryLabel }]}>
-							{shortDayLabel(points[0]?.date ?? '')}
-						</Text>
-						<Text style={[m3Type.labelSmall, { color: colors.secondaryLabel }]}>
-							{shortDayLabel(points[points.length - 1]?.date ?? '')}
-						</Text>
-					</View>
-				</>
-			) : (
-				<View style={{ minHeight: 100, alignItems: 'center', justifyContent: 'center' }}>
-					<Text style={[m3Type.bodyMedium, { color: colors.secondaryLabel }]}>
-						Trend appears after another daily snapshot.
+		<Pressable
+			onPress={onPress}
+			accessibilityRole="button"
+			android_ripple={{ color: colors.separator as string }}
+			style={rankedRowStyle}
+		>
+			<View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+				<View style={{ flex: 1, gap: 2 }}>
+					<Text
+						numberOfLines={1}
+						ellipsizeMode="head"
+						style={[m3Type.titleSmall, { color: colors.label }]}
+					>
+						{image.name}
+					</Text>
+					<Text numberOfLines={1} style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
+						{image.caption}
 					</Text>
 				</View>
-			)}
-		</View>
+				<Text
+					accessibilityLabel={image.value ?? 'Unavailable'}
+					style={[
+						m3Type.titleMedium,
+						tabular,
+						{ color: image.value === undefined ? colors.secondaryLabel : colors.label }
+					]}
+				>
+					{image.value ?? '–'}
+				</Text>
+			</View>
+			<Meter fraction={image.fraction} tint={image.tint} height={5} />
+		</Pressable>
 	);
 }
 
-export function SecurityOverview({
+function RiskiestImagesCard({
 	overview,
-	selectVulnerability,
-	openImage
-}: SecurityOverviewProps) {
-	const [selectedRiskPanel, setSelectedRiskPanel] = useState<RiskPanel>('score');
-	const [trendDays, setTrendDays] = useState(30);
-	const [rankByPrevalence, setRankByPrevalence] = useState(false);
-	const [memoryKey] = useState(() => nextInstanceKey('overview'));
-	useEffect(() => () => releaseRiskScoreMemory(memoryKey), [memoryKey]);
-	const p = overviewPresentation(overview);
-	const { drivers, drivers7dAgo, exposure, summary } = overview;
-
-	if (drivers.imagesScanned === 0) {
-		return (
-			<View style={{ alignItems: 'center', padding: 32, gap: 8 }}>
-				<Icon name="shield.lefthalf.filled" size={44} color={colors.secondaryLabel} />
-				<Text style={[m3Type.titleLarge, { color: colors.label, textAlign: 'center' }]}>
-					No scans yet
-				</Text>
-				<Text style={[m3Type.bodyMedium, { color: colors.secondaryLabel, textAlign: 'center' }]}>
-					Scan an image to see the security overview.
-				</Text>
-			</View>
-		);
-	}
-
-	const findings = rankByPrevalence ? overview.prevalentFindings : overview.riskiestFindings;
-
+	model
+}: {
+	overview: VulnerabilityRiskOverview;
+	model: AllVulnerabilitiesModel;
+}) {
+	const images = rankedImages(overview);
+	if (images.length === 0) return null;
 	return (
-		<>
-			<M3Section title="Risk">
-				<View style={{ padding: 16, gap: 16 }}>
-					<MaterialSegmentedButtons
-						options={RiskPanels}
-						selection={selectedRiskPanel}
-						onSelect={setSelectedRiskPanel}
-					/>
-					{selectedRiskPanel === 'score' ? (
-						<ScoreCard
-							overview={overview}
-							memoryKey={memoryKey}
-							selectVulnerability={selectVulnerability}
-						/>
-					) : (
-						<TrendCard overview={overview} trendDays={trendDays} setTrendDays={setTrendDays} />
-					)}
-				</View>
-			</M3Section>
-
-			<M3Section title="Findings by severity">
-				<View style={{ paddingHorizontal: 16, paddingVertical: 16 }}>
-					<SeverityBar
-						critical={summary.critical}
-						high={summary.high}
-						medium={summary.medium}
-						low={summary.low}
-						unknown={summary.unknown}
-					/>
-				</View>
-			</M3Section>
-
-			<M3Section title="Exposure">
-				<ExposureRow label="Running" count={exposure.running} color={systemColors.orange} />
-				<ExposureRow label="Stopped" count={exposure.stopped} color={systemColors.yellow} />
-				<ExposureRow
-					label="Unused"
-					count={exposure.unused}
-					color={colors.secondaryLabel as string}
-				/>
-				{exposure.unknown > 0 ? (
-					<ExposureRow
-						label="Unknown"
-						count={exposure.unknown}
-						color={colors.secondaryLabel as string}
-					/>
-				) : null}
-			</M3Section>
-
-			<M3Section title="Risk drivers" footer={p.driversFooter}>
-				<DriverRow
-					label="Known exploited"
-					count={drivers.knownExploited}
-					previous={drivers7dAgo?.knownExploited}
-					unavailable={!p.threatDataAvailable}
-				/>
-				<DriverRow
-					label="High exploit probability"
-					count={drivers.highEpss}
-					previous={drivers7dAgo?.highEpss}
-					unavailable={!p.threatDataAvailable}
-				/>
-				<DriverRow
-					label="Exposed critical and high"
-					count={drivers.exposedCriticalHigh}
-					previous={drivers7dAgo?.exposedCriticalHigh}
-					unavailable={false}
-				/>
-				<DriverRow
-					label="Overdue known exploited"
-					count={drivers.overdueKnownExploited}
-					previous={drivers7dAgo?.overdueKnownExploited}
-					unavailable={!p.threatDataAvailable}
-				/>
-				<View style={rowStyle}>
-					<Text style={[m3Type.bodyLarge, { color: colors.label, flex: 1 }]}>Images scanned</Text>
-					<Text
-						style={[m3Type.bodyLarge, tabular, { color: colors.secondaryLabel }]}
-					>{`${drivers.imagesScanned} / ${drivers.imagesTotal}`}</Text>
-				</View>
-			</M3Section>
-
-			<M3Section
-				title="Priority findings"
-				footer="Select a finding to see its affected images and package details."
-			>
-				<View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }}>
-					<MaterialSegmentedButtons
-						options={[
-							{ value: 'risk', title: 'Risk' },
-							{ value: 'prevalence', title: 'Prevalence' }
-						]}
-						selection={rankByPrevalence ? 'prevalence' : 'risk'}
-						onSelect={(value) => setRankByPrevalence(value === 'prevalence')}
-					/>
-				</View>
-				{findings.map((finding) => (
-					<FindingRow
-						key={finding.vulnerabilityId}
-						finding={finding}
-						rankByPrevalence={rankByPrevalence}
-						onPress={() => selectVulnerability(finding.vulnerabilityId)}
+		<GlanceCard>
+			<GlanceCardHeader
+				title="Riskiest Images"
+				systemImage="square.stack.3d.up.fill"
+				tint={systemColors.purple}
+			/>
+			<View>
+				{images.map((image) => (
+					<ImageRow
+						key={image.id}
+						image={image}
+						onPress={() => model.openImageVulnerabilities(image.id, image.name)}
 					/>
 				))}
-			</M3Section>
+			</View>
+		</GlanceCard>
+	);
+}
 
-			{overview.riskiestImages.length > 0 ? (
-				<M3Section title="Riskiest images">
-					{overview.riskiestImages.map((image) => (
-						<ImageRow
-							key={image.imageId}
-							image={image}
-							onPress={() => openImage(image.imageId, image.imageName)}
-						/>
-					))}
-				</M3Section>
+function OverviewCards({
+	overview,
+	model
+}: {
+	overview: VulnerabilityRiskOverview;
+	model: AllVulnerabilitiesModel;
+}) {
+	const { drivers, scoreDriver } = overview;
+	if (drivers.imagesScanned === 0) {
+		return (
+			<UnavailableView
+				title="No scans yet"
+				systemImage="shield.lefthalf.filled"
+				description="Scan an image to see the security overview."
+				fills={false}
+			/>
+		);
+	}
+	return (
+		<>
+			<CardEntranceView id="security-priority">
+				<PriorityCard overview={overview} onPress={model.openPatchPriority} />
+			</CardEntranceView>
+			{scoreDriver ? (
+				<CardEntranceView id="security-fix-first" index={1}>
+					<FixFirstCard
+						driver={scoreDriver}
+						onPress={() => model.showVulnerability(scoreDriver.vulnerabilityId)}
+					/>
+				</CardEntranceView>
 			) : null}
+			<CardEntranceView id="security-findings" index={2}>
+				<FindingsCard summary={overview.summary} model={model} />
+			</CardEntranceView>
+			<CardEntranceView id="security-tiles" index={3} style={{ flexDirection: 'row', gap: 12 }}>
+				{drivers.findings > 0 ? (
+					<RingTile
+						title="Fixable"
+						systemImage="checkmark.shield.fill"
+						tint={systemColors.green}
+						count={drivers.fixable}
+						total={drivers.findings}
+						onPress={model.showFixable}
+					/>
+				) : null}
+				<ScannedTile scanned={drivers.imagesScanned} total={drivers.imagesTotal} />
+			</CardEntranceView>
+			{drivers.findings > 0 ? <ExposureCard exposure={overview.exposure} /> : null}
+			<DriversCard overview={overview} />
+			<TopVulnerabilitiesCard overview={overview} model={model} />
+			<RiskiestImagesCard overview={overview} model={model} />
 		</>
+	);
+}
+
+function SummaryCards({ model }: { model: AllVulnerabilitiesModel }) {
+	const { summary, overviewError } = model;
+	return (
+		<>
+			{overviewError ? (
+				<ErrorBanner message={overviewError} severity="warning" retry={model.retryOverview} />
+			) : null}
+			{summary?.summary ? <FindingsCard summary={summary.summary} model={model} /> : null}
+			{summary ? (
+				<ScannedTile scanned={summary.scannedImages} total={summary.totalImages} />
+			) : overviewError ? null : (
+				<UnavailableView
+					title="Security overview unavailable"
+					systemImage="shield.lefthalf.filled"
+					fills={false}
+				/>
+			)}
+		</>
+	);
+}
+
+function OverviewSkeleton() {
+	return (
+		<SkeletonShimmer>
+			<View importantForAccessibility="no-hide-descendants" style={{ gap: 12 }}>
+				<SkeletonRect height={320} cornerRadius={cardRadius} />
+				<SkeletonRect height={140} cornerRadius={cardRadius} />
+				<SkeletonRect height={280} cornerRadius={cardRadius} />
+				<View style={{ flexDirection: 'row', gap: 12 }}>
+					<View style={{ flex: 1 }}>
+						<SkeletonRect height={130} cornerRadius={cardRadius} />
+					</View>
+					<View style={{ flex: 1 }}>
+						<SkeletonRect height={130} cornerRadius={cardRadius} />
+					</View>
+				</View>
+			</View>
+		</SkeletonShimmer>
+	);
+}
+
+export function SecurityOverview({ model, refreshControl }: SecurityOverviewProps) {
+	const { overview } = model;
+	return (
+		<ScrollView
+			key={model.overviewEnvironmentID}
+			style={{ flex: 1 }}
+			contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 32, gap: 12 }}
+			refreshControl={refreshControl}
+		>
+			{overview ? (
+				<OverviewCards overview={overview} model={model} />
+			) : model.isOverviewLoading ? (
+				<OverviewSkeleton />
+			) : (
+				<SummaryCards model={model} />
+			)}
+		</ScrollView>
 	);
 }

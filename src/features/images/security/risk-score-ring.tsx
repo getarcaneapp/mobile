@@ -87,6 +87,7 @@ export function RiskScoreRing({
 	}, [target, reduceMotion, memoryKey, value]);
 
 	const fraction = useDerivedValue(() => value.value / 100);
+	const fontSize = Math.round(size * 0.31);
 	const rounded = Platform.OS === 'ios' ? 'ui-rounded' : undefined;
 
 	return (
@@ -102,15 +103,17 @@ export function RiskScoreRing({
 			<View style={{ alignItems: 'center', gap: 2 }}>
 				{unavailable ? (
 					<Text
-						style={{ fontSize: 54, fontWeight: '600', fontFamily: rounded, color: colors.label }}
+						allowFontScaling={false}
+						style={{ fontSize, fontWeight: '600', fontFamily: rounded, color: colors.label }}
 					>
 						–
 					</Text>
 				) : (
 					<>
 						<Text
+							allowFontScaling={false}
 							style={{
-								fontSize: 54,
+								fontSize,
 								fontWeight: '600',
 								fontFamily: rounded,
 								fontVariant: ['tabular-nums'],
@@ -119,7 +122,9 @@ export function RiskScoreRing({
 						>
 							{String(displayed)}
 						</Text>
-						<Text style={{ fontSize: 12, color: colors.secondaryLabel }}>/ 100</Text>
+						<Text allowFontScaling={false} style={{ fontSize: 12, color: colors.secondaryLabel }}>
+							/ 100
+						</Text>
 					</>
 				)}
 			</View>

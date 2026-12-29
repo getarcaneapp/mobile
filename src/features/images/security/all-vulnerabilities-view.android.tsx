@@ -1,14 +1,11 @@
 import { Stack } from 'expo-router';
-import { useState, type ReactElement } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import type { ReactElement } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { AndroidToolbar, type AndroidToolbarItem } from '@/features/containers/android-toolbar';
-import { M3Section } from '@/features/containers/android-material';
 import { useEnvironmentRowColor } from '@/features/containers/hooks';
 import { environmentDisplayName } from '@/stores/environments-store';
-import { useAccentColor } from '@/theme/accent';
-import { withCleanup } from '@/core/with-cleanup';
-import { colors, systemColors } from '@/theme/colors';
+import { colors } from '@/theme/colors';
 import { EnvironmentLoadFailuresSection } from '@/ui/components/environment-label';
 import {
 	environmentActionIsMenu,
@@ -23,11 +20,11 @@ import {
 import { m3 } from '@/ui/components/material-colors';
 import { PaginatedListFooter } from '@/ui/components/paginated-list';
 import { ScrollableTabBar } from '@/ui/components/scrollable-tab-bar';
-import { SeverityBar } from '@/ui/components/severity-bar';
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 import { GroupedRowSurface } from '@/ui/components/virtualized-sectioned-list';
 import { MaterialListGroup, MaterialListItem, MaterialSectionHeader } from '@/ui/material/list';
+import { useRefreshControl } from '@/ui/material/use-refresh-control';
 
 import { SecurityOverview } from './security-overview';
 import {
@@ -37,54 +34,6 @@ import {
 	type FindingItem
 } from './use-all-vulnerabilities';
 import { VulnerabilityWithImageRow } from './vulnerability-rows';
-
-function Metric({ label, value, color }: { label: string; value: string; color: string }) {
-	return (
-		<View style={{ gap: 2 }}>
-			<Text style={[m3Type.titleLarge, { fontWeight: '700', color }]}>{value}</Text>
-			<Text style={[m3Type.labelSmall, { color: colors.secondaryLabel }]}>{label}</Text>
-		</View>
-	);
-}
-
-function SummaryCard({ model }: { model: AllVulnerabilitiesModel }) {
-	const accent = useAccentColor();
-	const summary = model.summary;
-	if (!summary) {
-		return (
-			<View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 }}>
-				<ActivityIndicator size="small" color={m3.primary as string} />
-				<Text style={[m3Type.bodyLarge, { color: colors.secondaryLabel }]}>Loading…</Text>
-			</View>
-		);
-	}
-	const s = summary.summary;
-	const secondary = colors.secondaryLabel as string;
-	return (
-		<View style={{ gap: 8, padding: 16 }}>
-			<View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-				<Metric label="Images" value={String(summary.totalImages)} color={secondary} />
-				<Metric label="Scanned" value={String(summary.scannedImages)} color={accent} />
-				{s ? (
-					<Metric
-						label="Total CVEs"
-						value={String(s.total)}
-						color={s.total > 0 ? systemColors.orange : secondary}
-					/>
-				) : null}
-			</View>
-			{s ? (
-				<SeverityBar
-					critical={s.critical}
-					high={s.high}
-					medium={s.medium}
-					low={s.low}
-					unknown={s.unknown}
-				/>
-			) : null}
-		</View>
-	);
-}
 
 const listRowStyle = { paddingHorizontal: 16, paddingVertical: 10 };
 const listContentStyle = { paddingBottom: 24 };
@@ -121,34 +70,6 @@ function FindingListRow({ model, item }: { model: AllVulnerabilitiesModel; item:
 				environmentColor={environmentColor}
 			/>
 		</Pressable>
-	);
-}
-
-function OverviewContent({ model }: { model: AllVulnerabilitiesModel }) {
-	if (model.overview) {
-		return (
-			<SecurityOverview
-				key={model.overviewEnvironmentID}
-				overview={model.overview}
-				selectVulnerability={model.showVulnerability}
-				openImage={model.openImageVulnerabilities}
-			/>
-		);
-	}
-	return (
-		<M3Section title="Agent summary">
-			<SummaryCard model={model} />
-			{model.overviewError ? (
-				<Text
-					style={[
-						m3Type.bodySmall,
-						{ color: colors.secondaryLabel, paddingHorizontal: 16, paddingBottom: 12 }
-					]}
-				>
-					{model.overviewError}
-				</Text>
-			) : null}
-		</M3Section>
 	);
 }
 
@@ -366,18 +287,7 @@ function SecurityToolbar({ model }: { model: AllVulnerabilitiesModel }) {
 
 export function AllVulnerabilitiesView(props: AllVulnerabilitiesProps) {
 	const model = useAllVulnerabilities(props);
-	const [refreshing, setRefreshing] = useState(false);
-	const onRefresh = async () => {
-		setRefreshing(true);
-		await withCleanup(model.refresh, () => setRefreshing(false));
-	};
-	const refreshControl = (
-		<RefreshControl
-			refreshing={refreshing}
-			onRefresh={() => void onRefresh()}
-			colors={[systemColors.blue]}
-		/>
-	);
+	const refreshControl = useRefreshControl(model.refresh);
 	return (
 		<>
 			<Stack.Screen options={{ title: 'Security' }} />
@@ -389,7 +299,9 @@ export function AllVulnerabilitiesView(props: AllVulnerabilitiesProps) {
 					options={model.sectionOptions}
 					accessibilityLabel="Security sections"
 				/>
-				{model.selectedSection !== 'overview' && model.displayedItems.length > 0 ? (
+				{model.selectedSection === 'overview' ? (
+					<SecurityOverview model={model} refreshControl={refreshControl} />
+				) : model.displayedItems.length > 0 ? (
 					<FindingsList model={model} refreshControl={refreshControl} />
 				) : (
 					<ScrollView
@@ -397,11 +309,7 @@ export function AllVulnerabilitiesView(props: AllVulnerabilitiesProps) {
 						contentContainerStyle={listContentStyle}
 						refreshControl={refreshControl}
 					>
-						{model.selectedSection === 'overview' ? (
-							<OverviewContent model={model} />
-						) : (
-							<FindingsEmptyContent model={model} />
-						)}
+						<FindingsEmptyContent model={model} />
 					</ScrollView>
 				)}
 			</View>

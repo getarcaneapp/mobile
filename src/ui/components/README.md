@@ -7,6 +7,7 @@ Ports of the reference app's shared SwiftUI components. **SwiftUI-tree** = retur
 - `CardEntrance`, `StaggeredReveal`, `LoadingCrossfade`, `ScrollEdgeFadeSwiftUI` (no-op), `swiftAnimation`, `motionAwareAnimation`, `pressableButtonStyle`, `cardRowLinkStyle` — `swiftui-motion.ios.tsx` — SwiftUI-tree — Extensions/Motion.swift, CardVocabulary.swift (`CardRowLinkStyle`)
 - `CardEntranceView`, `StaggeredRevealView`, `ScrollEdgeFadeScrollView` + `ScrollEdgeFade`, `LoadingCrossfadeView`, `PressableScale`, `CardRowPressable`, `animateTo` — `motion-views.tsx` — Standalone — Extensions/Motion.swift, CardVocabulary.swift
 - `DashboardCardBackground`, `GlassCardBackground`, `RaisedChipBackground`, `floatingSurfaceShadow`, `glassEffectCompat`, `glassChipCompat` — `swiftui-surfaces.ios.tsx` — SwiftUI-tree — Extensions/CardVocabulary.swift, Extensions/GlassCompat.swift
+- `GlanceCard`, `GlanceCardHeader`, `BigValue` — `glance-card.{ios,android}.tsx` — SwiftUI-tree / Standalone — dashboard-style cards with an icon header and a headline number
 - `DashboardCard`, `GlassCard`, `RaisedChip` — `surfaces.tsx` — Standalone — Extensions/CardVocabulary.swift
 - `useReduceMotion`, `useReduceTransparency`, `useIsDark` — `accessibility.ts` — hooks — SwiftUI environment values
 - `m3`, `m3Type` — `material-colors.ts`, `type-scale.ts` — Android Material 3 roles / type scale
@@ -52,11 +53,13 @@ Ports of the reference app's shared SwiftUI components. **SwiftUI-tree** = retur
 
 Every chart, ring and usage bar comes from `src/ui/charts/`. Don't draw one with `react-native-svg` in a feature.
 
-- `LineChart` — `line-chart.tsx` — Standalone — gradient lines with a trailing axis; `domain` is `'zero'`, `'fit'` or a fixed range, and `liveWindowMs` makes it scroll with new samples
+- `LineChart` — `line-chart.tsx` — Standalone — gradient lines with a trailing axis; `domain` is `'zero'`, `'fit'` or a fixed range, `liveWindowMs` makes it scroll with new samples, `zones` shades named ranges and `onScrub` reports the point under the finger
 - `LineChartSwiftUI` — `line-chart-swiftui.ios.tsx` — SwiftUI-tree (RNHostView) — `LineChart` in a fixed-height frame
 - `MetricRing`, `RingShape` — `metric-ring.tsx`, `ring-shape.tsx` — Standalone — progress ring; `RingShape` takes a shared value for custom animations
 - `SegmentedBar`, `SegmentLegend`, `SegmentDot` — `segmented-bar.{ios,android}.tsx` — SwiftUI-tree / Standalone — one whole split into labelled parts
+- `ColumnChart` — `column-chart.{ios,android}.tsx` — SwiftUI-tree / Standalone — labelled columns, tappable with `onSelect`
 - `Meter` — `meter.tsx` — Standalone — thin usage bar
+- `MeterSwiftUI` — `meter-swiftui.ios.tsx` — SwiftUI-tree (RNHostView) — `Meter` in a fixed-height frame
 - `chartScale`, `chartWindow`, `indexedPoints` — `chart-math.ts` — pure helpers
 
 ## Lists, forms, loading

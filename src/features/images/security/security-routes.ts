@@ -3,14 +3,18 @@ import { useMemo } from 'react';
 import { useTabStackGroup } from '@/features/navigation/tab-stack-group';
 
 import { hasPermission, usePermission } from '@/core/auth/permissions';
+import { createRoutePayloads } from '@/core/route-payloads';
 import { routePayloads } from '@/features/containers/container-routes';
 import type { EnvironmentID } from '@/sdk/client/environment';
+import type { VulnerabilityRiskOverview } from '@/sdk/types/VulnerabilityRiskOverview';
 
 import type {
 	IgnoredVulnerability,
 	VulnerabilityFinding,
 	VulnerabilityRecord
 } from './vulnerability-model';
+
+export const overviewPayloads = createRoutePayloads<VulnerabilityRiskOverview>('risk');
 
 type Params = Record<string, string | undefined>;
 
@@ -77,6 +81,9 @@ export function useSecurityNavigation() {
 			},
 			openFilter(listKey: string) {
 				router.push(href('security-filter', { key: listKey }));
+			},
+			openPatchPriority(envID: EnvironmentID, overview: VulnerabilityRiskOverview) {
+				router.push(href('patch-priority', { envID, token: overviewPayloads.put(overview) }));
 			},
 			openPatchTargets(envID: EnvironmentID) {
 				router.push(href('image-patch-targets', { envID }));

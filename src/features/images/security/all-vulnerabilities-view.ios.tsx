@@ -5,22 +5,16 @@ import {
 	HStack,
 	Label,
 	List,
-	ProgressView,
 	Section,
 	Spacer,
-	Text,
-	VStack
+	Text
 } from '@expo/ui/swift-ui';
 import {
 	buttonStyle,
 	contentShape,
-	font,
-	foregroundStyle,
 	listRowBackground,
 	listStyle,
-	padding,
 	refreshable,
-	scaleEffect,
 	shapes
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
@@ -29,8 +23,7 @@ import type { SFSymbol } from 'sf-symbols-typescript';
 
 import { useEnvironmentRowColor } from '@/features/containers/hooks';
 import { environmentDisplayName } from '@/stores/environments-store';
-import { useAccentColor } from '@/theme/accent';
-import { colors, systemColors } from '@/theme/colors';
+import { colors } from '@/theme/colors';
 import { EnvironmentLoadFailuresSection } from '@/ui/components/environment-label';
 import {
 	environmentActionIsMenu,
@@ -39,7 +32,6 @@ import {
 } from '@/ui/components/environment-label.types';
 import { PaginatedListFooter } from '@/ui/components/paginated-list';
 import { ScrollableTabBar } from '@/ui/components/scrollable-tab-bar';
-import { SeverityBar } from '@/ui/components/severity-bar';
 import { stableItemKey } from '@/ui/components/stable-sectioned-list.types';
 import { AppToolbar } from '@/ui/components/toolbar';
 import { DisclosureChevron } from '@/ui/settings-row';
@@ -52,82 +44,6 @@ import {
 	type FindingItem
 } from './use-all-vulnerabilities';
 import { VulnerabilityWithImageRow } from './vulnerability-rows';
-
-function Metric({
-	label,
-	value,
-	color
-}: {
-	label: string;
-	value: string;
-	color: Parameters<typeof foregroundStyle>[0];
-}) {
-	return (
-		<VStack alignment="leading" spacing={2}>
-			<Text modifiers={[font({ textStyle: 'title3', weight: 'bold' }), foregroundStyle(color)]}>
-				{value}
-			</Text>
-			<Text
-				modifiers={[
-					font({ textStyle: 'caption2' }),
-					foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-				]}
-			>
-				{label}
-			</Text>
-		</VStack>
-	);
-}
-
-function SummaryCard({ model }: { model: AllVulnerabilitiesModel }) {
-	const accent = useAccentColor();
-	const summary = model.summary;
-	if (!summary) {
-		return (
-			<HStack>
-				<ProgressView modifiers={[scaleEffect(0.8)]} />
-				<Text modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}>
-					Loading…
-				</Text>
-			</HStack>
-		);
-	}
-	const s = summary.summary;
-	return (
-		<VStack alignment="leading" spacing={8} modifiers={[padding({ vertical: 4 })]}>
-			<HStack>
-				<Metric
-					label="Images"
-					value={String(summary.totalImages)}
-					color={{ type: 'hierarchical', style: 'secondary' }}
-				/>
-				<Spacer />
-				<Metric label="Scanned" value={String(summary.scannedImages)} color={accent} />
-				{s ? (
-					<>
-						<Spacer />
-						<Metric
-							label="Total CVEs"
-							value={String(s.total)}
-							color={
-								s.total > 0 ? systemColors.orange : { type: 'hierarchical', style: 'secondary' }
-							}
-						/>
-					</>
-				) : null}
-			</HStack>
-			{s ? (
-				<SeverityBar
-					critical={s.critical}
-					high={s.high}
-					medium={s.medium}
-					low={s.low}
-					unknown={s.unknown}
-				/>
-			) : null}
-		</VStack>
-	);
-}
 
 function FindingLink({ model, item }: { model: AllVulnerabilitiesModel; item: FindingItem }) {
 	const environmentColor = useEnvironmentRowColor(item.environmentID, item.environmentName);
@@ -142,34 +58,6 @@ function FindingLink({ model, item }: { model: AllVulnerabilitiesModel; item: Fi
 				<DisclosureChevron />
 			</HStack>
 		</Button>
-	);
-}
-
-function OverviewContent({ model }: { model: AllVulnerabilitiesModel }) {
-	if (model.overview) {
-		return (
-			<SecurityOverview
-				key={model.overviewEnvironmentID}
-				overview={model.overview}
-				selectVulnerability={model.showVulnerability}
-				openImage={model.openImageVulnerabilities}
-			/>
-		);
-	}
-	return (
-		<Section title="Agent summary">
-			<SummaryCard model={model} />
-			{model.overviewError ? (
-				<Text
-					modifiers={[
-						font({ textStyle: 'caption' }),
-						foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-					]}
-				>
-					{model.overviewError}
-				</Text>
-			) : null}
-		</Section>
 	);
 }
 
@@ -224,7 +112,7 @@ function FindingsContent({ model }: { model: AllVulnerabilitiesModel }) {
 	);
 }
 
-function EnvironmentToolbarItem({
+function environmentToolbarItem({
 	title,
 	systemImage,
 	environments,
@@ -268,14 +156,14 @@ function SecurityToolbar({ model }: { model: AllVulnerabilitiesModel }) {
 	const { toolbar } = model;
 	return (
 		<AppToolbar>
-			{toolbar.showsPatchEnvironmentAction ? (
-				<EnvironmentToolbarItem
-					title="Patch images"
-					systemImage="wrench.and.screwdriver"
-					environments={model.patchEnvironments}
-					action={model.openPatchTargets}
-				/>
-			) : null}
+			{toolbar.showsPatchEnvironmentAction
+				? environmentToolbarItem({
+						title: 'Patch images',
+						systemImage: 'wrench.and.screwdriver',
+						environments: model.patchEnvironments,
+						action: model.openPatchTargets
+					})
+				: null}
 			{toolbar.showsPatchLink ? (
 				<Stack.Toolbar.Button
 					icon="wrench.and.screwdriver"
@@ -307,15 +195,15 @@ function SecurityToolbar({ model }: { model: AllVulnerabilitiesModel }) {
 					onPress={model.openFilter}
 				/>
 			) : null}
-			{toolbar.showsFindingsActions && model.allEnvironments ? (
-				<EnvironmentToolbarItem
-					title="Export CSV"
-					systemImage="square.and.arrow.up"
-					environments={model.exportEnvironments}
-					disabled={toolbar.exportDisabled}
-					action={model.exportCSV}
-				/>
-			) : null}
+			{toolbar.showsFindingsActions && model.allEnvironments
+				? environmentToolbarItem({
+						title: 'Export CSV',
+						systemImage: 'square.and.arrow.up',
+						environments: model.exportEnvironments,
+						disabled: toolbar.exportDisabled,
+						action: model.exportCSV
+					})
+				: null}
 			{toolbar.showsFindingsActions && !model.allEnvironments ? (
 				<Stack.Toolbar.Button
 					icon="square.and.arrow.up"
@@ -350,13 +238,13 @@ export function AllVulnerabilitiesView(props: AllVulnerabilitiesProps) {
 					accessibilityLabel="Security sections"
 				/>
 				<Host style={{ flex: 1 }}>
-					<List modifiers={[listStyle('insetGrouped'), refreshable(model.refresh)]}>
-						{model.selectedSection === 'overview' ? (
-							<OverviewContent model={model} />
-						) : (
+					{model.selectedSection === 'overview' ? (
+						<SecurityOverview model={model} />
+					) : (
+						<List modifiers={[listStyle('insetGrouped'), refreshable(model.refresh)]}>
 							<FindingsContent model={model} />
-						)}
-					</List>
+						</List>
+					)}
 				</Host>
 			</View>
 		</>

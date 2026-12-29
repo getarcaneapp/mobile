@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import type { ReactElement, ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
+import { formatCount } from '@/core/number-formatting';
 import { pluralCount } from '@/core/plural';
 import { SectionTitle } from '@/features/networks/android-parts';
 import type { ActorDiagnostics, ActorTypeInfo } from '@/sdk/models/diagnostics/Diagnostics';
@@ -11,6 +12,7 @@ import { Meter } from '@/ui/charts/meter';
 import { SegmentDot, SegmentedBar } from '@/ui/charts/segmented-bar';
 import { segmentTotal, type BarSegment } from '@/ui/charts/segmented-bar.types';
 import { ErrorBanner } from '@/ui/components/error-banner';
+import { BigValue } from '@/ui/components/glance-card';
 import {
 	GroupedFlashList,
 	groupPosition,
@@ -21,6 +23,7 @@ import { RowIcon } from '@/ui/components/row-icon';
 import { m3Type, monoFamily } from '@/ui/components/type-scale';
 import { UnavailableView } from '@/ui/components/unavailable-view';
 import { Icon } from '@/ui/Icon';
+import { useRefreshControl } from '@/ui/material/use-refresh-control';
 
 import { M3Section, ValueRow } from '../shared/android-material';
 import type { AndroidToolbarItem } from '../shared/android-toolbar';
@@ -37,7 +40,6 @@ import {
 	filterLogRows,
 	formatAge,
 	formatBytes,
-	formatCount,
 	formatDiagnosticTime,
 	gcRows,
 	goroutineFacts,
@@ -59,13 +61,7 @@ import {
 	type DiagnosticRow,
 	type GoroutineGroupRow
 } from './diagnostics-model';
-import {
-	BigValue,
-	DiagnosticsToolbar,
-	LiveChart,
-	PauseChart,
-	useRefreshControl
-} from './android-parts';
+import { DiagnosticsToolbar, LiveChart, PauseChart } from './android-parts';
 import {
 	copyStack,
 	useDiagnosticsSection,
@@ -154,7 +150,7 @@ function MemorySection({ model }: SectionProps) {
 				<>
 					<M3Section>
 						<View style={{ padding: 20, gap: 16 }}>
-							<BigValue value={measureBytes(memory.heapInuse)} caption="in use" size={45} />
+							<BigValue value={measureBytes(memory.heapInuse)} caption="in use" size="page" />
 							<LiveChart
 								points={points}
 								tint={systemColors.indigo}
@@ -192,7 +188,7 @@ function PausesSection({ model }: SectionProps) {
 				<>
 					<M3Section title="Recent Pauses">
 						<View style={{ padding: 20, gap: 16 }}>
-							<BigValue value={measurePause(gc.recentPausesNs[0])} caption="latest" size={45} />
+							<BigValue value={measurePause(gc.recentPausesNs[0])} caption="latest" size="page" />
 							<PauseChart pauses={gc.recentPausesNs} height={150} />
 						</View>
 						<ValueRows rows={pauseRows(gc.recentPausesNs)} />
@@ -613,7 +609,7 @@ function ConnectionsHeader({ model }: SectionProps) {
 				<BigValue
 					value={{ amount: formatCount(segmentTotal(segments)), unit: '' }}
 					caption="active"
-					size={45}
+					size="page"
 				/>
 				<SegmentedBar segments={segments} height={16} />
 			</View>
@@ -691,7 +687,7 @@ function GoroutineSummary({ model }: SectionProps) {
 				<BigValue
 					value={{ amount: formatCount(runtime.goroutines), unit: '' }}
 					caption="running"
-					size={45}
+					size="page"
 				/>
 				<LiveChart points={points} tint={systemColors.teal} height={120} formatTick={formatCount} />
 			</View>

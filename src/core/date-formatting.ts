@@ -61,14 +61,20 @@ export function formattedClockTime(value: string): string | undefined {
 
 const shortDayFormatter = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
 
-export function shortDayLabel(value: string): string {
+export function dayTimestamp(value: string): number | undefined {
 	const parts = value.split('-');
 	const isDay = parts.map((part) => part.length).join() === '4,2,2' && parts.every(isDigits);
-	if (isDay) {
-		const [year = 0, month = 0, day = 0] = parts.map(Number);
-		const date = new Date(year, month - 1, day);
-		return Number.isNaN(date.getTime()) ? value : shortDayFormatter.format(date);
-	}
-	const date = parseArcaneDate(value);
-	return date ? shortDayFormatter.format(date) : value;
+	const [year = 0, month = 0, day = 0] = isDay ? parts.map(Number) : [];
+	const date = isDay ? new Date(year, month - 1, day) : parseArcaneDate(value);
+	const timestamp = date?.getTime();
+	return timestamp === undefined || Number.isNaN(timestamp) ? undefined : timestamp;
+}
+
+export function formatShortDay(timestamp: number): string {
+	return shortDayFormatter.format(timestamp);
+}
+
+export function shortDayLabel(value: string): string {
+	const timestamp = dayTimestamp(value);
+	return timestamp === undefined ? value : formatShortDay(timestamp);
 }

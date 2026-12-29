@@ -5,7 +5,7 @@ import Animated, {
 	useAnimatedStyle,
 	useSharedValue
 } from 'react-native-reanimated';
-import Svg, { Defs, G, Line, LinearGradient, Path, Stop } from 'react-native-svg';
+import Svg, { Defs, G, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { nextInstanceKey } from '@/core/with-cleanup';
 import { colors } from '@/theme/colors';
@@ -20,15 +20,20 @@ import {
 	timeLabels,
 	type ChartDomain,
 	type ChartLine,
-	type ChartWindow
+	type ChartPoint,
+	type ChartWindow,
+	type ChartZone
 } from './chart-math';
 import { monotonePath } from './chart-path';
+import { ChartScrubber } from './chart-scrubber';
 
 const slidePadding = 32;
 const maxAnimatedStepMs = 5_000;
 const edgeInset = 2;
 const tickHeight = 14;
 const timeHeight = 18;
+const axisGap = 8;
+const scrubAxisGap = 14;
 const timeLabelWidth = 60;
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -38,8 +43,11 @@ export type LineChartProps = {
 	height: number;
 	domain?: ChartDomain;
 	formatTick?: (value: number, step: number) => string;
+	zones?: readonly ChartZone[];
 	liveWindowMs?: number;
 	showsTime?: boolean;
+	formatTime?: (timestamp: number) => string;
+	onScrub?: (point: ChartPoint | undefined) => void;
 	label?: string;
 };
 
@@ -48,8 +56,11 @@ export function LineChart({
 	height,
 	domain = 'zero',
 	formatTick,
+	zones,
 	liveWindowMs,
 	showsTime = false,
+	formatTime = (timestamp) => timeFormat.format(timestamp),
+	onScrub,
 	label
 }: LineChartProps) {
 	const [width, setWidth] = useState(0);
@@ -64,17 +75,29 @@ export function LineChart({
 		domain
 	);
 	const { start, length } = chartWindow(drawn, liveWindowMs);
-	const tickLabels = formatTick ? scale.ticks.map((tick) => formatTick(tick, scale.step)) : [];
-	const axisWidth = formatTick ? Math.max(...tickLabels.map((text) => text.length)) * 6 + 14 : 0;
+	const axis = zones
+		? zones.map((zone) => ({ value: (zone.low + zone.high) / 2, text: zone.label }))
+		: formatTick
+			? scale.ticks.map((tick) => ({ value: tick, text: formatTick(tick, scale.step) }))
+			: [];
+	const gridlines = zones
+		? [...new Set(zones.flatMap((zone) => [zone.low, zone.high]))]
+		: formatTick
+			? scale.ticks
+			: [];
+	const labelGap = onScrub ? scrubAxisGap : axisGap;
+	const axisWidth =
+		axis.length > 0 ? Math.max(...axis.map((entry) => entry.text.length)) * 6 + 6 + labelGap : 0;
 	const plotWidth = Math.max(0, width - axisWidth);
 	const plotHeight = height - (showsTime ? timeHeight : 0);
 	const canvasWidth = plotWidth + slidePadding;
-	const inset = formatTick ? tickHeight / 2 : edgeInset;
+	const inset = formatTick && !zones ? tickHeight / 2 : edgeInset;
 	const y = (value: number) => {
 		const fraction = (value - scale.low) / (scale.high - scale.low);
 		return inset + (1 - Math.min(Math.max(fraction, 0), 1)) * (plotHeight - inset * 2);
 	};
-	const fillOpacity = lineFillOpacity(drawn.length);
+	const x = (timestamp: number) => ((timestamp - start) / length) * plotWidth;
+	const fillOpacity = zones ? 0 : lineFillOpacity(drawn.length);
 
 	const shift = useSharedValue(0);
 	const stretch = useSharedValue(1);
@@ -114,9 +137,20 @@ export function LineChart({
 		>
 			{plotWidth > 0 ? (
 				<View style={{ width: plotWidth, height: plotHeight, overflow: 'hidden' }}>
-					{formatTick ? (
+					{gridlines.length > 0 ? (
 						<Svg width={plotWidth} height={plotHeight} style={{ position: 'absolute' }}>
-							{scale.ticks.map((tick) => (
+							{zones?.map((zone) => (
+								<Rect
+									key={zone.label}
+									x={0}
+									y={y(zone.high)}
+									width={plotWidth}
+									height={y(zone.low) - y(zone.high)}
+									fill={zone.tint}
+									fillOpacity={0.12}
+								/>
+							))}
+							{gridlines.map((tick) => (
 								<Line
 									key={tick}
 									x1={0}
@@ -145,11 +179,7 @@ export function LineChart({
 						<Svg width={canvasWidth} height={plotHeight}>
 							{drawn.map((line, index) => {
 								const plotted = line.points.map(
-									(point) =>
-										[
-											slidePadding + ((point.timestamp - start) / length) * plotWidth,
-											y(point.value)
-										] as const
+									(point) => [slidePadding + x(point.timestamp), y(point.value)] as const
 								);
 								const first = plotted[0];
 								const last = plotted.at(-1);
@@ -195,17 +225,27 @@ export function LineChart({
 					</Animated.View>
 				</View>
 			) : null}
+			{onScrub && plotWidth > 0 && drawn[0] ? (
+				<ChartScrubber
+					points={drawn[0].points}
+					positions={drawn[0].points.map((point) => ({ x: x(point.timestamp), y: y(point.value) }))}
+					tint={drawn[0].tint}
+					width={plotWidth}
+					height={plotHeight}
+					onScrub={onScrub}
+				/>
+			) : null}
 			{plotWidth > 0
-				? tickLabels.map((text, index) => (
+				? axis.map(({ value, text }) => (
 						<Text
-							key={scale.ticks[index]}
+							key={value}
 							numberOfLines={1}
 							allowFontScaling={false}
 							style={{
 								position: 'absolute',
-								left: plotWidth + 8,
+								left: plotWidth + labelGap,
 								right: 0,
-								top: y(scale.ticks[index] ?? 0) - tickHeight / 2,
+								top: y(value) - tickHeight / 2,
 								fontSize: 10,
 								lineHeight: tickHeight,
 								color: colors.secondaryLabel,
@@ -217,7 +257,7 @@ export function LineChart({
 					))
 				: null}
 			{showsTime && plotWidth > 0
-				? timeLabels({ start, length }, (timestamp) => timeFormat.format(timestamp)).map((time) => (
+				? timeLabels({ start, length }, formatTime).map((time) => (
 						<Text
 							key={time.fraction}
 							numberOfLines={1}

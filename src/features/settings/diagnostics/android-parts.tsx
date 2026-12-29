@@ -1,99 +1,18 @@
-import { useState, type ReactElement, type ReactNode } from 'react';
-import { Pressable, RefreshControl, Text, View } from 'react-native';
+import { View } from 'react-native';
 
-import { colors, systemColors, withOpacity } from '@/theme/colors';
+import { systemColors, withOpacity } from '@/theme/colors';
 import { LineChart } from '@/ui/charts/line-chart';
-import { m3 } from '@/ui/components/material-colors';
-import { m3Type } from '@/ui/components/type-scale';
-import { Icon } from '@/ui/Icon';
+import { GlanceCardHeader } from '@/ui/components/glance-card';
 
 import { AndroidToolbar, type AndroidToolbarItem } from '../shared/android-toolbar';
-import {
-	diagnosticsSections,
-	pauseBars,
-	type DiagnosticsSection,
-	type Measurement
-} from './diagnostics-model';
+import { diagnosticsSections, pauseBars, type DiagnosticsSection } from './diagnostics-model';
 import type { DiagnosticsStore } from './diagnostics-store';
 import { liveChartProps, type LiveChartProps } from './live-chart';
 import { useDiagnosticsValue } from './use-diagnostics';
 
-const cardRadius = 28;
-
-export function Card({
-	children,
-	onPress,
-	label
-}: {
-	children: ReactNode;
-	onPress?: () => void;
-	label?: string;
-}) {
-	return (
-		<View
-			style={{
-				flex: 1,
-				borderRadius: cardRadius,
-				overflow: 'hidden',
-				backgroundColor: colors.secondarySystemGroupedBackground
-			}}
-		>
-			<Pressable
-				onPress={onPress}
-				disabled={!onPress}
-				accessibilityRole={onPress ? 'button' : undefined}
-				accessibilityLabel={label}
-				android_ripple={{ color: colors.separator as string }}
-				style={{ padding: 20, gap: 14 }}
-			>
-				{children}
-			</Pressable>
-		</View>
-	);
-}
-
 export function CardHeader({ section }: { section: DiagnosticsSection }) {
 	const { title, systemImage, tint } = diagnosticsSections[section];
-	return (
-		<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-			<Icon name={systemImage} size={20} color={systemColors[tint]} />
-			<Text numberOfLines={1} style={[m3Type.titleSmall, { flex: 1, color: colors.label }]}>
-				{title}
-			</Text>
-		</View>
-	);
-}
-
-export function BigValue({
-	value,
-	size = 32,
-	caption
-}: {
-	value: Measurement;
-	size?: number;
-	caption?: string;
-}) {
-	const suffix = [value.unit, caption].filter((part) => !!part).join(' ');
-	return (
-		<View
-			accessible
-			accessibilityLabel={`${value.amount} ${suffix}`.trim()}
-			style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}
-		>
-			<Text
-				numberOfLines={1}
-				adjustsFontSizeToFit
-				style={{ fontSize: size, lineHeight: size * 1.25, color: colors.label, flexShrink: 1 }}
-			>
-				{value.amount}
-			</Text>
-			{suffix ? (
-				<Text numberOfLines={1} style={[m3Type.titleSmall, { color: colors.secondaryLabel }]}>
-					{suffix}
-				</Text>
-			) : null}
-		</View>
-	);
+	return <GlanceCardHeader title={title} systemImage={systemImage} tint={systemColors[tint]} />;
 }
 
 export function LiveChart(props: LiveChartProps) {
@@ -145,18 +64,4 @@ export function DiagnosticsToolbar({
 		onPress: () => store.getState().setPaused(!isPaused)
 	};
 	return <AndroidToolbar items={showsPause ? [pause, ...items] : items} />;
-}
-
-export function useRefreshControl(refresh: () => Promise<void>): ReactElement {
-	const [refreshing, setRefreshing] = useState(false);
-	return (
-		<RefreshControl
-			refreshing={refreshing}
-			colors={[m3.primary as string]}
-			onRefresh={() => {
-				setRefreshing(true);
-				void refresh().finally(() => setRefreshing(false));
-			}}
-		/>
-	);
 }

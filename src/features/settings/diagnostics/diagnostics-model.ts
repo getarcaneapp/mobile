@@ -1,5 +1,6 @@
 import { formattedISO8601 } from '@/core/date-formatting';
 import { formatFileBytes } from '@/core/networking/remote-data-limits';
+import { formatCount } from '@/core/number-formatting';
 import { arcaneTimestampMs } from '@/sdk/models/base/date';
 import {
 	GoroutineProfile,
@@ -38,12 +39,6 @@ export function diagnosticsSection(value: string | undefined): DiagnosticsSectio
 }
 
 export type DiagnosticRow = { label: string; value: string };
-
-const countFormatter = new Intl.NumberFormat();
-
-export function formatCount(value: number): string {
-	return countFormatter.format(value);
-}
 
 export function formatBytes(value: number): string {
 	return value > 0 ? formatFileBytes(value) : '0 B';
