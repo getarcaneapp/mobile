@@ -27,6 +27,7 @@ export type DeploymentServicePhase =
 	| 'finished'
 	| 'pulled'
 	| 'failed'
+	| 'partial'
 	| 'stopped'
 	| 'notStarted'
 	| 'notPulled'
@@ -308,9 +309,11 @@ function pullDetail(pull: Pull): LiveService {
 }
 
 function runtimePhase(containers: PlannedContainer[]): DeploymentServicePhase {
-	if (containers.some(({ status }) => status === 'running')) return 'running';
-	if (containers.some(({ status }) => status === 'exited')) return 'finished';
-	return 'stopped';
+	const every = (state: string) =>
+		containers.length > 0 && containers.every(({ status }) => status === state);
+	if (every('running')) return 'running';
+	if (every('exited')) return 'finished';
+	return containers.some(({ status }) => status === 'running') ? 'partial' : 'stopped';
 }
 
 export function createDeploymentTracker({
@@ -543,6 +546,11 @@ export function createDeploymentTracker({
 			return;
 		}
 		const health = event.health?.trim().toLowerCase();
+		const previous = containers.get(service);
+		const hasStarted =
+			previous !== undefined &&
+			(previous.exitCode !== undefined || startedPhases.has(previous.phase));
+		const exitCode = state === 'exited' && hasStarted ? exitCodeFrom(event.status) : undefined;
 		const phase: DeploymentServicePhase =
 			state === 'running'
 				? health === 'starting' || health === 'unhealthy'
@@ -552,16 +560,10 @@ export function createDeploymentTracker({
 					? 'created'
 					: state === 'restarting'
 						? 'starting'
-						: 'waiting';
-		const previous = containers.get(service);
-		const hasStarted =
-			previous !== undefined &&
-			(previous.exitCode !== undefined || startedPhases.has(previous.phase));
-		track(service, {
-			service,
-			phase,
-			exitCode: state === 'exited' && hasStarted ? exitCodeFrom(event.status) : undefined
-		});
+						: exitCode === 0
+							? 'finished'
+							: 'waiting';
+		track(service, { service, phase, exitCode });
 	};
 
 	const apply = (event: OperationStreamEvent) => {

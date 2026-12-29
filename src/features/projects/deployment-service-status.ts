@@ -17,6 +17,7 @@ const phaseStatus: Record<DeploymentServicePhase, { label: string; tone: Deploym
 		finished: { label: 'Finished', tone: 'done' },
 		pulled: { label: 'Pulled', tone: 'done' },
 		failed: { label: 'Failed', tone: 'failed' },
+		partial: { label: 'Partly running', tone: 'ended' },
 		stopped: { label: 'Not running', tone: 'ended' },
 		notStarted: { label: 'Not started', tone: 'ended' },
 		notPulled: { label: 'Not pulled', tone: 'ended' },

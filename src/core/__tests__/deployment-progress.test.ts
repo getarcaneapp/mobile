@@ -617,6 +617,46 @@ describe('missed events', () => {
 		});
 	});
 
+	it('does not call a service running when a replica is down', () => {
+		const names = ['down', 'finished', 'restarting', 'up'];
+		const tracker = tracked(names.map((name) => service(name)));
+		const replicas = (name: string, ...statuses: string[]) =>
+			service(name, { containers: statuses.map((status) => ({ status })) });
+		const snapshot = finish(tracker, {
+			services: [
+				replicas('down', 'running', 'exited'),
+				replicas('finished', 'exited', 'exited'),
+				replicas('restarting', 'restarting', 'running'),
+				replicas('up', 'running', 'running')
+			]
+		});
+		assert.deepEqual(phases(snapshot), {
+			down: 'partial',
+			finished: 'finished',
+			restarting: 'partial',
+			up: 'running'
+		});
+	});
+
+	it('keeps a one-shot service finished when the server cannot be asked', () => {
+		const tracker = tracked([service('job')]);
+		const state = (value: string, status: string) =>
+			tracker.apply({
+				type: 'deploy',
+				phase: 'service_state',
+				service: 'job',
+				state: value,
+				status
+			});
+		state('running', 'Up 1 second');
+		state('exited', 'Exited (0) 1 second ago');
+		state('exited', 'Exited (0) 2 seconds ago');
+		assert.deepEqual(phases(tracker.snapshot()), { job: 'finished' });
+		tracker.succeed();
+		tracker.reconcile(undefined);
+		assert.deepEqual(phases(tracker.snapshot()), { job: 'finished' });
+	});
+
 	it('admits what it cannot know when the server cannot be asked', () => {
 		const tracker = tracked([service('db'), service('web')]);
 		feed(tracker, [container('web-stack-web-1', 'Starting')]);
