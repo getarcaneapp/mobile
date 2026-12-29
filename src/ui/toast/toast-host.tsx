@@ -22,15 +22,19 @@ const dockInset = Platform.OS === 'ios' ? 21 : edgeInset;
 const searchBarInset = Platform.OS === 'ios' ? 28 : edgeInset;
 const capsule = { borderRadius: 999, borderCurve: 'continuous' } as const;
 
+const isWorking = (toast: Toast) =>
+	toast.activityState === 'running' || (toast.isPersistent === true && !toast.activityState);
+
 function ToastProgress({ toast }: { toast: Toast }) {
 	const accent = useAccentColor();
-	const progress = toast.activityProgress;
-	const isWorking =
-		toast.activityState === 'running' || (toast.isPersistent && !toast.activityState);
-	if (progress === undefined && !isWorking) return null;
-	const stateColor =
-		isWorking && toast.symbolTint !== systemColors.red ? undefined : toast.symbolTint;
-	return <ArcaneProgressFill color={stateColor ?? accent} progress={progress} />;
+	const isRunning = isWorking(toast);
+	if (!isRunning && toast.activityState === undefined) return null;
+	const isFailing = toast.symbolTint === systemColors.red;
+	const color = isRunning && !isFailing ? accent : toast.symbolTint;
+	if (color === undefined) return null;
+	return (
+		<ArcaneProgressFill color={color} progress={toast.activityProgress} isRunning={isRunning} />
+	);
 }
 
 export function ToastHost({
@@ -95,7 +99,7 @@ function ToastCapsule({ toast, inset }: { toast: Toast; inset: number }) {
 			{toast.symbol ? (
 				<Icon
 					name={toast.symbol}
-					color={toast.symbolTint ?? colors.label}
+					color={(isActivity && isWorking(toast) ? undefined : toast.symbolTint) ?? colors.label}
 					size={isActivity ? 17 : 20}
 				/>
 			) : null}
@@ -111,7 +115,7 @@ function ToastCapsule({ toast, inset }: { toast: Toast; inset: number }) {
 			>
 				{toast.title}
 			</Text>
-			{toast.activityProgress !== undefined ? (
+			{toast.activityProgress !== undefined && isWorking(toast) ? (
 				<Text style={{ fontSize: 12, color: colors.secondaryLabel, fontVariant: ['tabular-nums'] }}>
 					{`${Math.round(toast.activityProgress * 100)}%`}
 				</Text>

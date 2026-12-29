@@ -7,26 +7,38 @@ import { Motion } from '@/theme/tokens';
 
 import { useReduceMotion } from './accessibility';
 
-const trackOpacity = 0.18;
-const progressOpacity = 0.45;
+const tintOpacity = 0.16;
+const crestOpacity = 0.36;
+const progressOpacity = 0.34;
+
 const waveDuration = 1800;
 const waveDelays = [0, 600, 1200];
 const waveEasing = cubicBezier(0.2, 0.6, 0.35, 1);
-const waveStops = [
-	{ offset: 0, opacity: 0 },
-	{ offset: 0.08, opacity: 0.9 },
-	{ offset: 0.26, opacity: 0 },
-	{ offset: 0.74, opacity: 0 },
-	{ offset: 0.92, opacity: 0.9 },
-	{ offset: 1, opacity: 0 }
-];
 
-const waveKeyframes = {
-	'0%': { transform: [{ scaleX: 0 }], opacity: 0 },
+const crestWidth = 0.56;
+const crestTravel = 0.46;
+const crestSteps = 12;
+const progressFeather = 0.14;
+
+const crestStops = Array.from({ length: crestSteps + 1 }, (_, step) => {
+	const offset = step / crestSteps;
+	return { offset, opacity: crestOpacity * Math.sin(Math.PI * offset) ** 2 };
+});
+
+const crestKeyframes = (direction: 1 | -1) => ({
+	'0%': { transform: [{ translateX: '0%' as const }], opacity: 0 },
 	'15%': { opacity: 1 },
 	'70%': { opacity: 0.85 },
-	'100%': { transform: [{ scaleX: 1 }], opacity: 0 }
-};
+	'100%': {
+		transform: [{ translateX: `${(direction * crestTravel * 100) / crestWidth}%` as const }],
+		opacity: 0
+	}
+});
+
+const crests = [
+	{ id: 'left', keyframes: crestKeyframes(-1) },
+	{ id: 'right', keyframes: crestKeyframes(1) }
+];
 
 const pulseKeyframes = {
 	'0%': { opacity: 0.35 },
@@ -36,33 +48,26 @@ const pulseKeyframes = {
 
 const fill = { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 } as const;
 
-function Wave({ color, delay }: { color: string; delay: number }) {
-	const gradient = `arcane-wave-${delay}`;
+function HorizontalGradient({
+	id,
+	color,
+	stops
+}: {
+	id: string;
+	color: string;
+	stops: readonly { offset: number; opacity: number }[];
+}) {
 	return (
-		<Animated.View
-			style={[
-				fill,
-				{
-					opacity: 0,
-					animationName: waveKeyframes,
-					animationDuration: waveDuration,
-					animationDelay: delay,
-					animationTimingFunction: waveEasing,
-					animationIterationCount: 'infinite'
-				}
-			]}
-		>
-			<Svg width="100%" height="100%" viewBox="0 0 100 4" preserveAspectRatio="none">
-				<Defs>
-					<LinearGradient id={gradient} x1="0" y1="0" x2="1" y2="0">
-						{waveStops.map(({ offset, opacity }) => (
-							<Stop key={offset} offset={offset} stopColor={color} stopOpacity={opacity} />
-						))}
-					</LinearGradient>
-				</Defs>
-				<Rect width="100" height="4" fill={`url(#${gradient})`} />
-			</Svg>
-		</Animated.View>
+		<Svg width="100%" height="100%" viewBox="0 0 100 10" preserveAspectRatio="none">
+			<Defs>
+				<LinearGradient id={id} x1="0" y1="0" x2="1" y2="0">
+					{stops.map(({ offset, opacity }) => (
+						<Stop key={offset} offset={offset} stopColor={color} stopOpacity={opacity} />
+					))}
+				</LinearGradient>
+			</Defs>
+			<Rect width="100" height="10" fill={`url(#${id})`} />
+		</Svg>
 	);
 }
 
@@ -74,7 +79,7 @@ function Waves({ color }: { color: string }) {
 				style={[
 					fill,
 					{
-						backgroundColor: color,
+						backgroundColor: withOpacity(color, progressOpacity),
 						animationName: pulseKeyframes,
 						animationDuration: waveDuration * 2,
 						animationTimingFunction: 'ease-in-out',
@@ -83,34 +88,80 @@ function Waves({ color }: { color: string }) {
 				]}
 			/>
 		);
-	return waveDelays.map((delay) => <Wave key={delay} color={color} delay={delay} />);
+	return waveDelays.flatMap((delay) =>
+		crests.map(({ id, keyframes }) => (
+			<Animated.View
+				key={`${id}-${delay}`}
+				style={{
+					position: 'absolute',
+					top: 0,
+					bottom: 0,
+					left: `${(1 - crestWidth) * 50}%`,
+					width: `${crestWidth * 100}%`,
+					opacity: 0,
+					animationName: keyframes,
+					animationDuration: waveDuration,
+					animationDelay: delay,
+					animationTimingFunction: waveEasing,
+					animationIterationCount: 'infinite'
+				}}
+			>
+				<HorizontalGradient id="arcane-crest" color={color} stops={crestStops} />
+			</Animated.View>
+		))
+	);
 }
 
-export function ArcaneProgressFill({ color, progress }: { color: string; progress?: number }) {
+const progressWidth = 1 + progressFeather;
+const progressStops = [
+	{ offset: 0, opacity: progressOpacity * 0.7 },
+	{ offset: 1 / progressWidth, opacity: progressOpacity },
+	{ offset: (1 + progressFeather * 0.5) / progressWidth, opacity: progressOpacity * 0.4 },
+	{ offset: 1, opacity: 0 }
+];
+
+function Progress({ color, progress }: { color: string; progress: number }) {
 	const reduceMotion = useReduceMotion();
+	return (
+		<Animated.View
+			style={{
+				position: 'absolute',
+				top: 0,
+				bottom: 0,
+				left: 0,
+				width: `${progressWidth * 100}%`,
+				transform: [{ translateX: `${((progress - 1) * 100) / progressWidth}%` }],
+				transitionProperty: 'transform',
+				transitionDuration: reduceMotion ? 0 : Motion.state.duration
+			}}
+		>
+			<HorizontalGradient id="arcane-progress" color={color} stops={progressStops} />
+		</Animated.View>
+	);
+}
+
+export type ArcaneProgressFillProps = {
+	color: string;
+	progress?: number;
+	isRunning: boolean;
+};
+
+export function ArcaneProgressFill({ color, progress, isRunning }: ArcaneProgressFillProps) {
 	return (
 		<View
 			pointerEvents="none"
-			accessibilityRole="progressbar"
+			accessibilityRole={isRunning ? 'progressbar' : undefined}
 			accessibilityValue={
-				progress === undefined ? undefined : { min: 0, max: 100, now: Math.round(progress * 100) }
+				isRunning && progress !== undefined
+					? { min: 0, max: 100, now: Math.round(progress * 100) }
+					: undefined
 			}
-			style={[fill, { overflow: 'hidden', backgroundColor: withOpacity(color, trackOpacity) }]}
+			style={[fill, { overflow: 'hidden', backgroundColor: withOpacity(color, tintOpacity) }]}
 		>
-			{progress === undefined ? (
+			{!isRunning ? null : progress === undefined ? (
 				<Waves color={color} />
 			) : (
-				<Animated.View
-					style={[
-						fill,
-						{
-							backgroundColor: withOpacity(color, progressOpacity),
-							transform: [{ translateX: `${(progress - 1) * 100}%` }],
-							transitionProperty: 'transform',
-							transitionDuration: reduceMotion ? 0 : Motion.state.duration
-						}
-					]}
-				/>
+				<Progress color={color} progress={progress} />
 			)}
 		</View>
 	);
