@@ -23,14 +23,8 @@ import { CenteredMessage } from '@/features/containers/android-material';
 import { AndroidToolbar } from '@/features/containers/android-toolbar';
 import { useEnvironmentRowColor } from '@/features/containers/hooks';
 
-import {
-	hostString,
-	protocolTint,
-	usePortsList,
-	type PortGroup,
-	type PortItem,
-	type PortsListProps
-} from './use-ports-list';
+import { hostString, type PortGroup, type PortItem } from './port-rows';
+import { protocolTint, usePortsList, type PortsListProps } from './use-ports-list';
 
 const mono = { fontFamily: monoFamily, fontSize: 15, fontWeight: '600' as const };
 const mappingRowStyle = {
@@ -198,11 +192,7 @@ export function PortsScreen(props: PortsListProps) {
 							>{`(${entry.group.ports.length})`}</Text>
 							<View style={spacerStyle} />
 							{entry.index === 0 ? (
-								<ResourceCountLabel
-									loadedCount={ports.length}
-									totalCount={snapshot.totalItems}
-									hasMore={snapshot.hasMore}
-								/>
+								<ResourceCountLabel loadedCount={ports.length} hasMore={snapshot.hasMore} />
 							) : null}
 						</View>
 					) : (

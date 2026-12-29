@@ -35,6 +35,7 @@ import {
 	type ContainerListItem
 } from '@/features/containers/container-model';
 import {
+	containerPortRows,
 	isDockerTimestampSet,
 	publishedPortAddress
 } from '@/features/containers/container-detail-logic';
@@ -717,6 +718,23 @@ describe('container detail values', () => {
 		assert.equal(
 			publishedPortAddress({ privatePort: 80, type: 'tcp', publicPort: 8080 }),
 			'0.0.0.0:8080'
+		);
+	});
+
+	test('lists a port once when it is published on IPv4 and IPv6', () => {
+		const port = { privatePort: 80, type: 'tcp', publicPort: 8080 };
+		assert.deepEqual(
+			containerPortRows([
+				{ privatePort: 443, type: 'tcp' },
+				{ ...port, ip: '::' },
+				{ ...port, ip: '0.0.0.0' },
+				{ ...port, ip: '127.0.0.1' }
+			]).map(({ title, address }) => [title, address]),
+			[
+				['80/tcp', '0.0.0.0:8080'],
+				['80/tcp', '127.0.0.1:8080'],
+				['443/tcp', undefined]
+			]
 		);
 	});
 

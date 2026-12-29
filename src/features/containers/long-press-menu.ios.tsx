@@ -7,6 +7,7 @@ export type RowMenuItem = {
 	title: string;
 	destructive?: boolean;
 	disabled?: boolean;
+	section?: number;
 	onPress: () => void;
 };
 

@@ -518,6 +518,11 @@ describe('dashboard widgets', () => {
 		assert.equal(layout.length, DashboardWidget.allCases.length);
 	});
 
+	it('gives every widget its own title', () => {
+		const titles = DashboardWidget.allCases.map((id) => DashboardWidget.info[id].title);
+		assert.equal(new Set(titles).size, titles.length);
+	});
+
 	it('orders the web layout by row and column and keeps mobile widgets after environments', () => {
 		const layout = layoutFromServer([
 			{ id: 'activity', x: 0, y: 9, w: 8, h: 6 },

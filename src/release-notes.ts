@@ -34,7 +34,9 @@ export const releaseNotes: ReleaseNote[] = [
 			{
 				text: 'Activity History settings moved to Server Settings as Activity Retention.',
 				appliesTo: 'both'
-			}
+			},
+			{ text: 'Container menus grouped, with Kill away from Delete.', appliesTo: 'both' },
+			{ text: 'Needs Attention count tile renamed to Attention Count.', appliesTo: 'both' }
 		],
 		fixed: [
 			{ text: 'List titles covering rows while scrolling on iOS.', appliesTo: 'both' },
@@ -48,7 +50,8 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Needs Attention popover text all in the accent color on iOS.', appliesTo: 'both' },
 			{ text: 'Security patch and export buttons missing on iOS.', appliesTo: 'both' },
 			{ text: 'Failed form submissions showing no visible error.', appliesTo: 'both' },
-			{ text: 'Editing a project container not linking to its project.', appliesTo: 'both' }
+			{ text: 'Editing a project container not linking to its project.', appliesTo: 'both' },
+			{ text: 'Ports listed twice, once for IPv4 and once for IPv6.', appliesTo: 'both' }
 		]
 	},
 	{

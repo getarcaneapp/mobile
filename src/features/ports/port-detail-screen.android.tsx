@@ -9,7 +9,7 @@ import { LabeledRow, MonoText } from '@/features/networks/android-parts';
 import { usePortDetail } from './use-port-detail';
 
 export function PortDetailScreen() {
-	const { port, hostString } = usePortDetail();
+	const { port, addresses } = usePortDetail();
 	if (!port) return <Stack.Screen options={{ title: '' }} />;
 	return (
 		<>
@@ -21,7 +21,7 @@ export function PortDetailScreen() {
 				<M3Section title="Mapping">
 					{port.hostPort !== undefined ? (
 						<>
-							<ValueRow title="Host" value={hostString} monospaced />
+							<ValueRow title="Host" value={addresses.join('\n')} monospaced />
 							<ValueRow title="Host Port" value={String(port.hostPort)} />
 						</>
 					) : (
