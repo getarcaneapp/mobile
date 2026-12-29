@@ -57,6 +57,16 @@ describe('matchOwningProject', () => {
 		});
 	});
 
+	it('ignores the display name when the project has its own compose name', () => {
+		const renamed = project('1', 'Shop', { composeName: 'shop-prod' });
+		const shop = project('2', 'Storefront', { composeName: 'shop' });
+		expect(matchOwningProject('c1', 'shop', [renamed])).toEqual({ kind: 'missing' });
+		expect(matchOwningProject('c1', 'shop', [renamed, shop])).toEqual({
+			kind: 'found',
+			project: shop
+		});
+	});
+
 	it('does not open a similar name or a shared directory name', () => {
 		const projects = [
 			project('1', 'web-stack-2'),

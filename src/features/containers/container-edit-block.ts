@@ -34,8 +34,7 @@ export function matchOwningProject(
 		byContainer.length > 0
 			? byContainer
 			: projects.filter(
-					(project) =>
-						project.composeName?.trim() === name || normalizeComposeName(project.name) === name
+					(project) => (project.composeName?.trim() || normalizeComposeName(project.name)) === name
 				);
 	const [project] = matches;
 	if (project === undefined) return { kind: 'missing' };
