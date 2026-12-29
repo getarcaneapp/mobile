@@ -34,11 +34,8 @@ export const AppTabIDs = [
 	'oidcRoleMappings',
 	'systemBackups',
 	'federatedCredentials',
-	'timeouts',
 	'activityHistory',
 	'builds',
-	'branding',
-	'tunnel',
 	'diagnostics'
 ] as const;
 
@@ -88,11 +85,8 @@ export const tabTitle: Record<AppTab, string> = {
 	systemBackups: 'Backups',
 	federatedCredentials: 'Federated Credentials',
 	oidcRoleMappings: 'OIDC Role Mappings',
-	timeouts: 'Timeouts',
 	activityHistory: 'Activity Retention',
-	builds: 'Builds',
-	branding: 'Branding',
-	tunnel: 'Agent Tunnel',
+	builds: 'Build Image',
 	diagnostics: 'Diagnostics'
 };
 
@@ -100,8 +94,7 @@ const shortTabTitle: Partial<Record<AppTab, string>> = {
 	containerRegistries: 'Registries',
 	gitRepositories: 'Git Repos',
 	authentication: 'Auth',
-	oidcRoleMappings: 'OIDC Roles',
-	tunnel: 'Tunnel'
+	oidcRoleMappings: 'OIDC Roles'
 };
 
 export function tabBarTitle(tab: AppTab): string {
@@ -142,11 +135,8 @@ export const systemImage: Record<AppTab, string> = {
 	systemBackups: 'externaldrive.badge.timemachine',
 	federatedCredentials: 'key.horizontal.fill',
 	oidcRoleMappings: 'person.badge.key.fill',
-	timeouts: 'clock',
 	activityHistory: 'hourglass',
 	builds: 'hammer.fill',
-	branding: 'paintpalette.fill',
-	tunnel: 'cable.connector',
 	diagnostics: 'stethoscope'
 };
 
@@ -197,13 +187,9 @@ export function iconColor(tab: AppTab): SystemColorName {
 		case 'apiKeys':
 			return 'yellow';
 		case 'jobs':
-		case 'branding':
 			return 'pink';
-		case 'tunnel':
-			return 'cyan';
 		case 'diagnostics':
 			return 'green';
-		case 'timeouts':
 		case 'builds':
 			return 'brown';
 	}
@@ -244,11 +230,8 @@ const childTabs: Partial<Record<AppTab, readonly AppTab[]>> = {
 		'users',
 		'roles',
 		'groups',
-		'timeouts',
 		'activityHistory',
 		'builds',
-		'branding',
-		'tunnel',
 		'diagnostics'
 	]
 };
@@ -292,11 +275,8 @@ const adminTabs: ReadonlySet<AppTab> = new Set<AppTab>([
 	'roles',
 	'groups',
 	'oidcRoleMappings',
-	'timeouts',
 	'activityHistory',
 	'builds',
-	'branding',
-	'tunnel',
 	'diagnostics'
 ]);
 
@@ -304,12 +284,7 @@ export function requiresAdmin(tab: AppTab): boolean {
 	return adminTabs.has(tab);
 }
 
-const accessSurfaceTabs: ReadonlySet<AppTab> = new Set<AppTab>([
-	'branding',
-	'tunnel',
-	'diagnostics',
-	'groups'
-]);
+const accessSurfaceTabs: ReadonlySet<AppTab> = new Set<AppTab>(['diagnostics', 'groups']);
 
 export function requiresAccessSurface(tab: AppTab): boolean {
 	return accessSurfaceTabs.has(tab);
@@ -390,11 +365,7 @@ export function accessSurfaceIDs(tab: AppTab): string[] {
 				'settings.category.roles',
 				'settings.category.groups',
 				'settings.category.appearance',
-				'settings.category.build',
-				'settings.category.timeouts',
-				'settings.category.diagnostics',
-				'settings.category.branding',
-				'settings.category.tunnel'
+				'settings.category.diagnostics'
 			];
 		case 'templateRegistries':
 			return ['customize.category.templates', 'route.projects.templates'];
@@ -422,16 +393,10 @@ export function accessSurfaceIDs(tab: AppTab): string[] {
 			return ['settings.category.roles'];
 		case 'groups':
 			return ['settings.category.groups'];
-		case 'timeouts':
-			return ['settings.category.timeouts'];
 		case 'activityHistory':
 			return ['settings.category.activity'];
 		case 'builds':
-			return ['settings.category.build'];
-		case 'branding':
-			return ['settings.category.branding'];
-		case 'tunnel':
-			return ['settings.category.tunnel'];
+			return ['route.images.builds'];
 		case 'diagnostics':
 			return ['settings.category.diagnostics'];
 		case 'activities':

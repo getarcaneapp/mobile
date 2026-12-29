@@ -1,5 +1,5 @@
 import { Stack } from 'expo-router';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { formatCount } from '@/core/number-formatting';
 import { colors, systemColors } from '@/theme/colors';
@@ -9,30 +9,25 @@ import { ErrorBanner } from '@/ui/components/error-banner';
 import { BigValue, GlanceCard } from '@/ui/components/glance-card';
 import { m3 } from '@/ui/components/material-colors';
 import { CardEntranceView } from '@/ui/components/motion-views';
-import { RowIcon } from '@/ui/components/row-icon';
 import { SkeletonRect, SkeletonShimmer } from '@/ui/components/skeleton';
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
-import { MaterialListItem } from '@/ui/material/list';
 import { useRefreshControl } from '@/ui/material/use-refresh-control';
 
 import {
 	connectionSegments,
-	diagnosticsSections,
 	formatUptime,
 	heapSegments,
 	hostFacts,
-	leakedGoroutinesTitle,
 	measureBytes,
-	measurePause,
 	type DiagnosticsSection
 } from './diagnostics-model';
-import { CardHeader, DiagnosticsToolbar, LiveChart, PauseChart } from './android-parts';
+import { CardHeader, DiagnosticsToolbar, LiveChart } from './android-parts';
 import type { DiagnosticsStore } from './diagnostics-store';
 import {
 	useDiagnosticsOverview,
 	useDiagnosticsValue,
-	useLivePoints,
+	useMemoryPoints,
 	type DiagnosticsOverviewModel
 } from './use-diagnostics';
 
@@ -40,7 +35,6 @@ type OpenSection = (section: DiagnosticsSection) => void;
 type CardProps = { store: DiagnosticsStore; open: OpenSection };
 
 const cardRadius = 28;
-const tileChartHeight = 44;
 
 function UptimeCard({ store }: { store: DiagnosticsStore }) {
 	const runtime = useDiagnosticsValue(store, (s) => s.snapshot?.runtime);
@@ -84,37 +78,9 @@ function UptimeCard({ store }: { store: DiagnosticsStore }) {
 	);
 }
 
-function LeakBanner({ store, open }: CardProps) {
-	const leaked = useDiagnosticsValue(store, (s) => s.snapshot?.runtime.leakedGoroutines ?? 0);
-	if (leaked === 0) return null;
-	return (
-		<View
-			style={{ borderRadius: cardRadius, overflow: 'hidden', backgroundColor: m3.errorContainer }}
-		>
-			<Pressable
-				onPress={() => open('goroutines')}
-				accessibilityRole="button"
-				android_ripple={{ color: colors.separator as string }}
-				style={{
-					flexDirection: 'row',
-					alignItems: 'center',
-					gap: 16,
-					minHeight: 56,
-					paddingHorizontal: 20
-				}}
-			>
-				<Icon name="exclamationmark.triangle.fill" size={24} color={m3.onErrorContainer} />
-				<Text style={[m3Type.titleSmall, { flex: 1, color: m3.onErrorContainer }]}>
-					{leakedGoroutinesTitle(leaked)}
-				</Text>
-			</Pressable>
-		</View>
-	);
-}
-
 function MemoryCard({ store, open }: CardProps) {
 	const memory = useDiagnosticsValue(store, (s) => s.snapshot?.memory);
-	const points = useLivePoints(store, 'heapInUse');
+	const points = useMemoryPoints(store);
 	if (!memory) return null;
 	const segments = heapSegments(memory);
 	return (
@@ -124,29 +90,6 @@ function MemoryCard({ store, open }: CardProps) {
 			<LiveChart points={points} tint={systemColors.indigo} height={96} />
 			<SegmentedBar segments={segments} />
 			<SegmentLegend segments={segments} />
-		</GlanceCard>
-	);
-}
-
-function GoroutinesTile({ store, open }: CardProps) {
-	const count = useDiagnosticsValue(store, (s) => s.snapshot?.runtime.goroutines ?? 0);
-	const points = useLivePoints(store, 'goroutines');
-	return (
-		<GlanceCard onPress={() => open('goroutines')}>
-			<CardHeader section="goroutines" />
-			<BigValue value={{ amount: formatCount(count), unit: '' }} size="tile" />
-			<LiveChart points={points} tint={systemColors.teal} height={tileChartHeight} />
-		</GlanceCard>
-	);
-}
-
-function PausesTile({ store, open }: CardProps) {
-	const pauses = useDiagnosticsValue(store, (s) => s.snapshot?.gc.recentPausesNs);
-	return (
-		<GlanceCard onPress={() => open('gc')}>
-			<CardHeader section="gc" />
-			<BigValue value={measurePause(pauses?.[0])} size="tile" />
-			<PauseChart pauses={pauses ?? []} height={tileChartHeight} />
 		</GlanceCard>
 	);
 }
@@ -168,15 +111,16 @@ function ConnectionsCard({ store, open }: CardProps) {
 	);
 }
 
-function LinkRow({ section, open }: { section: DiagnosticsSection; open: OpenSection }) {
-	const { title, systemImage, tint } = diagnosticsSections[section];
+function LogsCard({ open }: { open: OpenSection }) {
 	return (
-		<MaterialListItem
-			headline={title}
-			leading={<RowIcon systemImage={systemImage} tint={systemColors[tint]} size={40} />}
-			trailing={<Icon name="chevron.right" size={20} color={colors.secondaryLabel} />}
-			onPress={() => open(section)}
-		/>
+		<GlanceCard onPress={() => open('logs')}>
+			<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+				<View style={{ flex: 1 }}>
+					<CardHeader section="logs" />
+				</View>
+				<Icon name="chevron.right" size={20} color={colors.secondaryLabel} />
+			</View>
+		</GlanceCard>
 	);
 }
 
@@ -186,14 +130,6 @@ function OverviewSkeleton() {
 			<View importantForAccessibility="no-hide-descendants" style={{ gap: 12 }}>
 				<SkeletonRect height={176} cornerRadius={cardRadius} />
 				<SkeletonRect height={280} cornerRadius={cardRadius} />
-				<View style={{ flexDirection: 'row', gap: 12 }}>
-					<View style={{ flex: 1 }}>
-						<SkeletonRect height={150} cornerRadius={cardRadius} />
-					</View>
-					<View style={{ flex: 1 }}>
-						<SkeletonRect height={150} cornerRadius={cardRadius} />
-					</View>
-				</View>
 				<SkeletonRect height={150} cornerRadius={cardRadius} />
 			</View>
 		</SkeletonShimmer>
@@ -214,34 +150,18 @@ function OverviewContent({ model }: { model: DiagnosticsOverviewModel }) {
 					<CardEntranceView id="diagnostics-uptime">
 						<UptimeCard store={store} />
 					</CardEntranceView>
-					<LeakBanner store={store} open={open} />
 					<CardEntranceView id="diagnostics-memory" index={1}>
 						<MemoryCard store={store} open={open} />
 					</CardEntranceView>
-					<CardEntranceView
-						id="diagnostics-tiles"
-						index={2}
-						style={{ flexDirection: 'row', gap: 12 }}
-					>
-						<GoroutinesTile store={store} open={open} />
-						<PausesTile store={store} open={open} />
-					</CardEntranceView>
-					<CardEntranceView id="diagnostics-connections" index={3}>
+					<CardEntranceView id="diagnostics-connections" index={2}>
 						<ConnectionsCard store={store} open={open} />
 					</CardEntranceView>
 				</>
 			) : error ? null : (
 				<OverviewSkeleton />
 			)}
-			<View
-				style={{
-					borderRadius: cardRadius,
-					overflow: 'hidden',
-					backgroundColor: colors.secondarySystemGroupedBackground
-				}}
-			>
-				<LinkRow section="actors" open={open} />
-				<LinkRow section="logs" open={open} />
+			<View>
+				<LogsCard open={open} />
 			</View>
 		</>
 	);
