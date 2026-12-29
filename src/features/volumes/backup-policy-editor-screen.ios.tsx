@@ -1,11 +1,12 @@
 import { AdvancedGate } from '@/features/navigation/advanced-gate';
 import { FormErrorLayout } from '@/ui/components/form-error-layout';
 import { Host } from '@/ui/host';
-import { Button, Form, Section, Stepper, Toggle } from '@expo/ui/swift-ui';
+import { Button, Form, Section, Toggle } from '@expo/ui/swift-ui';
 import { disabled } from '@expo/ui/swift-ui/modifiers';
 import { Stack, useLocalSearchParams } from 'expo-router';
 
-import { FormTextField } from '@/ui/components/form-fields';
+import { FormNumberField, FormTextField } from '@/ui/components/form-fields';
+import { boundedNumber } from '@/ui/components/form-fields.types';
 import { AppToolbar } from '@/ui/components/toolbar';
 
 import { BackupDestinationPicker } from './backup-destination-picker';
@@ -41,12 +42,16 @@ function BackupPolicyEditorScreenContent() {
 									autocapitalization="never"
 									autocorrectionDisabled
 								/>
-								<Stepper
-									label={`Keep ${policy.retentionCount} backups`}
-									value={policy.retentionCount}
-									min={0}
-									max={3650}
-									onValueChange={(retentionCount) => model.update(policy.id, { retentionCount })}
+								<FormNumberField
+									title="Backups to keep"
+									helper={policy.retentionCount === 0 ? 'Keeps all backups' : undefined}
+									placeholder="7"
+									text={String(policy.retentionCount)}
+									onChangeText={(text) =>
+										model.update(policy.id, { retentionCount: boundedNumber(text, 0, 3650) })
+									}
+									minValue={0}
+									maxValue={3650}
 								/>
 								<Toggle
 									label="Local storage"

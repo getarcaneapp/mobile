@@ -8,8 +8,16 @@ import type { FormErrorLayoutProps } from './form-error-layout.types';
 import { StaggeredRevealView } from './motion-views';
 import { usePinnedFormError } from './use-pinned-form-error';
 
-function PinnedFormError({ message, action }: { message: string; action?: ErrorBannerAction }) {
-	const { maximumHeight } = usePinnedFormError(message);
+function PinnedFormError({
+	message,
+	action,
+	announces
+}: {
+	message: string;
+	action?: ErrorBannerAction;
+	announces: boolean;
+}) {
+	const { maximumHeight } = usePinnedFormError(message, announces);
 	return (
 		<StaggeredRevealView index={0} style={{ paddingHorizontal: 16, paddingVertical: 8 }}>
 			<ScrollView
@@ -22,11 +30,21 @@ function PinnedFormError({ message, action }: { message: string; action?: ErrorB
 	);
 }
 
-export function FormErrorLayout({ error, action, children }: FormErrorLayoutProps) {
+export function FormErrorLayout({
+	error,
+	action,
+	announces = true,
+	children
+}: FormErrorLayoutProps) {
 	return (
 		<View style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}>
 			{error.message !== undefined ? (
-				<PinnedFormError key={error.attempt} message={error.message} action={action} />
+				<PinnedFormError
+					key={error.attempt}
+					message={error.message}
+					action={action}
+					announces={announces}
+				/>
 			) : null}
 			{children}
 		</View>

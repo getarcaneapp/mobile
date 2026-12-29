@@ -8,6 +8,7 @@ import { Icon } from '@/ui/Icon';
 export type ProjectFileBrowserRowProps = {
 	name: string;
 	detail?: string;
+	detailLines?: number;
 	systemImage: string;
 	isDirectory: boolean;
 	isProtected?: boolean;
@@ -20,6 +21,7 @@ export type ProjectFileBrowserRowProps = {
 export function ProjectFileBrowserRow({
 	name,
 	detail,
+	detailLines = 1,
 	systemImage,
 	isDirectory,
 	isProtected = false,
@@ -66,7 +68,10 @@ export function ProjectFileBrowserRow({
 					) : null}
 				</View>
 				{detail ? (
-					<Text numberOfLines={1} style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
+					<Text
+						numberOfLines={detailLines}
+						style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}
+					>
 						{detail}
 					</Text>
 				) : null}

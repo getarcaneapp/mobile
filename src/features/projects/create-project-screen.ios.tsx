@@ -25,7 +25,6 @@ import {
 	font,
 	foregroundStyle,
 	frame,
-	listRowInsets,
 	navigationBarTitleDisplayMode,
 	navigationTitle,
 	scaleEffect,
@@ -44,13 +43,17 @@ import { DeleteConfirmationHost } from '@/ui/components/delete-confirmation';
 
 import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
-import {
-	CodeEditor,
-	type CodeEditorJumpTarget,
-	type CodeEditorLanguage
-} from '@/ui/components/code-editor';
+import { CodeEditor } from '@/ui/components/code-editor';
+import { noFormError } from '@/ui/components/form-error-state';
 import { FormTextField } from '@/ui/components/form-fields';
 
+import {
+	draftFileDetailLines,
+	projectDraftFileNames,
+	useDraftFileDetails,
+	type ProjectDraftFile
+} from './project-draft-files';
+import { ProjectFileBrowserRow } from './project-file-row';
 import {
 	createProjectConfirmationHost,
 	useCreateProject,
@@ -59,63 +62,80 @@ import {
 import { AdvancedGate } from '@/features/navigation/advanced-gate';
 import { sheetGlassModifiers } from '@/ui/components/swiftui-surfaces';
 
-function EditorRow({
-	text,
-	onChangeText,
-	language,
-	height,
-	jumpTo
+function DraftFileLink({
+	file,
+	detail,
+	value
 }: {
-	text: string;
-	onChangeText: (text: string) => void;
-	language: CodeEditorLanguage;
-	height: number;
-	jumpTo?: CodeEditorJumpTarget;
+	file: ProjectDraftFile;
+	detail: string;
+	value: string;
 }) {
 	return (
+		<NavigationLink value={value}>
+			<ProjectFileBrowserRow
+				name={projectDraftFileNames[file]}
+				detail={detail}
+				detailLines={draftFileDetailLines}
+				systemImage={file === 'compose' ? 'doc.text' : 'key.horizontal'}
+				isDirectory={false}
+				showsDisclosure={false}
+			/>
+		</NavigationLink>
+	);
+}
+
+function DraftFileEditor({ model, file }: { model: CreateProjectModel; file: ProjectDraftFile }) {
+	const isCompose = file === 'compose';
+	return (
 		<VStack
-			modifiers={[frame({ height }), listRowInsets({ top: 0, leading: 0, bottom: 0, trailing: 0 })]}
+			modifiers={[
+				frame({ maxWidth: Infinity, maxHeight: Infinity }),
+				navigationTitle(projectDraftFileNames[file]),
+				navigationBarTitleDisplayMode('inline')
+			]}
 		>
-			<RNHostView>
-				<View style={{ flex: 1 }}>
-					<CodeEditor text={text} onChangeText={onChangeText} language={language} jumpTo={jumpTo} />
-				</View>
-			</RNHostView>
+			<FormErrorLayout
+				error={isCompose ? model.composeError : noFormError}
+				action={
+					model.canGoToError
+						? { title: 'Go to Error', onPress: () => void model.goToError() }
+						: undefined
+				}
+				announces={false}
+			>
+				<RNHostView>
+					<View style={{ flex: 1 }}>
+						<CodeEditor
+							key={isCompose ? model.composeEditorID : undefined}
+							text={isCompose ? model.composeContent : model.envContent}
+							onChangeText={isCompose ? model.setComposeContent : model.setEnvContent}
+							language={isCompose ? 'yaml' : 'env'}
+							jumpTo={isCompose ? model.composeJump : undefined}
+							accessibilityLabel={projectDraftFileNames[file]}
+						/>
+					</View>
+				</RNHostView>
+			</FormErrorLayout>
 		</VStack>
 	);
 }
 
 function ComposePreviewSection({
 	model,
-	composeSession,
-	envSession
+	details,
+	composeDestination,
+	envDestination
 }: {
 	model: CreateProjectModel;
-	composeSession: string;
-	envSession: string;
+	details: Record<ProjectDraftFile, string>;
+	composeDestination: string;
+	envDestination: string;
 }) {
 	return (
 		<Section title="Compose · Preview">
-			<NavigationLink
-				value={encodeComposeDestination({
-					screen: 'editor',
-					binding: { session: composeSession },
-					readOnly: false,
-					title: ''
-				})}
-			>
-				<Text modifiers={[foregroundStyle(colors.label)]}>Edit Compose</Text>
-			</NavigationLink>
-			<NavigationLink
-				value={encodeComposeDestination({
-					screen: 'envEditor',
-					binding: { session: envSession },
-					readOnly: false,
-					title: ''
-				})}
-			>
-				<Text modifiers={[foregroundStyle(colors.label)]}>Edit Environment Variables</Text>
-			</NavigationLink>
+			<DraftFileLink file="compose" detail={details.compose} value={composeDestination} />
+			<DraftFileLink file="env" detail={details.env} value={envDestination} />
 			<Button label="Import YAML File" onPress={model.importYAMLFile} />
 			<Button label="Convert Docker Run Command" onPress={() => model.setShowDockerRun(true)} />
 			<Text
@@ -178,42 +198,50 @@ function DockerRunSheet({ model }: { model: CreateProjectModel }) {
 function CreateProjectScreenContent() {
 	const toolbarSymbol = useAppAccentToolbarSymbol();
 	const model = useCreateProject();
-	const [path, setPath] = useState<string[]>([]);
+	const [previewPath, setPreviewPath] = useState<string[]>([]);
 	const [composeSession] = useState(() => makeSessionID('create-compose'));
 	const [envSession] = useState(() => makeSessionID('create-env'));
 	useComposeSessionHost(composeSession, model.composeContent, model.setComposeContent);
 	useComposeSessionHost(envSession, model.envContent, model.setEnvContent);
 
-	const goToError = () => {
+	const composeDestination = encodeComposeDestination({
+		screen: 'editor',
+		binding: { session: composeSession },
+		readOnly: false,
+		title: ''
+	});
+	const envDestination = encodeComposeDestination({
+		screen: 'envEditor',
+		binding: { session: envSession },
+		readOnly: false,
+		title: ''
+	});
+	const path = model.previewEnabled ? previewPath : model.openFile ? [model.openFile] : [];
+	const details = useDraftFileDetails(model.composeContent, model.envContent, path.length > 0);
+
+	const changePath = (next: string[]) => {
 		if (model.previewEnabled) {
-			model.goToError(composeSession);
-			setPath([
-				encodeComposeDestination({
-					screen: 'editor',
-					binding: { session: composeSession },
-					readOnly: false,
-					title: ''
-				})
-			]);
+			setPreviewPath(next);
+			if (next.length === 0) model.recheckCompose();
 		} else {
-			model.goToError();
+			model.showFile(next[0] as ProjectDraftFile | undefined);
 		}
 	};
+	const goToError = () => {
+		if (!model.previewEnabled) model.goToError();
+		else if (model.goToError(composeSession)) setPreviewPath([composeDestination]);
+	};
+	const goToErrorAction = model.canGoToError
+		? { title: 'Go to Error', onPress: goToError }
+		: undefined;
 
 	return (
 		<View style={{ flex: 1 }}>
 			<Stack.Screen options={{ gestureEnabled: !model.dismissDisabled }} />
 			<Host style={{ flex: 1 }}>
-				<NavigationStack path={path} onPathChange={setPath}>
+				<NavigationStack path={path} onPathChange={changePath}>
 					<Toolbar>
-						<FormErrorLayout
-							error={model.formError}
-							action={
-								model.validationError?.location
-									? { title: 'Go to Error', onPress: goToError }
-									: undefined
-							}
-						>
+						<FormErrorLayout error={model.formError} action={goToErrorAction}>
 							<Form
 								modifiers={[
 									...sheetGlassModifiers(),
@@ -317,47 +345,32 @@ function CreateProjectScreenContent() {
 								{model.previewEnabled ? (
 									<ComposePreviewSection
 										model={model}
-										composeSession={composeSession}
-										envSession={envSession}
+										details={details}
+										composeDestination={composeDestination}
+										envDestination={envDestination}
 									/>
 								) : (
-									<>
-										<Section
-											header={
-												<HStack>
-													<Text>Compose File</Text>
-													<Spacer />
-													<Button
-														onPress={model.openVariables}
-														modifiers={[disabled(model.composeContent === '')]}
-													>
-														<Label
-															title="Variables"
-															systemImage="curlybraces"
-															modifiers={[font({ textStyle: 'caption' })]}
-														/>
-													</Button>
-												</HStack>
-											}
-										>
-											<EditorRow
-												text={model.composeContent}
-												onChangeText={model.setComposeContent}
-												language="yaml"
-												height={220}
-												jumpTo={model.composeJump}
-											/>
-										</Section>
-
-										<Section title=".env">
-											<EditorRow
-												text={model.envContent}
-												onChangeText={model.setEnvContent}
-												language="env"
-												height={140}
-											/>
-										</Section>
-									</>
+									<Section
+										header={
+											<HStack>
+												<Text>Files</Text>
+												<Spacer />
+												<Button
+													onPress={model.openVariables}
+													modifiers={[disabled(model.composeContent === '')]}
+												>
+													<Label
+														title="Variables"
+														systemImage="curlybraces"
+														modifiers={[font({ textStyle: 'caption' })]}
+													/>
+												</Button>
+											</HStack>
+										}
+									>
+										<DraftFileLink file="compose" detail={details.compose} value="compose" />
+										<DraftFileLink file="env" detail={details.env} value="env" />
+									</Section>
 								)}
 							</Form>
 						</FormErrorLayout>
@@ -378,11 +391,32 @@ function CreateProjectScreenContent() {
 							</ToolbarItem>
 						</Toolbar.Content>
 					</Toolbar>
-					{path.map((value) => (
-						<NavigationDestination key={value} value={value}>
-							<ComposeDestinationView value={value} />
-						</NavigationDestination>
-					))}
+					{model.previewEnabled ? (
+						previewPath.map((value) => (
+							<NavigationDestination key={value} value={value}>
+								{value === composeDestination ? (
+									<FormErrorLayout
+										error={model.composeError}
+										action={goToErrorAction}
+										announces={false}
+									>
+										<ComposeDestinationView value={value} />
+									</FormErrorLayout>
+								) : (
+									<ComposeDestinationView value={value} />
+								)}
+							</NavigationDestination>
+						))
+					) : (
+						<>
+							<NavigationDestination value="compose">
+								<DraftFileEditor model={model} file="compose" />
+							</NavigationDestination>
+							<NavigationDestination value="env">
+								<DraftFileEditor model={model} file="env" />
+							</NavigationDestination>
+						</>
+					)}
 				</NavigationStack>
 				<Sheet isPresented={model.showDockerRun} onDismiss={() => model.setShowDockerRun(false)}>
 					<DockerRunSheet model={model} />

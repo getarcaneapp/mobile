@@ -32,11 +32,12 @@ import { useClientManager } from '@/stores/client-manager';
 import { useEnvironmentsStore } from '@/stores/environments-store';
 import { useProjectDeploymentStore } from '@/stores/project-deployment-store';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
-import { useFormError } from '@/ui/components/form-error-state';
+import { noFormError, useFormError } from '@/ui/components/form-error-state';
 import type { CodeEditorJumpTarget } from '@/ui/components/code-editor';
 import { useDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import { showToast, Toasts } from '@/ui/toast';
 
+import type { ProjectDraftFile } from './project-draft-files';
 import { draftPersistence } from './project-files-model';
 import {
 	defaultComposeStarter,
@@ -154,6 +155,8 @@ export function useCreateProject() {
 	const [formError, setFormError] = useFormError();
 	const [validationError, setValidationError] = useState<ComposeValidationError>();
 	const [composeJump, setComposeJump] = useState<CodeEditorJumpTarget>();
+	const [openFile, setOpenFile] = useState<ProjectDraftFile>();
+	const [composeEditorID, setComposeEditorID] = useState(0);
 	const [sessionIdentity] = useState(() => useClientManager.getState().cacheSessionIdentity);
 	const [draftScope] = useState(() => {
 		const state = useClientManager.getState();
@@ -332,12 +335,39 @@ export function useCreateProject() {
 		setPendingDraft(undefined);
 	};
 
+	const recheckCompose = () => {
+		const previous = latest.current.validationError;
+		if (!previous) return undefined;
+		const issue = ProjectDraftReview.syntaxError(latest.current.draftSnapshot.compose);
+		if (!issue) {
+			clearValidationError();
+		} else if (issue.message !== previous.message) {
+			setValidationError(issue);
+			setFormError(issue.message);
+		}
+		return issue?.location;
+	};
+
+	const showFile = (file: ProjectDraftFile | undefined) => {
+		if (file) setComposeJump(undefined);
+		else recheckCompose();
+		setOpenFile(file);
+	};
+
 	const goToError = (composeSession?: string) => {
-		const location = validationError?.location;
-		if (!location) return;
+		const location = recheckCompose();
+		if (!location) return false;
+		if (composeSession) {
+			requestComposeJump(composeSession, location.line, location.column);
+			return true;
+		}
 		jumpCounterRef.current += 1;
 		setComposeJump({ line: location.line, column: location.column, token: jumpCounterRef.current });
-		if (composeSession) requestComposeJump(composeSession, location.line, location.column);
+		if (openFile !== 'compose') {
+			setComposeEditorID((current) => current + 1);
+			setOpenFile('compose');
+		}
+		return true;
 	};
 
 	const loadDefaultTemplate = async () => {
@@ -613,8 +643,13 @@ export function useCreateProject() {
 		hasPendingDraft: pendingDraft !== undefined,
 		restoreDraft,
 		discardPendingDraft,
-		validationError,
+		composeError: validationError ? formError : noFormError,
+		canGoToError: validationError?.location !== undefined,
 		composeJump,
+		composeEditorID,
+		openFile,
+		showFile,
+		recheckCompose,
 		goToError,
 		templates,
 		selectedTemplateID,
