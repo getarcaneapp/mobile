@@ -81,20 +81,17 @@ function SecretField({
 	model,
 	title,
 	value,
-	onChange
+	onChange,
+	placeholder = secretPlaceholder(model)
 }: {
 	model: NotificationProviderFormModel;
 	title: string;
 	value: string;
 	onChange: Setter;
+	placeholder?: string;
 }) {
 	return (
-		<FormSecureField
-			title={title}
-			placeholder={secretPlaceholder(model)}
-			text={value}
-			onChangeText={onChange}
-		/>
+		<FormSecureField title={title} placeholder={placeholder} text={value} onChangeText={onChange} />
 	);
 }
 
@@ -295,11 +292,12 @@ function ConfigurationSections({ model }: { model: NotificationProviderFormModel
 		case 'discord':
 			return (
 				<M3Section title="Discord" footer={discordThreadNote(state.webhookURL)}>
-					<URLField
+					<SecretField
+						model={model}
 						title="Webhook URL"
 						value={state.webhookURL}
 						onChange={set('webhookURL')}
-						prompt={discordWebhookPlaceholder(model)}
+						placeholder={discordWebhookPlaceholder(model)}
 					/>
 					<Advanced model={model}>
 						<Field title="Username" value={state.username} onChange={set('username')} />

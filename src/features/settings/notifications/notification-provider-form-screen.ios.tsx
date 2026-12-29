@@ -107,20 +107,18 @@ function SecureRow({
 	model,
 	title,
 	value,
-	onChange
+	onChange,
+	placeholder = secretPlaceholder(model)
 }: {
 	model: NotificationProviderFormModel;
 	title: string;
 	value: string;
 	onChange: Setter;
+	placeholder?: string;
 }) {
 	return (
 		<LabeledContent label={title}>
-			<BoundSecureField
-				placeholder={secretPlaceholder(model)}
-				value={value}
-				onChangeText={onChange}
-			/>
+			<BoundSecureField placeholder={placeholder} value={value} onChangeText={onChange} />
 		</LabeledContent>
 	);
 }
@@ -313,7 +311,8 @@ function ConfigurationSections({ model }: { model: NotificationProviderFormModel
 			const threadNote = discordThreadNote(state.webhookURL);
 			return (
 				<Section title="Discord" footer={threadNote ? <Text>{threadNote}</Text> : undefined}>
-					<URLRow
+					<SecureRow
+						model={model}
 						title="Webhook URL"
 						value={state.webhookURL}
 						onChange={set('webhookURL')}

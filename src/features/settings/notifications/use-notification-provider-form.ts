@@ -248,4 +248,4 @@ export const secretPlaceholder = (model: NotificationProviderFormModel) =>
 	model.isNew ? 'Required' : 'Keep current value';
 
 export const discordWebhookPlaceholder = (model: NotificationProviderFormModel) =>
-	keepsDiscordWebhook(model.state, model.storedCredential) ? 'Keep current value' : undefined;
+	keepsDiscordWebhook(model.state, model.storedCredential) ? 'Keep current value' : 'Required';

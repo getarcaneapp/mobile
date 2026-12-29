@@ -61,7 +61,15 @@ function Helper({ helper }: { helper?: string }) {
 	);
 }
 
-function InlineRow({ title, children }: { title: string; children: ReactNode }) {
+function InlineRow({
+	title,
+	wrapsTitle = false,
+	children
+}: {
+	title: string;
+	wrapsTitle?: boolean;
+	children: ReactNode;
+}) {
 	return (
 		<View
 			style={{
@@ -72,8 +80,10 @@ function InlineRow({ title, children }: { title: string; children: ReactNode }) 
 				gap: 16
 			}}
 		>
-			<Text style={[m3Type.bodyLarge, { color: colors.label }]}>{title}</Text>
-			<View style={{ flex: 1, alignItems: 'flex-end' }}>{children}</View>
+			<Text style={[m3Type.bodyLarge, { color: colors.label }, wrapsTitle && { flex: 1 }]}>
+				{title}
+			</Text>
+			<View style={[{ alignItems: 'flex-end' }, !wrapsTitle && { flex: 1 }]}>{children}</View>
 		</View>
 	);
 }
@@ -209,7 +219,10 @@ function StepButton({
 	return (
 		<Pressable
 			onPress={onStep}
-			onLongPress={() => setIsHeld(true)}
+			onLongPress={() => {
+				onStep();
+				setIsHeld(true);
+			}}
 			onPressOut={() => setIsHeld(false)}
 			disabled={disabled}
 			accessibilityRole="button"
@@ -241,7 +254,7 @@ export function FormNumberField({
 	const range = stepperRange(minValue, maxValue);
 	return (
 		<View>
-			<InlineRow title={title}>
+			<InlineRow title={title} wrapsTitle>
 				<View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
 					<TextInput
 						accessibilityLabel={title}
