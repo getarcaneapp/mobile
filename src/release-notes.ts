@@ -32,6 +32,7 @@ export const releaseNotes: ReleaseNote[] = [
 		fixed: [
 			{ text: 'List titles covering rows while scrolling on iOS.', appliesTo: 'both' },
 			{ text: 'Goroutines not loading in Diagnostics.', appliesTo: 'both' },
+			{ text: 'Demo time left hard to read and off center on iOS.', appliesTo: 'both' },
 			{ text: 'Confirmation dialogs opening behind sheets on iOS.', appliesTo: 'both' },
 			{ text: 'Memory usage missing for containers that just started.', appliesTo: 'v3' },
 			{ text: 'Downloads continuing after leaving the screen.', appliesTo: 'both' },

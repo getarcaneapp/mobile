@@ -29,17 +29,21 @@ import { motionAwareAnimation } from './swiftui-motion';
 
 type DemoProps = Omit<DemoBannerProps, 'placement'>;
 
-function Countdown({ endsAt }: { endsAt: number }) {
+function Countdown({ endsAt, isProminent = false }: { endsAt: number; isProminent?: boolean }) {
 	const reduceMotion = useReduceMotion();
 	const remaining = useRemainingSeconds(endsAt);
 	const isLowTime = remaining < 60;
 	return (
 		<Text
 			modifiers={[
-				font({ textStyle: 'caption' }),
+				font(
+					isProminent ? { textStyle: 'subheadline', weight: 'semibold' } : { textStyle: 'caption' }
+				),
 				monospacedDigit(),
 				foregroundStyle(
-					isLowTime ? systemColors.orange : { type: 'hierarchical', style: 'secondary' }
+					isLowTime
+						? systemColors.orange
+						: { type: 'hierarchical', style: isProminent ? 'primary' : 'secondary' }
 				),
 				contentTransition('numericText', { countsDown: true }),
 				...motionAwareAnimation(Motion.state, isLowTime, reduceMotion)
@@ -107,8 +111,14 @@ function DemoAccessory({ endsAt, onEnd }: DemoProps) {
 	const isInline = NativeTabs.BottomAccessory.usePlacement() === 'inline';
 	return (
 		<Host style={{ flex: 1 }} modifiers={[dynamicTypeSize({ max: 'xxLarge' })]}>
-			<HStack spacing={10} modifiers={[padding({ leading: 14, trailing: 8 })]}>
-				{isInline ? <Countdown endsAt={endsAt} /> : <DemoStatus endsAt={endsAt} />}
+			<HStack
+				spacing={10}
+				modifiers={[
+					padding({ leading: isInline ? 18 : 14, trailing: 8 }),
+					frame({ maxWidth: Infinity, maxHeight: Infinity })
+				]}
+			>
+				{isInline ? <Countdown endsAt={endsAt} isProminent /> : <DemoStatus endsAt={endsAt} />}
 				<Spacer minLength={4} />
 				<EndButton onEnd={onEnd} isRaised={false} />
 			</HStack>
