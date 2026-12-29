@@ -95,6 +95,7 @@ export type FormValueRowProps = {
 	value: string;
 	helper?: string;
 	monospaced?: boolean;
+	layout?: 'inline' | 'stacked';
 };
 
 export type FormPickerOption<Value extends string | number> = { label: string; value: Value };

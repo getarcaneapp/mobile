@@ -165,7 +165,7 @@ function PushSection({ model, push }: { model: BuildImageModel; push: ImagePushM
 						layout="stacked"
 					/>
 					{destination.reference ? (
-						<FormValueRow title="Image" value={destination.reference} monospaced />
+						<FormValueRow title="Image" value={destination.reference} monospaced layout="stacked" />
 					) : null}
 				</>
 			) : null}
