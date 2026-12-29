@@ -9,6 +9,7 @@ export type AndroidMenuItem = {
 	disabled?: boolean;
 	checked?: boolean;
 	selected?: boolean;
+	section?: number;
 	onPress: () => void;
 };
 

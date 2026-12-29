@@ -1,5 +1,5 @@
 import { Host } from '@/ui/host';
-import { LabeledContent, List, Section, Text } from '@expo/ui/swift-ui';
+import { LabeledContent, List, Section, Text, VStack } from '@expo/ui/swift-ui';
 import {
 	font,
 	foregroundStyle,
@@ -23,7 +23,7 @@ function Value({ label, value }: { label: string; value: string }) {
 }
 
 export function PortDetailScreen() {
-	const { port, hostString } = usePortDetail();
+	const { port, addresses } = usePortDetail();
 	if (!port) return <Stack.Screen options={{ title: '' }} />;
 	return (
 		<>
@@ -34,14 +34,19 @@ export function PortDetailScreen() {
 						{port.hostPort !== undefined ? (
 							<>
 								<LabeledContent label="Host">
-									<Text
-										modifiers={[
-											font({ textStyle: 'subheadline', design: 'monospaced' }),
-											textSelection(true)
-										]}
-									>
-										{hostString}
-									</Text>
+									<VStack alignment="trailing" spacing={4}>
+										{addresses.map((address) => (
+											<Text
+												key={address}
+												modifiers={[
+													font({ textStyle: 'subheadline', design: 'monospaced' }),
+													textSelection(true)
+												]}
+											>
+												{address}
+											</Text>
+										))}
+									</VStack>
 								</LabeledContent>
 								<Value label="Host Port" value={String(port.hostPort)} />
 							</>

@@ -31,6 +31,7 @@ Ports of the reference app's shared SwiftUI components. **SwiftUI-tree** = retur
 ## Toolbars & environment
 
 - `AppToolbar`, `ResourceActionsToolbar`, `EnvironmentToolbarAction`, `ActionButtonItem` — `toolbar.tsx` — Standalone (`Stack.Toolbar`) — Views/Components/AppToolbarItem.swift, ResourceActionToolbar.swift, EnvironmentLabel.swift (`EnvironmentActionButton`), Types/ActionButtonItem.swift
+- `menuSections`, `inlineMenuSections` — `menu-sections.ts` — group menu items by their `section`; `ResourceActionsToolbar` and the Android menus draw a divider between sections
 - `EnvironmentSwitcherToolbarButton` — `environment-switcher-button.tsx` — Standalone (`Stack.Toolbar`) — Views/Components/EnvironmentContextBar.swift
 - `EnvironmentContextPicker` — `environment-context.{ios,android}.tsx` — Standalone (sheet content) — Views/Components/EnvironmentContextBar.swift
 - `EnvironmentLabel`, `EnvironmentFilterSection`, `EnvironmentLoadFailuresSection`, `EnvironmentActionButton` — `environment-label.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Components/EnvironmentLabel.swift

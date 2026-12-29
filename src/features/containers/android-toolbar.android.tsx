@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, View, type ColorValue } from 'react-nativ
 import { colors, systemColors } from '@/theme/colors';
 import { useItemDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import { m3 } from '@/ui/components/material-colors';
+import { inlineMenuSections } from '@/ui/components/menu-sections';
 import type { ActionButtonItem } from '@/ui/components/toolbar';
 import { Icon } from '@/ui/Icon';
 
@@ -105,7 +106,7 @@ export function AndroidToolbar({ placement = 'right', items }: AndroidToolbarPro
 						return (
 							<MenuView
 								key={item.id}
-								actions={item.items.map((entry) => ({
+								actions={inlineMenuSections(item.items, (entry) => ({
 									id: entry.id,
 									title: entry.title,
 									state: entry.checked === undefined ? undefined : entry.checked ? 'on' : 'off',
@@ -191,6 +192,7 @@ export function AndroidResourceActionsToolbar({
 				title: item.title,
 				destructive: item.role === 'destructive' || item.tint === systemColors.red,
 				disabled: disabled(item),
+				section: item.section,
 				onPress: () => handle(item)
 			}))
 		});

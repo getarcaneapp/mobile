@@ -13,11 +13,12 @@ import { VirtualizedSectionedList } from '@/ui/components/virtualized-sectioned-
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 
-import { containerDisplayName, containerIsRunning } from './container-model';
+import { containerRowMenu } from './container-menu';
+import { containerDisplayName } from './container-model';
 import { ContainerRow } from './container-row';
 import { ContainersToolbar } from './containers-toolbar';
 import { useEnvironmentRowColor } from './hooks';
-import { LongPressMenu, type RowMenuItem } from './long-press-menu';
+import { LongPressMenu } from './long-press-menu';
 import {
 	useContainerRowMetrics,
 	useSwarmTaskHostname,
@@ -27,46 +28,6 @@ import {
 	type ContainersListProps
 } from './use-containers-list';
 import { sectionItemCount, spansSections } from '@/ui/components/stable-sectioned-list.types';
-
-function rowMenuItems(
-	model: ContainersListModel,
-	item: ContainerItem,
-	isPinned: boolean
-): RowMenuItem[] {
-	const running = containerIsRunning(item.value);
-	const items: RowMenuItem[] = [
-		{ id: 'pin', title: isPinned ? 'Unpin' : 'Pin', onPress: () => model.togglePin(item) }
-	];
-	if (model.canUpdate(item))
-		items.push({ id: 'update', title: 'Update', onPress: () => model.updateContainer(item) });
-	items.push({ id: 'logs', title: 'Logs', onPress: () => model.openLogs(item) });
-	if (running) {
-		items.push({ id: 'terminal', title: 'Terminal', onPress: () => model.openTerminal(item) });
-		items.push({
-			id: 'stop',
-			title: 'Stop',
-			destructive: true,
-			onPress: () => model.stopContainer(item)
-		});
-		items.push({ id: 'restart', title: 'Restart', onPress: () => model.restartContainer(item) });
-		if (model.canKill(item))
-			items.push({
-				id: 'kill',
-				title: 'Kill',
-				destructive: true,
-				onPress: () => model.requestKill(item)
-			});
-	} else {
-		items.push({ id: 'start', title: 'Start', onPress: () => model.startContainer(item) });
-		items.push({
-			id: 'remove',
-			title: 'Remove',
-			destructive: true,
-			onPress: () => model.requestRemove(item)
-		});
-	}
-	return items;
-}
 
 function Checkbox({ checked }: { checked: boolean }) {
 	return (
@@ -128,7 +89,7 @@ function ContainerListRow({ model, item }: { model: ContainersListModel; item: C
 	}
 	return (
 		<LongPressMenu
-			items={rowMenuItems(model, item, isPinned)}
+			items={containerRowMenu(model, item)}
 			title={containerDisplayName(item.value)}
 			onPress={() => model.openDetail(item)}
 			style={rowStyle}

@@ -79,7 +79,7 @@ export const DashboardWidget = {
 			requiresV3: false
 		},
 		attentionCount: {
-			title: 'Needs Attention',
+			title: 'Attention Count',
 			systemImage: 'exclamationmark.triangle.fill',
 			tint: 'orange',
 			isStat: true,

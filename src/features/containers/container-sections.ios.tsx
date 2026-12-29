@@ -19,12 +19,7 @@ import type { ContainerHealth } from '@/sdk/models/container/ContainerState';
 import { systemColors } from '@/theme/colors';
 import { DisclosureChevron } from '@/ui/settings-row';
 
-import {
-	healthPresentation,
-	portKey,
-	publishedPortAddress,
-	sortedPorts
-} from './container-detail-logic';
+import { healthPresentation, containerPortRows } from './container-detail-logic';
 
 export function DetailSection({
 	title,
@@ -75,15 +70,16 @@ export function ContainerPortsSection({
 }) {
 	return (
 		<Section title="Ports">
-			{sortedPorts(ports).map((port) => {
-				const address = publishedPortAddress(port);
+			{containerPortRows(ports).map(({ id, title, address }) => {
 				return (
 					<LabeledContent
-						key={portKey(port)}
+						key={id}
 						label={
 							<Text
 								modifiers={[font({ textStyle: 'body', design: 'monospaced' }), textSelection(true)]}
-							>{`${port.privatePort}/${port.type}`}</Text>
+							>
+								{title}
+							</Text>
 						}
 					>
 						{address !== undefined ? (

@@ -1,7 +1,7 @@
 import { Host } from '@/ui/host';
 import { ActiveFilters, NoResourceResults } from '@/ui/components/active-filters';
 import { UnavailableView } from '@/ui/components/unavailable-view';
-import { Button, ContextMenu, HStack, List, SwipeActions } from '@expo/ui/swift-ui';
+import { Button, ContextMenu, Divider, HStack, List, SwipeActions } from '@expo/ui/swift-ui';
 import {
 	buttonStyle,
 	contentShape,
@@ -12,17 +12,20 @@ import {
 	tint
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
+import { Fragment } from 'react';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import { systemColors } from '@/theme/colors';
 import { useIsDark } from '@/ui/components/accessibility';
 import { EnvironmentLoadFailuresSection } from '@/ui/components/environment-label';
 import { DestructiveLabel, ResourceCountLabel } from '@/ui/components/labels';
+import { menuSections } from '@/ui/components/menu-sections';
 import { PaginatedListFooter, ResourceListContainer } from '@/ui/components/paginated-list';
 import { RowPreviewCard } from '@/ui/components/row-preview-card';
 import { StableSectionedList } from '@/ui/components/stable-sectioned-list';
 import { DisclosureChevron } from '@/ui/settings-row';
 
+import { containerRowMenu } from './container-menu';
 import {
 	containerDisplayName,
 	containerIsRunning,
@@ -49,62 +52,30 @@ function ContainerMenuActions({
 	model: ContainersListModel;
 	item: ContainerItem;
 }) {
-	const running = containerIsRunning(item.value);
-	return (
-		<>
-			{model.canUpdate(item) ? (
-				<Button
-					label="Update"
-					systemImage="arrow.up.circle.fill"
-					onPress={() => model.updateContainer(item)}
-				/>
-			) : null}
-			<Button label="Logs" systemImage="text.alignleft" onPress={() => model.openLogs(item)} />
-			{running ? (
-				<Button label="Terminal" systemImage="terminal" onPress={() => model.openTerminal(item)} />
-			) : null}
-			{running ? (
-				<>
+	return menuSections(containerRowMenu(model, item)).map((section, index) => (
+		<Fragment key={`section-${section[0]?.section}`}>
+			{index > 0 ? <Divider /> : null}
+			{section.map((action) =>
+				action.destructive ? (
 					<Button
+						key={action.id}
 						role="destructive"
-						onPress={() => model.stopContainer(item)}
+						onPress={action.onPress}
 						modifiers={[tint(systemColors.red)]}
 					>
-						<DestructiveLabel text="Stop" systemImage="stop.fill" />
+						<DestructiveLabel text={action.title} systemImage={action.systemImage} />
 					</Button>
+				) : (
 					<Button
-						label="Restart"
-						systemImage="arrow.clockwise"
-						onPress={() => model.restartContainer(item)}
+						key={action.id}
+						label={action.title}
+						systemImage={action.systemImage}
+						onPress={action.onPress}
 					/>
-					{model.canKill(item) ? (
-						<Button
-							role="destructive"
-							onPress={() => model.requestKill(item)}
-							modifiers={[tint(systemColors.red)]}
-						>
-							<DestructiveLabel text="Kill" systemImage="bolt.fill" />
-						</Button>
-					) : null}
-				</>
-			) : (
-				<>
-					<Button
-						label="Start"
-						systemImage="play.fill"
-						onPress={() => model.startContainer(item)}
-					/>
-					<Button
-						role="destructive"
-						onPress={() => model.requestRemove(item)}
-						modifiers={[tint(systemColors.red)]}
-					>
-						<DestructiveLabel text="Remove" />
-					</Button>
-				</>
+				)
 			)}
-		</>
-	);
+		</Fragment>
+	));
 }
 
 function ContainerPreview({ item }: { item: ContainerItem }) {
@@ -167,7 +138,6 @@ function ContainerLink({ model, item }: { model: ContainersListModel; item: Cont
 					</Button>
 				</ContextMenu.Trigger>
 				<ContextMenu.Items>
-					<Button label={pinLabel} systemImage={pinImage} onPress={() => model.togglePin(item)} />
 					<ContainerMenuActions model={model} item={item} />
 				</ContextMenu.Items>
 				<ContextMenu.Preview>

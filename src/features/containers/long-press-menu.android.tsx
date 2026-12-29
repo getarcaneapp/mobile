@@ -3,12 +3,14 @@ import { useMemo, useRef, type ReactNode } from 'react';
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
 import { colors } from '@/theme/colors';
+import { inlineMenuSections } from '@/ui/components/menu-sections';
 
 export type RowMenuItem = {
 	id: string;
 	title: string;
 	destructive?: boolean;
 	disabled?: boolean;
+	section?: number;
 	onPress: () => void;
 };
 
@@ -58,12 +60,7 @@ function splitStyle(style: StyleProp<ViewStyle>): SplitStyle {
 	return split;
 }
 
-type MenuActionDescriptor = {
-	id: string;
-	title: string;
-	destructive?: boolean;
-	disabled?: boolean;
-};
+type MenuActionDescriptor = Omit<RowMenuItem, 'onPress'>;
 
 function actionsSignature(items: RowMenuItem[]): string {
 	return JSON.stringify(
@@ -71,7 +68,8 @@ function actionsSignature(items: RowMenuItem[]): string {
 			id: item.id,
 			title: item.title,
 			destructive: item.destructive,
-			disabled: item.disabled
+			disabled: item.disabled,
+			section: item.section
 		}))
 	);
 }
@@ -79,7 +77,7 @@ function actionsSignature(items: RowMenuItem[]): string {
 function menuActions(signature: string) {
 	const descriptors = JSON.parse(signature) as MenuActionDescriptor[];
 	return {
-		actions: descriptors.map((item) => ({
+		actions: inlineMenuSections(descriptors, (item) => ({
 			id: item.id,
 			title: item.title,
 			attributes: { destructive: item.destructive, disabled: item.disabled }
