@@ -5,9 +5,21 @@ function stepValue(field: string): number | undefined {
 	return parseWholeNumber(field.slice(2));
 }
 
-function formatHour(hour: number): string {
-	const clamped = Math.max(0, Math.min(23, hour));
-	return String(clamped).padStart(2, '0');
+export const weekdayNames = [
+	'Sunday',
+	'Monday',
+	'Tuesday',
+	'Wednesday',
+	'Thursday',
+	'Friday',
+	'Saturday'
+] as const;
+
+function clockTime(minute: string, hour: string): string | undefined {
+	const m = parseWholeNumber(minute);
+	const h = parseWholeNumber(hour);
+	if (m === undefined || h === undefined || m < 0 || m > 59 || h < 0 || h > 23) return undefined;
+	return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
 export const CronExpression = {
@@ -60,10 +72,10 @@ export const CronExpression = {
 		) {
 			return dayStep === 1 ? 'Daily at midnight' : `Every ${dayStep} days at midnight`;
 		}
-		const h = parseWholeNumber(hour);
-		if (minute === '0' && h !== undefined && day === '*' && month === '*' && weekday === '*') {
-			return `Daily at ${formatHour(h)}:00`;
-		}
-		return undefined;
+		const time = clockTime(minute, hour);
+		if (time === undefined || day !== '*' || month !== '*') return undefined;
+		if (weekday === '*') return `Daily at ${time}`;
+		const weekdayName = weekdayNames[parseWholeNumber(weekday) ?? -1];
+		return weekdayName === undefined ? undefined : `Every ${weekdayName} at ${time}`;
 	}
 } as const;

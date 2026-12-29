@@ -328,9 +328,9 @@ function TabContent({ model }: { model: EnvironmentDetailModel }) {
 					))}
 					{model.selectedTab === 'Automations' ? (
 						<NavigationRow
-							title="Schedules"
-							systemImage="clock.arrow.2.circlepath"
-							onPress={model.openSchedules}
+							title="Jobs"
+							systemImage="calendar.badge.clock"
+							onPress={model.openJobs}
 						/>
 					) : model.canBuildImages ? (
 						<NavigationRow

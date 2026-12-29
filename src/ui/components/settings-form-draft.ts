@@ -7,11 +7,19 @@ import {
 	type MixedValues
 } from '@/features/environments/agent-setting-groups';
 import {
+	canUpdateSchedules,
+	canUpdateSettings,
+	saveSettingChanges
+} from '@/features/environments/agent-settings-save';
+import {
+	applySavedValues,
 	loadAgentSettings,
 	saveAgentSettings,
 	settingsScopeOptions,
 	type SettingsScopeOption
 } from '@/features/environments/agent-settings-scope';
+import { isScheduleKey } from '@/features/jobs/job-schedule-keys';
+import { subscribeToSchedules, type SavedSchedules } from '@/features/jobs/schedule-updates';
 import { parseWholeNumber, trimSlashes } from '@/core/text';
 import { useClientManager } from '@/stores/client-manager';
 import { friendlyErrorMessage } from '@/core/errors';
@@ -25,6 +33,10 @@ import { showToast, Toasts } from '@/ui/toast';
 import { nextFormError, noFormError, type FormError } from './form-error-state';
 import type { SettingFieldDef } from './settings-form.types';
 
+type SettingsAccess = { settings: boolean; schedules: boolean };
+
+const fullAccess: SettingsAccess = { settings: true, schedules: true };
+
 export type EnvironmentSettingsDraftState = {
 	environmentID: EnvironmentID;
 	environmentName: string;
@@ -37,6 +49,7 @@ export type EnvironmentSettingsDraftState = {
 	values: Record<string, string>;
 	original: Record<string, string>;
 	locks: Record<string, SettingLockReason>;
+	access: SettingsAccess;
 	hasLoaded: boolean;
 	isLoading: boolean;
 	isSaving: boolean;
@@ -47,6 +60,7 @@ export type EnvironmentSettingsDraftState = {
 	setValue: (key: string, value: string) => void;
 	load: (client: ArcaneClient, fields: SettingFieldDef[], allowScope?: boolean) => Promise<void>;
 	revert: () => void;
+	applySchedules: (environmentID: EnvironmentID, schedules: SavedSchedules) => void;
 	save: (client: ArcaneClient, fields: SettingFieldDef[]) => Promise<boolean>;
 };
 
@@ -66,12 +80,21 @@ export const draftHasChanges = (
 	state: Pick<EnvironmentSettingsDraftState, 'values' | 'original'>
 ) => Object.keys(changedValues(state)).length > 0;
 
+export const fieldIsReadOnly = (
+	{ access }: Pick<EnvironmentSettingsDraftState, 'access'>,
+	key: string
+) => !(isScheduleKey(key) ? access.schedules : access.settings);
+
 export function fieldLockCaption(state: EnvironmentSettingsDraftState, key: string) {
 	if (state.singleOnly.has(key)) return 'Edit on a single agent.';
 	if (state.isMulti && state.locks[key]) return 'Locked on one or more agents.';
 	if (key === 'autoUpdate' && state.values.pollingEnabled === 'false' && !state.locks[key])
 		return 'Turn on Image Update Watcher first.';
-	return settingLockCaption(state.locks[key]);
+	const caption = settingLockCaption(state.locks[key]);
+	if (caption !== undefined) return caption;
+	return state.access.settings && fieldIsReadOnly(state, key)
+		? 'Requires permission to update jobs'
+		: undefined;
 }
 
 export function scopePickerOptions(options: SettingsScopeOption[]) {
@@ -124,6 +147,15 @@ function validate(fields: SettingFieldDef[], values: Record<string, string>): st
 	return undefined;
 }
 
+function withTrimmedSchedules(
+	state: Pick<EnvironmentSettingsDraftState, 'values' | 'original'>
+): Record<string, string> {
+	const values = { ...state.values };
+	for (const [key, value] of Object.entries(changedValues(state)))
+		if (isScheduleKey(key)) values[key] = value.trim();
+	return values;
+}
+
 const containerDisplayName = (container: ContainerSummary) => {
 	const first = trimSlashes(container.names[0] ?? '');
 	return first === '' ? container.id.slice(0, 12) : first;
@@ -164,6 +196,19 @@ export function createEnvironmentSettingsDraft(
 		};
 
 		const withError = (message: string | undefined) => nextFormError(get().formError, message);
+
+		const regroup = (
+			pending: Record<string, string>,
+			patch: Partial<EnvironmentSettingsDraftState> = {}
+		) => {
+			const grouped = agentSettingGroups(entries, loadedFields);
+			set({
+				...grouped,
+				values: { ...grouped.values, ...pending },
+				original: grouped.values,
+				...patch
+			});
+		};
 
 		const loadNetworks = async (client: ArcaneClient, generation: number) => {
 			try {
@@ -221,6 +266,7 @@ export function createEnvironmentSettingsDraft(
 			values: {},
 			original: {},
 			locks: {},
+			access: fullAccess,
 			hasLoaded: false,
 			isLoading: false,
 			isSaving: false,
@@ -229,7 +275,9 @@ export function createEnvironmentSettingsDraft(
 			networkNames: [],
 
 			setValue: (key, value) => {
-				if (get().isSaving || get().isLoading || fieldLockCaption(get(), key)) return;
+				const state = get();
+				if (state.isSaving || state.isLoading) return;
+				if (fieldIsReadOnly(state, key) || fieldLockCaption(state, key)) return;
 				if (entries.length && !loadedFields.some((field) => field.key === key)) return;
 				set((state) => ({ values: { ...state.values, [key]: value } }));
 			},
@@ -244,6 +292,7 @@ export function createEnvironmentSettingsDraft(
 						values: {},
 						original: {},
 						locks: {},
+						access: fullAccess,
 						mixed: {},
 						isMulti: false,
 						scope: '',
@@ -265,9 +314,8 @@ export function createEnvironmentSettingsDraft(
 						const agents = await loadAgentSettings(client, scopeOptions);
 						if (generation !== loadGeneration || client !== useClientManager.getState().client)
 							return;
-						const grouped = agentSettingGroups(agents, fields);
 						entries = agents;
-						set({ ...grouped, original: grouped.values, hasLoaded: true, isMulti: true });
+						regroup({}, { access: fullAccess, hasLoaded: true, isMulti: true });
 						return;
 					}
 					const settings: PublicSetting[] = await client.settings.getSettings({
@@ -285,6 +333,10 @@ export function createEnvironmentSettingsDraft(
 						values: loaded,
 						original: { ...loaded },
 						locks,
+						access: {
+							settings: canUpdateSettings(target),
+							schedules: canUpdateSchedules(target)
+						},
 						hasLoaded: true,
 						mixed: {},
 						isMulti: false,
@@ -305,15 +357,36 @@ export function createEnvironmentSettingsDraft(
 
 			revert: () => {
 				if (get().isSaving) return;
+				const formError = withError(undefined);
+				if (entries.length) regroup({}, { formError });
+				else set((state) => ({ values: { ...state.original }, formError }));
+			},
+
+			applySchedules: (environmentID, schedules) => {
+				const state = get();
+				if (!state.hasLoaded) return;
+				const pending = changedValues(state);
 				if (entries.length) {
-					const grouped = agentSettingGroups(entries, loadedFields);
-					set({ ...grouped, original: grouped.values, formError: withError(undefined) });
-				} else set((state) => ({ values: { ...state.original }, formError: withError(undefined) }));
+					const entry = entries.find((candidate) => candidate.id === environmentID);
+					if (!entry) return;
+					applySavedValues(entry, schedules);
+					regroup(pending);
+					return;
+				}
+				if (environmentID !== target) return;
+				const known = Object.fromEntries(
+					Object.entries(schedules).filter(([key]) => state.original[key] !== undefined)
+				);
+				set({
+					values: { ...state.values, ...known, ...pending },
+					original: { ...state.original, ...known }
+				});
 			},
 
 			save: async (client, fields) => {
 				if (client !== loadedClient || !get().hasLoaded || get().isLoading || get().isSaving)
 					return false;
+				set((state) => ({ values: withTrimmedSchedules(state) }));
 				const changes = changedValues(get());
 				const validationError = validate(
 					entries.length ? fields.filter((field) => Object.hasOwn(changes, field.key)) : fields,
@@ -329,17 +402,19 @@ export function createEnvironmentSettingsDraft(
 				try {
 					if (entries.length) {
 						await saveAgentSettings(client, entries, changes);
-						const grouped = agentSettingGroups(entries, fields);
-						set({ ...grouped, original: grouped.values });
+						regroup({});
 						return true;
 					}
-					await client.rest.put<PublicSetting[]>(client.rest.environmentPath(target, 'settings'), {
-						body: changes
-					});
-					set((state) => ({ original: { ...state.original, ...changes } }));
-					return true;
+					const { saved, error } = await saveSettingChanges(client, target, changes);
+					set((state) => ({
+						original: { ...state.original, ...saved },
+						formError: withError(error)
+					}));
+					return error === undefined;
 				} catch (error) {
-					set({ formError: withError(friendlyErrorMessage(error)) });
+					const formError = withError(friendlyErrorMessage(error));
+					if (entries.length) regroup(changes, { formError });
+					else set({ formError });
 					return false;
 				} finally {
 					set({ isSaving: false });
@@ -376,7 +451,11 @@ export function useEnvironmentSettingsDraft(environmentID: EnvironmentID, enviro
 	const { draft, token } = current;
 	useEffect(() => {
 		drafts.set(token, draft);
+		const unsubscribe = subscribeToSchedules((savedEnvironmentID, schedules) =>
+			draft.getState().applySchedules(savedEnvironmentID, schedules)
+		);
 		return () => {
+			unsubscribe();
 			drafts.delete(token);
 		};
 	}, [token, draft]);
