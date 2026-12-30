@@ -11,8 +11,8 @@ import { Icon } from '@/ui/Icon';
 import { M3Section, ValueRow } from '@/features/containers/android-material';
 import { ActionItem, SecondaryText } from '@/features/networks/android-parts';
 
-import { PromptDialog } from './swarm-dialogs';
 import { copyToClipboard, CopyValueRow } from './swarm-parts';
+import { SwarmUnlockPrompt } from './swarm-unlock-prompt';
 import { maskedToken, useSwarmCluster, type SwarmClusterModel } from './use-swarm-cluster';
 
 function IconButton({
@@ -108,7 +108,7 @@ export function SwarmClusterScreen() {
 						) : null}
 					</M3Section>
 				) : null}
-				{model.canUnlock ? (
+				{model.unlock.canUnlock ? (
 					<>
 						<M3Section
 							title="Join Tokens"
@@ -153,7 +153,7 @@ export function SwarmClusterScreen() {
 							) : (
 								<ActionItem title="Show Unlock Key" icon="key" onPress={model.loadUnlockKey} />
 							)}
-							<ActionItem title="Unlock Swarm" icon="lock.open" onPress={model.beginUnlock} />
+							<ActionItem title="Unlock Swarm" icon="lock.open" onPress={model.unlock.begin} />
 						</M3Section>
 					</>
 				) : null}
@@ -163,7 +163,7 @@ export function SwarmClusterScreen() {
 							title="Leave Swarm"
 							icon="rectangle.portrait.and.arrow.right"
 							destructive
-							disabled={model.isWorking}
+							disabled={model.isLeaving}
 							onPress={model.requestLeave}
 						/>
 					</M3Section>
@@ -179,22 +179,7 @@ export function SwarmClusterScreen() {
 					</M3Section>
 				) : null}
 			</ScrollView>
-			<PromptDialog
-				visible={model.showUnlock}
-				title="Unlock Swarm"
-				message="Enter the key shown when autolock was enabled."
-				fields={[
-					{
-						placeholder: 'Unlock key',
-						value: model.unlockInput,
-						onChangeText: model.setUnlockInput,
-						secure: true
-					}
-				]}
-				confirmTitle="Unlock"
-				onConfirm={model.commitUnlock}
-				onCancel={() => model.setShowUnlock(false)}
-			/>
+			<SwarmUnlockPrompt unlock={model.unlock} />
 		</>
 	);
 }

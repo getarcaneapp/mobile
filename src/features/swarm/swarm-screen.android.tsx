@@ -11,11 +11,12 @@ import { m3Type, monoFamily } from '@/ui/components/type-scale';
 import { UnavailableView } from '@/ui/components/unavailable-view';
 import { Icon } from '@/ui/Icon';
 
-import { CenteredMessage, M3Section } from '@/features/containers/android-material';
+import { M3Section } from '@/features/containers/android-material';
 import { LinkItem } from '@/features/networks/android-parts';
 
 import { shortID, swarmDate } from './swarm-common';
 import { useSwarmNavigation } from './swarm-routes';
+import { SwarmUnlockPrompt } from './swarm-unlock-prompt';
 import { useSwarmHub } from './use-swarm';
 
 export function SwarmScreen({
@@ -25,13 +26,14 @@ export function SwarmScreen({
 	environmentID: EnvironmentID;
 	environmentName: string;
 }) {
-	const hub = useSwarmHub(environmentID);
+	const hub = useSwarmHub(environmentID, environmentName);
 	const swarm = useSwarmNavigation();
 	const [refreshing, setRefreshing] = useState(false);
-	const { info } = hub;
+	const { active } = hub;
+	const info = active?.info;
 
 	let content;
-	if (hub.isActive === true) {
+	if (active) {
 		content = (
 			<ScrollView
 				style={{ backgroundColor: colors.systemGroupedBackground }}
@@ -81,10 +83,10 @@ export function SwarmScreen({
 						) : null}
 					</M3Section>
 				) : null}
-				{hub.errorMessage !== undefined ? (
+				{active.errorMessage !== undefined ? (
 					<View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
 						<ErrorBanner
-							message={hub.errorMessage}
+							message={active.errorMessage}
 							severity="warning"
 							retry={() => void hub.load()}
 						/>
@@ -131,24 +133,10 @@ export function SwarmScreen({
 				</M3Section>
 			</ScrollView>
 		);
-	} else if (hub.errorMessage !== undefined) {
-		content = (
-			<CenteredMessage
-				icon="exclamationmark.triangle"
-				title="Couldn't Load Swarm"
-				message={hub.errorMessage}
-				action={{ title: 'Try Again', onPress: () => void hub.load() }}
-			/>
-		);
-	} else if (hub.isActive === false) {
+	} else if (hub.notice) {
 		content = (
 			<View style={{ flex: 1, backgroundColor: colors.systemGroupedBackground }}>
-				<UnavailableView
-					title="Not in a Swarm"
-					systemImage="square.stack.3d.up.slash"
-					description={`${environmentName} isn't part of a Docker swarm. Set one up in Arcane on the web.`}
-					actions={[{ title: 'Check Again', onPress: hub.checkAgain, isBusy: hub.isChecking }]}
-				/>
+				<UnavailableView {...hub.notice} />
 			</View>
 		);
 	}
@@ -159,6 +147,7 @@ export function SwarmScreen({
 			<ResourceListContainer isLoading={content === undefined} label="Loading Swarm…" compact>
 				{content}
 			</ResourceListContainer>
+			<SwarmUnlockPrompt unlock={hub.unlock} />
 		</>
 	);
 }
