@@ -88,7 +88,8 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'Old join tokens still showing after leaving a swarm.', appliesTo: 'both' },
 			{ text: 'Automation schedules not saving.', appliesTo: 'v3' },
 			{ text: 'New backup policies rejected for their default schedule.', appliesTo: 'v3' },
-			{ text: 'Ports listed twice, once for IPv4 and once for IPv6.', appliesTo: 'both' }
+			{ text: 'Ports listed twice, once for IPv4 and once for IPv6.', appliesTo: 'both' },
+			{ text: 'Sign-in page not loading on Mac with local DNS.', appliesTo: 'both' }
 		]
 	},
 	{

@@ -208,7 +208,7 @@ Both follow the Swift implementation, which differs from a "client does everythi
   verifies them in `oidc/callback`, so the client only presents the auth URL, validates the
   callback scheme / http(s) URL, parses the callback and completes sign-in (incl. MFA). The
   browser is injected as an `AuthSessionPresenter = (url, callbackScheme, signal) => Promise<string | undefined>`
-  — implement it with `expo-web-browser` `openAuthSessionAsync(url, \`${scheme}://\`, { preferEphemeralSession: true })`and throw`CancellationError`unless`result.type === "success"`.
+  — implement it with `expo-web-browser` `openAuthSessionAsync(url, \`${scheme}://\`, { preferEphemeralSession: true })` (`false` for the iOS app on Mac, where private windows skip local DNS) and throw`CancellationError`unless`result.type === "success"`.
 - `passkeys/` (`ArcanePasskeyAuthenticator`): Swift opens the server's web bridge
   (`<origin>/mobile/passkey#request=<base64url>`) in an auth session and reads the
   `arcane-mobile://passkey-callback` redirect, so there is no native authenticator call. Inject

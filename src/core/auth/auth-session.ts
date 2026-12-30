@@ -1,4 +1,5 @@
 import { CryptoDigestAlgorithm, digest, getRandomBytes } from 'expo-crypto';
+import * as Device from 'expo-device';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
@@ -12,6 +13,7 @@ export const ArcaneMobileOIDC = {
 } as const;
 
 const sheetDismissalMs = 600;
+const isIOSAppOnMac = Platform.OS === 'ios' && Device.deviceType === Device.DeviceType.DESKTOP;
 
 export const presentAuthSession: AuthSessionPresenter = async (url, callbackScheme, signal) => {
 	const onAbort = () => {
@@ -22,7 +24,7 @@ export const presentAuthSession: AuthSessionPresenter = async (url, callbackSche
 	signal.addEventListener('abort', onAbort);
 	try {
 		const result = await WebBrowser.openAuthSessionAsync(url, `${callbackScheme}://`, {
-			preferEphemeralSession: true
+			preferEphemeralSession: !isIOSAppOnMac
 		});
 		if (result.type === WebBrowser.WebBrowserResultType.LOCKED)
 			throw new Error('Another sign-in window is already open. Close it and try again.');
