@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useSegments } from 'expo-router';
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -18,9 +18,10 @@ export function AppLockOverlay() {
 	const canRetry = useAppLock((s) => s.canRetry);
 	const biometry = useAppLock((s) => s.biometry);
 	const unlock = useAppLock((s) => s.unlock);
+	const keepsScreen = (useSegments() as string[]).includes('authenticator-app');
 	useEffect(() => {
-		if (isLocked && router.canDismiss()) router.dismissAll();
-	}, [isLocked]);
+		if (isLocked && !keepsScreen && router.canDismiss()) router.dismissAll();
+	}, [isLocked, keepsScreen]);
 	if (!isLocked && !isCovered) return null;
 	return (
 		<View

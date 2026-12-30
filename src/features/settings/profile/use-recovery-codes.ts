@@ -6,13 +6,15 @@ import { showToast, Toasts } from '@/ui/toast';
 import { settingsPayloads } from '../shared/settings-routes';
 import type { RecoveryCodesPayload } from './use-passkeys-mfa';
 
-export function useRecoveryCodes() {
-	const router = useRouter();
+export function useRecoveryCodesPayload(): string[] {
 	const { payload: token } = useLocalSearchParams<{ payload?: string }>();
-	const codes = settingsPayloads.usePayload<RecoveryCodesPayload>(token)?.codes ?? [];
+	return settingsPayloads.usePayload<RecoveryCodesPayload>(token)?.codes ?? [];
+}
+
+export function useRecoveryCodes(codes: string[]) {
+	const router = useRouter();
 
 	return {
-		codes,
 		copyAll: () => {
 			void Clipboard.setStringAsync(codes.join('\n'));
 			showToast(Toasts.copied('Recovery codes copied'));

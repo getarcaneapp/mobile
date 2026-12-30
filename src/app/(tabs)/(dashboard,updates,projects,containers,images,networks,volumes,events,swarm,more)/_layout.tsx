@@ -58,6 +58,10 @@ export default function TabStackLayout({ segment }: { segment?: string }) {
 					name="settings/profile/recovery-codes"
 					options={{ ...largeSheetOptions, gestureEnabled: false }}
 				/>
+				<Stack.Screen
+					name="settings/profile/authenticator-app"
+					options={{ ...plainLargeSheetOptions, gestureEnabled: false }}
+				/>
 				<Stack.Screen name="settings/backups/create" options={plainLargeSheetOptions} />
 				<Stack.Screen name="settings/backups/run-volumes" options={plainLargeSheetOptions} />
 				<Stack.Screen name="settings/backups/s3-create" options={plainLargeSheetOptions} />

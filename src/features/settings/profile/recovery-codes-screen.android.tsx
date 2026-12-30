@@ -7,13 +7,16 @@ import { colors } from '@/theme/colors';
 import { m3 } from '@/ui/components/material-colors';
 import { m3Type, monoFamily } from '@/ui/components/type-scale';
 import { MaterialListItem } from '@/ui/material/list';
-import { ToastHost } from '@/ui/toast';
 
 import { M3Section } from '../shared/android-material';
-import { useRecoveryCodes } from './use-recovery-codes';
+import { useRecoveryCodes, useRecoveryCodesPayload } from './use-recovery-codes';
 
 export function RecoveryCodesScreen() {
-	const model = useRecoveryCodes();
+	return <RecoveryCodesView codes={useRecoveryCodesPayload()} />;
+}
+
+export function RecoveryCodesView({ codes }: { codes: string[] }) {
+	const model = useRecoveryCodes(codes);
 	const insets = useSafeAreaInsets();
 
 	useEffect(() => {
@@ -33,7 +36,7 @@ export function RecoveryCodesScreen() {
 					</Text>
 				</M3Section>
 				<M3Section title="Recovery Codes">
-					{model.codes.map((code) => (
+					{codes.map((code) => (
 						<Text
 							key={code}
 							selectable
@@ -85,7 +88,6 @@ export function RecoveryCodesScreen() {
 					</Text>
 				</Pressable>
 			</View>
-			<ToastHost reservesTabBarSpace={false} />
 		</View>
 	);
 }

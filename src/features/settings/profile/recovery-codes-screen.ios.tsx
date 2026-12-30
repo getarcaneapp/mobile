@@ -18,11 +18,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ToastHost } from '@/ui/toast';
 
-import { useRecoveryCodes } from './use-recovery-codes';
+import { useRecoveryCodes, useRecoveryCodesPayload } from './use-recovery-codes';
 import { sheetGlassModifiers } from '@/ui/components/swiftui-surfaces';
 
 export function RecoveryCodesScreen() {
-	const model = useRecoveryCodes();
+	return <RecoveryCodesView codes={useRecoveryCodesPayload()} />;
+}
+
+export function RecoveryCodesView({ codes }: { codes: string[] }) {
+	const model = useRecoveryCodes(codes);
 	const insets = useSafeAreaInsets();
 	return (
 		<View style={{ flex: 1 }}>
@@ -42,7 +46,7 @@ export function RecoveryCodesScreen() {
 							</Text>
 						</Section>
 						<Section title="Recovery Codes">
-							{model.codes.map((code) => (
+							{codes.map((code) => (
 								<Text
 									key={code}
 									modifiers={[

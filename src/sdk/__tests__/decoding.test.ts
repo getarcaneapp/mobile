@@ -79,8 +79,27 @@ describe('AuthenticationResult.decode', () => {
 			if (result.kind === 'mfaRequired') {
 				assert.equal(result.value.transactionId, 'tx');
 				assert.equal(result.value.method, 'passkey');
+				assert.deepEqual(result.value.methods, ['passkey']);
 				assert.deepEqual(result.value.options, {});
 			}
+		}
+	});
+
+	it('decodes a challenge that only accepts authenticator codes', () => {
+		const result = AuthenticationResult.decode({
+			status: 'mfa_required',
+			mfa: {
+				transactionId: 'tx',
+				expiresAt: '2026-01-01T00:00:00Z',
+				method: 'totp',
+				methods: ['totp']
+			}
+		});
+		assert.equal(result.kind, 'mfaRequired');
+		if (result.kind === 'mfaRequired') {
+			assert.equal(result.value.method, 'totp');
+			assert.deepEqual(result.value.methods, ['totp']);
+			assert.deepEqual(result.value.options, {});
 		}
 	});
 

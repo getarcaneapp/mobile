@@ -166,6 +166,24 @@ export function PasskeysMFAScreen() {
 							)}
 						</M3Section>
 
+						{model.supportsTOTP ? (
+							<M3Section title="Authenticator App">
+								{model.totpEnabled ? (
+									<TextButtonRow
+										title="Remove Authenticator App"
+										destructive
+										onPress={model.removeAuthenticator}
+									/>
+								) : (
+									<TextButtonRow
+										title="Add Authenticator App"
+										onPress={model.addAuthenticator}
+										disabled={model.isLoading}
+									/>
+								)}
+							</M3Section>
+						) : null}
+
 						<M3Section title="Passkeys">
 							{model.passkeys.length === 0 ? (
 								<View style={{ alignItems: 'center', padding: 24, gap: 8 }}>
@@ -219,8 +237,10 @@ export function PasskeysMFAScreen() {
 				isPresented={model.showsStepUp}
 				allowsPassword={model.stepUpAllowsPassword}
 				allowsPasskey={model.stepUpAllowsPasskey}
+				allowsCode={model.stepUpAllowsCode}
 				authenticateWithPassword={model.authenticateStepUpWithPassword}
 				authenticateWithPasskey={model.authenticateStepUpWithPasskey}
+				authenticateWithCode={model.authenticateStepUpWithCode}
 				cancel={model.cancelStepUp}
 				onDismissed={model.stepUpDismissed}
 			/>

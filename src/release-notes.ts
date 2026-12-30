@@ -16,7 +16,16 @@ export type ReleaseNote = {
 export const releaseNotes: ReleaseNote[] = [
 	{
 		version: '0.16.2',
-		fixed: []
+		new: [
+			{
+				text: 'Authenticator app codes for two-factor sign-in and identity checks.',
+				appliesTo: 'v3'
+			}
+		],
+		fixed: [
+			{ text: 'Adding more than one passkey being unavailable.', appliesTo: 'both' },
+			{ text: 'A wrong password when confirming your identity signing you out.', appliesTo: 'both' }
+		]
 	},
 	{
 		version: '0.16.1',
