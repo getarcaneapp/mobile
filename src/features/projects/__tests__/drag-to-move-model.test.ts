@@ -74,6 +74,13 @@ describe('dropPanelLayout', () => {
 		assert.equal(second.x + second.width, layout.panel.x + layout.panel.width - dropPanel.padding);
 	});
 
+	it('fits two agents per row on phones', () => {
+		for (const width of [320, 360, 393, 440]) {
+			const layout = dropPanelLayout({ width, height: 700, ids: agents(5), edge: 'bottom' });
+			assert.deepEqual(layout.rows, [['1', '2'], ['3', '4'], ['5']]);
+		}
+	});
+
 	it('anchors to the chosen edge inside the insets', () => {
 		const insets = { top: 20, bottom: 30 };
 		const top = dropPanelLayout({ ...size, ids: agents(3), edge: 'top', insets });
@@ -84,6 +91,9 @@ describe('dropPanelLayout', () => {
 
 	it('keeps every tile inside the panel and the panel inside the screen', () => {
 		for (const [width, height] of [
+			[320, 480],
+			[393, 660],
+			[852, 260],
 			[420, 800],
 			[600, 500],
 			[720, 300],

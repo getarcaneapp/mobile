@@ -23,7 +23,7 @@ export const releaseNotes: ReleaseNote[] = [
 			},
 			{ text: 'Activities page in More.', appliesTo: 'both' },
 			{
-				text: 'Drag a project onto another agent to move it, on tablets.',
+				text: 'Drag a project onto another agent to move it.',
 				badge: 'preview',
 				appliesTo: 'v3'
 			}

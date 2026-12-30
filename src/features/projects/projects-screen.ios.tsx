@@ -1,7 +1,7 @@
 import { Host } from '@/ui/host';
 import { ActiveFilters, NoResourceResults } from '@/ui/components/active-filters';
 import { UnavailableView } from '@/ui/components/unavailable-view';
-import { Button, ContextMenu, HStack, List, SwipeActions } from '@expo/ui/swift-ui';
+import { Button, ContextMenu, Group, HStack, List, SwipeActions } from '@expo/ui/swift-ui';
 import {
 	buttonStyle,
 	listStyle,
@@ -98,42 +98,43 @@ function ProjectLink({
 	const environmentColor = useEnvironmentRowColor(item.environmentID, item.environmentName);
 	const pinLabel = isPinned ? 'Unpin' : 'Pin';
 	const pinImage: SFSymbol = isPinned ? 'pin.slash.fill' : 'pin.fill';
+	const link = (
+		<Button onPress={() => model.openDetail(item)} modifiers={[buttonStyle('plain')]}>
+			<HStack modifiers={[contentShape(shapes.rectangle())]}>
+				<ProjectRow
+					project={item.value}
+					isPinned={isPinned}
+					environmentName={item.environmentName}
+					environmentColor={environmentColor}
+				/>
+				<DisclosureChevron />
+			</HStack>
+		</Button>
+	);
 	return (
 		<SwipeActions>
-			<ContextMenu
-				modifiers={
-					canDrag ? [moveDragSource(drag.listKey, item.id, projectDisplayName(item.value))] : []
-				}
-			>
-				<ContextMenu.Trigger>
-					<Button onPress={() => model.openDetail(item)} modifiers={[buttonStyle('plain')]}>
-						<HStack modifiers={[contentShape(shapes.rectangle())]}>
-							<ProjectRow
-								project={item.value}
-								isPinned={isPinned}
-								environmentName={item.environmentName}
-								environmentColor={environmentColor}
-							/>
-							<DisclosureChevron />
-						</HStack>
-					</Button>
-				</ContextMenu.Trigger>
-				<ContextMenu.Items>
-					<Button label={pinLabel} systemImage={pinImage} onPress={() => model.togglePin(item)} />
-					<Button
-						role="destructive"
-						onPress={() => model.requestDelete(item)}
-						modifiers={[tint(systemColors.red)]}
-					>
-						<DestructiveLabel text="Delete" />
-					</Button>
-				</ContextMenu.Items>
-				{canDrag ? null : (
+			{canDrag ? (
+				<Group modifiers={[moveDragSource(drag.listKey, item.id, projectDisplayName(item.value))]}>
+					{link}
+				</Group>
+			) : (
+				<ContextMenu>
+					<ContextMenu.Trigger>{link}</ContextMenu.Trigger>
+					<ContextMenu.Items>
+						<Button label={pinLabel} systemImage={pinImage} onPress={() => model.togglePin(item)} />
+						<Button
+							role="destructive"
+							onPress={() => model.requestDelete(item)}
+							modifiers={[tint(systemColors.red)]}
+						>
+							<DestructiveLabel text="Delete" />
+						</Button>
+					</ContextMenu.Items>
 					<ContextMenu.Preview>
 						<ProjectPreview item={item} />
 					</ContextMenu.Preview>
-				)}
-			</ContextMenu>
+				</ContextMenu>
+			)}
 			<SwipeActions.Actions edge="leading" allowsFullSwipe={false}>
 				<Button
 					label={pinLabel}

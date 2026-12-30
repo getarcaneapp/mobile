@@ -11,10 +11,6 @@ export function navigationLayoutFor(os: string, isPad: boolean, width: number): 
 	return 'tabBar';
 }
 
-export function isTabletLayout(layout: NavigationLayout, width: number, height: number): boolean {
-	return layout === 'sidebar' || (layout === 'rail' && Math.min(width, height) >= railMinimumWidth);
-}
-
 export function sidebarWidthFor(width: number): number {
 	return width >= 1100 ? 320 : 280;
 }

@@ -33,6 +33,7 @@ export const dropPanel = {
 } as const;
 
 const minimumTileWidth = 168;
+const minimumNarrowTileWidth = 120;
 const comfortableTileHeight = 56;
 const compactTileHeight = 44;
 const maximumPanelShare = 0.7;
@@ -84,7 +85,12 @@ export function dropPanelLayout(args: {
 	const bottom = args.insets?.bottom ?? 0;
 	const width = Math.max(Math.min(args.width - margin * 2, maximumWidth), 0);
 	const tilesWidth = Math.max(width - padding * 2, 0);
-	const fitting = Math.max(Math.floor((tilesWidth + gap) / (minimumTileWidth + gap)), 1);
+	const columnsOf = (tileWidth: number) => Math.floor((tilesWidth + gap) / (tileWidth + gap));
+	const fitting = Math.max(
+		columnsOf(minimumTileWidth),
+		Math.min(columnsOf(minimumNarrowTileWidth), 2),
+		1
+	);
 	const columns = Math.max(Math.min(fitting, ids.length), 1);
 	const chrome = padding * 2 + titleHeight + titleGap;
 	const heightOf = (rows: number, tileHeight: number) => rows * (tileHeight + gap) - gap;

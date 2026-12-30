@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { LongPressMenu, type RowMenuItem } from '@/features/containers/long-press-menu';
+import { useNavigationLayout } from '@/features/navigation/use-navigation-layout';
 import { useAccentColor } from '@/theme/accent';
 import { colors, systemColors, withOpacity } from '@/theme/colors';
 import { Motion, Radius } from '@/theme/tokens';
@@ -168,8 +169,8 @@ function Tile({ target, icon, tile }: { target: DropTarget; icon: string; tile: 
 				height: tile.height,
 				flexDirection: 'row',
 				alignItems: 'center',
-				gap: 12,
-				paddingHorizontal: 14,
+				gap: 8,
+				paddingHorizontal: 12,
 				borderRadius: tileRadius,
 				borderWidth: 2,
 				borderColor: isHovered ? accent : 'transparent',
@@ -179,6 +180,8 @@ function Tile({ target, icon, tile }: { target: DropTarget; icon: string; tile: 
 			<Icon name={icon} size={20} color={isHovered ? colors.label : accent} />
 			<Text
 				numberOfLines={1}
+				adjustsFontSizeToFit
+				minimumFontScale={0.75}
 				ellipsizeMode="middle"
 				style={[m3Type.labelLarge, { flex: 1, color: colors.label }]}
 			>
@@ -253,6 +256,7 @@ function Panel({
 	size: { width: number; height: number };
 }) {
 	const insets = useSafeAreaInsets();
+	const showsTabBar = useNavigationLayout() === 'tabBar';
 	const targets = useDropTargets(drag.item.environmentID);
 	const [requestedPage, setPage] = useState(0);
 	const layout = dropPanelLayout({
@@ -261,7 +265,7 @@ function Panel({
 		height: size.height,
 		edge: drag.edge,
 		page: requestedPage,
-		insets: { top: 0, bottom: insets.bottom }
+		insets: { top: 0, bottom: showsTabBar ? 0 : insets.bottom }
 	});
 	useDropPanelPaging(layout.pageCount, setPage);
 	const byID = new Map(targets.map((target) => [target.id, target]));

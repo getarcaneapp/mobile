@@ -6,6 +6,7 @@ import {
 	foregroundStyle,
 	frame,
 	lineLimit,
+	minimumScaleFactor,
 	onGeometryChange,
 	padding,
 	scaleEffect,
@@ -66,9 +67,9 @@ function Tile({
 			]}
 		>
 			<HStack
-				spacing={10}
+				spacing={8}
 				modifiers={[
-					padding({ horizontal: 14 }),
+					padding({ horizontal: 12 }),
 					frame({ maxWidth: Infinity, minHeight: height, maxHeight: height }),
 					background(
 						withOpacity(accent, isHovered ? 0.4 : 0.14),
@@ -89,6 +90,7 @@ function Tile({
 					modifiers={[
 						font({ textStyle: 'body', weight: 'medium' }),
 						lineLimit(1),
+						minimumScaleFactor(0.75),
 						truncationMode('middle')
 					]}
 				>

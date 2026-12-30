@@ -4,7 +4,6 @@ import { useShallow } from 'zustand/react/shallow';
 
 import { usePermissionCheck } from '@/core/auth/permissions';
 import { useStoredBool } from '@/core/storage';
-import { useIsTabletLayout } from '@/features/navigation/use-navigation-layout';
 import { useClientManager } from '@/stores/client-manager';
 import { environmentDisplayName, useEnvironmentsStore } from '@/stores/environments-store';
 
@@ -26,13 +25,12 @@ import type { ProjectItem } from './use-projects-list';
 export type DropTarget = { id: string; name: string };
 
 export function useDragToMoveAvailable(): boolean {
-	const isTablet = useIsTabletLayout();
 	const isV3 = useClientManager((s) => s.apiGeneration === 'v3');
 	const serverURL = useClientManager((s) => s.serverURL);
 	const unsupported = useProjectTransferSupport((s) => Boolean(s.unsupportedServers[serverURL]));
 	const can = usePermissionCheck();
 	const hasAgents = useEnvironmentsStore((s) => canMoveBetweenAgents(s.environments, can));
-	return isTablet && isV3 && !unsupported && hasAgents;
+	return isV3 && !unsupported && hasAgents;
 }
 
 export function useCanDragProject(enabled: boolean, environmentID: string): boolean {
