@@ -15,6 +15,10 @@ export type ReleaseNote = {
 
 export const releaseNotes: ReleaseNote[] = [
 	{
+		version: '0.16.2',
+		fixed: []
+	},
+	{
 		version: '0.16.1',
 		new: [
 			{
