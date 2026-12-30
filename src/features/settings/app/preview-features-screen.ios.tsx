@@ -19,6 +19,15 @@ export function PreviewFeaturesScreen() {
 							onIsOnChange={model.setNativeComposeEditor}
 						/>
 					</Section>
+					{model.showsDragToMove ? (
+						<Section footer={<Text>{PreviewFeaturesCopy.dragToMoveFooter}</Text>}>
+							<Toggle
+								label="Drag to Move"
+								isOn={model.dragToMove}
+								onIsOnChange={model.setDragToMove}
+							/>
+						</Section>
+					) : null}
 					{model.usesV3Defaults ? null : (
 						<>
 							<Section footer={<Text>{PreviewFeaturesCopy.dashboardFooter}</Text>}>

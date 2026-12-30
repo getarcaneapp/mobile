@@ -25,9 +25,16 @@ import {
 import { useEnvironmentRowColor } from '@/features/containers/hooks';
 import { LongPressMenu, type RowMenuItem } from '@/features/containers/long-press-menu';
 
+import {
+	DraggableProjectRow,
+	DragToMoveSurface,
+	useRowDrag,
+	type RowDrag
+} from './drag-to-move-android';
 import { projectDisplayName } from './project-model';
 import { useProjectBackupNavigation } from './project-backup-routes';
 import { ProjectRow } from './project-row';
+import { useCanDragProject, useDragToMove, type DragToMoveModel } from './use-drag-to-move';
 import { useCanImportProjects } from './use-project-bundle-actions';
 import {
 	useProjectsList,
@@ -39,13 +46,46 @@ import { sectionItemCount, spansSections } from '@/ui/components/stable-sectione
 
 const rowStyle = { paddingHorizontal: 16, paddingVertical: 10 };
 
-function ProjectListRow({ model, item }: { model: ProjectsListModel; item: ProjectItem }) {
+function ProjectListRow({
+	model,
+	drag,
+	rowDrag,
+	item
+}: {
+	model: ProjectsListModel;
+	drag: DragToMoveModel;
+	rowDrag: RowDrag;
+	item: ProjectItem;
+}) {
+	const canDrag = useCanDragProject(drag.enabled, item.environmentID);
 	const isPinned = model.pinnedIDs.has(item.id);
 	const environmentColor = useEnvironmentRowColor(item.environmentID, item.environmentName);
 	const items: RowMenuItem[] = [
 		{ id: 'pin', title: isPinned ? 'Unpin' : 'Pin', onPress: () => model.togglePin(item) },
 		{ id: 'delete', title: 'Delete', destructive: true, onPress: () => model.requestDelete(item) }
 	];
+	const row = (
+		<ProjectRow
+			project={item.value}
+			isPinned={isPinned}
+			environmentName={item.environmentName}
+			environmentColor={environmentColor}
+		/>
+	);
+	if (canDrag) {
+		return (
+			<DraggableProjectRow
+				drag={drag}
+				rowDrag={rowDrag}
+				item={item}
+				items={items}
+				onPress={() => model.openDetail(item)}
+				style={rowStyle}
+			>
+				{row}
+			</DraggableProjectRow>
+		);
+	}
 	return (
 		<LongPressMenu
 			items={items}
@@ -53,12 +93,7 @@ function ProjectListRow({ model, item }: { model: ProjectsListModel; item: Proje
 			onPress={() => model.openDetail(item)}
 			style={rowStyle}
 		>
-			<ProjectRow
-				project={item.value}
-				isPinned={isPinned}
-				environmentName={item.environmentName}
-				environmentColor={environmentColor}
-			/>
+			{row}
 		</LongPressMenu>
 	);
 }
@@ -176,6 +211,8 @@ function ProjectsToolbar({ model }: { model: ProjectsListModel }) {
 
 export function ProjectsScreen(props: ProjectsListProps) {
 	const model = useProjectsList(props);
+	const drag = useDragToMove(model.listKey);
+	const rowDrag = useRowDrag();
 	const { snapshot, projects } = model;
 	const [refreshing, setRefreshing] = useState(false);
 
@@ -267,7 +304,9 @@ export function ProjectsScreen(props: ProjectsListProps) {
 						hasMore={!isFiltered && snapshot.hasMore}
 					/>
 				)}
-				renderRow={(item) => <ProjectListRow model={model} item={item} />}
+				renderRow={(item) => (
+					<ProjectListRow model={model} drag={drag} rowDrag={rowDrag} item={item} />
+				)}
 				header={
 					<EnvironmentLoadFailuresSection
 						failures={snapshot.failedEnvironments.map((failure) => ({
@@ -321,6 +360,7 @@ export function ProjectsScreen(props: ProjectsListProps) {
 			>
 				{list}
 			</ResourceListContainer>
+			{drag.enabled ? <DragToMoveSurface listKey={model.listKey} rowDrag={rowDrag} /> : null}
 		</>
 	);
 }

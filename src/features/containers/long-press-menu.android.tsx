@@ -1,9 +1,11 @@
 import { MenuView, type MenuComponentRef } from '@react-native-menu/menu';
 import { useMemo, useRef, type ReactNode } from 'react';
-import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { colors } from '@/theme/colors';
 import { inlineMenuSections } from '@/ui/components/menu-sections';
+
+import { useOnChange } from './hooks';
 
 export type RowMenuItem = {
 	id: string;
@@ -94,6 +96,7 @@ export function LongPressMenu({
 	title,
 	style,
 	accessibilityLabel,
+	openCount,
 	children
 }: {
 	items: RowMenuItem[];
@@ -101,37 +104,54 @@ export function LongPressMenu({
 	title?: string;
 	style?: StyleProp<ViewStyle>;
 	accessibilityLabel?: string;
+	openCount?: number;
 	children: ReactNode;
 }) {
 	const menu = useRef<MenuComponentRef>(null);
 	const { outer, inner } = useMemo(() => splitStyle(style), [style]);
 	const signature = actionsSignature(items);
 	const { actions, accessibilityActions } = useMemo(() => menuActions(signature), [signature]);
-	return (
+	useOnChange(openCount, () => {
+		if (openCount) menu.current?.show();
+	});
+	const content = (
+		<Pressable
+			onPress={onPress}
+			onLongPress={items.length > 0 ? noop : undefined}
+			accessibilityRole={onPress ? 'button' : undefined}
+			accessibilityLabel={accessibilityLabel}
+			accessibilityActions={accessibilityActions}
+			onAccessibilityAction={(event) =>
+				items.find((item) => item.id === event.nativeEvent.actionName)?.onPress()
+			}
+			android_ripple={{ color: colors.separator as string }}
+			style={inner}
+		>
+			{children}
+		</Pressable>
+	);
+	const opensItself = openCount === undefined;
+	const menuView = (
 		<MenuView
 			ref={menu}
 			shouldOpenOnLongPress
-			style={outer}
+			style={opensItself ? outer : StyleSheet.absoluteFill}
 			title={title}
 			actions={actions}
 			onPressAction={({ nativeEvent }) =>
 				items.find((item) => item.id === nativeEvent.event)?.onPress()
 			}
 		>
-			<Pressable
-				onPress={onPress}
-				onLongPress={items.length > 0 ? noop : undefined}
-				accessibilityRole={onPress ? 'button' : undefined}
-				accessibilityLabel={accessibilityLabel}
-				accessibilityActions={accessibilityActions}
-				onAccessibilityAction={(event) =>
-					items.find((item) => item.id === event.nativeEvent.actionName)?.onPress()
-				}
-				android_ripple={{ color: colors.separator as string }}
-				style={inner}
-			>
-				{children}
-			</Pressable>
+			{opensItself ? content : <View style={StyleSheet.absoluteFill} />}
 		</MenuView>
+	);
+	if (opensItself) return menuView;
+	return (
+		<View style={outer}>
+			<View pointerEvents="none" style={StyleSheet.absoluteFill}>
+				{menuView}
+			</View>
+			{content}
+		</View>
 	);
 }

@@ -21,7 +21,12 @@ export const releaseNotes: ReleaseNote[] = [
 				text: 'App Information page with app, server and framework versions.',
 				appliesTo: 'both'
 			},
-			{ text: 'Activities page in More.', appliesTo: 'both' }
+			{ text: 'Activities page in More.', appliesTo: 'both' },
+			{
+				text: 'Drag a project onto another agent to move it.',
+				badge: 'preview',
+				appliesTo: 'v3'
+			}
 		],
 		changed: [
 			{ text: 'Redesigned Diagnostics with live charts and detail pages.', appliesTo: 'both' },

@@ -22,6 +22,7 @@ import { showToast, Toasts } from '@/ui/toast';
 import { routePayloads, type ProjectTransferPayload } from './project-routes';
 import {
 	projectTransferTargets,
+	selectedTransferTarget,
 	sortedTransferChecks,
 	transferCheckID,
 	transferMissingResource,
@@ -120,8 +121,10 @@ export function useProjectTransfer() {
 
 	const projectName = payload?.projectName ?? '';
 	const sourceRunning = payload?.sourceRunning ?? false;
-	const [mode, setModeState] = useState<ProjectTransferMode>('copy');
-	const [selectedTargetID, setSelectedTargetID] = useState('');
+	const [mode, setModeState] = useState<ProjectTransferMode>(payload?.initial?.mode ?? 'copy');
+	const [selectedTargetID, setSelectedTargetID] = useState(
+		payload?.initial?.targetEnvironmentID ?? ''
+	);
 	const [name, setName] = useState(projectName);
 	const [includeVolumesOverride, setIncludeVolumes] = useState<boolean>();
 	const [startOverride, setStart] = useState<boolean>();
@@ -130,9 +133,7 @@ export function useProjectTransfer() {
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [creatingResource, setCreatingResource] = useState<string>();
 
-	const targetID = targets.some((target) => target.id === selectedTargetID)
-		? selectedTargetID
-		: (targets[0]?.id ?? '');
+	const targetID = selectedTransferTarget(targets, selectedTargetID);
 	const target = targets.find((environment) => environment.id === targetID);
 	const targetName = target ? environmentDisplayName(target) : targetID;
 	const includeVolumes = includeVolumesOverride ?? mode === 'move';

@@ -37,6 +37,13 @@ export function projectTransferTargets<Environment extends TransferEnvironment>(
 	);
 }
 
+export function selectedTransferTarget(
+	targets: readonly { id: string }[],
+	selectedID: string
+): string {
+	return targets.some((target) => target.id === selectedID) ? selectedID : (targets[0]?.id ?? '');
+}
+
 export const transferModeOptions: { value: ProjectTransferMode; title: string }[] = [
 	{ value: 'copy', title: 'Copy' },
 	{ value: 'move', title: 'Move' }

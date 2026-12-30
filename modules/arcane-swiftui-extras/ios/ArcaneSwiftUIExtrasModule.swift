@@ -8,11 +8,17 @@ public final class ArcaneSwiftUIExtrasModule: Module {
   public override func didCreate() {
     ViewModifierRegistry.register("symbolRenderingMode", SymbolRenderingModeModifier.self)
     ViewModifierRegistry.register("appAccentNavigationBar", AppAccentNavigationBarModifier.self)
+    ViewModifierRegistry.register("moveDragSource", MoveDragSourceModifier.self)
+    ViewModifierRegistry.register("moveDragSession", MoveDragSessionModifier.self)
+    ViewModifierRegistry.register("moveDropTarget", MoveDropTargetModifier.self)
   }
 
   public override func willDestroy() {
     ViewModifierRegistry.unregister("symbolRenderingMode")
     ViewModifierRegistry.unregister("appAccentNavigationBar")
+    ViewModifierRegistry.unregister("moveDragSource")
+    ViewModifierRegistry.unregister("moveDragSession")
+    ViewModifierRegistry.unregister("moveDropTarget")
   }
 }
 

@@ -23,6 +23,15 @@ export function PreviewFeaturesScreen() {
 						onValueChange={model.setNativeComposeEditor}
 					/>
 				</M3Section>
+				{model.showsDragToMove ? (
+					<M3Section footer={PreviewFeaturesCopy.dragToMoveFooter}>
+						<SwitchRow
+							title="Drag to Move"
+							value={model.dragToMove}
+							onValueChange={model.setDragToMove}
+						/>
+					</M3Section>
+				) : null}
 				{model.usesV3Defaults ? null : (
 					<>
 						<M3Section footer={PreviewFeaturesCopy.dashboardFooter}>

@@ -6,6 +6,7 @@ import { ProjectTransferPreflight } from '@/sdk/models/project/ProjectTransfer';
 
 import {
 	projectTransferTargets,
+	selectedTransferTarget,
 	sortedTransferChecks,
 	transferMissingResource,
 	transferRequest,
@@ -29,6 +30,17 @@ describe('projectTransferTargets', () => {
 			projectTransferTargets(environments, '0', can).map((environment) => environment.id),
 			['1']
 		);
+	});
+});
+
+describe('selectedTransferTarget', () => {
+	const targets = [{ id: '1' }, { id: '2' }];
+
+	it('keeps a preselected agent and falls back to the first one', () => {
+		assert.equal(selectedTransferTarget(targets, '2'), '2');
+		assert.equal(selectedTransferTarget(targets, ''), '1');
+		assert.equal(selectedTransferTarget(targets, '9'), '1');
+		assert.equal(selectedTransferTarget([], '2'), '');
 	});
 });
 

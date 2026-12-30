@@ -1,5 +1,7 @@
 import { useStoredBool } from '@/core/storage';
 import { composePreviewPreferenceKey } from '@/features/compose/model/compose-preview-session';
+import { dragToMovePreferenceKey } from '@/features/projects/drag-to-move-model';
+import { useDragToMoveAvailable } from '@/features/projects/use-drag-to-move';
 import { useClientManager } from '@/stores/client-manager';
 
 import { useSettingsNavigation } from '../shared/settings-routes';
@@ -15,6 +17,8 @@ export function usePreviewFeatures() {
 		ComposePreviewSession.preferenceKey,
 		false
 	);
+	const showsDragToMove = useDragToMoveAvailable();
+	const [dragToMove, setDragToMove] = useStoredBool(dragToMovePreferenceKey, false);
 	const refreshedDashboardPreview = useClientManager((s) => s.refreshedDashboardPreview);
 	const setRefreshedDashboardPreview = useClientManager((s) => s.setRefreshedDashboardPreview);
 	const allEnvironmentsPreview = useClientManager((s) => s.allEnvironmentsPreview);
@@ -24,6 +28,9 @@ export function usePreviewFeatures() {
 	return {
 		nativeComposeEditor,
 		setNativeComposeEditor,
+		showsDragToMove,
+		dragToMove,
+		setDragToMove,
 		refreshedDashboardPreview,
 		setRefreshedDashboardPreview,
 		allEnvironmentsPreview,
@@ -37,6 +44,7 @@ export function usePreviewFeatures() {
 
 export const PreviewFeaturesCopy = {
 	composeFooter: 'Edit Compose files with native forms. YAML editing remains available.',
+	dragToMoveFooter: 'Touch and hold a project, then drag it onto another agent.',
 	dashboardFooter:
 		"Replace the dashboard's agent cards with configurable widgets: health, attention, updates, live usage, the busiest containers, and every agent.",
 	allEnvironmentsFooter:

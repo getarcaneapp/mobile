@@ -1,7 +1,7 @@
 import { Host } from '@/ui/host';
 import { ActiveFilters, NoResourceResults } from '@/ui/components/active-filters';
 import { UnavailableView } from '@/ui/components/unavailable-view';
-import { Button, ContextMenu, HStack, List, SwipeActions } from '@expo/ui/swift-ui';
+import { Button, ContextMenu, Group, HStack, List, SwipeActions } from '@expo/ui/swift-ui';
 import {
 	buttonStyle,
 	listStyle,
@@ -34,6 +34,9 @@ import { DisclosureChevron } from '@/ui/settings-row';
 import { capitalized } from '@/features/containers/container-model';
 import { useEnvironmentRowColor } from '@/features/containers/hooks';
 
+import { moveDragSource, type MoveDragEvent } from '../../../modules/arcane-swiftui-extras';
+import { dropPanelEdge } from './drag-to-move-model';
+import { DragToMoveTargets } from './drag-to-move-targets';
 import {
 	projectComposeVersion,
 	projectDisplayName,
@@ -42,6 +45,7 @@ import {
 } from './project-model';
 import { useProjectBackupNavigation } from './project-backup-routes';
 import { ProjectRow } from './project-row';
+import { useCanDragProject, useDragToMove, type DragToMoveModel } from './use-drag-to-move';
 import { useCanImportProjects } from './use-project-bundle-actions';
 import {
 	useProjectsList,
@@ -80,41 +84,57 @@ function ProjectPreview({ item }: { item: ProjectItem }) {
 	);
 }
 
-function ProjectLink({ model, item }: { model: ProjectsListModel; item: ProjectItem }) {
+function ProjectLink({
+	model,
+	drag,
+	item
+}: {
+	model: ProjectsListModel;
+	drag: DragToMoveModel;
+	item: ProjectItem;
+}) {
+	const canDrag = useCanDragProject(drag.enabled, item.environmentID);
 	const isPinned = model.pinnedIDs.has(item.id);
 	const environmentColor = useEnvironmentRowColor(item.environmentID, item.environmentName);
 	const pinLabel = isPinned ? 'Unpin' : 'Pin';
 	const pinImage: SFSymbol = isPinned ? 'pin.slash.fill' : 'pin.fill';
+	const link = (
+		<Button onPress={() => model.openDetail(item)} modifiers={[buttonStyle('plain')]}>
+			<HStack modifiers={[contentShape(shapes.rectangle())]}>
+				<ProjectRow
+					project={item.value}
+					isPinned={isPinned}
+					environmentName={item.environmentName}
+					environmentColor={environmentColor}
+				/>
+				<DisclosureChevron />
+			</HStack>
+		</Button>
+	);
 	return (
 		<SwipeActions>
-			<ContextMenu>
-				<ContextMenu.Trigger>
-					<Button onPress={() => model.openDetail(item)} modifiers={[buttonStyle('plain')]}>
-						<HStack modifiers={[contentShape(shapes.rectangle())]}>
-							<ProjectRow
-								project={item.value}
-								isPinned={isPinned}
-								environmentName={item.environmentName}
-								environmentColor={environmentColor}
-							/>
-							<DisclosureChevron />
-						</HStack>
-					</Button>
-				</ContextMenu.Trigger>
-				<ContextMenu.Items>
-					<Button label={pinLabel} systemImage={pinImage} onPress={() => model.togglePin(item)} />
-					<Button
-						role="destructive"
-						onPress={() => model.requestDelete(item)}
-						modifiers={[tint(systemColors.red)]}
-					>
-						<DestructiveLabel text="Delete" />
-					</Button>
-				</ContextMenu.Items>
-				<ContextMenu.Preview>
-					<ProjectPreview item={item} />
-				</ContextMenu.Preview>
-			</ContextMenu>
+			{canDrag ? (
+				<Group modifiers={[moveDragSource(drag.listKey, item.id, projectDisplayName(item.value))]}>
+					{link}
+				</Group>
+			) : (
+				<ContextMenu>
+					<ContextMenu.Trigger>{link}</ContextMenu.Trigger>
+					<ContextMenu.Items>
+						<Button label={pinLabel} systemImage={pinImage} onPress={() => model.togglePin(item)} />
+						<Button
+							role="destructive"
+							onPress={() => model.requestDelete(item)}
+							modifiers={[tint(systemColors.red)]}
+						>
+							<DestructiveLabel text="Delete" />
+						</Button>
+					</ContextMenu.Items>
+					<ContextMenu.Preview>
+						<ProjectPreview item={item} />
+					</ContextMenu.Preview>
+				</ContextMenu>
+			)}
 			<SwipeActions.Actions edge="leading" allowsFullSwipe={false}>
 				<Button
 					label={pinLabel}
@@ -238,7 +258,28 @@ function ProjectsToolbar({ model }: { model: ProjectsListModel }) {
 
 export function ProjectsScreen(props: ProjectsListProps) {
 	const model = useProjectsList(props);
+	const drag = useDragToMove(model.listKey);
 	const { snapshot, projects } = model;
+
+	const onMoveDrag = (event: MoveDragEvent) => {
+		switch (event.phase) {
+			case 'began': {
+				const item = projects.find((project) => project.id === event.itemID);
+				if (!item) return;
+				drag.lift();
+				drag.begin(item, dropPanelEdge(event.position, event.height));
+				return;
+			}
+			case 'moved':
+				drag.hover(event.targetID);
+				return;
+			case 'dropped':
+				drag.drop(event.targetID);
+				return;
+			case 'ended':
+				drag.cancel();
+		}
+	};
 
 	const visibleCount = sectionItemCount(model.sections);
 	const isFiltered = visibleCount < projects.length;
@@ -303,7 +344,7 @@ export function ProjectsScreen(props: ProjectsListProps) {
 						/>
 					)}
 					estimatedItemSize={46}
-					renderRow={(item) => <ProjectLink model={model} item={item} />}
+					renderRow={(item) => <ProjectLink model={model} drag={drag} item={item} />}
 				/>
 				<PaginatedListFooter
 					hasMore={snapshot.hasMore}
@@ -339,6 +380,7 @@ export function ProjectsScreen(props: ProjectsListProps) {
 					{content}
 				</ResourceListContainer>
 			</Host>
+			{drag.enabled ? <DragToMoveTargets listKey={model.listKey} onEvent={onMoveDrag} /> : null}
 		</>
 	);
 }
