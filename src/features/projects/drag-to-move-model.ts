@@ -68,7 +68,8 @@ export function pageTurn(hoveredID: string | undefined): -1 | 0 | 1 {
 }
 
 export function turnedPage(page: number, turn: number, pageCount: number): number {
-	return Math.max(Math.min(page + turn, pageCount - 1), 0);
+	const last = Math.max(pageCount - 1, 0);
+	return Math.max(Math.min(Math.min(page, last) + turn, last), 0);
 }
 
 export function dropPanelLayout(args: {

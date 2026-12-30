@@ -157,6 +157,16 @@ describe('page turning', () => {
 		assert.equal(turnedPage(2, 1, 3), 2);
 	});
 
+	it('turns from the page on screen after a resize leaves fewer pages', () => {
+		const ids = agents(64);
+		const wide = dropPanelLayout({ width: 844, height: 350, ids, edge: 'top', page: 99 });
+		const tall = { width: 390, height: 750, ids, edge: 'top' } as const;
+		const shown = dropPanelLayout({ ...tall, page: wide.page });
+		assert.ok(wide.page > shown.pageCount - 1);
+		const previous = turnedPage(wide.page, -1, shown.pageCount);
+		assert.equal(dropPanelLayout({ ...tall, page: previous }).page, shown.page - 1);
+	});
+
 	it('never treats a pager as an agent', () => {
 		assert.equal(droppedTarget([{ id: '1' }], nextPageID), undefined);
 	});
