@@ -86,14 +86,14 @@ type Texts = {
 	serverURL: TextState;
 	username: TextState;
 	password: TextState;
-	recoveryCode: TextState;
+	mfaCode: TextState;
 };
 
 type Refs = {
 	serverURL: RefObject<TextFieldRef | null>;
 	username: RefObject<TextFieldRef | null>;
 	password: RefObject<SecureFieldRef | null>;
-	recoveryCode: RefObject<TextFieldRef | null>;
+	mfaCode: RefObject<TextFieldRef | null>;
 };
 
 export function LoginScreen() {
@@ -102,12 +102,12 @@ export function LoginScreen() {
 	const serverURLRef = useRef<TextFieldRef>(null);
 	const usernameRef = useRef<TextFieldRef>(null);
 	const passwordRef = useRef<SecureFieldRef>(null);
-	const recoveryCodeRef = useRef<TextFieldRef>(null);
+	const mfaCodeRef = useRef<TextFieldRef>(null);
 	const refs: Refs = {
 		serverURL: serverURLRef,
 		username: usernameRef,
 		password: passwordRef,
-		recoveryCode: recoveryCodeRef
+		mfaCode: mfaCodeRef
 	};
 
 	const ignore = () => {};
@@ -118,29 +118,28 @@ export function LoginScreen() {
 		});
 	});
 
-	const { serverURL, username, password, recoveryCode } = model;
+	const { serverURL, username, password, mfaCode } = model;
 	const serverURLText = useNativeState(serverURL);
 	const usernameText = useNativeState(username);
 	const passwordText = useNativeState(password);
-	const recoveryCodeText = useNativeState(recoveryCode);
+	const mfaCodeText = useNativeState(mfaCode);
 	const texts = {
 		serverURL: serverURLText,
 		username: usernameText,
 		password: passwordText,
-		recoveryCode: recoveryCodeText
+		mfaCode: mfaCodeText
 	};
 	const syncTexts = useEffectEvent(
-		(values: { serverURL: string; username: string; password: string; recoveryCode: string }) => {
+		(values: { serverURL: string; username: string; password: string; mfaCode: string }) => {
 			if (texts.serverURL.get() !== values.serverURL) texts.serverURL.set(values.serverURL);
 			if (texts.username.get() !== values.username) texts.username.set(values.username);
 			if (texts.password.get() !== values.password) texts.password.set(values.password);
-			if (texts.recoveryCode.get() !== values.recoveryCode)
-				texts.recoveryCode.set(values.recoveryCode);
+			if (texts.mfaCode.get() !== values.mfaCode) texts.mfaCode.set(values.mfaCode);
 		}
 	);
 	useEffect(() => {
-		syncTexts({ serverURL, username, password, recoveryCode });
-	}, [serverURL, username, password, recoveryCode]);
+		syncTexts({ serverURL, username, password, mfaCode });
+	}, [serverURL, username, password, mfaCode]);
 
 	const entrance = (value: number | boolean) =>
 		reduceMotion ? [] : [animation(swiftAnimation(Motion.entrance), value)];
@@ -347,7 +346,7 @@ function FormCard({ model, refs, texts }: { model: LoginModel; refs: Refs; texts
 		serverURL: serverURLRef,
 		username: usernameRef,
 		password: passwordRef,
-		recoveryCode: recoveryCodeRef
+		mfaCode: mfaCodeRef
 	} = refs;
 	if (model.isSetupMode) {
 		return (
@@ -414,19 +413,24 @@ function FormCard({ model, refs, texts }: { model: LoginModel; refs: Refs; texts
 	if (model.pendingMFAChallenge) {
 		return (
 			<VStack spacing={0} modifiers={[cardGlass()]}>
-				<FieldRow icon="key.viewfinder" label="Recovery Code">
+				<FieldRow
+					key={model.usesTOTP ? 'totp' : 'recovery'}
+					icon={model.usesTOTP ? 'lock.shield' : 'key.viewfinder'}
+					label={model.usesTOTP ? 'Authenticator Code' : 'Recovery Code'}
+				>
 					<TextField
-						ref={recoveryCodeRef}
-						text={texts.recoveryCode}
-						placeholder="Enter recovery code"
-						onTextChange={model.setRecoveryCode}
-						onFocusChange={(focused) => model.setFocused('recoveryCode', focused)}
+						ref={mfaCodeRef}
+						text={texts.mfaCode}
+						placeholder={model.usesTOTP ? 'Enter 6-digit code' : 'Enter recovery code'}
+						onTextChange={model.setMFACode}
+						onFocusChange={(focused) => model.setFocused('mfaCode', focused)}
 						modifiers={[
 							textInputAutocapitalization('never'),
 							autocorrectionDisabled(),
+							keyboardType(model.usesTOTP ? 'numeric' : 'default'),
 							textContentType('oneTimeCode'),
 							submitLabel('go'),
-							onSubmit(model.completeMFAWithRecoveryCode)
+							onSubmit(model.completeMFAWithCode)
 						]}
 					/>
 				</FieldRow>
@@ -548,22 +552,36 @@ function Actions({ model }: { model: LoginModel }) {
 		);
 	}
 	if (model.pendingMFAChallenge) {
+		const CodeButton = model.offersMFAPasskey ? SecondaryButton : PrimaryButton;
 		return (
 			<VStack spacing={10}>
-				<PrimaryButton
-					title="Continue with Passkey"
-					icon="person.badge.key.fill"
-					loading={model.isPasskeySigningIn}
-					disabled={model.isLoading || model.isPasskeySigningIn}
-					onPress={model.completeMFAWithPasskey}
-				/>
-				<SecondaryButton
-					title="Use Recovery Code"
-					icon="key.viewfinder"
+				{model.offersMFAPasskey ? (
+					<PrimaryButton
+						title="Continue with Passkey"
+						icon="person.badge.key.fill"
+						loading={model.isPasskeySigningIn}
+						disabled={model.isLoading || model.isPasskeySigningIn}
+						onPress={model.completeMFAWithPasskey}
+					/>
+				) : null}
+				<CodeButton
+					title={model.usesTOTP ? 'Verify Code' : 'Use Recovery Code'}
+					icon={model.usesTOTP ? 'lock.shield' : 'key.viewfinder'}
 					loading={model.isLoading}
-					disabled={!model.recoveryCode.trim() || model.secondaryDisabled}
-					onPress={model.completeMFAWithRecoveryCode}
+					disabled={model.mfaCodeDisabled}
+					onPress={model.completeMFAWithCode}
 				/>
+				{model.offersTOTP ? (
+					<Button
+						label={model.usesTOTP ? 'Use Recovery Code' : 'Use Authenticator Code'}
+						onPress={model.switchMFACode}
+						modifiers={[
+							buttonStyle('borderless'),
+							controlSize('large'),
+							disabled(model.secondaryDisabled)
+						]}
+					/>
+				) : null}
 				<Button
 					label="Back to Sign In"
 					onPress={model.backToSignIn}

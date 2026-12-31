@@ -8,6 +8,7 @@ import { withCleanup } from '@/core/with-cleanup';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { useClientManager } from '@/stores/client-manager';
 import { useResourceMutationStore } from '@/stores/resource-mutation-store';
+import { useChangedSinceOpen, useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 function useDismissOnContextChange(environmentID: EnvironmentID, onDismiss: () => void) {
@@ -38,11 +39,9 @@ export function useContainerCommit(environmentID: EnvironmentID, containerID: st
 	useClientManager((s) => s.accessGeneration);
 	const canCommit = useClientManager(() => hasPermission('images:commit', environmentID));
 
-	const dismiss = () => {
-		controller.current?.abort();
-		router.back();
-	};
-	useDismissOnContextChange(environmentID, dismiss);
+	const hasChanges = useChangedSinceOpen({ repository, tag, comment, author, changes, pause });
+	const leave = useUnsavedChanges(hasChanges);
+	useDismissOnContextChange(environmentID, leave);
 	useEffect(() => () => controller.current?.abort(), []);
 
 	const commit = async () => {
@@ -69,7 +68,7 @@ export function useContainerCommit(environmentID: EnvironmentID, containerID: st
 				return;
 			useResourceMutationStore.getState().markChanged('images', environmentID);
 			showToast(Toasts.success('Image created'));
-			router.back();
+			leave();
 		};
 		const handleError = (error: unknown) => {
 			if (!isCancellation(error) && !abort.signal.aborted)
@@ -93,7 +92,7 @@ export function useContainerCommit(environmentID: EnvironmentID, containerID: st
 		busy,
 		canSubmit: !busy && repository.trim() !== '' && canCommit,
 		commit: () => void commit(),
-		cancel: dismiss
+		cancel: () => router.back()
 	};
 }
 

@@ -18,7 +18,11 @@ import type {
 	RecoveryCodeRequest,
 	RecoveryCodesResponse,
 	RenamePasskeyRequest,
-	StepUpGrant
+	StepUpGrant,
+	TOTPCodeRequest,
+	TOTPEnrollment,
+	TOTPEnrollmentFinishRequest,
+	TOTPStepUpRequest
 } from '../models/auth/Passkey';
 
 export class PasskeysService {
@@ -80,6 +84,11 @@ export class PasskeysService {
 	finishRecovery(args: { transactionId: string; code: string }): Promise<AuthenticationResult> {
 		const body: RecoveryCodeRequest = { transactionId: args.transactionId, code: args.code };
 		return this.authenticate('auth/mfa/recovery', body);
+	}
+
+	finishTOTP(args: { transactionId: string; code: string }): Promise<AuthenticationResult> {
+		const body: TOTPCodeRequest = { transactionId: args.transactionId, code: args.code };
+		return this.authenticate('auth/mfa/totp', body);
 	}
 
 	list(): Promise<PasskeySummary[]> {
@@ -144,7 +153,16 @@ export class PasskeysService {
 
 	passwordStepUp(args: { password: string }): Promise<StepUpGrant> {
 		const body: PasswordStepUpRequest = { password: args.password };
-		return this.rest.post('auth/me/passkeys/reauth/password', { body });
+		return this.rest.transport.request('auth/me/passkeys/reauth/password', {
+			method: 'POST',
+			body,
+			keepsCredentialsOnUnauthorized: true
+		});
+	}
+
+	totpStepUp(args: { code: string }): Promise<StepUpGrant> {
+		const body: TOTPStepUpRequest = { code: args.code };
+		return this.rest.post('auth/me/mfa/totp/reauth', { body });
 	}
 
 	mfaStatus(): Promise<MFAStatus> {
@@ -157,6 +175,19 @@ export class PasskeysService {
 
 	disableMFA(args: { stepUpToken: string }): Promise<void> {
 		return this.rest.postVoid('auth/me/mfa/disable', { options: requestOptions(args.stepUpToken) });
+	}
+
+	beginTOTPEnrollment(args: { stepUpToken?: string } = {}): Promise<TOTPEnrollment> {
+		return this.rest.post('auth/me/mfa/totp/begin', { options: requestOptions(args.stepUpToken) });
+	}
+
+	finishTOTPEnrollment(args: { ceremonyId: string; code: string }): Promise<RecoveryCodesResponse> {
+		const body: TOTPEnrollmentFinishRequest = { ceremonyId: args.ceremonyId, code: args.code };
+		return this.rest.post('auth/me/mfa/totp/finish', { body });
+	}
+
+	removeTOTP(args: { stepUpToken: string }): Promise<void> {
+		return this.rest.deleteVoid('auth/me/mfa/totp', { options: requestOptions(args.stepUpToken) });
 	}
 
 	regenerateRecoveryCodes(args: { stepUpToken: string }): Promise<RecoveryCodesResponse> {

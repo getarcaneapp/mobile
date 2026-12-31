@@ -146,6 +146,7 @@ type ClientManagerState = {
 	loginWithPasskey: () => Promise<void>;
 	completePendingMFAWithPasskey: () => Promise<void>;
 	completePendingMFAWithRecoveryCode: (code: string) => Promise<void>;
+	completePendingMFAWithTOTP: (code: string) => Promise<void>;
 	cancelPendingMFA: () => void;
 	logout: () => Promise<void>;
 	completePasswordChange: () => Promise<void>;
@@ -607,6 +608,27 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 		}
 	};
 
+	const completePendingMFAWithCode = async (
+		finish: (client: ArcaneClient, transactionId: string) => Promise<AuthenticationResult>
+	) => {
+		const challenge = get().pendingMFAChallenge;
+		if (!get().client || !challenge) return;
+		const generation = beginAuthentication(challenge);
+		const client = get().client;
+		if (!client) return;
+		set({ isLoading: true, errorMessage: undefined });
+		try {
+			const result = await finish(client, challenge.transactionId);
+			if (!isCurrentAuthentication(generation)) return;
+			await applyAuthenticationResult(result, client, generation);
+		} catch (error) {
+			if (!isCurrentAuthentication(generation)) return;
+			set({ errorMessage: friendlyErrorMessage(error) });
+		} finally {
+			if (isCurrentAuthentication(generation)) set({ isLoading: false });
+		}
+	};
+
 	const keepSignedInIfCredentialPresent = async (
 		client: ArcaneClient,
 		error: unknown,
@@ -878,6 +900,7 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 			} catch (error) {
 				if (error instanceof MFARequiredError) {
 					if (!isCurrentAuthentication(generation)) return;
+					needsConnectionBootstrapRetry = false;
 					set({ pendingMFAChallenge: error.challenge, authState: 'login' });
 					return;
 				}
@@ -950,27 +973,15 @@ export const useClientManager = create<ClientManagerState>((set, get) => {
 			}
 		},
 
-		completePendingMFAWithRecoveryCode: async (code) => {
-			const challenge = get().pendingMFAChallenge;
-			if (!get().client || !challenge) return;
-			const generation = beginAuthentication(challenge);
-			const client = get().client;
-			if (!client) return;
-			set({ isLoading: true, errorMessage: undefined });
-			try {
-				const result = await client.passkeys.finishRecovery({
-					transactionId: challenge.transactionId,
-					code: code.trim()
-				});
-				if (!isCurrentAuthentication(generation)) return;
-				await applyAuthenticationResult(result, client, generation);
-			} catch (error) {
-				if (!isCurrentAuthentication(generation)) return;
-				set({ errorMessage: friendlyErrorMessage(error) });
-			} finally {
-				if (isCurrentAuthentication(generation)) set({ isLoading: false });
-			}
-		},
+		completePendingMFAWithRecoveryCode: (code) =>
+			completePendingMFAWithCode((client, transactionId) =>
+				client.passkeys.finishRecovery({ transactionId, code: code.trim() })
+			),
+
+		completePendingMFAWithTOTP: (code) =>
+			completePendingMFAWithCode((client, transactionId) =>
+				client.passkeys.finishTOTP({ transactionId, code })
+			),
 
 		cancelPendingMFA: () => {
 			retireAuthentication();

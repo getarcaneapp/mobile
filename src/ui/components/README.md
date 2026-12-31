@@ -23,12 +23,15 @@ Ports of the reference app's shared SwiftUI components. **SwiftUI-tree** = retur
 ## Presenters
 
 - `DeleteConfirmationHost`, `SheetConfirmationHost`, `presentDeleteConfirmation`, `useDeleteConfirmation`, `useItemDeleteConfirmation`, `singleActionConfig` — `delete-confirmation/` — zustand store + Standalone host (card: SwiftUI on iOS, M3 dialog on Android) — Views/Components/DeleteConfirmation.swift
+- `useUnsavedChanges`, `useChangedSinceOpen` — `use-unsaved-changes.ts` — hooks — asks "Discard unsaved changes?" on every way out of a form (back, swipes, Cancel, tab reselect, replace). Call `const leave = useUnsavedChanges(hasChanges)` once in the form's shared hook, keep Cancel as a plain `router.back()`, and navigate with `leave()` or `leave(run)` after a successful save. A `run` that may fail to leave returns a promise of whether it did, and the form is guarded again if it didn't. Pass `isValid: false` when the session or agent changed underneath, and `onDiscard` to clear stored drafts. Leave `gestureEnabled` alone while there are changes: the swipe has to start for the prompt to open. Not for Android `formSheet` screens, where a swipe closes the sheet before JS can stop it
+- `useHardwareBack` — `use-hardware-back.ts` — hook (Android) — back closes an editor shown inside the same screen
 - `useAllEnvironmentsMaintenanceConfirmation`, `AllEnvironmentsMaintenanceToolbarActions`, `maintenanceActionInfo` — `all-environments-maintenance.tsx` — Standalone (`Stack.Toolbar` items) — Views/Components/AllEnvironmentsMaintenanceConfirmation.swift, Types/AllEnvironmentsMaintenanceAction.swift
 - `AllEnvironmentsMaintenanceButtons` — `all-environments-maintenance-swiftui.ios.tsx` — SwiftUI-tree — Views/Components/AllEnvironmentsMaintenanceConfirmation.swift
 
 ## Toolbars & environment
 
 - `AppToolbar`, `ResourceActionsToolbar`, `EnvironmentToolbarAction`, `ActionButtonItem` — `toolbar.tsx` — Standalone (`Stack.Toolbar`) — Views/Components/AppToolbarItem.swift, ResourceActionToolbar.swift, EnvironmentLabel.swift (`EnvironmentActionButton`), Types/ActionButtonItem.swift
+- `menuSections`, `inlineMenuSections` — `menu-sections.ts` — group menu items by their `section`; `ResourceActionsToolbar` and the Android menus draw a divider between sections
 - `EnvironmentSwitcherToolbarButton` — `environment-switcher-button.tsx` — Standalone (`Stack.Toolbar`) — Views/Components/EnvironmentContextBar.swift
 - `EnvironmentContextPicker` — `environment-context.{ios,android}.tsx` — Standalone (sheet content) — Views/Components/EnvironmentContextBar.swift
 - `EnvironmentLabel`, `EnvironmentFilterSection`, `EnvironmentLoadFailuresSection`, `EnvironmentActionButton` — `environment-label.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Components/EnvironmentLabel.swift
@@ -71,6 +74,7 @@ Every chart, ring and usage bar comes from `src/ui/charts/`. Don't draw one with
 - `PaginatedListFooter`, `ResourceListContainer`, `ListUX` — `paginated-list.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Common/PaginatedListScaffold.swift
 - `AdaptiveMetadataGrid`, `MonospacedValue`, `PartialDataNotice`, `nonEmptyResourceValue` — `resource-detail.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Common/ResourceDetailComponents.swift
 - `FormTextField`, `FormSecureField`, `FormNumberField`, `FormValueRow`, `FormPicker` — `form-fields.{ios,android}.tsx` — SwiftUI-tree / Standalone — Views/Components/FormFieldRows.swift
+- `ScheduleField` — `schedule-field.{ios,android}.tsx` — SwiftUI-tree / Standalone — picks a schedule in plain words or as custom cron and writes the format the connected server accepts; presets live in `src/features/jobs/schedule-presets.ts`. Use it for every cron expression
 - `FormErrorLayout` — `form-error-layout.{ios,android}.tsx` — SwiftUI-tree / Standalone — wraps a scrolling form and pins the submit error above it, so it shows wherever the user scrolled; replays on every failed attempt. Feed it `useFormError()` from `form-error-state.ts`; pass `announces={false}` when a second screen repeats an error the form already announced
 - `SettingFieldDef`, `SettingsCategoryDef`, `SettingsSectionDef`, `environment*Sections`, `environmentSecuritySections`, `activityHistorySettings` (+ row helpers) — `settings-form.types.ts` — data — Views/Settings/System/EnvironmentSettingsForm.swift
 - `useEnvironmentSettingsDraft`, `createEnvironmentSettingsDraft`, `useDraft`, `draftHasChanges`, `isFieldVisible` — `settings-form-draft.ts` — zustand draft (`EnvironmentSettingsDraft`) — EnvironmentSettingsForm.swift

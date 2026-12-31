@@ -3,14 +3,17 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 
+import { deepEqual } from '@/core/deep-equal';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
 import { withCleanup } from '@/core/with-cleanup';
+import { newBackupSchedule } from '@/features/jobs/cron-format';
 import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import { isArcaneError } from '@/sdk/errors/ArcaneError';
 import type { S3Destination } from '@/sdk/models/backup/S3Destination';
 import type { GlobalProjectBackupOption } from '@/sdk/models/project/GlobalProjectBackup';
 import { useClientManager } from '@/stores/client-manager';
 import { formErrorOr, useFormError } from '@/ui/components/form-error-state';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useBackupNavigation } from './backup-routes';
@@ -27,7 +30,6 @@ import {
 	volumeChecked,
 	type ProjectScheduleTarget
 } from './project-schedule-model';
-import { useDismiss } from './use-backup-forms';
 
 type LoadStatus = 'loading' | 'ready' | 'failed';
 
@@ -36,6 +38,7 @@ type ProjectSchedulesState = {
 	status: LoadStatus;
 	loadError?: string;
 	policies: ProjectScheduleDraft[];
+	savedPolicies: ProjectScheduleDraft[];
 	policiesReportVolumes: boolean;
 	destinations: S3Destination[];
 	optionsStatus: LoadStatus;
@@ -47,6 +50,7 @@ const initialState: ProjectSchedulesState = {
 	session: '',
 	status: 'loading',
 	policies: [],
+	savedPolicies: [],
 	policiesReportVolumes: false,
 	destinations: [],
 	optionsStatus: 'loading',
@@ -78,9 +82,11 @@ async function loadPolicies(client: ArcaneClient, session: string, canListDestin
 				: Promise.resolve([] as S3Destination[])
 		]);
 		if (!isCurrent(session)) return;
+		const policies = collection.policies.map(ProjectScheduleDraft.fromPolicy);
 		useProjectSchedulesStore.setState({
 			status: 'ready',
-			policies: collection.policies.map(ProjectScheduleDraft.fromPolicy),
+			policies,
+			savedPolicies: policies,
 			policiesReportVolumes: supportsVolumeSelection(collection.policies, []),
 			destinations
 		});
@@ -153,8 +159,7 @@ export function useProjectSchedules() {
 	const canEdit = permissions.has('system-backups:update');
 	const canRunBackups = permissions.has('system-backups:create');
 	const nav = useBackupNavigation();
-	const dismiss = useDismiss();
-	useBackupSessionScope();
+	const isValid = useBackupSessionScope();
 
 	const [session] = useState(() => randomUUID());
 	const [busy, setBusy] = useState(false);
@@ -176,6 +181,7 @@ export function useProjectSchedules() {
 			status: s.status,
 			loadError: s.loadError,
 			policies: s.policies,
+			savedPolicies: s.savedPolicies,
 			destinations: s.destinations,
 			supportsVolumes: s.policiesReportVolumes || supportsVolumeSelection([], s.options)
 		}))
@@ -184,6 +190,9 @@ export function useProjectSchedules() {
 	const ready = current && state.status === 'ready';
 	const policies = current ? state.policies : [];
 	const supportsVolumes = current && state.supportsVolumes;
+	const leave = useUnsavedChanges(ready && !deepEqual(state.policies, state.savedPolicies), {
+		isValid
+	});
 
 	const save = async () => {
 		if (!client || !ready || busy) return;
@@ -195,7 +204,7 @@ export function useProjectSchedules() {
 		);
 		if (error === undefined) {
 			showToast(Toasts.success('Backup schedules saved'));
-			dismiss();
+			leave();
 		} else if (error !== '') {
 			setActionError(error);
 		}
@@ -233,7 +242,10 @@ export function useProjectSchedules() {
 			updatePolicy(policyID, (policy) => ({ ...policy, ...patch })),
 		remove: (policyID: string) =>
 			updatePolicies((list) => list.filter((policy) => policy.id !== policyID)),
-		add: () => updatePolicies((list) => [...list, ProjectScheduleDraft.make(randomUUID())]),
+		add: () => {
+			const draft = ProjectScheduleDraft.make(randomUUID(), newBackupSchedule());
+			updatePolicies((list) => [...list, draft]);
+		},
 		openTargets: (policyID: string, target: ProjectScheduleTarget) =>
 			nav.openProjectScheduleTargets(policyID, target),
 		run: (policyID: string) => void run(policyID),

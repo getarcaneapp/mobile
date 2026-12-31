@@ -8,6 +8,7 @@ import type { CreateS3Destination } from '@/sdk/models/backup/CreateS3Destinatio
 import type { S3Destination } from '@/sdk/models/backup/S3Destination';
 import { useClientManager } from '@/stores/client-manager';
 import { useFormError } from '@/ui/components/form-error-state';
+import { useChangedSinceOpen, useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useBackupNavigation } from './backup-routes';
@@ -172,7 +173,7 @@ export function useS3DestinationEditor(destination: S3Destination | undefined) {
 	const permissions = useGlobalPermissions();
 	const dismiss = useDismiss();
 	const alive = useAliveRef();
-	useBackupSessionScope();
+	const isCurrent = useBackupSessionScope();
 	useEmitOnDismiss('s3', destination === undefined);
 
 	const [name, setName] = useState(destination?.name ?? '');
@@ -207,6 +208,8 @@ export function useS3DestinationEditor(destination: S3Destination | undefined) {
 		useSsl: useSSL,
 		forcePathStyle
 	};
+	const hasChanges = useChangedSinceOpen(request);
+	const leave = useUnsavedChanges(hasChanges, { isValid: isCurrent });
 
 	const test = async () => {
 		const scope = backupRequestScope(() => alive.current);
@@ -242,7 +245,7 @@ export function useS3DestinationEditor(destination: S3Destination | undefined) {
 					setSecret('');
 					scope.check();
 					showToast(Toasts.success('S3 destination saved'));
-					dismiss();
+					leave();
 				} catch (error) {
 					if (!isCancellation(error)) setFormError(friendlyErrorMessage(error));
 				}

@@ -46,17 +46,21 @@ export function registerSheetConfirmationHost(hostID: string) {
 export function presentDeleteConfirmation(
 	config: DeleteConfirmationConfig,
 	options: { hostID?: string; onConfirmDismiss?: () => void; onDismiss?: () => void } = {}
-) {
+): () => void {
 	useDeleteConfirmationPresenter.getState().request?.onDismiss();
+	const id = `confirm-${Date.now()}-${nextID++}`;
 	useDeleteConfirmationPresenter.setState({
 		request: {
-			id: `confirm-${Date.now()}-${nextID++}`,
+			id,
 			hostID: options.hostID ?? sheetHostIDs.at(-1) ?? ROOT_CONFIRMATION_HOST,
 			config,
 			onConfirmDismiss: options.onConfirmDismiss ?? (() => {}),
 			onDismiss: options.onDismiss ?? (() => {})
 		}
 	});
+	return () => {
+		if (useDeleteConfirmationPresenter.getState().request?.id === id) clearDeleteConfirmation();
+	};
 }
 
 export function clearDeleteConfirmation() {

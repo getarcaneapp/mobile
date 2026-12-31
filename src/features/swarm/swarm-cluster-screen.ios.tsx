@@ -1,6 +1,5 @@
 import { Host } from '@/ui/host';
 import {
-	Alert,
 	Button,
 	HStack,
 	Label,
@@ -8,7 +7,6 @@ import {
 	List,
 	Menu,
 	ProgressView,
-	SecureField,
 	Section,
 	Spacer,
 	Text,
@@ -29,15 +27,14 @@ import {
 	textSelection,
 	tint
 } from '@expo/ui/swift-ui/modifiers';
-import { AlertAnchor } from '@/ui/components/alert-anchor';
 import { Stack } from 'expo-router';
 
 import { systemColors } from '@/theme/colors';
 import { DestructiveLabel } from '@/ui/components/labels';
 
 import { copyToClipboard, CopyValueRow } from './swarm-parts';
+import { SwarmUnlockPrompt } from './swarm-unlock-prompt';
 import { maskedToken, useSwarmCluster, type SwarmClusterModel } from './use-swarm-cluster';
-import { useSyncedNativeText } from '@/ui/components/synced-native-text';
 
 function TokenRow({
 	model,
@@ -84,17 +81,6 @@ function TokenRow({
 	);
 }
 
-function UnlockKeyField({
-	value,
-	onChangeText
-}: {
-	value: string;
-	onChangeText: (text: string) => void;
-}) {
-	const { state, onTextChange } = useSyncedNativeText(value, onChangeText);
-	return <SecureField text={state} placeholder="Unlock key" onTextChange={onTextChange} />;
-}
-
 export function SwarmClusterScreen() {
 	const model = useSwarmCluster();
 	const { info, tokens } = model;
@@ -131,7 +117,7 @@ export function SwarmClusterScreen() {
 							) : null}
 						</Section>
 					) : null}
-					{model.canUnlock ? (
+					{model.unlock.canUnlock ? (
 						<>
 							<Section
 								header={<Text>Join Tokens</Text>}
@@ -176,7 +162,7 @@ export function SwarmClusterScreen() {
 										<Label title="Show Unlock Key" systemImage="key" />
 									</Button>
 								)}
-								<Button onPress={model.beginUnlock}>
+								<Button onPress={model.unlock.begin}>
 									<Label title="Unlock Swarm" systemImage="lock.open" />
 								</Button>
 							</Section>
@@ -187,7 +173,7 @@ export function SwarmClusterScreen() {
 							<Button
 								role="destructive"
 								onPress={model.requestLeave}
-								modifiers={[tint(systemColors.red), disabled(model.isWorking)]}
+								modifiers={[tint(systemColors.red), disabled(model.isLeaving)]}
 							>
 								<DestructiveLabel
 									text="Leave Swarm"
@@ -206,21 +192,7 @@ export function SwarmClusterScreen() {
 						</Section>
 					) : null}
 				</List>
-				<Alert
-					title="Unlock Swarm"
-					isPresented={model.showUnlock}
-					onIsPresentedChange={model.setShowUnlock}
-				>
-					<AlertAnchor />
-					<Alert.Actions>
-						<UnlockKeyField value={model.unlockInput} onChangeText={model.setUnlockInput} />
-						<Button label="Unlock" onPress={model.commitUnlock} />
-						<Button label="Cancel" role="cancel" onPress={() => model.setShowUnlock(false)} />
-					</Alert.Actions>
-					<Alert.Message>
-						<Text>Enter the key shown when autolock was enabled.</Text>
-					</Alert.Message>
-				</Alert>
+				<SwarmUnlockPrompt unlock={model.unlock} />
 			</Host>
 		</>
 	);

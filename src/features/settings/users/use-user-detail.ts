@@ -6,6 +6,7 @@ import { withCleanup } from '@/core/with-cleanup';
 import { User, type UpdateUser, type UserGroupSummary } from '@/sdk/models/user/User';
 import { useClientManager } from '@/stores/client-manager';
 import { useFormError } from '@/ui/components/form-error-state';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { useSupportsGroups } from '../rbac/rbac-models';
@@ -50,6 +51,7 @@ export function useUserDetail() {
 	const hasChanges =
 		user !== undefined &&
 		(email !== (user.email ?? '') || displayName !== (user.displayName ?? ''));
+	const leave = useUnsavedChanges(hasChanges);
 
 	const revertChanges = () => {
 		if (!user) return;
@@ -76,7 +78,7 @@ export function useUserDetail() {
 					await client.users.update({ id: user.id, body });
 					showToast(Toasts.success('User updated'));
 					await notifyUpdate();
-					nav.back();
+					leave();
 				} catch (error) {
 					setFormError(friendlyErrorMessage(error));
 				}

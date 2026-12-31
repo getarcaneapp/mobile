@@ -13,6 +13,7 @@ import {
 	SavedConnectionCredential,
 	type ConnectionProfile
 } from '@/core/connection-profiles/connection-profile-sync';
+import { deepEqual } from '@/core/deep-equal';
 import { ConnectionProfileCopy } from '@/core/connection-profiles/connection-profile-copy';
 import { closeScreen } from '@/features/navigation/close-screen';
 import { useClientManager } from '@/stores/client-manager';
@@ -20,6 +21,7 @@ import { useConnectionProfileSelection } from '@/stores/connection-profile-selec
 import { syncStateDescription, useConnectionProfileStore } from '@/stores/connection-profile-store';
 import { presentDeleteConfirmation } from '@/ui/components/delete-confirmation';
 import { useFormError } from '@/ui/components/form-error-state';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 export const connectionProfilesConfirmationHost =
@@ -153,6 +155,9 @@ type CredentialLoadState = 'loading' | 'ready' | 'failed';
 
 export type HeaderDraft = { id: string; name: string; value: string };
 
+const headerValues = (headers: readonly { name: string; value: string }[]) =>
+	headers.map(({ name, value }) => ({ name, value }));
+
 const serverAddressChangedNotice = 'Re-enter the headers after changing the server address.';
 
 function matchesProfileURL(profile: ConnectionProfile, serverURL: string): boolean {
@@ -212,6 +217,9 @@ export function useConnectionProfileEditor() {
 	const [headersNotice, setHeadersNotice] = useState<string>();
 	const [formError, setFormError] = useFormError();
 	const [fieldsRevision, setFieldsRevision] = useState(0);
+	const draft = { name, serverURL, username, password, headers: headerValues(headers) };
+	const [saved, setSaved] = useState(draft);
+	const leave = useUnsavedChanges(Platform.OS === 'ios' && !deepEqual(draft, saved));
 
 	const loadCredential = () => {
 		if (!profile) {
@@ -230,6 +238,11 @@ export function useConnectionProfileEditor() {
 		if (credentialMatchesDraft(credential, profile, serverURL)) {
 			setUsernameState(credential.username);
 			setPasswordState(credential.password);
+			setSaved((current) => ({
+				...current,
+				username: credential.username,
+				password: credential.password
+			}));
 			setFieldsRevision((r) => r + 1);
 			setHasExistingCredential(true);
 		} else if (credential) {
@@ -237,6 +250,7 @@ export function useConnectionProfileEditor() {
 		}
 		if (savedHeaders.length > 0 && matchesProfileURL(profile, serverURL)) {
 			setHeaders(savedHeaders.map((header) => ({ id: randomUUID(), ...header })));
+			setSaved((current) => ({ ...current, headers: headerValues(savedHeaders) }));
 			setHasExistingHeaders(true);
 		} else if (savedHeaders.length > 0) {
 			setHeadersNotice(serverAddressChangedNotice);
@@ -272,7 +286,7 @@ export function useConnectionProfileEditor() {
 					ConnectionHeaders.make(headers)
 				);
 			showToast(Toasts.success(savedMessage));
-			closeScreen(router);
+			leave(() => closeScreen(router));
 		} catch (error) {
 			setFormError(errorText(error));
 		}

@@ -6,6 +6,7 @@ import { populate, registryUpdateBody } from '../use-registry-form';
 
 vi.mock('expo-router', () => ({}));
 vi.mock('@/stores/client-manager', () => ({}));
+vi.mock('@/ui/components/use-unsaved-changes', () => ({}));
 vi.mock('@/ui/toast', () => ({}));
 vi.mock('../../shared/settings-routes', () => ({}));
 

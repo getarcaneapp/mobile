@@ -7,6 +7,7 @@ import { Role } from '@/sdk/models/role/Role';
 import type { CreateUser } from '@/sdk/models/user/User';
 import { useClientManager } from '@/stores/client-manager';
 import { useFormError } from '@/ui/components/form-error-state';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import { collectAllRoles } from '../rbac/rbac-models';
@@ -23,13 +24,19 @@ export function useCreateUser() {
 	const [password, setPassword] = useState('');
 	const [email, setEmail] = useState('');
 	const [availableRoles, setAvailableRoles] = useState<Role[]>([]);
-	const [selectedRoleId, setSelectedRoleId] = useState('');
+	const [pickedRoleId, setPickedRoleId] = useState<string>();
 	const [isLoadingRoles, setIsLoadingRoles] = useState(
 		() => useClientManager.getState().client !== undefined
 	);
 	const [isLoading, setIsLoading] = useState(false);
 	const [formError, setFormError] = useFormError();
 
+	const defaultRoleId =
+		(availableRoles.find((role) => role.id === Role.BuiltIn.viewer) ?? availableRoles[0])?.id ?? '';
+	const selectedRoleId = pickedRoleId ?? defaultRoleId;
+	const leave = useUnsavedChanges(
+		username !== '' || password !== '' || email !== '' || selectedRoleId !== defaultRoleId
+	);
 	const canCreate = username !== '' && password !== '' && !isLoading && selectedRoleId !== '';
 
 	useEffect(() => {
@@ -40,11 +47,6 @@ export function useCreateUser() {
 			.then((roles) => {
 				if (cancelled) return;
 				setAvailableRoles(roles);
-				setSelectedRoleId(
-					(current) =>
-						current ||
-						(roles.find((role) => role.id === Role.BuiltIn.viewer)?.id ?? roles[0]?.id ?? '')
-				);
 			})
 			.catch((error: unknown) => {
 				if (!cancelled) setFormError(friendlyErrorMessage(error));
@@ -84,12 +86,12 @@ export function useCreateUser() {
 							)
 						);
 						if (payload) await payload.onSuccess();
-						nav.back();
+						leave();
 						return;
 					}
 					showToast(Toasts.success('User created'));
 					if (payload) await payload.onSuccess();
-					nav.back();
+					leave();
 				} catch (error) {
 					setFormError(friendlyErrorMessage(error));
 				}
@@ -107,7 +109,7 @@ export function useCreateUser() {
 		setEmail,
 		availableRoles,
 		selectedRoleId,
-		setSelectedRoleId,
+		setSelectedRoleId: setPickedRoleId,
 		isLoadingRoles,
 		formError,
 		canCreate,

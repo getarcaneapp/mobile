@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 const auth = vi.hoisted(() => ({
 	hasCredential: true,
-	me: vi.fn<() => Promise<unknown>>()
+	me: vi.fn<() => Promise<unknown>>(),
+	authenticate: vi.fn<() => Promise<unknown>>(),
+	finishTOTP: vi.fn<(args: { transactionId: string; code: string }) => Promise<unknown>>()
 }));
 const stored = vi.hoisted<Record<string, string | number>>(() => ({
 	serverURL: 'https://arcane.example.com'
@@ -66,7 +68,8 @@ vi.mock('@/stores/connection-profile-store', () => ({
 }));
 vi.mock('@/sdk/client/ArcaneClient', () => ({
 	ArcaneClient: class {
-		auth = { me: auth.me, logout: async () => {} };
+		auth = { me: auth.me, logout: async () => {}, authenticate: auth.authenticate };
+		passkeys = { finishTOTP: auth.finishTOTP };
 		authManager = {
 			hasRefreshCredential: async () => auth.hasCredential,
 			retirePendingAuthenticationOperations: () => {}
@@ -128,6 +131,37 @@ it('retries the connection after the server was restarting', async () => {
 	await retry;
 	expect(auth.me).toHaveBeenCalled();
 	vi.useRealTimers();
+});
+
+describe('signing in with an authenticator code', () => {
+	const challenge = {
+		transactionId: 'tx',
+		method: 'totp',
+		methods: ['totp'],
+		options: {},
+		expiresAt: '2027-01-01T00:00:00Z'
+	};
+
+	it('keeps the challenge after a wrong code and while the app is in the background', async () => {
+		auth.authenticate.mockResolvedValue({ kind: 'mfaRequired', value: challenge });
+		auth.finishTOTP.mockRejectedValue(
+			ArcaneError.server('BAD_REQUEST', 'invalid authenticator code')
+		);
+		const manager = useClientManager.getState();
+		await manager.login('kyle', 'password');
+		await manager.retryConnectionBootstrapIfNeeded();
+		await manager.completePendingMFAWithTOTP('123456');
+
+		expect(auth.finishTOTP).toHaveBeenCalledExactlyOnceWith({
+			transactionId: 'tx',
+			code: '123456'
+		});
+		expect(useClientManager.getState()).toMatchObject({
+			pendingMFAChallenge: challenge,
+			isLoading: false,
+			errorMessage: expect.stringMatching(/invalid authenticator code/i) as string
+		});
+	});
 });
 
 describe('demo after an app restart', () => {

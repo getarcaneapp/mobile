@@ -1,5 +1,6 @@
 import type * as API from '@getarcaneapp/types';
 import type { JSONValue } from '../../types/json';
+import type { WithFields } from '../base/compat';
 import type { ISODateString } from '../base/date';
 
 export type PasskeyCredential = Record<string, JSONValue>;
@@ -15,7 +16,14 @@ export type PasskeySummary = API.PasskeySummary;
 
 export type PasskeyCapabilities = API.PasskeyCapabilities;
 
-export type MFAStatus = API.MFAStatus;
+export type MFAStatus = WithFields<API.MFAStatus, { totpEnabled?: boolean }>;
+
+export interface TOTPEnrollment {
+	ceremonyId: string;
+	secret: string;
+	qrCode: string;
+	expiresAt: ISODateString;
+}
 
 export type RecoveryCodesResponse = API.RecoveryCodesResponse;
 
@@ -37,6 +45,17 @@ export interface MFAFinishRequest {
 }
 
 export type RecoveryCodeRequest = API.RecoveryBody;
+
+export type TOTPCodeRequest = API.RecoveryBody;
+
+export interface TOTPEnrollmentFinishRequest {
+	ceremonyId: string;
+	code: string;
+}
+
+export interface TOTPStepUpRequest {
+	code: string;
+}
 
 export type RenamePasskeyRequest = API.RenamePasskeyBody;
 

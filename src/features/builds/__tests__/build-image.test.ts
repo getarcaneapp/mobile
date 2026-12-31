@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
+import type { ContainerRegistry } from '@/sdk/models/containerRegistry/ContainerRegistry';
 import type { PublicSetting } from '@/sdk/models/settings/Settings';
 
 import {
@@ -9,8 +10,11 @@ import {
 	imageBuildDedupeKey,
 	imageBuildRequest,
 	imageBuildTargetName,
-	unknownBuildSettings
+	platformsPlaceholder,
+	unknownBuildSettings,
+	type BuildDraft
 } from '../build-image';
+import { pushDestination } from '../image-push';
 
 const setting = (key: string, value: string, locked = false): PublicSetting => ({
 	key,
@@ -19,9 +23,22 @@ const setting = (key: string, value: string, locked = false): PublicSetting => (
 	locked
 });
 
+const registry = (changes: Partial<ContainerRegistry> = {}): ContainerRegistry => ({
+	id: 'ghcr',
+	url: 'https://ghcr.io/acme',
+	username: 'robot',
+	insecure: false,
+	enabled: true,
+	registryType: 'generic',
+	repositoryNames: [],
+	createdAt: '',
+	updatedAt: '',
+	...changes
+});
+
 const defaults = [
 	setting('buildProvider', 'local'),
-	setting('buildDefaultPlatforms', 'linux/amd64, linux/arm64, '),
+	setting('buildDefaultPlatforms', 'linux/arm64, '),
 	setting('buildDefaultPull', 'true'),
 	setting('buildDefaultNoCache', 'false')
 ];
@@ -32,8 +49,11 @@ describe('build settings', () => {
 		expect(buildDraft(settings, {})).toEqual({
 			contextDir: '',
 			tags: '',
+			registryId: '',
+			repository: '',
+			pushTag: '',
 			provider: 'local',
-			platforms: 'linux/amd64, linux/arm64, ',
+			platforms: 'linux/arm64, ',
 			pull: true,
 			noCache: false
 		});
@@ -47,7 +67,7 @@ describe('build settings', () => {
 			provider: 'local',
 			contextDir: '/builds/test',
 			tags: ['app:latest', 'app:test'],
-			platforms: ['linux/amd64', 'linux/arm64'],
+			platforms: ['linux/arm64'],
 			pull: false,
 			noCache: true,
 			load: true
@@ -84,30 +104,89 @@ describe('build settings', () => {
 });
 
 describe('build errors', () => {
-	const error = (settings: PublicSetting[], provider = 'depot', tags = 'app:latest') => {
+	const error = (settings: PublicSetting[], edits: Partial<BuildDraft>) => {
 		const loaded = buildSettings(settings);
-		return buildDraftError(buildDraft(loaded, { provider, tags }), loaded);
+		const draft = buildDraft(loaded, edits);
+		return buildDraftError(draft, loaded, pushDestination(draft, [registry()]));
 	};
+	const depot = { provider: 'depot', repository: 'app', pushTag: '1.0' };
 	const project = setting('depotProjectId', 'id');
 	const token = setting('depotToken', 'XXXXXXXXXX');
 
 	it('asks for a tag, which every server requires', () => {
-		expect(error([], 'local', ' , ')).toBeTruthy();
-		expect(error([], 'local')).toBeUndefined();
+		expect(error([], { tags: ' , ' })).toBe('Enter at least one tag.');
+		expect(error([], { tags: 'app:latest' })).toBeUndefined();
+	});
+
+	it('allows several platforms with Depot only', () => {
+		const platforms = 'linux/amd64, linux/arm64';
+		expect(error([], { tags: 'app:latest', platforms })).toContain('one platform');
+		expect(error([], { tags: 'app:latest', platforms: 'linux/amd64, ' })).toBeUndefined();
+		expect(error([], { ...depot, platforms })).toBeUndefined();
+		expect(platformsPlaceholder(buildDraft(unknownBuildSettings, {}))).toBe('linux/amd64');
+		expect(platformsPlaceholder(buildDraft(unknownBuildSettings, depot))).toBe(platforms);
 	});
 
 	it('stops a Depot build when the server is missing its project ID or token', () => {
-		expect(error([project, setting('depotToken', '')])).toBeTruthy();
-		expect(error([setting('depotProjectId', ' '), token])).toBeTruthy();
-		expect(error([setting('depotConfigured', 'false')])).toBeTruthy();
-		expect(error([project, setting('depotToken', '')], 'local')).toBeUndefined();
+		expect(error([project, setting('depotToken', '')], depot)).toContain('project ID');
+		expect(error([setting('depotProjectId', ' '), token], depot)).toContain('project ID');
+		expect(error([setting('depotConfigured', 'false')], depot)).toContain('project ID');
+		expect(
+			error([project, setting('depotToken', '')], { provider: 'local', tags: 'app:latest' })
+		).toBeUndefined();
 	});
 
 	it('lets a Depot build through when it is configured or the server hides the details', () => {
-		expect(error([project, token])).toBeUndefined();
-		expect(error([setting('depotConfigured', 'true')])).toBeUndefined();
-		expect(error([project])).toBeUndefined();
-		expect(error([])).toBeUndefined();
+		expect(error([project, token], depot)).toBeUndefined();
+		expect(error([setting('depotConfigured', 'true')], depot)).toBeUndefined();
+		expect(error([project], depot)).toBeUndefined();
+		expect(error([], depot)).toBeUndefined();
+	});
+
+	it('asks for the push destination of a Depot build instead of the BuildKit tags', () => {
+		expect(error([], { ...depot, pushTag: '' })).toBe('Enter a tag.');
+		expect(error([], { ...depot, repository: ' ' })).toBe('Enter a repository.');
+		const draft = buildDraft(unknownBuildSettings, { ...depot, tags: 'app:latest' });
+		expect(buildDraftError(draft, unknownBuildSettings)).toBe('Select a registry.');
+	});
+});
+
+describe('build requests', () => {
+	const edits = {
+		contextDir: ' /builds/app ',
+		tags: 'app:latest, app:test',
+		repository: ' app ',
+		pushTag: ' 1.0 ',
+		platforms: 'linux/amd64, linux/arm64'
+	};
+	const request = (provider: string) => {
+		const draft = buildDraft(unknownBuildSettings, { ...edits, provider });
+		return imageBuildRequest(draft, pushDestination(draft, [registry()]));
+	};
+
+	it('pushes one full reference with Depot and never loads it', () => {
+		expect(request('depot')).toEqual({
+			provider: 'depot',
+			contextDir: '/builds/app',
+			tags: ['ghcr.io/acme/app:1.0'],
+			platforms: ['linux/amd64', 'linux/arm64'],
+			pull: false,
+			noCache: false,
+			push: true,
+			load: false
+		});
+	});
+
+	it('loads every tag with BuildKit and leaves the push destination out', () => {
+		expect(request('local')).toEqual({
+			provider: 'local',
+			contextDir: '/builds/app',
+			tags: ['app:latest', 'app:test'],
+			platforms: ['linux/amd64', 'linux/arm64'],
+			pull: false,
+			noCache: false,
+			load: true
+		});
 	});
 });
 

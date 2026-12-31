@@ -1,6 +1,8 @@
 import type { ImageBuildRequest } from '@/sdk/models/image/ImageBuild';
 import type { PublicSetting } from '@/sdk/models/settings/Settings';
 
+import type { PushDestination, PushDraft } from './image-push';
+
 export const buildProviderOptions = [
 	{ label: 'BuildKit', value: 'local' },
 	{ label: 'Depot', value: 'depot' }
@@ -13,7 +15,7 @@ export type BuildOptions = {
 	noCache: boolean;
 };
 
-export type BuildDraft = BuildOptions & { contextDir: string; tags: string };
+export type BuildDraft = BuildOptions & PushDraft & { contextDir: string; tags: string };
 
 export type BuildSettings = {
 	options: BuildOptions;
@@ -43,8 +45,21 @@ export function buildSettings(settings: readonly PublicSetting[]): BuildSettings
 export const unknownBuildSettings = buildSettings([]);
 
 export function buildDraft(settings: BuildSettings, edits: Partial<BuildDraft>): BuildDraft {
-	return { contextDir: '', tags: '', ...settings.options, ...edits };
+	return {
+		contextDir: '',
+		tags: '',
+		registryId: '',
+		repository: '',
+		pushTag: '',
+		...settings.options,
+		...edits
+	};
 }
+
+export const isDepotBuild = (draft: BuildDraft) => draft.provider === 'depot';
+
+export const platformsPlaceholder = (draft: BuildDraft) =>
+	isDepotBuild(draft) ? 'linux/amd64, linux/arm64' : 'linux/amd64';
 
 const splitList = (text: string) =>
 	text
@@ -52,21 +67,36 @@ const splitList = (text: string) =>
 		.map((item) => item.trim())
 		.filter(Boolean);
 
-export function buildDraftError(draft: BuildDraft, settings: BuildSettings): string | undefined {
-	if (splitList(draft.tags).length === 0) return 'Enter at least one tag.';
-	if (draft.provider === 'depot' && settings.depotConfigured === false)
+export function buildDraftError(
+	draft: BuildDraft,
+	settings: BuildSettings,
+	destination?: PushDestination
+): string | undefined {
+	if (!isDepotBuild(draft)) {
+		if (splitList(draft.tags).length === 0) return 'Enter at least one tag.';
+		if (splitList(draft.platforms).length > 1)
+			return 'BuildKit can only build one platform at a time.';
+		return undefined;
+	}
+	if (settings.depotConfigured === false)
 		return 'Depot needs a project ID and token on this agent.';
-	return undefined;
+	return destination ? destination.error : 'Select a registry.';
 }
 
-export function imageBuildRequest(draft: BuildDraft): ImageBuildRequest {
-	return {
-		...draft,
+export function imageBuildRequest(
+	draft: BuildDraft,
+	destination?: PushDestination
+): ImageBuildRequest {
+	const options = {
+		provider: draft.provider,
 		contextDir: draft.contextDir.trim(),
-		tags: splitList(draft.tags),
 		platforms: splitList(draft.platforms),
-		load: true
+		pull: draft.pull,
+		noCache: draft.noCache
 	};
+	if (!isDepotBuild(draft)) return { ...options, tags: splitList(draft.tags), load: true };
+	const reference = destination?.reference;
+	return { ...options, tags: reference ? [reference] : [], push: true, load: false };
 }
 
 export function imageBuildTargetName(request: ImageBuildRequest): string {

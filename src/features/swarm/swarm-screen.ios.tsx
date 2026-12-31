@@ -24,6 +24,7 @@ import { LinkRow } from '@/features/containers/container-sections';
 
 import { shortID, swarmDate } from './swarm-common';
 import { useSwarmNavigation } from './swarm-routes';
+import { SwarmUnlockPrompt } from './swarm-unlock-prompt';
 import { useSwarmHub } from './use-swarm';
 
 export function SwarmScreen({
@@ -33,13 +34,14 @@ export function SwarmScreen({
 	environmentID: EnvironmentID;
 	environmentName: string;
 }) {
-	const hub = useSwarmHub(environmentID);
+	const hub = useSwarmHub(environmentID, environmentName);
 	const swarm = useSwarmNavigation();
 	const accent = useAccentColor();
-	const { info } = hub;
+	const { active } = hub;
+	const info = active?.info;
 
 	let content;
-	if (hub.isActive === true) {
+	if (active) {
 		content = (
 			<List
 				modifiers={[
@@ -88,10 +90,10 @@ export function SwarmScreen({
 						) : null}
 					</Section>
 				) : null}
-				{hub.errorMessage !== undefined ? (
+				{active.errorMessage !== undefined ? (
 					<Section>
 						<ErrorBanner
-							message={hub.errorMessage}
+							message={active.errorMessage}
 							severity="warning"
 							retry={() => void hub.load()}
 						/>
@@ -138,24 +140,8 @@ export function SwarmScreen({
 				</Section>
 			</List>
 		);
-	} else if (hub.errorMessage !== undefined) {
-		content = (
-			<UnavailableView
-				title="Couldn't Load Swarm"
-				systemImage="exclamationmark.triangle"
-				description={hub.errorMessage}
-				actions={[{ title: 'Try Again', onPress: () => void hub.load() }]}
-			/>
-		);
-	} else if (hub.isActive === false) {
-		content = (
-			<UnavailableView
-				title="Not in a Swarm"
-				systemImage="square.stack.3d.up.slash"
-				description={`${environmentName} isn't part of a Docker swarm. Set one up in Arcane on the web.`}
-				actions={[{ title: 'Check Again', onPress: hub.checkAgain, isBusy: hub.isChecking }]}
-			/>
-		);
+	} else if (hub.notice) {
+		content = <UnavailableView {...hub.notice} />;
 	}
 
 	return (
@@ -165,6 +151,7 @@ export function SwarmScreen({
 				<ResourceListContainer isLoading={content === undefined} label="Loading Swarm…" compact>
 					{content}
 				</ResourceListContainer>
+				<SwarmUnlockPrompt unlock={hub.unlock} />
 			</Host>
 		</>
 	);

@@ -3,6 +3,7 @@ import { Button, Section, Toggle } from '@expo/ui/swift-ui';
 
 import { FormNumberField, FormPicker, FormTextField } from '@/ui/components/form-fields';
 import { boundedNumber } from '@/ui/components/form-fields.types';
+import { ScheduleField } from '@/ui/components/schedule-field';
 
 import { BackupFormChrome } from './backup-form-chrome';
 import { BackupDestinationPicker } from './backup-forms-screens';
@@ -28,13 +29,10 @@ function BackupPolicyEditorScreenContent() {
 							isOn={policy.enabled}
 							onIsOnChange={(enabled) => set({ enabled })}
 						/>
-						<FormTextField
-							title="Cron schedule"
-							placeholder=""
-							text={policy.schedule}
-							onChangeText={(schedule) => set({ schedule })}
-							autocapitalization="never"
-							autocorrectionDisabled
+						<ScheduleField
+							value={policy.schedule}
+							onChange={(schedule) => set({ schedule })}
+							environmentID={model.environmentID}
 						/>
 						<FormNumberField
 							title="Backups to keep"

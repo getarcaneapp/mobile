@@ -48,6 +48,7 @@ import {
 	type ServiceAction
 } from './use-project-detail';
 import { pluralCount } from '@/core/plural';
+import { distinctPortLabels } from '@/core/port-bindings';
 
 function RowPressable({ onPress, children }: { onPress?: () => void; children: ReactNode }) {
 	return (
@@ -237,7 +238,7 @@ function ServiceRow({ model, row }: { model: ProjectDetailModel; row: RuntimeRow
 							numberOfLines={1}
 							style={{ fontFamily: monoFamily, fontSize: 11, color: colors.secondaryLabel }}
 						>
-							{service.ports.join(', ')}
+							{distinctPortLabels(service.ports).join(', ')}
 						</Text>
 					) : null}
 					{container === undefined ? (

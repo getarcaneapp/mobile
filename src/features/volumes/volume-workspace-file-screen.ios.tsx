@@ -23,7 +23,7 @@ import {
 	textInputAutocapitalization,
 	textSelection
 } from '@expo/ui/swift-ui/modifiers';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { View } from 'react-native';
 
 import { systemColors } from '@/theme/colors';
@@ -47,7 +47,6 @@ export function VolumeWorkspaceFileScreen() {
 
 	return (
 		<View style={{ flex: 1 }}>
-			<Stack.Screen options={{ gestureEnabled: !model.hasChanges }} />
 			<Host style={{ flex: 1 }}>
 				<NavigationStack>
 					<Toolbar>
@@ -109,7 +108,7 @@ export function VolumeWorkspaceFileScreen() {
 						<Toolbar.Content>
 							<ToolbarItem placement="cancellationAction">
 								<Button
-									label={model.hasChanges ? 'Discard' : 'Done'}
+									label={model.hasChanges ? 'Cancel' : 'Done'}
 									onPress={model.dismiss}
 									modifiers={toolbarSymbol}
 								/>

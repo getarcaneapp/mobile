@@ -8,9 +8,11 @@ import {
 	SavedConnectionCredential,
 	type ConnectionProfile
 } from '@/core/connection-profiles/connection-profile-sync';
+import { normalizedTOTPCode } from '@/core/auth/totp';
 import { ConnectionProfileCopy } from '@/core/connection-profiles/connection-profile-copy';
 import { proxyAuthenticationMessage } from '@/core/errors';
 import { hostAndPort } from '@/core/networking/server-identity';
+import { ArcanePasskeyAuthenticator } from '@/sdk/passkeys/ArcanePasskeyAuthenticator';
 import { useClientManager } from '@/stores/client-manager';
 import { useConnectionProfileSelection } from '@/stores/connection-profile-selection';
 import { useConnectionProfileStore } from '@/stores/connection-profile-store';
@@ -18,7 +20,7 @@ import { useLaunchSplash } from '@/stores/launch-splash-store';
 import { useAccentColor } from '@/theme/accent';
 import { showToast, Toasts } from '@/ui/toast';
 
-export type LoginField = 'serverURL' | 'username' | 'password' | 'recoveryCode';
+export type LoginField = 'serverURL' | 'username' | 'password' | 'mfaCode';
 
 type PendingPasswordCredentialChange = { serverURL: string; username: string; password: string };
 
@@ -31,12 +33,18 @@ const passwordManagerOffered = new Set<string>();
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+function mfaSubtitle(offersPasskey: boolean, usesTOTP: boolean): string {
+	if (offersPasskey) return `Use a passkey or ${usesTOTP ? 'authenticator' : 'recovery'} code`;
+	return usesTOTP ? 'Enter the code from your authenticator app' : 'Enter a recovery code';
+}
+
 export function useLoginModel() {
 	const router = useRouter();
 	const brandColor = useAccentColor();
 	const manager = useClientManager(
 		useShallow((s) => ({
 			serverURL: s.serverURL,
+			parsedServerURL: s.parsedServerURL,
 			authState: s.authState,
 			isLoading: s.isLoading,
 			isStartingDemo: s.isStartingDemo,
@@ -62,7 +70,8 @@ export function useLoginModel() {
 	const [serverURL, setServerURLState] = useState(manager.serverURL);
 	const [username, setUsername] = useState('');
 	const [password, setPassword] = useState('');
-	const [recoveryCode, setRecoveryCode] = useState('');
+	const [mfaCode, setMFACode] = useState('');
+	const [recoveryTransactionID, setRecoveryTransactionID] = useState<string>();
 	const [showSetup, setShowSetup] = useState(false);
 	const [showsPasswordForm, setShowsPasswordForm] = useState(false);
 	const [savedSignInOffer, setSavedSignInOffer] = useState<SavedSignInOffer>();
@@ -84,6 +93,15 @@ export function useLoginModel() {
 	const isOIDCAvailable = manager.loginCapabilities?.oidcEnabled === true;
 	const shouldShowPasswordFields = isLocalAuthAvailable && (!isOIDCAvailable || showsPasswordForm);
 
+	const challenge = manager.pendingMFAChallenge;
+	const offersTOTP = challenge?.methods.includes('totp') === true;
+	const offersMFAPasskey =
+		challenge?.methods.includes('passkey') === true &&
+		(!offersTOTP ||
+			ArcanePasskeyAuthenticator.serverOrigin(manager.parsedServerURL ?? '') !== undefined);
+	const usesTOTP = offersTOTP && recoveryTransactionID !== challenge?.transactionId;
+	const enteredMFACode = usesTOTP ? normalizedTOTPCode(mfaCode) : mfaCode.trim() || undefined;
+
 	const showsProxyNotice =
 		manager.isProxyBlocked &&
 		!isSetupMode &&
@@ -99,12 +117,12 @@ export function useLoginModel() {
 		serverURL?: string;
 		username?: string;
 		password?: string;
-		recoveryCode?: string;
+		mfaCode?: string;
 	}) => {
 		if (next.serverURL !== undefined) setServerURLState(next.serverURL);
 		if (next.username !== undefined) setUsername(next.username);
 		if (next.password !== undefined) setPassword(next.password);
-		if (next.recoveryCode !== undefined) setRecoveryCode(next.recoveryCode);
+		if (next.mfaCode !== undefined) setMFACode(next.mfaCode);
 		setFieldsRevision((r) => r + 1);
 	};
 
@@ -276,7 +294,7 @@ export function useLoginModel() {
 			return;
 		}
 		if (isSetupMode) focus('serverURL');
-		else if (state.pendingMFAChallenge) focus('recoveryCode');
+		else if (state.pendingMFAChallenge) focus('mfaCode');
 		else if (state.isLocalAuthAvailable() && (!state.isOIDCAvailable() || showsPasswordForm))
 			focus('username');
 	});
@@ -289,6 +307,15 @@ export function useLoginModel() {
 		const timer = setTimeout(launchFocusTask(), 350);
 		return () => clearTimeout(timer);
 	}, [isLaunchSplashPresented]);
+
+	const mfaTransactionID = challenge?.transactionId;
+	const focusesMFACode = challenge !== undefined && !offersMFAPasskey;
+	const focusMFACode = useEffectEvent(() => focus('mfaCode'));
+	useEffect(() => {
+		if (!focusesMFACode) return;
+		const timer = setTimeout(() => focusMFACode(), 350);
+		return () => clearTimeout(timer);
+	}, [focusesMFACode, mfaTransactionID, usesTOTP]);
 
 	const connectToServer = () => {
 		focus(null);
@@ -341,17 +368,20 @@ export function useLoginModel() {
 		}
 	};
 
+	const secondaryDisabled =
+		manager.isLoading || manager.isOIDCSigningIn || manager.isPasskeySigningIn;
+
 	return {
 		mode,
 		brandColor,
 		serverURL,
 		username,
 		password,
-		recoveryCode,
+		mfaCode,
 		setServerURL,
 		setUsername,
 		setPassword,
-		setRecoveryCode,
+		setMFACode,
 		fieldsRevision,
 		focusedField,
 		isSetupMode,
@@ -387,7 +417,11 @@ export function useLoginModel() {
 			}
 		},
 		demoExpiredMessage: manager.demoExpiredMessage,
-		pendingMFAChallenge: manager.pendingMFAChallenge,
+		pendingMFAChallenge: challenge,
+		offersMFAPasskey,
+		offersTOTP,
+		usesTOTP,
+		mfaCodeDisabled: enteredMFACode === undefined || secondaryDisabled,
 		isLocalAuthAvailable,
 		isOIDCAvailable,
 		showsPasswordForm,
@@ -397,13 +431,13 @@ export function useLoginModel() {
 			? 'Setting things up for you…'
 			: isSetupMode
 				? 'Connect to your Arcane server'
-				: manager.pendingMFAChallenge
-					? 'Use a passkey or a recovery code to finish signing in'
+				: challenge
+					? mfaSubtitle(offersMFAPasskey, usesTOTP)
 					: 'Sign in to continue',
 		showsServerChip: !isSetupMode && !manager.isStartingDemo && !manager.pendingMFAChallenge,
 		showsDemoBanner: !manager.pendingMFAChallenge,
 		serverDisplayName: hostAndPort(manager.serverURL) ?? manager.serverURL,
-		secondaryDisabled: manager.isLoading || manager.isOIDCSigningIn || manager.isPasskeySigningIn,
+		secondaryDisabled,
 		savedSignInOffer,
 		savedSignInPrompt: ConnectionProfileCopy.savedSignInPrompt,
 
@@ -456,13 +490,25 @@ export function useLoginModel() {
 		},
 		completeMFAWithPasskey: () =>
 			void finishMFA(() => useClientManager.getState().completePendingMFAWithPasskey()),
-		completeMFAWithRecoveryCode: () =>
+		completeMFAWithCode: () => {
+			const { isLoading, completePendingMFAWithTOTP, completePendingMFAWithRecoveryCode } =
+				useClientManager.getState();
+			if (enteredMFACode === undefined || isLoading) return;
 			void finishMFA(() =>
-				useClientManager.getState().completePendingMFAWithRecoveryCode(recoveryCode)
-			),
+				usesTOTP
+					? completePendingMFAWithTOTP(enteredMFACode)
+					: completePendingMFAWithRecoveryCode(enteredMFACode)
+			);
+		},
+		switchMFACode: () => {
+			focus(null);
+			assignFields({ mfaCode: '' });
+			useClientManager.getState().setErrorMessage(undefined);
+			setRecoveryTransactionID(usesTOTP ? challenge?.transactionId : undefined);
+		},
 		backToSignIn: () => {
 			focus(null);
-			assignFields({ recoveryCode: '' });
+			assignFields({ mfaCode: '' });
 			pendingPasswordCredentialChange.current = undefined;
 			useClientManager.getState().cancelPendingMFA();
 		},

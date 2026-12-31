@@ -6,6 +6,12 @@ import { useClientManager } from '@/stores/client-manager';
 import { environmentIsOnline } from '@/stores/dashboard-stream-logic';
 import { environmentDisplayName, useEnvironmentsStore } from '@/stores/environments-store';
 import { agentSettingPatch, type AgentSettings } from './agent-setting-groups';
+import {
+	canUpdateSchedules,
+	canUpdateSetting,
+	canUpdateSettings,
+	saveSettingChanges
+} from './agent-settings-save';
 
 export type SettingsScopeOption = { id: string; name: string; offline: boolean };
 
@@ -37,8 +43,16 @@ export async function loadAgentSettings(client: ArcaneClient, options: SettingsS
 			settings: settings
 				.filter((setting) => setting.scope === 'environment')
 				.map((setting) => (setting.sensitive ? { ...setting, value: '' } : setting)),
-			readOnly: !hasPermission(Permission.EnvironmentSettings.update, agent.id)
+			readOnly: !canUpdateSettings(agent.id),
+			schedulesReadOnly: !canUpdateSchedules(agent.id)
 		};
+	});
+}
+
+export function applySavedValues(entry: AgentSettings, saved: Readonly<Record<string, string>>) {
+	entry.settings = entry.settings.map((setting) => {
+		const value = saved[setting.key];
+		return value === undefined ? setting : { ...setting, value };
 	});
 }
 
@@ -58,27 +72,16 @@ export async function saveAgentSettings(
 		.filter(({ body }) => Object.keys(body).length);
 	if (
 		pending.some(
-			({ entry }) =>
-				!online.has(entry.id) || !hasPermission(Permission.EnvironmentSettings.update, entry.id)
+			({ entry, body }) =>
+				!online.has(entry.id) || Object.keys(body).some((key) => !canUpdateSetting(entry.id, key))
 		)
 	)
 		throw new Error('An agent is offline or read-only. Check access before saving.');
 	const failures = await mapWithConcurrency(pending, 4, async ({ entry, body }) => {
-		if (
-			client !== useClientManager.getState().client ||
-			!hasPermission(Permission.EnvironmentSettings.update, entry.id)
-		)
-			return entry.name;
-		try {
-			await client.settings.updateSettings({ envID: entry.id, body });
-			entry.settings = entry.settings.map((s) => {
-				const value = body[s.key];
-				return value === undefined ? s : { ...s, value };
-			});
-			return undefined;
-		} catch {
-			return entry.name;
-		}
+		if (client !== useClientManager.getState().client) return entry.name;
+		const { saved, error } = await saveSettingChanges(client, entry.id, body);
+		applySavedValues(entry, saved);
+		return error === undefined ? undefined : entry.name;
 	});
 	const failed = failures.filter((name) => name !== undefined);
 	if (failed.length)

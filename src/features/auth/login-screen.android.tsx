@@ -54,12 +54,12 @@ export function LoginScreen() {
 	const serverURLRef = useRef<TextInputInstance>(null);
 	const usernameRef = useRef<TextInputInstance>(null);
 	const passwordRef = useRef<TextInputInstance>(null);
-	const recoveryCodeRef = useRef<TextInputInstance>(null);
+	const mfaCodeRef = useRef<TextInputInstance>(null);
 	const refs: Refs = {
 		serverURL: serverURLRef,
 		username: usernameRef,
 		password: passwordRef,
-		recoveryCode: recoveryCodeRef
+		mfaCode: mfaCodeRef
 	};
 	useLayoutEffect(() => {
 		model.bindFocus((field) => {
@@ -336,19 +336,21 @@ function FormCard({ model, refs }: { model: LoginModel; refs: Refs }) {
 		return (
 			<Card>
 				<Field
-					inputRef={refs.recoveryCode}
+					key={model.usesTOTP ? 'totp' : 'recovery'}
+					inputRef={refs.mfaCode}
 					model={model}
-					field="recoveryCode"
-					icon="key.viewfinder"
-					label="Recovery Code"
-					placeholder="Enter recovery code"
-					value={model.recoveryCode}
-					onChangeText={model.setRecoveryCode}
+					field="mfaCode"
+					icon={model.usesTOTP ? 'lock.shield' : 'key.viewfinder'}
+					label={model.usesTOTP ? 'Authenticator Code' : 'Recovery Code'}
+					placeholder={model.usesTOTP ? 'Enter 6-digit code' : 'Enter recovery code'}
+					value={model.mfaCode}
+					onChangeText={model.setMFACode}
 					autoCapitalize="none"
 					autoCorrect={false}
 					autoComplete="one-time-code"
+					keyboardType={model.usesTOTP ? 'number-pad' : 'default'}
 					returnKeyType="go"
-					onSubmitEditing={model.completeMFAWithRecoveryCode}
+					onSubmitEditing={model.completeMFAWithCode}
 				/>
 			</Card>
 		);
@@ -442,22 +444,31 @@ function Actions({ model }: { model: LoginModel }) {
 		);
 	}
 	if (model.pendingMFAChallenge) {
+		const CodeButton = model.offersMFAPasskey ? TonalButton : FilledButton;
 		return (
 			<View style={{ gap: 10 }}>
-				<FilledButton
-					title="Continue with Passkey"
-					icon="person.badge.key.fill"
-					loading={model.isPasskeySigningIn}
-					disabled={model.isLoading || model.isPasskeySigningIn}
-					onPress={model.completeMFAWithPasskey}
-				/>
-				<TonalButton
-					title="Use Recovery Code"
-					icon="key.viewfinder"
+				{model.offersMFAPasskey ? (
+					<FilledButton
+						title="Continue with Passkey"
+						icon="person.badge.key.fill"
+						loading={model.isPasskeySigningIn}
+						disabled={model.isLoading || model.isPasskeySigningIn}
+						onPress={model.completeMFAWithPasskey}
+					/>
+				) : null}
+				<CodeButton
+					title={model.usesTOTP ? 'Verify Code' : 'Use Recovery Code'}
+					icon={model.usesTOTP ? 'lock.shield' : 'key.viewfinder'}
 					loading={model.isLoading}
-					disabled={!model.recoveryCode.trim() || model.secondaryDisabled}
-					onPress={model.completeMFAWithRecoveryCode}
+					disabled={model.mfaCodeDisabled}
+					onPress={model.completeMFAWithCode}
 				/>
+				{model.offersTOTP ? (
+					<TextButton
+						title={model.usesTOTP ? 'Use Recovery Code' : 'Use Authenticator Code'}
+						onPress={model.switchMFACode}
+					/>
+				) : null}
 				<TextButton title="Back to Sign In" onPress={model.backToSignIn} />
 			</View>
 		);

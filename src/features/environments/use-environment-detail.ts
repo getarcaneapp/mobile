@@ -25,6 +25,7 @@ import {
 } from '@/ui/components/settings-form-draft';
 import { noFormError } from '@/ui/components/form-error-state';
 import type { EnvironmentSecuritySection } from '@/ui/components/settings-form.types';
+import { useUnsavedChanges } from '@/ui/components/use-unsaved-changes';
 import { showToast, Toasts } from '@/ui/toast';
 
 import {
@@ -72,6 +73,7 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 
 	const { draft, token: draftToken } = useEnvironmentSettingsDraft(environmentID, environmentName);
 	const hasChanges = useDraft(draft, draftHasChanges);
+	useUnsavedChanges(hasChanges);
 	const isSaving = useDraft(draft, (s) => s.isSaving);
 	const draftIsLoading = useDraft(draft, (s) => s.isLoading);
 	const draftHasLoaded = useDraft(draft, (s) => s.hasLoaded);
@@ -259,12 +261,9 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 		() => push('system-upgrade', { envID: environmentID, name: title }),
 		[push, environmentID, title]
 	);
-	const openSchedules = useCallback(
-		() =>
-			push(`environment/${encodeURIComponent(environmentID)}/schedules`, {
-				name: environment?.name ?? ''
-			}),
-		[push, environmentID, environment?.name]
+	const openJobs = useCallback(
+		() => push('jobs-list', { envID: environmentID }),
+		[push, environmentID]
 	);
 	const openMetrics = useCallback(
 		() => push(`environment/${encodeURIComponent(environmentID)}/metrics`, { name: title }),
@@ -333,7 +332,7 @@ export function useEnvironmentDetail(environmentID: string, environmentName: str
 		saveSettings,
 		revertSettings,
 		openUpgrade,
-		openSchedules,
+		openJobs,
 		openGitOps,
 		openMetrics
 	};

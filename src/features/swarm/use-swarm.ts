@@ -1,40 +1,34 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import type { EnvironmentID } from '@/sdk/client/environment';
-import type { SwarmInfo } from '@/sdk/models/swarm/SwarmInfo';
 import { useClientManager } from '@/stores/client-manager';
 
 import { useOnChange } from '@/features/containers/hooks';
 
-import { latestRun } from './latest-run';
-import { loadHub } from './load-swarm-hub';
+import { createHubLoader, mergeHub, type SwarmHub } from './load-swarm-hub';
 import { useSwarmVersion } from './swarm-common';
+import { swarmHubNotice } from './swarm-hub-notice';
+import { useSwarmLeave } from './use-swarm-leave';
+import { useSwarmUnlock } from './use-swarm-unlock';
 
-export function useSwarmHub(environmentID: EnvironmentID) {
+export function useSwarmHub(environmentID: EnvironmentID, environmentName: string) {
 	const client = useClientManager((s) => s.client);
-	const [isActive, setIsActive] = useState<boolean>();
-	const [info, setInfo] = useState<SwarmInfo>();
-	const [errorMessage, setErrorMessage] = useState<string>();
+	const [hub, setHub] = useState<SwarmHub>();
 	const [isChecking, setIsChecking] = useState(false);
-	const [beginLoad] = useState(latestRun);
+	const [loader] = useState(createHubLoader);
 	const swarmVersion = useSwarmVersion(environmentID);
 
 	const load = useCallback(async () => {
 		const current = useClientManager.getState().client;
 		if (!current) return;
-		const isCurrent = beginLoad();
-		const next = await loadHub(current, environmentID);
-		if (!isCurrent()) return;
-		if (next.isActive !== undefined) {
-			setIsActive(next.isActive);
-			setInfo(next.info);
-		}
-		setErrorMessage(next.errorMessage);
-	}, [beginLoad, environmentID]);
+		const next = await loader.load(current, environmentID);
+		if (next) setHub((previous) => mergeHub(previous, next));
+	}, [loader, environmentID]);
 
 	useEffect(() => {
 		void load();
-	}, [load, client]);
+		return () => loader.cancel();
+	}, [load, loader, client]);
 	useOnChange(swarmVersion, () => void load());
 
 	const checkAgain = () => {
@@ -42,5 +36,19 @@ export function useSwarmHub(environmentID: EnvironmentID) {
 		void load().finally(() => setIsChecking(false));
 	};
 
-	return { isActive, info, errorMessage, isChecking, load, checkAgain };
+	const unlock = useSwarmUnlock(environmentID, {
+		onUnlocked: () => {
+			loader.expectActive();
+			setHub(undefined);
+		},
+		onFailed: () => void load()
+	});
+	const leave = useSwarmLeave(environmentID, { forceOnly: true });
+
+	return {
+		active: hub?.state === 'active' ? hub : undefined,
+		notice: hub && swarmHubNotice(hub, { environmentName, isChecking, checkAgain, unlock, leave }),
+		unlock,
+		load
+	};
 }

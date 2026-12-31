@@ -19,7 +19,7 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 
 import { systemColors } from '@/theme/colors';
-import { FormSecureField } from '@/ui/components/form-fields';
+import { FormSecureField, FormTextField } from '@/ui/components/form-fields';
 
 import type { StepUpSheetProps } from './step-up-sheet.types';
 import { useStepUpSheet } from './use-step-up-sheet';
@@ -28,7 +28,7 @@ import { sheetGlassModifiers } from '@/ui/components/swiftui-surfaces';
 function StepUpContent(props: StepUpSheetProps) {
 	const sheet = useStepUpSheet(props);
 	return (
-		<NavigationStack modifiers={[presentationDetents(['medium'])]}>
+		<NavigationStack modifiers={[presentationDetents([props.allowsCode ? 'large' : 'medium'])]}>
 			<Toolbar>
 				<Form
 					modifiers={[
@@ -63,6 +63,28 @@ function StepUpContent(props: StepUpSheetProps) {
 							<Button onPress={sheet.submitPasskey} modifiers={[disabled(sheet.isLoading)]}>
 								<Label title="Continue with Passkey" systemImage="person.badge.key.fill" />
 							</Button>
+						</Section>
+					) : null}
+					{props.allowsCode ? (
+						<Section
+							title="Authenticator App"
+							footer={sheet.codeFooter ? <Text>{sheet.codeFooter}</Text> : undefined}
+						>
+							<FormTextField
+								title="Code"
+								placeholder="6-digit code"
+								text={sheet.code}
+								onChangeText={sheet.setCode}
+								keyboardType="numeric"
+								textContentType="oneTimeCode"
+								autocapitalization="never"
+								autocorrectionDisabled
+							/>
+							<Button
+								label="Verify Code"
+								onPress={sheet.submitCode}
+								modifiers={[disabled(sheet.codeDisabled)]}
+							/>
 						</Section>
 					) : null}
 					{sheet.errorMessage ? (

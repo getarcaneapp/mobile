@@ -1134,7 +1134,7 @@ export function ProjectFilesScreen() {
 
 	return (
 		<View style={{ flex: 1 }}>
-			<Stack.Screen options={{ gestureEnabled: !model.hasChanges }} />
+			<Stack.Screen options={{ gestureEnabled: !model.isSaving }} />
 			<Host style={{ flex: 1 }}>
 				<NavigationStack path={path} onPathChange={setPath} modifiers={[disabled(model.isSaving)]}>
 					{root}

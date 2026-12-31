@@ -15,6 +15,20 @@ export type ReleaseNote = {
 
 export const releaseNotes: ReleaseNote[] = [
 	{
+		version: '0.16.2',
+		new: [
+			{
+				text: 'Authenticator app codes for two-factor sign-in and identity checks.',
+				appliesTo: 'v3'
+			},
+			{ text: 'Start and Stop for Swarm stacks.', appliesTo: 'v3' }
+		],
+		fixed: [
+			{ text: 'Adding more than one passkey being unavailable.', appliesTo: 'both' },
+			{ text: 'A wrong password when confirming your identity signing you out.', appliesTo: 'both' }
+		]
+	},
+	{
 		version: '0.16.1',
 		new: [
 			{
@@ -22,7 +36,11 @@ export const releaseNotes: ReleaseNote[] = [
 				appliesTo: 'both'
 			},
 			{ text: 'Activities page in More.', appliesTo: 'both' },
-			{ text: 'Start and Stop for Swarm stacks.', appliesTo: 'v3' }
+			{
+				text: 'Drag a project onto another agent to move it.',
+				badge: 'preview',
+				appliesTo: 'v3'
+			}
 		],
 		changed: [
 			{ text: 'Redesigned Diagnostics with live charts and detail pages.', appliesTo: 'both' },
@@ -52,7 +70,14 @@ export const releaseNotes: ReleaseNote[] = [
 			},
 			{ text: 'Topology is a view in Networks.', appliesTo: 'both' },
 			{ text: 'Agent Colors moved to Appearance.', appliesTo: 'both' },
-			{ text: 'Tab bar labels on by default.', appliesTo: 'both' }
+			{ text: 'Tab bar labels on by default.', appliesTo: 'both' },
+			{ text: 'One Jobs page, with each schedule edited from its job.', appliesTo: 'both' },
+			{
+				text: 'Schedules set by picking an interval, day or time, or custom cron.',
+				appliesTo: 'both'
+			},
+			{ text: 'Container menus grouped, with Kill away from Delete.', appliesTo: 'both' },
+			{ text: 'Needs Attention count tile renamed to Attention Count.', appliesTo: 'both' }
 		],
 		removed: [
 			{ text: 'Timeouts page.', appliesTo: 'both' },
@@ -73,11 +98,21 @@ export const releaseNotes: ReleaseNote[] = [
 			{ text: 'What’s New blocking the app after the session ended.', appliesTo: 'both' },
 			{ text: 'Needs Attention popover text all in the accent color on iOS.', appliesTo: 'both' },
 			{ text: 'Security patch and export buttons missing on iOS.', appliesTo: 'both' },
+			{ text: 'Building images with Depot always failing.', appliesTo: 'both' },
 			{ text: 'Failed form submissions showing no visible error.', appliesTo: 'both' },
+			{ text: 'Unsaved changes lost without a warning when leaving a page.', appliesTo: 'both' },
 			{ text: 'Editing a project container not linking to its project.', appliesTo: 'both' },
 			{ text: 'Number fields hard to type in and stuck behind the keypad.', appliesTo: 'both' },
 			{ text: 'Discord asking for a webhook ID and token instead of the URL.', appliesTo: 'both' },
-			{ text: 'Old join tokens still showing after leaving a swarm.', appliesTo: 'both' }
+			{ text: 'Old join tokens still showing after leaving a swarm.', appliesTo: 'both' },
+			{
+				text: 'Locked swarms showing as not in a swarm, with no way to unlock.',
+				appliesTo: 'both'
+			},
+			{ text: 'Automation schedules not saving.', appliesTo: 'v3' },
+			{ text: 'New backup policies rejected for their default schedule.', appliesTo: 'v3' },
+			{ text: 'Ports listed twice, once for IPv4 and once for IPv6.', appliesTo: 'both' },
+			{ text: 'Sign-in page not loading on Mac with local DNS.', appliesTo: 'both' }
 		]
 	},
 	{

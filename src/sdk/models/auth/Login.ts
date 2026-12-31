@@ -1,5 +1,6 @@
 import type * as API from '@getarcaneapp/types';
 import type { JSONValue } from '../../types/json';
+import type { WithFields } from '../base/compat';
 import type { ISODateString } from '../base/date';
 import { D, DecodingError } from '../base/decoding';
 import { User } from '../user/User';
@@ -25,14 +26,16 @@ export const LoginResponse = {
 	}
 } as const;
 
-export type MFAChallenge = API.MFAChallenge;
+export type MFAChallenge = WithFields<API.MFAChallenge, { methods: string[]; options: unknown }>;
 
 export const MFAChallenge = {
 	decode(this: void, raw: unknown): MFAChallenge {
 		const o = D.object(raw, 'MFAChallenge');
+		const method = D.optString(o, 'method') ?? 'passkey';
 		return {
 			transactionId: D.string(o, 'transactionId'),
-			method: D.optString(o, 'method') ?? 'passkey',
+			method,
+			methods: D.optArray(o, 'methods', D.str) ?? [method],
 			options: D.optRecord(o, 'options', D.cast<JSONValue>) ?? {},
 			expiresAt: D.string(o, 'expiresAt')
 		};

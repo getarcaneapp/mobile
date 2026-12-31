@@ -54,6 +54,10 @@ export const DockerInfo = {
 	operatingSystem(this: void, value: DockerInfo): string | undefined {
 		return JSONValue.stringValue(value.info?.['OperatingSystem']);
 	},
+	swarmNodeState(this: void, value: DockerInfo): string | undefined {
+		const swarm = value.info?.['Swarm'];
+		return JSONValue.isObject(swarm) ? JSONValue.stringValue(swarm['LocalNodeState']) : undefined;
+	},
 
 	decode(this: void, raw: unknown): DockerInfo {
 		const o = D.object(raw, 'DockerInfo') as JSONObject;

@@ -1,15 +1,17 @@
 import { Stack } from 'expo-router';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { M3Section, SwitchRow, TextButtonRow } from '@/features/settings/shared/android-material';
 import type { EnvironmentID } from '@/sdk/client/environment';
 import { colors } from '@/theme/colors';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { FormErrorLayout } from '@/ui/components/form-error-layout';
-import { FormPicker, FormTextField } from '@/ui/components/form-fields';
+import { FormPicker, FormTextField, FormValueRow } from '@/ui/components/form-fields';
+import { m3Type } from '@/ui/components/type-scale';
 
-import { buildProviderOptions } from './build-image';
-import { useBuildEnvironment, useBuildImage } from './use-build-image';
+import { buildProviderOptions, platformsPlaceholder } from './build-image';
+import { useBuildEnvironment, useBuildImage, type BuildImageModel } from './use-build-image';
+import type { ImagePushModel } from './use-image-push';
 
 export function BuildImageScreen() {
 	const { key, environmentID } = useBuildEnvironment();
@@ -38,26 +40,28 @@ function BuildForm({ environmentID }: { environmentID: EnvironmentID }) {
 							autocorrectionDisabled
 							layout="stacked"
 						/>
-						<FormTextField
-							title="Tags"
-							placeholder="my-app:latest"
-							text={draft.tags}
-							onChangeText={(tags) => edit({ tags })}
-							autocapitalization="never"
-							autocorrectionDisabled
-							layout="stacked"
-						/>
+						{model.push ? null : (
+							<FormTextField
+								title="Tags"
+								placeholder="my-app:latest"
+								text={draft.tags}
+								onChangeText={(tags) => edit({ tags })}
+								autocapitalization="never"
+								autocorrectionDisabled
+								layout="stacked"
+							/>
+						)}
 					</M3Section>
 					<M3Section title="Build Options">
 						<FormPicker
 							title="Build Provider"
 							selection={draft.provider}
-							onSelectionChange={(provider) => edit({ provider })}
+							onSelectionChange={model.selectProvider}
 							options={buildProviderOptions}
 						/>
 						<FormTextField
 							title="Platforms"
-							placeholder="linux/amd64, linux/arm64"
+							placeholder={platformsPlaceholder(draft)}
 							text={draft.platforms}
 							onChangeText={(platforms) => edit({ platforms })}
 							autocapitalization="never"
@@ -75,8 +79,13 @@ function BuildForm({ environmentID }: { environmentID: EnvironmentID }) {
 							onValueChange={(noCache) => edit({ noCache })}
 						/>
 					</M3Section>
+					{model.push ? <PushSection model={model} push={model.push} /> : null}
 					<M3Section>
-						<TextButtonRow title="Build Image" onPress={model.build} disabled={!model.canBuild} />
+						<TextButtonRow
+							title={model.push ? 'Build and Push Image' : 'Build Image'}
+							onPress={model.build}
+							disabled={!model.canBuild}
+						/>
 					</M3Section>
 				</ScrollView>
 			</FormErrorLayout>
@@ -97,5 +106,69 @@ function BuildForm({ environmentID }: { environmentID: EnvironmentID }) {
 				</View>
 			) : null}
 		</View>
+	);
+}
+
+function PushSection({ model, push }: { model: BuildImageModel; push: ImagePushModel }) {
+	const { draft, edit } = model;
+	const { blocker, destination, openRegistries } = push;
+	if (!blocker && !destination && !push.isLoading) return null;
+	return (
+		<M3Section title="Push to Registry">
+			{blocker ? (
+				<Text
+					style={[
+						m3Type.bodyLarge,
+						{ color: colors.secondaryLabel, paddingHorizontal: 16, paddingVertical: 16 }
+					]}
+				>
+					{blocker}
+				</Text>
+			) : null}
+			{openRegistries ? (
+				<TextButtonRow title="Container Registries" onPress={openRegistries} />
+			) : null}
+			{push.isLoading ? <FormValueRow title="Registry" value="Loading…" /> : null}
+			{destination ? (
+				<>
+					<FormPicker
+						title="Registry"
+						selection={destination.registryId}
+						onSelectionChange={model.selectRegistry}
+						options={destination.registryOptions}
+					/>
+					{destination.repositoryOptions ? (
+						<FormPicker
+							title="Repository"
+							selection={destination.repository}
+							onSelectionChange={(repository) => edit({ repository })}
+							options={destination.repositoryOptions}
+						/>
+					) : (
+						<FormTextField
+							title="Repository"
+							placeholder="my-app"
+							text={destination.repository}
+							onChangeText={(repository) => edit({ repository })}
+							autocapitalization="never"
+							autocorrectionDisabled
+							layout="stacked"
+						/>
+					)}
+					<FormTextField
+						title="Tag"
+						placeholder="latest"
+						text={draft.pushTag}
+						onChangeText={(pushTag) => edit({ pushTag })}
+						autocapitalization="never"
+						autocorrectionDisabled
+						layout="stacked"
+					/>
+					{destination.reference ? (
+						<FormValueRow title="Image" value={destination.reference} monospaced layout="stacked" />
+					) : null}
+				</>
+			) : null}
+		</M3Section>
 	);
 }

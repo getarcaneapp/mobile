@@ -1,7 +1,7 @@
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { colors, systemColors } from '@/theme/colors';
-import { FormSecureField } from '@/ui/components/form-fields';
+import { FormSecureField, FormTextField } from '@/ui/components/form-fields';
 import { m3 } from '@/ui/components/material-colors';
 import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
@@ -71,6 +71,25 @@ function StepUpContent(props: StepUpSheetProps) {
 								onPress={sheet.submitPasskey}
 							/>
 						</View>
+					</M3Section>
+				) : null}
+				{props.allowsCode ? (
+					<M3Section title="Authenticator App" footer={sheet.codeFooter}>
+						<FormTextField
+							title="Code"
+							placeholder="6-digit code"
+							text={sheet.code}
+							onChangeText={sheet.setCode}
+							keyboardType="numeric"
+							textContentType="oneTimeCode"
+							autocapitalization="never"
+							autocorrectionDisabled
+						/>
+						<TextButtonRow
+							title="Verify Code"
+							onPress={sheet.submitCode}
+							disabled={sheet.codeDisabled}
+						/>
 					</M3Section>
 				) : null}
 				{sheet.errorMessage ? (
