@@ -20,7 +20,8 @@ export const releaseNotes: ReleaseNote[] = [
 			{
 				text: 'Authenticator app codes for two-factor sign-in and identity checks.',
 				appliesTo: 'v3'
-			}
+			},
+			{ text: 'Start and Stop for Swarm stacks.', appliesTo: 'v3' }
 		],
 		changed: [{ text: 'One compact banner for unavailable agents.', appliesTo: 'both' }],
 		fixed: [
