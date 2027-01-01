@@ -17,7 +17,11 @@ import { colors, systemColors, withOpacity } from '@/theme/colors';
 import { Radius } from '@/theme/tokens';
 import { ResourceListContainer } from '@/ui/components/paginated-list';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
-import { EnvironmentFilterSection, EnvironmentLabel } from '@/ui/components/environment-label';
+import {
+	EnvironmentFilterSection,
+	EnvironmentLabel,
+	EnvironmentLoadFailuresSection
+} from '@/ui/components/environment-label';
 import { groupPosition, GroupedFlashList } from '@/ui/components/grouped-flash-list';
 import { ResourceCountSectionHeader } from '@/ui/components/labels';
 import { m3 } from '@/ui/components/material-colors';
@@ -26,7 +30,6 @@ import { DashboardCard } from '@/ui/components/surfaces';
 import type { ActionButtonItem } from '@/ui/components/toolbar';
 import { m3Type, monoFamily } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
-import { MaterialListGroup } from '@/ui/material/list';
 
 import { SheetHeader } from './android-sheet-header';
 import { OutdatedImage, rowKey, updateTypeBadge, type EnvUpdateBucket } from './updates-logic';
@@ -401,30 +404,14 @@ function AllEnvironmentsUpdatesList({
 			)}
 			header={
 				<>
-					{errors.map((bucket) => (
-						<View key={bucket.id} style={{ paddingTop: 12 }}>
-							<MaterialListGroup>
-								<View style={{ padding: 16, gap: 6 }}>
-									<View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-										<Icon name="exclamationmark.triangle" size={18} color={colors.label} />
-										<Text
-											style={[m3Type.bodyLarge, { color: colors.label }]}
-										>{`Couldn't load ${environmentDisplayName(bucket.env)}`}</Text>
-									</View>
-									<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
-										{bucket.error ?? ''}
-									</Text>
-									<Pressable
-										onPress={() => void model.loadAll()}
-										accessibilityRole="button"
-										style={{ paddingVertical: 6 }}
-									>
-										<Text style={[m3Type.labelLarge, { color: m3.primary }]}>Retry</Text>
-									</Pressable>
-								</View>
-							</MaterialListGroup>
-						</View>
-					))}
+					<EnvironmentLoadFailuresSection
+						failures={errors.map((bucket) => ({
+							id: bucket.id,
+							environment: { id: bucket.id, name: environmentDisplayName(bucket.env) },
+							message: bucket.error ?? ''
+						}))}
+						retry={() => void model.loadAll()}
+					/>
 					{updates.length > 0 ? (
 						<View style={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 6 }}>
 							<ResourceCountSectionHeader title="Available Updates" loadedCount={updates.length} />

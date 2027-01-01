@@ -23,7 +23,6 @@ import { JobRow } from './job-row';
 import { useJobsList, type JobsListModel, type JobsListProps } from './use-jobs-list';
 
 const listRowStyle = { paddingHorizontal: 16, paddingVertical: 12 };
-const failuresSpacerStyle = { height: 12 };
 
 type JobEntry = GroupedListEntry &
 	({ type: 'header'; category: string; isFirst: boolean } | { type: 'item'; job: JobItem });
@@ -160,16 +159,13 @@ export function JobsListView(props: JobsListProps) {
 						);
 					}}
 					header={
-						<>
-							{snapshot.failedEnvironments.length > 0 ? <View style={failuresSpacerStyle} /> : null}
-							<EnvironmentLoadFailuresSection
-								failures={snapshot.failedEnvironments.map((failure) => ({
-									...failure,
-									id: failure.environment.id
-								}))}
-								retry={() => void model.load()}
-							/>
-						</>
+						<EnvironmentLoadFailuresSection
+							failures={snapshot.failedEnvironments.map((failure) => ({
+								...failure,
+								id: failure.environment.id
+							}))}
+							retry={() => void model.load()}
+						/>
 					}
 					refreshControl={refreshControl}
 				/>

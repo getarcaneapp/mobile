@@ -69,7 +69,11 @@ import { colors, systemColors, withOpacity } from '@/theme/colors';
 import { Radius } from '@/theme/tokens';
 import { ResourceListContainer } from '@/ui/components/paginated-list';
 import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
-import { EnvironmentFilterSection, EnvironmentLabel } from '@/ui/components/environment-label';
+import {
+	EnvironmentFilterSection,
+	EnvironmentLabel,
+	EnvironmentLoadFailuresSection
+} from '@/ui/components/environment-label';
 import { ResourceCountSectionHeader } from '@/ui/components/labels';
 import { RowIcon } from '@/ui/components/row-icon';
 import { stableItemKey } from '@/ui/components/stable-sectioned-list.types';
@@ -397,23 +401,14 @@ function AllEnvironmentsUpdatesList({ model }: { model: ImageUpdatesModel }) {
 	return (
 		<ZStack>
 			<List modifiers={[listStyle('insetGrouped'), refreshable(model.loadAll)]}>
-				{errors.map((bucket) => (
-					<VStack key={bucket.id} alignment="leading" spacing={6}>
-						<Label
-							title={`Couldn't load ${environmentDisplayName(bucket.env)}`}
-							systemImage="exclamationmark.triangle"
-						/>
-						<Text
-							modifiers={[
-								font({ textStyle: 'footnote' }),
-								foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-							]}
-						>
-							{bucket.error ?? ''}
-						</Text>
-						<Button label="Retry" onPress={() => void model.loadAll()} />
-					</VStack>
-				))}
+				<EnvironmentLoadFailuresSection
+					failures={errors.map((bucket) => ({
+						id: bucket.id,
+						environment: { id: bucket.id, name: environmentDisplayName(bucket.env) },
+						message: bucket.error ?? ''
+					}))}
+					retry={() => void model.loadAll()}
+				/>
 				{updates.length > 0 ? (
 					<Section
 						header={

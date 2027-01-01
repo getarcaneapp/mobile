@@ -5,6 +5,19 @@ export type EnvironmentLoadFailure = { id: string; environment: ListEnvironment;
 export const environmentTitle = (environment: ListEnvironment) =>
 	environment.name ?? environment.id;
 
+export function environmentFailuresMessage(failures: readonly EnvironmentLoadFailure[]): string {
+	const namesByMessage = new Map<string, string[]>();
+	for (const { environment, message } of failures) {
+		const names = namesByMessage.get(message);
+		if (names) names.push(environmentTitle(environment));
+		else namesByMessage.set(message, [environmentTitle(environment)]);
+	}
+	const groups = Array.from(namesByMessage, ([message, names]) =>
+		message ? `${names.join(', ')} (${message})` : names.join(', ')
+	);
+	return `Unavailable: ${groups.join(', ')}`;
+}
+
 export type EnvironmentLabelProps = {
 	name?: string;
 	color?: string;

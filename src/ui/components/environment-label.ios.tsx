@@ -6,6 +6,8 @@ import {
 	contentShape,
 	font,
 	foregroundStyle,
+	listRowBackground,
+	listRowInsets,
 	shapes
 } from '@expo/ui/swift-ui/modifiers';
 import type { SFSymbol } from 'sf-symbols-typescript';
@@ -20,11 +22,13 @@ import { useAccentColor } from '@/theme/accent';
 
 import {
 	environmentActionIsMenu,
+	environmentFailuresMessage,
 	environmentTitle,
 	type EnvironmentActionButtonProps,
 	type EnvironmentLabelProps,
 	type EnvironmentLoadFailuresSectionProps
 } from './environment-label.types';
+import { ErrorBanner } from './error-banner';
 
 export function EnvironmentLabel({ name, color }: EnvironmentLabelProps) {
 	if (!name) return null;
@@ -81,23 +85,18 @@ export function EnvironmentLoadFailuresSection({
 	if (failures.length === 0) return null;
 	return (
 		<Section>
-			{failures.map((failure) => (
-				<VStack key={failure.id} alignment="leading" spacing={4}>
-					<Label
-						title={`Couldn't load ${environmentTitle(failure.environment)}`}
-						systemImage="exclamationmark.triangle"
-					/>
-					<Text
-						modifiers={[
-							font({ textStyle: 'footnote' }),
-							foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-						]}
-					>
-						{failure.message}
-					</Text>
-				</VStack>
-			))}
-			<Button label="Retry" onPress={retry} />
+			<VStack
+				modifiers={[
+					listRowBackground('#00000000'),
+					listRowInsets({ top: 0, leading: 0, bottom: 0, trailing: 0 })
+				]}
+			>
+				<ErrorBanner
+					message={environmentFailuresMessage(failures)}
+					severity="warning"
+					retry={retry}
+				/>
+			</VStack>
 		</Section>
 	);
 }

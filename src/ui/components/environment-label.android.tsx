@@ -15,12 +15,13 @@ import { MaterialMenu } from '@/ui/material/menu.android';
 
 import {
 	environmentActionIsMenu,
+	environmentFailuresMessage,
 	environmentTitle,
 	type EnvironmentActionButtonProps,
 	type EnvironmentLabelProps,
 	type EnvironmentLoadFailuresSectionProps
 } from './environment-label.types';
-import { m3 } from './material-colors';
+import { ErrorBanner } from './error-banner';
 import { m3Type } from './type-scale';
 
 export function EnvironmentLabel({ name, color }: EnvironmentLabelProps) {
@@ -97,22 +98,13 @@ export function EnvironmentLoadFailuresSection({
 }: EnvironmentLoadFailuresSectionProps) {
 	if (failures.length === 0) return null;
 	return (
-		<MaterialListGroup>
-			{failures.map((failure) => (
-				<MaterialListItem
-					key={failure.id}
-					icon="exclamationmark.triangle"
-					headline={`Couldn't load ${environmentTitle(failure.environment)}`}
-					supporting={failure.message}
-				/>
-			))}
-			<MaterialListItem
-				headline="Retry"
-				icon="arrow.clockwise"
-				iconColor={m3.primary}
-				onPress={retry}
+		<View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
+			<ErrorBanner
+				message={environmentFailuresMessage(failures)}
+				severity="warning"
+				retry={retry}
 			/>
-		</MaterialListGroup>
+		</View>
 	);
 }
 

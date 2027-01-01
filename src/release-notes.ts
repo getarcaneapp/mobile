@@ -22,6 +22,7 @@ export const releaseNotes: ReleaseNote[] = [
 				appliesTo: 'v3'
 			}
 		],
+		changed: [{ text: 'One compact banner for unavailable agents.', appliesTo: 'both' }],
 		fixed: [
 			{ text: 'Adding more than one passkey being unavailable.', appliesTo: 'both' },
 			{ text: 'A wrong password when confirming your identity signing you out.', appliesTo: 'both' }
