@@ -6,7 +6,6 @@ import {
 	Divider,
 	Grid,
 	HStack,
-	LazyVStack,
 	RNHostView,
 	ScrollView,
 	Spacer,
@@ -43,7 +42,7 @@ import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-sw
 import { EnvironmentContextPicker } from '@/ui/components/environment-context';
 import { EnvironmentSwitcherToolbarButton } from '@/ui/components/environment-switcher-button';
 import { CardEntrance } from '@/ui/components/swiftui-motion';
-import { GlassCardBackground } from '@/ui/components/swiftui-surfaces';
+import { DashboardCardBackground } from '@/ui/components/swiftui-surfaces';
 
 import { environmentCardFields } from './agent-card-fields';
 import { AgentFieldsMenu } from './components/agent-fields-menu';
@@ -148,7 +147,7 @@ function OverviewSection({
 	const total = model.overviewCounts?.total;
 	return (
 		<VStack alignment="leading" spacing={10}>
-			<GlassCardBackground>
+			<DashboardCardBackground>
 				<VStack
 					alignment="leading"
 					spacing={12}
@@ -213,7 +212,7 @@ function OverviewSection({
 						</DisclosureGroup>
 					) : null}
 				</VStack>
-			</GlassCardBackground>
+			</DashboardCardBackground>
 			<CardEntrance id="dashboard.overview.note" index={4}>
 				<CountAvailabilityNote
 					issues={model.countIssues}
@@ -361,7 +360,7 @@ export function DashboardScreen() {
 				<ScrollView
 					modifiers={[refreshable(model.refresh), background(colors.systemGroupedBackground)]}
 				>
-					<LazyVStack
+					<VStack
 						alignment="leading"
 						spacing={36}
 						modifiers={[padding({ horizontal: 16, top: 8, bottom: 24 })]}
@@ -397,43 +396,44 @@ export function DashboardScreen() {
 								modifiers={[padding({ top: 48 })]}
 							/>
 						) : model.refreshedDashboardPreview ? (
-							<>
-								<AllEnvironmentsDashboard
-									environments={model.enabledEnvironments}
-									dockerInfo={model.dockerInfoByEnvironmentID}
-									counts={{
-										running: model.overviewCounts?.running,
-										total: model.overviewCounts?.total,
-										images: model.overviewCounts?.images,
-										volumes: view.volumesTotal,
-										updates: model.imageUpdatesTotal,
-										vulnerabilities: model.attention.vulnerabilities
-									}}
-									volumeCounts={view.volumeCounts}
-									isAdmin={model.isAdmin}
-									canPrune={model.canPrune}
-									onOpenEnvironment={model.openEnvironment}
-									onOpenContainer={model.openContainer}
-									onOpenUpdates={model.openImageUpdates}
-									onOpenSecurity={model.openSecurity}
-									onOpenAttention={model.openAttentionCenter}
-									onAttention={model.runOverviewAction}
-									onOpenActivity={model.openActivity}
-									onOpenJobs={model.openJobs}
-									onPrune={() => model.openPrune()}
-									onEditLayout={model.openDashboardLayout}
-									totalsFootnote={
-										<CountAvailabilityNote
-											issues={model.countIssues}
-											allEnvironmentsPreview={model.allEnvironmentsPreview}
-											enabledEnvironmentCount={model.enabledEnvironments.length}
-											isPresented={model.showCountAvailability}
-											setPresented={model.setShowCountAvailability}
-										/>
-									}
-								/>
-								{pinned}
-							</>
+							<AllEnvironmentsDashboard
+								environments={model.enabledEnvironments}
+								dockerInfo={model.dockerInfoByEnvironmentID}
+								counts={{
+									running: model.overviewCounts?.running,
+									total: model.overviewCounts?.total,
+									images: model.overviewCounts?.images,
+									volumes: view.volumesTotal,
+									updates: model.imageUpdatesTotal,
+									vulnerabilities: model.attention.vulnerabilities
+								}}
+								volumeCounts={view.volumeCounts}
+								isAdmin={model.isAdmin}
+								canPrune={model.canPrune}
+								onOpenEnvironment={model.openEnvironment}
+								onOpenContainer={model.openContainer}
+								onOpenUpdates={model.openImageUpdates}
+								onOpenSecurity={model.openSecurity}
+								onOpenAttention={model.openAttentionCenter}
+								onAttention={model.runOverviewAction}
+								onOpenActivity={model.openActivity}
+								onOpenJobs={model.openJobs}
+								onPrune={() => model.openPrune()}
+								onEditLayout={model.openDashboardLayout}
+								onOpenTab={model.openResourceTab}
+								onOpenResource={model.openResource}
+								onOpenLogs={model.openContainerLogs}
+								pinned={pinned}
+								totalsFootnote={
+									<CountAvailabilityNote
+										issues={model.countIssues}
+										allEnvironmentsPreview={model.allEnvironmentsPreview}
+										enabledEnvironmentCount={model.enabledEnvironments.length}
+										isPresented={model.showCountAvailability}
+										setPresented={model.setShowCountAvailability}
+									/>
+								}
+							/>
 						) : (
 							<>
 								<OverviewExpandable model={model} />
@@ -441,7 +441,7 @@ export function DashboardScreen() {
 								<EnvironmentsSection model={model} />
 							</>
 						)}
-					</LazyVStack>
+					</VStack>
 				</ScrollView>
 				<AttentionCenterSheet
 					setPresented={model.setShowAttentionCenter}

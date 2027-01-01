@@ -364,43 +364,44 @@ export function DashboardScreen() {
 						</Text>
 					</View>
 				) : model.refreshedDashboardPreview ? (
-					<>
-						<AllEnvironmentsDashboard
-							environments={model.enabledEnvironments}
-							dockerInfo={model.dockerInfoByEnvironmentID}
-							counts={{
-								running: model.overviewCounts?.running,
-								total: model.overviewCounts?.total,
-								images: model.overviewCounts?.images,
-								volumes: view.volumesTotal,
-								updates: model.imageUpdatesTotal,
-								vulnerabilities: model.attention.vulnerabilities
-							}}
-							volumeCounts={view.volumeCounts}
-							isAdmin={model.isAdmin}
-							canPrune={model.canPrune}
-							onOpenEnvironment={model.openEnvironment}
-							onOpenContainer={model.openContainer}
-							onOpenUpdates={model.openImageUpdates}
-							onOpenSecurity={model.openSecurity}
-							onOpenAttention={model.openAttentionCenter}
-							onAttention={model.runOverviewAction}
-							onOpenActivity={model.openActivity}
-							onOpenJobs={model.openJobs}
-							onPrune={() => model.openPrune()}
-							onEditLayout={model.openDashboardLayout}
-							totalsFootnote={
-								<CountAvailabilityNote
-									issues={model.countIssues}
-									allEnvironmentsPreview={model.allEnvironmentsPreview}
-									enabledEnvironmentCount={model.enabledEnvironments.length}
-									isPresented={model.showCountAvailability}
-									setPresented={model.setShowCountAvailability}
-								/>
-							}
-						/>
-						{pinned}
-					</>
+					<AllEnvironmentsDashboard
+						environments={model.enabledEnvironments}
+						dockerInfo={model.dockerInfoByEnvironmentID}
+						counts={{
+							running: model.overviewCounts?.running,
+							total: model.overviewCounts?.total,
+							images: model.overviewCounts?.images,
+							volumes: view.volumesTotal,
+							updates: model.imageUpdatesTotal,
+							vulnerabilities: model.attention.vulnerabilities
+						}}
+						volumeCounts={view.volumeCounts}
+						isAdmin={model.isAdmin}
+						canPrune={model.canPrune}
+						onOpenEnvironment={model.openEnvironment}
+						onOpenContainer={model.openContainer}
+						onOpenUpdates={model.openImageUpdates}
+						onOpenSecurity={model.openSecurity}
+						onOpenAttention={model.openAttentionCenter}
+						onAttention={model.runOverviewAction}
+						onOpenActivity={model.openActivity}
+						onOpenJobs={model.openJobs}
+						onPrune={() => model.openPrune()}
+						onEditLayout={model.openDashboardLayout}
+						onOpenTab={model.openResourceTab}
+						onOpenResource={model.openResource}
+						onOpenLogs={model.openContainerLogs}
+						pinned={pinned}
+						totalsFootnote={
+							<CountAvailabilityNote
+								issues={model.countIssues}
+								allEnvironmentsPreview={model.allEnvironmentsPreview}
+								enabledEnvironmentCount={model.enabledEnvironments.length}
+								isPresented={model.showCountAvailability}
+								setPresented={model.setShowCountAvailability}
+							/>
+						}
+					/>
 				) : (
 					<>
 						<CardEntranceView id="dashboard.overview" index={0}>

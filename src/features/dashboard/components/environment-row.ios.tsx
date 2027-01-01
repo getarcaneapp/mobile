@@ -43,7 +43,7 @@ import { Motion, Radius } from '@/theme/tokens';
 import { useReduceMotion } from '@/ui/components/accessibility';
 import { cardRowLinkStyle, hashKey, motionAwareAnimation } from '@/ui/components/swiftui-motion';
 import { DestructiveLabel } from '@/ui/components/labels';
-import { GlassCardBackground } from '@/ui/components/swiftui-surfaces';
+import { DashboardCardBackground } from '@/ui/components/swiftui-surfaces';
 
 import type { EnvironmentRowProps } from './environment-row.types';
 import { environmentCardFields } from '../agent-card-fields';
@@ -193,7 +193,7 @@ export function EnvironmentRow(props: EnvironmentRowProps) {
 	const gauges = ringGauges(row, isVisible);
 
 	const card = (
-		<GlassCardBackground isHighlighted={isActive && !allEnvironmentsPreview}>
+		<DashboardCardBackground isHighlighted={isActive && !allEnvironmentsPreview}>
 			<Button
 				onPress={() => onOpen(environment)}
 				modifiers={[
@@ -312,7 +312,7 @@ export function EnvironmentRow(props: EnvironmentRowProps) {
 					) : null}
 				</VStack>
 			</Button>
-		</GlassCardBackground>
+		</DashboardCardBackground>
 	);
 
 	return (

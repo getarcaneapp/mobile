@@ -67,12 +67,13 @@ export const ContainerSummary = {
 	}
 } as const;
 
-export type ContainerResourceSort = 'cpuUsage' | 'memoryUsage';
+export type ContainerResourceSort = 'cpuUsage' | 'memoryUsage' | 'networkRate';
 
 export const ContainerResourceSort = {
 	cpuUsage: 'cpuUsage',
 	memoryUsage: 'memoryUsage',
-	allCases: ['cpuUsage', 'memoryUsage'] as const
+	networkRate: 'networkRate',
+	allCases: ['cpuUsage', 'memoryUsage', 'networkRate'] as const
 } as const;
 
 export type ContainerResourceSample = MissingOnOlderServers<

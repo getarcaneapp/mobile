@@ -75,39 +75,16 @@ export function RaisedChipBackground({
 	);
 }
 
-export function DashboardCardBackground({
-	cornerRadius = Radius.card,
-	children
+function CardRim({
+	color,
+	lineWidth,
+	cornerRadius
 }: {
-	cornerRadius?: number;
-	children: ReactNode;
+	color: string;
+	lineWidth: number;
+	cornerRadius: number;
 }) {
 	return (
-		<Background>
-			{children}
-			<Background.Content>
-				<RoundedRectangle
-					cornerRadius={cornerRadius}
-					modifiers={[foregroundStyle(colors.secondarySystemGroupedBackground)]}
-				/>
-			</Background.Content>
-		</Background>
-	);
-}
-
-export function GlassCardBackground({
-	cornerRadius = Radius.card,
-	isHighlighted = false,
-	children
-}: {
-	cornerRadius?: number;
-	isHighlighted?: boolean;
-	children: ReactNode;
-}) {
-	const isDark = useIsDark();
-	const reduceTransparency = useReduceTransparency();
-	const accent = useAccentColor();
-	const rim = (color: string, lineWidth: number) => (
 		<Overlay.Content>
 			<RoundedRectangle
 				cornerRadius={cornerRadius}
@@ -118,31 +95,68 @@ export function GlassCardBackground({
 			/>
 		</Overlay.Content>
 	);
+}
 
-	if (!reduceTransparency) {
+type CardBackgroundProps = {
+	cornerRadius?: number;
+	isHighlighted?: boolean;
+	children: ReactNode;
+};
+
+export function DashboardCardBackground({
+	cornerRadius = Radius.card,
+	isHighlighted = false,
+	children
+}: CardBackgroundProps) {
+	const accent = useAccentColor();
+	const card = (
+		<Background>
+			{children}
+			<Background.Content>
+				<RoundedRectangle
+					cornerRadius={cornerRadius}
+					modifiers={[foregroundStyle(colors.secondarySystemGroupedBackground)]}
+				/>
+			</Background.Content>
+		</Background>
+	);
+	if (!isHighlighted) return card;
+	return (
+		<Overlay>
+			{card}
+			<CardRim color={withOpacity(accent, 0.45)} lineWidth={1.5} cornerRadius={cornerRadius} />
+		</Overlay>
+	);
+}
+
+export function GlassCardBackground({
+	cornerRadius = Radius.card,
+	isHighlighted = false,
+	children
+}: CardBackgroundProps) {
+	const isDark = useIsDark();
+	const reduceTransparency = useReduceTransparency();
+	const accent = useAccentColor();
+	if (reduceTransparency)
 		return (
-			<Overlay>
-				<Background
-					modifiers={[
-						glassEffect({ glass: { variant: 'regular' }, shape: 'roundedRectangle', cornerRadius })
-					]}
-				>
-					{children}
-				</Background>
-				{isHighlighted
-					? rim(withOpacity(accent, 0.45), 1.5)
-					: rim(isDark ? '#FFFFFF14' : '#FFFFFF80', 1)}
-			</Overlay>
-		);
-	}
-	if (!isHighlighted)
-		return (
-			<DashboardCardBackground cornerRadius={cornerRadius}>{children}</DashboardCardBackground>
+			<DashboardCardBackground cornerRadius={cornerRadius} isHighlighted={isHighlighted}>
+				{children}
+			</DashboardCardBackground>
 		);
 	return (
 		<Overlay>
-			<DashboardCardBackground cornerRadius={cornerRadius}>{children}</DashboardCardBackground>
-			{rim(withOpacity(accent, 0.45), 1.5)}
+			<Background
+				modifiers={[
+					glassEffect({ glass: { variant: 'regular' }, shape: 'roundedRectangle', cornerRadius })
+				]}
+			>
+				{children}
+			</Background>
+			<CardRim
+				color={isHighlighted ? withOpacity(accent, 0.45) : isDark ? '#FFFFFF14' : '#FFFFFF80'}
+				lineWidth={isHighlighted ? 1.5 : 1}
+				cornerRadius={cornerRadius}
+			/>
 		</Overlay>
 	);
 }

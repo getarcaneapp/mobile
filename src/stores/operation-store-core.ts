@@ -1,5 +1,6 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
+import { stripAnsi } from '@/core/ansi-text';
 import { friendlyErrorMessage, isCancellation } from '@/core/errors';
 import {
 	boundedText,
@@ -310,7 +311,7 @@ export function createOperationStore(deps: OperationStoreDeps): StoreApi<Operati
 			flush();
 			const operation = get().operation;
 			if (!operation) return;
-			const bounded = boundedText(text, RemoteDataLimits.maximumStreamLineBytes);
+			const bounded = stripAnsi(boundedText(text, RemoteDataLimits.maximumStreamLineBytes));
 			patch({
 				lines: trim([...operation.lines, { id: `l${++lineCounter}`, text: bounded, isError }])
 			});
@@ -319,7 +320,7 @@ export function createOperationStore(deps: OperationStoreDeps): StoreApi<Operati
 		const appendStreamed = (text: string, isError = false) => {
 			pendingLines.push({
 				id: `l${++lineCounter}`,
-				text: boundedText(text, RemoteDataLimits.maximumStreamLineBytes),
+				text: stripAnsi(boundedText(text, RemoteDataLimits.maximumStreamLineBytes)),
 				isError
 			});
 			scheduleFlush();

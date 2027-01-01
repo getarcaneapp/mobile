@@ -71,19 +71,27 @@ export const PinnedItem = {
 		PinnedItem.isRunning(item) ? systemColors.red : systemColors.green
 } as const;
 
-async function runProjectPrimaryAction(environmentID: string, project: ProjectDetails) {
+const projectActionTitle = {
+	start: 'Project deployed',
+	stop: 'Project stopped',
+	restart: 'Project restarted'
+} as const;
+
+export async function runProjectAction(
+	environmentID: string,
+	projectID: string,
+	action: keyof typeof projectActionTitle
+) {
 	const client = useClientManager.getState().client;
 	if (!client) return;
 	const cached = cachedClient();
 	const mutations = useResourceMutationStore.getState();
+	const args = { envID: environmentID, projectID };
 	try {
-		if (projectIsRunning(project)) {
-			await client.projects.down({ envID: environmentID, projectID: project.id });
-			showToast(Toasts.success('Project stopped'));
-		} else {
-			await client.projects.deploy({ envID: environmentID, projectID: project.id });
-			showToast(Toasts.success('Project deployed'));
-		}
+		if (action === 'start') await client.projects.deploy(args);
+		else if (action === 'stop') await client.projects.down(args);
+		else await client.projects.restart(args);
+		showToast(Toasts.success(projectActionTitle[action]));
 		cached?.invalidate(environmentID, [
 			client.rest.environmentPath(environmentID, 'projects') + '*',
 			client.rest.environmentPath(environmentID, 'projects/*')
@@ -218,7 +226,12 @@ export function useDashboardPinned(refreshToken: number) {
 		if (!useClientManager.getState().client || runningID !== undefined) return;
 		setRunningID(PinnedItem.id(item));
 		await withCleanup(
-			() => runProjectPrimaryAction(environmentID, item.project),
+			() =>
+				runProjectAction(
+					environmentID,
+					item.project.id,
+					projectIsRunning(item.project) ? 'stop' : 'start'
+				),
 			() => setRunningID(undefined)
 		);
 	};

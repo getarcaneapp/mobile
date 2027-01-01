@@ -46,6 +46,7 @@ export class ContainersService {
 			updates?: string;
 			standalone?: string;
 			label?: string;
+			status?: string;
 		} = {}
 	): Promise<ContainerListResponse> {
 		const items = SearchPaginationSort.queryItems(args.query ?? {});
@@ -57,6 +58,7 @@ export class ContainersService {
 		if (args.updates !== undefined) items.push(q('updates', args.updates));
 		if (args.standalone !== undefined) items.push(q('standalone', args.standalone));
 		if (args.label !== undefined) items.push(q('label', args.label));
+		if (args.status !== undefined) items.push(q('status', args.status));
 		const text = await this.rest.transport.rawRequest(
 			this.rest.environmentPath(args.envID, 'containers'),
 			{

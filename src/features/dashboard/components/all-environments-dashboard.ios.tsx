@@ -11,26 +11,20 @@ import {
 	VStack,
 	ZStack
 } from '@expo/ui/swift-ui';
-import { LineChartSwiftUI } from '@/ui/charts/line-chart-swiftui';
-import { MeterSwiftUI } from '@/ui/charts/meter-swiftui';
-import { MetricRing } from '@/ui/charts/metric-ring';
-import { Image } from '@/ui/components/swiftui-image';
 import {
 	accessibilityAddTraits,
 	accessibilityElement,
 	accessibilityHidden,
 	accessibilityLabel,
-	background,
 	buttonStyle,
 	contentShape,
 	contentTransition,
+	controlSize,
 	fixedSize,
 	font,
-	multilineTextAlignment,
 	foregroundStyle,
 	frame,
 	lineLimit,
-	minimumScaleFactor,
 	monospacedDigit,
 	opacity,
 	padding,
@@ -38,14 +32,14 @@ import {
 	shapes,
 	tag
 } from '@expo/ui/swift-ui/modifiers';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
-import type { SFSymbol } from 'sf-symbols-typescript';
 
+import { formatCount } from '@/core/number-formatting';
 import { pluralCount } from '@/core/plural';
 import { activityStatusTint } from '@/features/activities/activity-display';
 import { swiftTint } from '@/features/activities/activity-swiftui';
-import type { ContainerSummary } from '@/sdk/models/container/ContainerSummary';
+import { StatsText } from '@/features/containers/container-stats-frame';
 import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
 import type { DockerInfo } from '@/sdk/models/system/DockerInfo';
 import type { BusiestEntry } from '@/stores/busiest-containers-logic';
@@ -53,10 +47,13 @@ import { environmentIsOnline } from '@/stores/dashboard-stream-logic';
 import { useAccentColor } from '@/theme/accent';
 import { systemColors, withOpacity } from '@/theme/colors';
 import { Motion } from '@/theme/tokens';
+import { LineChartSwiftUI } from '@/ui/charts/line-chart-swiftui';
+import { MeterSwiftUI } from '@/ui/charts/meter-swiftui';
+import { MetricRing } from '@/ui/charts/metric-ring';
 import { useIsDark, useReduceMotion } from '@/ui/components/accessibility';
-import { ArcaneLoadingViewSwiftUI } from '@/ui/components/arcane-loading-view-swiftui';
 import { CachedAsyncImageSwiftUI } from '@/ui/components/cached-async-image-swiftui';
 import { EnvironmentLabel } from '@/ui/components/environment-label';
+import { BigValue } from '@/ui/components/glance-card';
 import { RowIcon } from '@/ui/components/row-icon';
 import {
 	CardEntrance,
@@ -64,8 +61,8 @@ import {
 	hashKey,
 	motionAwareAnimation
 } from '@/ui/components/swiftui-motion';
-import { GlassCardBackground } from '@/ui/components/swiftui-surfaces';
 
+import { hostRowFields, type AgentCardFieldID } from '../agent-card-fields';
 import {
 	byteString,
 	containerDisplayName,
@@ -74,9 +71,9 @@ import {
 	displayName,
 	percent0,
 	ResourceMetricsText,
-	type UsageMetric,
 	usageDomain,
-	usageWindowSeconds
+	usageWindowSeconds,
+	type UsageMetric
 } from '../dashboard-logic';
 import {
 	activityEnvironmentID,
@@ -87,11 +84,15 @@ import {
 	overviewListLimit,
 	sortOverviewAttention,
 	type ActivityFilter,
-	type OverviewAttentionAction,
 	type OverviewAttentionSeverity,
 	type OverviewAttentionSort
 } from '../dashboard-overview-logic';
-import { DashboardWidget, type DashboardWidgetID } from '../dashboard-widgets';
+import {
+	DashboardWidget,
+	type DashboardWidgetEntry,
+	type DashboardWidgetID
+} from '../dashboard-widgets';
+import { useAgentCardFields } from '../use-agent-card-fields';
 import {
 	relativeNamed,
 	useAllEnvironmentsDashboard,
@@ -103,16 +104,51 @@ import {
 	useRecentActivity,
 	useRiskStat,
 	useTopMemory,
+	useTopNetwork,
 	useUpcomingJobs,
 	useUsageCard,
 	type AllEnvironmentsDashboardModel
 } from '../use-all-environments-dashboard';
-import { hostRowFields, type AgentCardFieldID } from '../agent-card-fields';
-import { useAgentCardFields } from '../use-agent-card-fields';
+import {
+	useContainersGlance,
+	useContainerTotals,
+	useCPUGlance,
+	useDiskGlance,
+	useImagesGlance,
+	useMemoryGlance,
+	useNetworkGlance,
+	useProjectsGlance,
+	useReclaimableGlance,
+	useRiskTrendGlance,
+	useTemperatureGlance,
+	useVulnerabilitiesGlance
+} from '../use-dashboard-glance';
+import { useEnvironmentCounts } from '../use-environment-counts';
 import { AgentFieldsMenu } from './agent-fields-menu';
 import type { AllEnvironmentsDashboardProps } from './all-environments-dashboard.types';
-import { DashboardRowChevron, DashboardSectionTitle } from './dashboard-parts';
-import { useEnvironmentCounts } from '../use-environment-counts';
+import { CustomPanel, CustomStatTile } from './custom-widget-card';
+import { DashboardRowChevron } from './dashboard-parts';
+import {
+	Dot,
+	GlancePanel,
+	RowText,
+	secondaryStyle,
+	StatTile,
+	TrailingCaption,
+	WidgetCard,
+	WidgetLoading,
+	WidgetMessage,
+	WidgetRows
+} from './widget-card';
+
+type WidgetProps = { model: AllEnvironmentsDashboardModel; props: AllEnvironmentsDashboardProps };
+
+const info = DashboardWidget.info;
+
+const agentLabel = (model: AllEnvironmentsDashboardModel, environmentID: string) => ({
+	name: model.environmentName(environmentID),
+	color: model.environmentColor(environmentID)
+});
 
 function HostStatColumn({
 	title,
@@ -197,7 +233,6 @@ function BusiestContainerRow({
 		<HStack
 			spacing={12}
 			modifiers={[
-				padding({ vertical: 2 }),
 				accessibilityElement('combine'),
 				accessibilityLabel(
 					[
@@ -251,222 +286,6 @@ function BusiestContainerRow({
 	);
 }
 
-function UsageCard({ model }: { model: AllEnvironmentsDashboardModel }) {
-	const usage = useUsageCard(model);
-	const reduceMotion = useReduceMotion();
-	const headlineValue = usage.headline?.value ?? '—';
-	return (
-		<GlassCardBackground>
-			<VStack
-				alignment="leading"
-				spacing={14}
-				modifiers={[padding({ all: 16 }), accessibilityElement('contain')]}
-			>
-				<HStack alignment="firstTextBaseline">
-					<VStack alignment="leading" spacing={2}>
-						<Text
-							modifiers={[
-								font({ textStyle: 'title', design: 'rounded', weight: 'semibold' }),
-								monospacedDigit(),
-								contentTransition('numericText'),
-								...motionAwareAnimation(Motion.state, hashKey(headlineValue), reduceMotion)
-							]}
-						>
-							{headlineValue}
-						</Text>
-						{usage.headline ? (
-							<Text
-								modifiers={[
-									font({ textStyle: 'caption' }),
-									foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-								]}
-							>
-								{usage.headline.detail}
-							</Text>
-						) : null}
-					</VStack>
-					<Spacer minLength={12} />
-					<Picker<UsageMetric>
-						label="Metric"
-						selection={model.usageMetric}
-						onSelectionChange={model.setUsageMetric}
-						modifiers={[pickerStyle('segmented'), fixedSize()]}
-					>
-						<Text modifiers={[tag('CPU')]}>CPU</Text>
-						<Text modifiers={[tag('Memory')]}>Memory</Text>
-					</Picker>
-				</HStack>
-
-				{usage.statsError ? (
-					<VStack spacing={8} modifiers={[frame({ maxWidth: Infinity, minHeight: 150 })]}>
-						<Image
-							systemName="exclamationmark.triangle"
-							modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}
-						/>
-						<Text
-							modifiers={[
-								font({ textStyle: 'footnote' }),
-								foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
-								multilineTextAlignment('center')
-							]}
-						>
-							{usage.statsError}
-						</Text>
-					</VStack>
-				) : usage.waitingForStats ? (
-					<VStack modifiers={[frame({ maxWidth: Infinity, minHeight: 150 })]}>
-						<ArcaneLoadingViewSwiftUI label="Waiting for live stats…" variant="inline" />
-					</VStack>
-				) : (
-					<LineChartSwiftUI
-						lines={usage.usageLines}
-						height={150}
-						domain={usageDomain}
-						formatTick={(value) => `${value}%`}
-						liveWindowMs={usageWindowSeconds * 1000}
-						showsTime
-						label={`${model.usageMetric} usage over time for each agent`}
-					/>
-				)}
-
-				{usage.usageLines.length > 0 ? (
-					<Grid horizontalSpacing={10} verticalSpacing={8} alignment="leading">
-						{chunk(usage.usageLines, 2).map((pair) => (
-							<Grid.Row key={pair.map((line) => line.id).join('|')}>
-								{pair.map((line) => (
-									<HStack
-										key={line.id}
-										spacing={6}
-										modifiers={[font({ textStyle: 'caption' }), frame({ maxWidth: Infinity })]}
-									>
-										<Circle
-											modifiers={[foregroundStyle(line.tint), frame({ width: 8, height: 8 })]}
-										/>
-										<Text modifiers={[lineLimit(1)]}>{line.name}</Text>
-										<Spacer minLength={4} />
-										<Text
-											modifiers={[
-												monospacedDigit(),
-												foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
-												contentTransition('numericText')
-											]}
-										>
-											{line.current === undefined ? '—' : percent0(line.current)}
-										</Text>
-									</HStack>
-								))}
-								{pair.length === 1 ? <Spacer modifiers={[frame({ maxWidth: Infinity })]} /> : null}
-							</Grid.Row>
-						))}
-					</Grid>
-				) : null}
-
-				{model.showsStreamCapNote ? (
-					<Text
-						modifiers={[
-							font({ textStyle: 'caption2' }),
-							foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-						]}
-					>
-						{`Live usage covers the first ${model.maxStreams} agents. Change this in App Settings.`}
-					</Text>
-				) : null}
-			</VStack>
-		</GlassCardBackground>
-	);
-}
-
-function BusiestSection({
-	model,
-	onOpenContainer
-}: {
-	model: AllEnvironmentsDashboardModel;
-	onOpenContainer: (container: ContainerSummary, environmentID: string) => void;
-}) {
-	const busiest = useBusiestCard(model);
-	const reduceMotion = useReduceMotion();
-	return (
-		<VStack alignment="leading" spacing={14}>
-			<HStack>
-				<VStack alignment="leading" spacing={2}>
-					<DashboardSectionTitle title="Busiest Containers" />
-					{!busiest.isLive && busiest.updatedAt !== undefined && busiest.entries.length > 0 ? (
-						<Text
-							modifiers={[
-								font({ textStyle: 'caption' }),
-								foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-							]}
-						>{`Updated ${relativeNamed(busiest.updatedAt)}`}</Text>
-					) : null}
-				</VStack>
-				<Spacer />
-				<Picker
-					label="Sort"
-					selection={model.busiestSort}
-					onSelectionChange={model.setBusiestSort}
-					modifiers={[pickerStyle('segmented'), fixedSize()]}
-				>
-					<Text modifiers={[tag('cpuUsage')]}>CPU</Text>
-					<Text modifiers={[tag('memoryUsage')]}>Memory</Text>
-				</Picker>
-			</HStack>
-			<GlassCardBackground>
-				<VStack
-					spacing={0}
-					modifiers={[
-						padding({ vertical: 4 }),
-						...motionAwareAnimation(
-							Motion.reflow,
-							hashKey(busiest.entries.map((e) => e.id).join('|')),
-							reduceMotion
-						)
-					]}
-				>
-					{busiest.entries.length === 0 ? (
-						<VStack
-							modifiers={[
-								font({ textStyle: 'subheadline' }),
-								frame({ maxWidth: Infinity }),
-								padding({ vertical: 20 })
-							]}
-						>
-							{busiest.isLive ? (
-								<Text modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}>
-									No running containers.
-								</Text>
-							) : (
-								<ArcaneLoadingViewSwiftUI label="Sampling containers…" variant="inline" />
-							)}
-						</VStack>
-					) : (
-						busiest.entries.map((entry, index) => (
-							<VStack key={entry.id} spacing={0}>
-								{index > 0 ? <Divider modifiers={[padding({ leading: 64 })]} /> : null}
-								<Button
-									onPress={() => onOpenContainer(entry.container, entry.environmentID)}
-									modifiers={[cardRowLinkStyle()]}
-								>
-									<HStack
-										modifiers={[
-											padding({ horizontal: 16, vertical: 10 }),
-											contentShape(shapes.rectangle())
-										]}
-									>
-										<BusiestContainerRow
-											entry={entry}
-											environmentName={model.environmentName(entry.environmentID)}
-										/>
-									</HStack>
-								</Button>
-							</VStack>
-						))
-					)}
-				</VStack>
-			</GlassCardBackground>
-		</VStack>
-	);
-}
-
 function HostRow({
 	model,
 	environment,
@@ -502,13 +321,13 @@ function HostRow({
 		.join(', ');
 	return (
 		<VStack spacing={0}>
-			{index > 0 ? <Divider modifiers={[padding({ leading: 16 })]} /> : null}
+			{index > 0 ? <Divider /> : null}
 			<Button onPress={() => onOpenEnvironment(environment)} modifiers={[cardRowLinkStyle()]}>
 				<VStack
 					alignment="leading"
 					spacing={10}
 					modifiers={[
-						padding({ horizontal: 16, vertical: 12 }),
+						padding({ vertical: 12 }),
 						contentShape(shapes.rectangle()),
 						accessibilityElement('ignore'),
 						accessibilityLabel(label),
@@ -580,241 +399,202 @@ function HostRow({
 	);
 }
 
-function WidgetHeader({ title, children }: { title: string; children?: ReactNode }) {
-	return (
-		<HStack>
-			<DashboardSectionTitle title={title} />
-			<Spacer />
-			{children}
-		</HStack>
-	);
-}
-
-function WidgetMessage({ text }: { text: string }) {
-	return (
-		<Text
-			modifiers={[
-				font({ textStyle: 'subheadline' }),
-				foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
-				frame({ maxWidth: Infinity, alignment: 'leading' }),
-				padding({ horizontal: 16, vertical: 14 })
-			]}
-		>
-			{text}
-		</Text>
-	);
-}
-
-function WidgetLoading() {
-	return (
-		<VStack modifiers={[frame({ maxWidth: Infinity }), padding({ vertical: 20 })]}>
-			<ArcaneLoadingViewSwiftUI variant="inline" />
-		</VStack>
-	);
-}
-
-function WidgetRows<T>({
-	items,
-	keyFor,
-	onPress,
-	children
+function SegmentedPicker<T extends string>({
+	label,
+	options,
+	selection,
+	onChange,
+	fillsWidth = false
 }: {
-	items: readonly T[];
-	keyFor: (item: T) => string;
-	onPress?: (item: T) => void;
-	children: (item: T) => ReactNode;
+	label: string;
+	options: readonly { label: string; value: T }[];
+	selection: T;
+	onChange: (value: T) => void;
+	fillsWidth?: boolean;
 }) {
 	return (
-		<VStack spacing={0} modifiers={[padding({ vertical: 4 })]}>
-			{items.map((item, index) => (
-				<VStack key={keyFor(item)} spacing={0}>
-					{index > 0 ? <Divider modifiers={[padding({ leading: 16 })]} /> : null}
-					{onPress ? (
-						<Button onPress={() => onPress(item)} modifiers={[cardRowLinkStyle()]}>
-							<HStack
-								spacing={12}
-								modifiers={[
-									padding({ horizontal: 16, vertical: 10 }),
-									contentShape(shapes.rectangle())
-								]}
-							>
-								{children(item)}
-							</HStack>
-						</Button>
-					) : (
-						<HStack spacing={12} modifiers={[padding({ horizontal: 16, vertical: 10 })]}>
-							{children(item)}
-						</HStack>
-					)}
-				</VStack>
+		<Picker<T>
+			label={label}
+			selection={selection}
+			onSelectionChange={onChange}
+			modifiers={[pickerStyle('segmented'), ...(fillsWidth ? [] : [fixedSize()])]}
+		>
+			{options.map((option) => (
+				<Text key={option.value} modifiers={[tag(option.value)]}>
+					{option.label}
+				</Text>
 			))}
-		</VStack>
+		</Picker>
 	);
 }
 
-function Dot({ color }: { color: Parameters<typeof foregroundStyle>[0] }) {
+function UsageWidget({ model }: WidgetProps) {
+	const usage = useUsageCard(model);
 	return (
-		<Circle
-			modifiers={[
-				foregroundStyle(color),
-				frame({ width: 8, height: 8 }),
-				accessibilityHidden(true)
-			]}
-		/>
-	);
-}
-
-function TrailingCaption({ text }: { text: string }) {
-	return (
-		<Text
-			modifiers={[
-				font({ textStyle: 'caption' }),
-				monospacedDigit(),
-				foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
-				lineLimit(1),
-				fixedSize()
-			]}
+		<WidgetCard
+			appearance={info.usage}
+			accessory={
+				<SegmentedPicker<UsageMetric>
+					label="Metric"
+					options={[
+						{ label: 'CPU', value: 'CPU' },
+						{ label: 'Memory', value: 'Memory' }
+					]}
+					selection={model.usageMetric}
+					onChange={model.setUsageMetric}
+				/>
+			}
 		>
-			{text}
-		</Text>
-	);
-}
-
-function StatCard({
-	id,
-	value,
-	detail,
-	loading = false,
-	onPress
-}: {
-	id: DashboardWidgetID;
-	value: string | undefined;
-	detail: string;
-	loading?: boolean;
-	onPress?: () => void;
-}) {
-	const reduceMotion = useReduceMotion();
-	const info = DashboardWidget.info[id];
-	const shown = loading ? '—' : (value ?? '—');
-	const content = (
-		<GlassCardBackground>
-			<VStack
-				alignment="leading"
-				spacing={6}
-				modifiers={[
-					padding({ horizontal: 14, vertical: 12 }),
-					frame({ maxWidth: Infinity, alignment: 'leading' }),
-					contentShape(shapes.rectangle()),
-					accessibilityElement('ignore'),
-					accessibilityLabel(`${info.title}: ${shown}, ${detail}`)
-				]}
-			>
-				<HStack spacing={5}>
-					<Image
-						systemName={info.systemImage as SFSymbol}
-						modifiers={[
-							font({ textStyle: 'caption', weight: 'semibold' }),
-							foregroundStyle(systemColors[info.tint])
-						]}
+			{usage.statsError ? (
+				<WidgetMessage text={usage.statsError} />
+			) : usage.waitingForStats ? (
+				<WidgetLoading label="Waiting for live stats…" />
+			) : (
+				<>
+					<VStack alignment="leading" spacing={2}>
+						<BigValue value={{ amount: usage.headline?.value ?? '—' }} />
+						{usage.headline ? (
+							<Text modifiers={[font({ textStyle: 'caption' }), foregroundStyle(secondaryStyle)]}>
+								{usage.headline.detail}
+							</Text>
+						) : null}
+					</VStack>
+					<LineChartSwiftUI
+						lines={usage.usageLines}
+						height={150}
+						domain={usageDomain}
+						formatTick={(value) => `${value}%`}
+						liveWindowMs={usageWindowSeconds * 1000}
+						showsTime
+						label={`${model.usageMetric} usage over time for each agent`}
 					/>
-					<Text
-						modifiers={[
-							font({ textStyle: 'caption', weight: 'medium' }),
-							foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
-							lineLimit(1)
-						]}
-					>
-						{info.title}
-					</Text>
-				</HStack>
-				<Text
-					modifiers={[
-						font({ textStyle: 'title2', design: 'rounded', weight: 'semibold' }),
-						monospacedDigit(),
-						lineLimit(1),
-						minimumScaleFactor(0.6),
-						contentTransition('numericText'),
-						...motionAwareAnimation(Motion.state, hashKey(shown), reduceMotion)
-					]}
-				>
-					{shown}
+					<VStack alignment="leading" spacing={8}>
+						{chunk(usage.usageLines, 2).map((pair) => (
+							<HStack key={pair.map((line) => line.id).join('|')} spacing={16}>
+								{pair.map((line) => (
+									<HStack
+										key={line.id}
+										spacing={6}
+										modifiers={[
+											font({ textStyle: 'footnote' }),
+											lineLimit(1),
+											frame({ maxWidth: Infinity })
+										]}
+									>
+										<Dot color={line.tint} />
+										<Text modifiers={[foregroundStyle(secondaryStyle)]}>{line.name}</Text>
+										<Spacer minLength={4} />
+										<Text
+											modifiers={[
+												font({ textStyle: 'footnote', weight: 'semibold' }),
+												monospacedDigit(),
+												contentTransition('numericText')
+											]}
+										>
+											{line.current === undefined ? '—' : percent0(line.current)}
+										</Text>
+									</HStack>
+								))}
+								{pair.length === 1 ? <Spacer modifiers={[frame({ maxWidth: Infinity })]} /> : null}
+							</HStack>
+						))}
+					</VStack>
+				</>
+			)}
+			{model.showsStreamCapNote ? (
+				<Text modifiers={[font({ textStyle: 'caption2' }), foregroundStyle(secondaryStyle)]}>
+					{`Live usage covers the first ${model.maxStreams} agents. Change this in App Settings.`}
 				</Text>
-				<Text
-					modifiers={[
-						font({ textStyle: 'caption' }),
-						foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
-						lineLimit(1)
-					]}
-				>
-					{detail}
-				</Text>
-			</VStack>
-		</GlassCardBackground>
+			) : null}
+		</WidgetCard>
 	);
-	if (!onPress) return content;
+}
+
+function BusiestWidget({ model, props }: WidgetProps) {
+	const busiest = useBusiestCard(model);
 	return (
-		<Button
-			onPress={onPress}
-			modifiers={[buttonStyle('plain'), accessibilityAddTraits(['isButton'])]}
+		<WidgetCard
+			appearance={info.busiest}
+			accessory={
+				<SegmentedPicker
+					label="Sort"
+					options={[
+						{ label: 'CPU', value: 'cpuUsage' },
+						{ label: 'Memory', value: 'memoryUsage' }
+					]}
+					selection={model.busiestSort}
+					onChange={model.setBusiestSort}
+				/>
+			}
 		>
-			{content}
-		</Button>
+			{!busiest.isLive && busiest.updatedAt !== undefined && busiest.entries.length > 0 ? (
+				<Text
+					modifiers={[font({ textStyle: 'caption' }), foregroundStyle(secondaryStyle)]}
+				>{`Updated ${relativeNamed(busiest.updatedAt)}`}</Text>
+			) : null}
+			{busiest.entries.length > 0 ? (
+				<WidgetRows
+					items={busiest.entries}
+					keyFor={(entry) => entry.id}
+					onPress={(entry) => props.onOpenContainer(entry.container, entry.environmentID)}
+				>
+					{(entry) => (
+						<BusiestContainerRow
+							entry={entry}
+							environmentName={model.environmentName(entry.environmentID)}
+						/>
+					)}
+				</WidgetRows>
+			) : busiest.isLive ? (
+				<WidgetMessage text="No running containers" />
+			) : (
+				<WidgetLoading label="Sampling containers…" />
+			)}
+		</WidgetCard>
 	);
 }
 
-function HealthyStat({ model }: { model: AllEnvironmentsDashboardModel }) {
+function HealthyStat({ model }: WidgetProps) {
 	const stat = useHealthyStat(model);
-	return <StatCard id="healthy" value={stat.value} detail={stat.detail} />;
+	return <StatTile appearance={info.healthy} value={stat.value} detail={stat.detail} />;
 }
 
-function AttentionCountStat({
-	model,
-	onPress
-}: {
-	model: AllEnvironmentsDashboardModel;
-	onPress: () => void;
-}) {
+function AttentionCountStat({ model, props }: WidgetProps) {
 	const attention = useOverviewAttention(model);
 	return (
-		<StatCard
-			id="attentionCount"
+		<StatTile
+			appearance={info.attentionCount}
 			value={String(attention.items.length)}
 			detail={`${attention.critical} critical`}
 			loading={attention.loading}
-			onPress={onPress}
+			onPress={props.onOpenAttention}
 		/>
 	);
 }
 
-function UpdatesStat({
-	model,
-	onPress
-}: {
-	model: AllEnvironmentsDashboardModel;
-	onPress: () => void;
-}) {
+function UpdatesStat({ model, props }: WidgetProps) {
 	const pending = model.counts.updates;
 	return (
-		<StatCard
-			id="updates"
-			value={pending === undefined ? undefined : String(pending)}
+		<StatTile
+			appearance={info.updates}
+			value={pending === undefined ? undefined : formatCount(pending)}
 			detail={
 				pending === undefined ? 'Checking…' : pending === 0 ? 'Up to date' : 'Updates available'
 			}
-			onPress={onPress}
+			onPress={props.onOpenUpdates}
 		/>
 	);
 }
 
-function RiskStat({ onPress }: { onPress: () => void }) {
+function RiskStat({ props }: WidgetProps) {
 	const risk = useRiskStat();
 	const delta =
 		risk.delta !== undefined && risk.delta !== 0
 			? `${risk.delta > 0 ? '↑' : '↓'}${Math.abs(risk.delta)} · `
 			: '';
 	return (
-		<StatCard
-			id="risk"
+		<StatTile
+			appearance={info.risk}
 			value={risk.score === undefined ? undefined : String(risk.score)}
 			detail={
 				risk.failed
@@ -824,7 +604,7 @@ function RiskStat({ onPress }: { onPress: () => void }) {
 						: `${delta}${risk.knownExploited} known exploited`
 			}
 			loading={risk.loading}
-			onPress={onPress}
+			onPress={props.onOpenSecurity}
 		/>
 	);
 }
@@ -832,8 +612,8 @@ function RiskStat({ onPress }: { onPress: () => void }) {
 function ReclaimableStat() {
 	const reclaimable = useReclaimable();
 	return (
-		<StatCard
-			id="reclaimableTotal"
+		<StatTile
+			appearance={info.reclaimableTotal}
 			value={reclaimable.failed ? undefined : byteString(reclaimable.total)}
 			detail={
 				reclaimable.environmentCount > 1
@@ -845,34 +625,53 @@ function ReclaimableStat() {
 	);
 }
 
-function StatWidget({
-	id,
-	model,
-	props
-}: {
-	id: DashboardWidgetID;
-	model: AllEnvironmentsDashboardModel;
-	props: AllEnvironmentsDashboardProps;
-}) {
+function ContainerStateStat({ id, model, props }: WidgetProps & { id: 'unhealthy' | 'stopped' }) {
+	const totals = useContainerTotals(model);
+	const count = id === 'unhealthy' ? totals.unhealthyContainers : totals.stoppedContainers;
+	return (
+		<StatTile
+			appearance={info[id]}
+			value={count === undefined ? undefined : formatCount(count)}
+			detail={
+				totals.totalContainers === undefined
+					? 'Unavailable'
+					: `of ${pluralCount(totals.totalContainers, 'container')}`
+			}
+			onPress={() => props.onOpenTab('containers', id === 'unhealthy' ? 'Unhealthy' : 'Stopped')}
+		/>
+	);
+}
+
+function VolumesStat({ model, props }: WidgetProps) {
+	const { volumes } = model.counts;
+	return (
+		<StatTile
+			appearance={info.volumes}
+			value={volumes === undefined ? undefined : formatCount(volumes)}
+			detail={`Across ${pluralCount(model.environments.length, 'agent')}`}
+			onPress={() => props.onOpenTab('volumes')}
+		/>
+	);
+}
+
+function BuiltInStat({ id, ...widget }: WidgetProps & { id: DashboardWidgetID }) {
 	switch (id) {
 		case 'healthy':
-			return <HealthyStat model={model} />;
+			return <HealthyStat {...widget} />;
 		case 'attentionCount':
-			return <AttentionCountStat model={model} onPress={props.onOpenAttention} />;
+			return <AttentionCountStat {...widget} />;
 		case 'updates':
-			return <UpdatesStat model={model} onPress={props.onOpenUpdates} />;
+			return <UpdatesStat {...widget} />;
 		case 'risk':
-			return <RiskStat onPress={props.onOpenSecurity} />;
+			return <RiskStat {...widget} />;
+		case 'unhealthy':
+		case 'stopped':
+			return <ContainerStateStat id={id} {...widget} />;
+		case 'volumes':
+			return <VolumesStat {...widget} />;
 		case 'reclaimableTotal':
 			return <ReclaimableStat />;
-		case 'environments':
-		case 'usage':
-		case 'busiest':
-		case 'attention':
-		case 'activity':
-		case 'jobs':
-		case 'reclaimable':
-		case 'memory':
+		default:
 			return null;
 	}
 }
@@ -884,532 +683,404 @@ const severityColor = (severity: OverviewAttentionSeverity) =>
 			? systemColors.orange
 			: systemColors.blue;
 
-function CountBadge({ count }: { count: number | undefined }) {
-	if (!count || count < 2) return null;
-	return (
-		<Text
-			modifiers={[
-				font({ textStyle: 'caption2', weight: 'semibold' }),
-				monospacedDigit(),
-				foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
-				padding({ horizontal: 6, vertical: 2 }),
-				background(withOpacity('#8E8E93', 0.16), shapes.capsule()),
-				fixedSize()
-			]}
-		>
-			{`×${count}`}
-		</Text>
-	);
-}
-
-function AttentionWidget({
-	model,
-	onAction
-}: {
-	model: AllEnvironmentsDashboardModel;
-	onAction: (action: OverviewAttentionAction) => void;
-}) {
+function AttentionWidget({ model, props }: WidgetProps) {
 	const accent = useAccentColor();
 	const attention = useOverviewAttention(model);
 	const [sort, setSort] = useState<OverviewAttentionSort>('impact');
 	const items = sortOverviewAttention(attention.items, sort).slice(0, overviewListLimit);
 	return (
-		<VStack alignment="leading" spacing={14}>
-			<WidgetHeader title="Needs Attention">
-				<Picker<OverviewAttentionSort>
+		<WidgetCard
+			appearance={info.attention}
+			accessory={
+				<SegmentedPicker<OverviewAttentionSort>
 					label="Sort"
+					options={[
+						{ label: 'Impact', value: 'impact' },
+						{ label: 'Newest', value: 'newest' }
+					]}
 					selection={sort}
-					onSelectionChange={setSort}
-					modifiers={[pickerStyle('segmented'), fixedSize()]}
+					onChange={setSort}
+				/>
+			}
+		>
+			{attention.loading ? (
+				<WidgetLoading />
+			) : items.length === 0 ? (
+				<WidgetMessage text={attention.failed ? 'Unavailable' : 'No issues'} />
+			) : (
+				<WidgetRows
+					items={items}
+					keyFor={(item) => item.key}
+					onPress={(item) => props.onAttention(item.action)}
 				>
-					<Text modifiers={[tag('impact')]}>Impact</Text>
-					<Text modifiers={[tag('newest')]}>Newest</Text>
-				</Picker>
-			</WidgetHeader>
-			<GlassCardBackground>
-				{attention.loading ? (
-					<WidgetLoading />
-				) : items.length === 0 ? (
-					<WidgetMessage text={attention.failed ? 'Unavailable' : 'No issues'} />
-				) : (
-					<WidgetRows
-						items={items}
-						keyFor={(item) => item.key}
-						onPress={(item) => onAction(item.action)}
-					>
-						{(item) => (
-							<>
-								<Dot color={severityColor(item.severity)} />
-								<VStack alignment="leading" spacing={3}>
-									<HStack spacing={6}>
-										<Text
-											modifiers={[
-												font({ textStyle: 'subheadline', weight: 'medium' }),
-												lineLimit(1)
-											]}
-										>
-											{item.title}
-										</Text>
-										<CountBadge count={item.count} />
-									</HStack>
-									{item.environmentID ? (
-										<EnvironmentLabel
-											name={model.environmentName(item.environmentID)}
-											color={model.environmentColor(item.environmentID)}
-										/>
-									) : null}
-									{item.detail ? (
-										<Text
-											modifiers={[
-												font({ textStyle: 'caption' }),
-												foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
-												lineLimit(1)
-											]}
-										>
-											{item.detail}
-										</Text>
-									) : null}
-								</VStack>
-								<Spacer minLength={8} />
-								<Text
-									modifiers={[
-										font({ textStyle: 'subheadline', weight: 'medium' }),
-										foregroundStyle(accent),
-										fixedSize()
-									]}
-								>
-									{item.actionLabel}
-								</Text>
-							</>
-						)}
-					</WidgetRows>
-				)}
-			</GlassCardBackground>
-		</VStack>
+					{(item) => (
+						<>
+							<Dot color={severityColor(item.severity)} />
+							<RowText
+								title={item.title}
+								detail={item.detail}
+								badge={item.count}
+								agent={item.environmentID ? agentLabel(model, item.environmentID) : undefined}
+							/>
+							<Spacer minLength={8} />
+							<Text
+								modifiers={[
+									font({ textStyle: 'subheadline', weight: 'medium' }),
+									foregroundStyle(accent),
+									fixedSize()
+								]}
+							>
+								{item.actionLabel}
+							</Text>
+						</>
+					)}
+				</WidgetRows>
+			)}
+		</WidgetCard>
 	);
 }
 
-function ActivityWidget({
-	model,
-	onOpenActivity
-}: {
-	model: AllEnvironmentsDashboardModel;
-	onOpenActivity: (status?: 'failed') => void;
-}) {
-	const accent = useAccentColor();
+function ActivityWidget({ model, props }: WidgetProps) {
 	const recent = useRecentActivity();
 	const [filter, setFilter] = useState<ActivityFilter>('all');
 	const groups = filterActivityGroups(recent.groups, filter);
 	return (
-		<VStack alignment="leading" spacing={14}>
-			<DashboardSectionTitle title="Recent Activity" />
-			<Picker<ActivityFilter>
+		<WidgetCard appearance={info.activity} onOpen={() => props.onOpenActivity()}>
+			<SegmentedPicker<ActivityFilter>
 				label="Filter"
+				options={[
+					{ label: 'All', value: 'all' },
+					{ label: 'Deploys', value: 'deploys' },
+					{ label: 'Failures', value: 'failures' }
+				]}
 				selection={filter}
-				onSelectionChange={setFilter}
-				modifiers={[pickerStyle('segmented')]}
-			>
-				<Text modifiers={[tag('all')]}>All</Text>
-				<Text modifiers={[tag('deploys')]}>Deploys</Text>
-				<Text modifiers={[tag('failures')]}>Failures</Text>
-			</Picker>
-			<GlassCardBackground>
-				<VStack alignment="leading" spacing={0}>
-					{recent.loading ? (
-						<WidgetLoading />
-					) : groups.length === 0 ? (
-						<WidgetMessage text={recent.failed ? 'Unavailable' : 'No recent activity'} />
-					) : (
-						<WidgetRows
-							items={groups}
-							keyFor={(group) => group.key}
-							onPress={(group) =>
-								onOpenActivity(group.activity.status === 'failed' ? 'failed' : undefined)
-							}
-						>
-							{({ activity, ids }) => {
-								const title = activityTitle(activity);
-								const at = activityTime(activity);
-								return (
-									<>
-										<Dot color={swiftTint(activityStatusTint(activity.status))} />
-										<VStack alignment="leading" spacing={3}>
-											<HStack spacing={6}>
-												<Text
-													modifiers={[
-														font({ textStyle: 'subheadline', weight: 'medium' }),
-														lineLimit(1)
-													]}
-												>
-													{[
-														activity.status === 'failed' ? `${title} failed` : title,
-														activity.resourceName
-													]
-														.filter(Boolean)
-														.join(' · ')}
-												</Text>
-												<CountBadge count={ids.length} />
-											</HStack>
-											<EnvironmentLabel
-												name={model.environmentName(activityEnvironmentID(activity))}
-												color={model.environmentColor(activityEnvironmentID(activity))}
-											/>
-										</VStack>
-										<Spacer minLength={8} />
-										{at !== undefined ? <TrailingCaption text={relativeNamed(at)} /> : null}
-									</>
-								);
-							}}
-						</WidgetRows>
-					)}
-					<Divider modifiers={[padding({ leading: 16 })]} />
-					<Button onPress={() => onOpenActivity()} modifiers={[cardRowLinkStyle()]}>
-						<HStack
-							modifiers={[
-								padding({ horizontal: 16, vertical: 12 }),
-								contentShape(shapes.rectangle())
-							]}
-						>
-							<Text modifiers={[font({ textStyle: 'subheadline' }), foregroundStyle(accent)]}>
-								View All
-							</Text>
-							<Spacer />
-						</HStack>
-					</Button>
-				</VStack>
-			</GlassCardBackground>
-		</VStack>
+				onChange={setFilter}
+				fillsWidth
+			/>
+			{recent.loading ? (
+				<WidgetLoading />
+			) : groups.length === 0 ? (
+				<WidgetMessage text={recent.failed ? 'Unavailable' : 'No recent activity'} />
+			) : (
+				<WidgetRows
+					items={groups}
+					keyFor={(group) => group.key}
+					onPress={(group) =>
+						props.onOpenActivity(group.activity.status === 'failed' ? 'failed' : undefined)
+					}
+				>
+					{({ activity, ids }) => {
+						const title = activityTitle(activity);
+						const at = activityTime(activity);
+						return (
+							<>
+								<Dot color={swiftTint(activityStatusTint(activity.status))} />
+								<RowText
+									title={[
+										activity.status === 'failed' ? `${title} failed` : title,
+										activity.resourceName
+									]
+										.filter(Boolean)
+										.join(' · ')}
+									badge={ids.length}
+									agent={agentLabel(model, activityEnvironmentID(activity))}
+								/>
+								<Spacer minLength={8} />
+								{at !== undefined ? <TrailingCaption text={relativeNamed(at)} /> : null}
+							</>
+						);
+					}}
+				</WidgetRows>
+			)}
+		</WidgetCard>
 	);
 }
 
-function JobsWidget({
-	model,
-	onOpenJobs
-}: {
-	model: AllEnvironmentsDashboardModel;
-	onOpenJobs: (environmentID: string) => void;
-}) {
+function JobsWidget({ model, props }: WidgetProps) {
 	const upcoming = useUpcomingJobs();
 	return (
-		<VStack alignment="leading" spacing={14}>
-			<WidgetHeader title="Upcoming Jobs" />
-			<GlassCardBackground>
-				{upcoming.loading ? (
-					<WidgetLoading />
-				) : upcoming.jobs.length === 0 ? (
-					<WidgetMessage text={upcoming.failed ? 'Unavailable' : 'No upcoming jobs'} />
-				) : (
-					<WidgetRows
-						items={upcoming.jobs}
-						keyFor={(entry) => `${entry.environmentID}:${entry.job.id}`}
-						onPress={(entry) => onOpenJobs(entry.environmentID)}
-					>
-						{(entry) => (
-							<>
-								<VStack alignment="leading" spacing={3}>
-									<Text
-										modifiers={[font({ textStyle: 'subheadline', weight: 'medium' }), lineLimit(1)]}
-									>
-										{jobLabel(entry.job)}
-									</Text>
-									<EnvironmentLabel
-										name={model.environmentName(entry.environmentID)}
-										color={model.environmentColor(entry.environmentID)}
-									/>
-								</VStack>
-								<Spacer minLength={8} />
-								<TrailingCaption text={relativeNamed(entry.nextRun)} />
-							</>
-						)}
-					</WidgetRows>
-				)}
-			</GlassCardBackground>
-		</VStack>
+		<WidgetCard appearance={info.jobs}>
+			{upcoming.loading ? (
+				<WidgetLoading />
+			) : upcoming.jobs.length === 0 ? (
+				<WidgetMessage text={upcoming.failed ? 'Unavailable' : 'No upcoming jobs'} />
+			) : (
+				<WidgetRows
+					items={upcoming.jobs}
+					keyFor={(entry) => `${entry.environmentID}:${entry.job.id}`}
+					onPress={(entry) => props.onOpenJobs(entry.environmentID)}
+				>
+					{(entry) => (
+						<>
+							<RowText title={jobLabel(entry.job)} agent={agentLabel(model, entry.environmentID)} />
+							<Spacer minLength={8} />
+							<TrailingCaption text={relativeNamed(entry.nextRun)} />
+						</>
+					)}
+				</WidgetRows>
+			)}
+		</WidgetCard>
 	);
 }
 
-function SegmentBar({ segments }: { segments: { key: string; weight: number; color: string }[] }) {
+function ReclaimableWidget({ model, props }: WidgetProps) {
+	const widget = useReclaimableGlance(model);
 	return (
-		<HStack
-			modifiers={[
-				frame({ maxWidth: Infinity, minHeight: 8, maxHeight: 8 }),
-				accessibilityHidden(true)
-			]}
-		>
-			<RNHostView>
-				<View style={{ flex: 1, height: 8, flexDirection: 'row', gap: 2 }}>
-					{segments.map((segment) => (
-						<View
-							key={segment.key}
-							style={{
-								flexGrow: segment.weight,
-								flexBasis: 0,
-								height: 8,
-								borderRadius: 4,
-								backgroundColor: segment.color
-							}}
-						/>
-					))}
-				</View>
-			</RNHostView>
-		</HStack>
-	);
-}
-
-function ReclaimableWidget({
-	model,
-	onPrune
-}: {
-	model: AllEnvironmentsDashboardModel;
-	onPrune: (() => void) | undefined;
-}) {
-	const reduceMotion = useReduceMotion();
-	const reclaimable = useReclaimable();
-	const total = byteString(reclaimable.total);
-	return (
-		<VStack alignment="leading" spacing={14}>
-			<WidgetHeader title="Reclaimable Space">
-				{onPrune && reclaimable.total > 0 ? (
+		<GlancePanel
+			appearance={info.reclaimable}
+			widget={widget}
+			accessory={
+				props.canPrune && widget.value ? (
 					<Button
 						label="Prune"
 						systemImage="trash"
-						onPress={onPrune}
-						modifiers={[buttonStyle('bordered'), font({ textStyle: 'subheadline' })]}
+						onPress={props.onPrune}
+						modifiers={[buttonStyle('bordered'), controlSize('small')]}
 					/>
-				) : null}
-			</WidgetHeader>
-			<GlassCardBackground>
-				{reclaimable.loading ? (
-					<WidgetLoading />
-				) : reclaimable.total === 0 ? (
-					<WidgetMessage text={reclaimable.failed ? 'Unavailable' : 'Nothing to reclaim'} />
-				) : (
-					<VStack alignment="leading" spacing={14} modifiers={[padding({ all: 16 })]}>
-						<Text
-							modifiers={[
-								font({ textStyle: 'title', design: 'rounded', weight: 'semibold' }),
-								monospacedDigit(),
-								contentTransition('numericText'),
-								...motionAwareAnimation(Motion.state, hashKey(total), reduceMotion)
-							]}
-						>
-							{total}
-						</Text>
-						{reclaimable.resources.map((resource) => (
-							<VStack
-								key={resource.key}
-								alignment="leading"
-								spacing={6}
-								modifiers={[
-									accessibilityElement('ignore'),
-									accessibilityLabel(`${resource.title}: ${byteString(resource.total)}`)
-								]}
-							>
-								<HStack modifiers={[font({ textStyle: 'subheadline' })]}>
-									<Text
-										modifiers={[
-											foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
-											lineLimit(1)
-										]}
-									>
-										{resource.title}
-									</Text>
-									<Spacer minLength={8} />
-									<Text modifiers={[font({ weight: 'medium' }), monospacedDigit()]}>
-										{byteString(resource.total)}
-									</Text>
-								</HStack>
-								<SegmentBar
-									segments={resource.segments.map((segment) => ({
-										key: segment.environmentID,
-										weight: segment.bytes,
-										color: model.environmentColor(segment.environmentID)
-									}))}
-								/>
-							</VStack>
-						))}
-						{reclaimable.environmentCount > 1 ? (
-							<VStack spacing={0}>
-								{reclaimable.topEnvironments.map((entry, index) => (
-									<VStack key={entry.environmentID} spacing={0}>
-										{index > 0 ? <Divider /> : null}
-										<HStack
-											spacing={8}
-											modifiers={[font({ textStyle: 'subheadline' }), padding({ vertical: 8 })]}
-										>
-											<Dot color={model.environmentColor(entry.environmentID)} />
-											<Text modifiers={[font({ weight: 'medium' }), lineLimit(1)]}>
-												{model.environmentName(entry.environmentID) ?? entry.environmentID}
-											</Text>
-											<Spacer minLength={8} />
-											<Text
-												modifiers={[
-													monospacedDigit(),
-													foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-												]}
-											>
-												{byteString(entry.bytes)}
-											</Text>
-										</HStack>
-									</VStack>
-								))}
-							</VStack>
-						) : null}
-					</VStack>
-				)}
-			</GlassCardBackground>
-		</VStack>
+				) : undefined
+			}
+		/>
 	);
 }
 
-function TopMemoryWidget({
-	model,
-	onOpenContainer
-}: {
-	model: AllEnvironmentsDashboardModel;
-	onOpenContainer: (container: ContainerSummary, environmentID: string) => void;
-}) {
-	const top = useTopMemory(model);
-	return (
-		<VStack alignment="leading" spacing={14}>
-			<WidgetHeader title="Top Memory" />
-			<GlassCardBackground>
-				{top.entries.length === 0 ? (
-					top.loading ? (
-						<WidgetLoading />
-					) : (
-						<WidgetMessage text="No running containers" />
-					)
-				) : (
-					<WidgetRows
-						items={top.entries}
-						keyFor={(entry) => entry.id}
-						onPress={(entry) => onOpenContainer(entry.container, entry.environmentID)}
-					>
-						{(entry) => (
-							<>
-								<VStack alignment="leading" spacing={3}>
-									<Text
-										modifiers={[font({ textStyle: 'subheadline', weight: 'medium' }), lineLimit(1)]}
-									>
-										{containerDisplayName(entry.container)}
-									</Text>
-									<EnvironmentLabel
-										name={model.environmentName(entry.environmentID)}
-										color={model.environmentColor(entry.environmentID)}
-									/>
-								</VStack>
-								<Spacer minLength={8} />
-								<Text
-									modifiers={[
-										font({ textStyle: 'subheadline' }),
-										monospacedDigit(),
-										foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
-										contentTransition('numericText'),
-										fixedSize()
-									]}
-								>
-									{ResourceMetricsText.memoryUsed(entry.sample)}
-								</Text>
-							</>
-						)}
-					</WidgetRows>
-				)}
-			</GlassCardBackground>
-		</VStack>
-	);
-}
-
-function EnvironmentsWidget({
+function TopContainers({
+	id,
+	entries,
+	loading,
+	emptyText,
+	valueFor,
 	model,
 	props
-}: {
-	model: AllEnvironmentsDashboardModel;
-	props: AllEnvironmentsDashboardProps;
+}: WidgetProps & {
+	id: 'memory' | 'network';
+	entries: readonly BusiestEntry[];
+	loading: boolean;
+	emptyText: string;
+	valueFor: (entry: BusiestEntry) => string;
 }) {
+	return (
+		<WidgetCard appearance={info[id]}>
+			{entries.length > 0 ? (
+				<WidgetRows
+					items={entries}
+					keyFor={(entry) => entry.id}
+					onPress={(entry) => props.onOpenContainer(entry.container, entry.environmentID)}
+				>
+					{(entry) => (
+						<>
+							<RowText
+								title={containerDisplayName(entry.container)}
+								agent={agentLabel(model, entry.environmentID)}
+							/>
+							<Spacer minLength={8} />
+							<TrailingCaption text={valueFor(entry)} />
+						</>
+					)}
+				</WidgetRows>
+			) : loading ? (
+				<WidgetLoading />
+			) : (
+				<WidgetMessage text={emptyText} />
+			)}
+		</WidgetCard>
+	);
+}
+
+function TopMemoryWidget(widget: WidgetProps) {
+	return (
+		<TopContainers
+			id="memory"
+			{...useTopMemory(widget.model)}
+			emptyText="No running containers"
+			valueFor={(entry) => ResourceMetricsText.memoryUsed(entry.sample)}
+			{...widget}
+		/>
+	);
+}
+
+function TopNetworkWidget(widget: WidgetProps) {
+	return (
+		<TopContainers
+			id="network"
+			{...useTopNetwork(widget.model)}
+			emptyText="No network traffic"
+			valueFor={({ sample }) =>
+				`↓ ${StatsText.rate(sample.networkRxBytesPerSecond ?? 0)}  ↑ ${StatsText.rate(sample.networkTxBytesPerSecond ?? 0)}`
+			}
+			{...widget}
+		/>
+	);
+}
+
+function EnvironmentsWidget({ model, props }: WidgetProps) {
 	const fields = useAgentCardFields(hostRowFields);
 	return (
-		<VStack alignment="leading" spacing={14}>
-			<HStack>
-				<VStack alignment="leading" spacing={2}>
-					<DashboardSectionTitle title="Agents" />
-					<Text
-						modifiers={[
-							font({ textStyle: 'caption' }),
-							foregroundStyle({ type: 'hierarchical', style: 'secondary' })
-						]}
-					>{`${model.onlineCount} of ${model.environments.length} online`}</Text>
-				</VStack>
-				<Spacer />
-				<AgentFieldsMenu model={fields} />
-			</HStack>
-			<GlassCardBackground>
-				<VStack spacing={0} modifiers={[padding({ vertical: 4 })]}>
-					{model.environments.map((environment, index) => (
-						<HostRow
-							key={environment.id}
-							model={model}
-							environment={environment}
-							index={index}
-							info={props.dockerInfo[environment.id]}
-							volumes={props.volumeCounts[environment.id]}
-							isVisible={fields.isVisible}
-							onOpenEnvironment={props.onOpenEnvironment}
-						/>
-					))}
-				</VStack>
-			</GlassCardBackground>
-		</VStack>
+		<WidgetCard appearance={info.environments} accessory={<AgentFieldsMenu model={fields} />}>
+			<BigValue
+				value={{ amount: String(model.onlineCount) }}
+				caption={`of ${model.environments.length} online`}
+			/>
+			<VStack spacing={0} modifiers={[padding({ vertical: -6 })]}>
+				{model.environments.map((environment, index) => (
+					<HostRow
+						key={environment.id}
+						model={model}
+						environment={environment}
+						index={index}
+						info={props.dockerInfo[environment.id]}
+						volumes={props.volumeCounts[environment.id]}
+						isVisible={fields.isVisible}
+						onOpenEnvironment={props.onOpenEnvironment}
+					/>
+				))}
+			</VStack>
+		</WidgetCard>
 	);
 }
 
-function PanelWidget({
-	id,
-	model,
-	props
-}: {
-	id: DashboardWidgetID;
-	model: AllEnvironmentsDashboardModel;
-	props: AllEnvironmentsDashboardProps;
-}) {
+function ContainersWidget({ model, props }: WidgetProps) {
+	return (
+		<GlancePanel
+			appearance={info.containers}
+			widget={useContainersGlance(model)}
+			onPress={() => props.onOpenTab('containers')}
+		/>
+	);
+}
+
+function ProjectsWidget({ model, props }: WidgetProps) {
+	return (
+		<GlancePanel
+			appearance={info.projects}
+			widget={useProjectsGlance(model)}
+			onPress={() => props.onOpenTab('projects')}
+		/>
+	);
+}
+
+function ImagesWidget({ model, props }: WidgetProps) {
+	return (
+		<GlancePanel
+			appearance={info.images}
+			widget={useImagesGlance(model)}
+			onPress={() => props.onOpenTab('images')}
+		/>
+	);
+}
+
+function CPUWidget({ model }: WidgetProps) {
+	return <GlancePanel appearance={info.cpu} widget={useCPUGlance(model)} />;
+}
+
+function MemoryWidget({ model }: WidgetProps) {
+	return <GlancePanel appearance={info.hostMemory} widget={useMemoryGlance(model)} />;
+}
+
+function DiskWidget({ model }: WidgetProps) {
+	return <GlancePanel appearance={info.disk} widget={useDiskGlance(model)} />;
+}
+
+function NetworkWidget({ model }: WidgetProps) {
+	return <GlancePanel appearance={info.throughput} widget={useNetworkGlance(model)} />;
+}
+
+function TemperatureWidget({ model }: WidgetProps) {
+	return <GlancePanel appearance={info.temperature} widget={useTemperatureGlance(model)} />;
+}
+
+function VulnerabilitiesWidget({ props }: WidgetProps) {
+	return (
+		<GlancePanel
+			appearance={info.vulnerabilities}
+			widget={useVulnerabilitiesGlance()}
+			onPress={props.onOpenSecurity}
+		/>
+	);
+}
+
+function RiskTrendWidget({ props }: WidgetProps) {
+	return (
+		<GlancePanel
+			appearance={info.riskTrend}
+			widget={useRiskTrendGlance()}
+			onPress={props.onOpenSecurity}
+		/>
+	);
+}
+
+function BuiltInPanel({ id, ...widget }: WidgetProps & { id: DashboardWidgetID }) {
 	switch (id) {
 		case 'environments':
-			return <EnvironmentsWidget model={model} props={props} />;
+			return <EnvironmentsWidget {...widget} />;
+		case 'containers':
+			return <ContainersWidget {...widget} />;
+		case 'projects':
+			return <ProjectsWidget {...widget} />;
+		case 'images':
+			return <ImagesWidget {...widget} />;
 		case 'usage':
-			return (
-				<VStack alignment="leading" spacing={14}>
-					<WidgetHeader title="Usage" />
-					<UsageCard model={model} />
-				</VStack>
-			);
+			return <UsageWidget {...widget} />;
+		case 'cpu':
+			return <CPUWidget {...widget} />;
+		case 'hostMemory':
+			return <MemoryWidget {...widget} />;
+		case 'disk':
+			return <DiskWidget {...widget} />;
+		case 'throughput':
+			return <NetworkWidget {...widget} />;
+		case 'temperature':
+			return <TemperatureWidget {...widget} />;
 		case 'busiest':
-			return <BusiestSection model={model} onOpenContainer={props.onOpenContainer} />;
-		case 'attention':
-			return <AttentionWidget model={model} onAction={props.onAttention} />;
-		case 'activity':
-			return <ActivityWidget model={model} onOpenActivity={props.onOpenActivity} />;
-		case 'jobs':
-			return <JobsWidget model={model} onOpenJobs={props.onOpenJobs} />;
-		case 'reclaimable':
-			return (
-				<ReclaimableWidget model={model} onPrune={props.canPrune ? props.onPrune : undefined} />
-			);
+			return <BusiestWidget {...widget} />;
 		case 'memory':
-			return <TopMemoryWidget model={model} onOpenContainer={props.onOpenContainer} />;
-		case 'healthy':
-		case 'attentionCount':
-		case 'updates':
-		case 'risk':
-		case 'reclaimableTotal':
+			return <TopMemoryWidget {...widget} />;
+		case 'network':
+			return <TopNetworkWidget {...widget} />;
+		case 'attention':
+			return <AttentionWidget {...widget} />;
+		case 'activity':
+			return <ActivityWidget {...widget} />;
+		case 'jobs':
+			return <JobsWidget {...widget} />;
+		case 'vulnerabilities':
+			return <VulnerabilitiesWidget {...widget} />;
+		case 'riskTrend':
+			return <RiskTrendWidget {...widget} />;
+		case 'reclaimable':
+			return <ReclaimableWidget {...widget} />;
+		case 'pinned':
+			return widget.props.pinned;
+		default:
 			return null;
 	}
 }
 
+function StatWidget({ entry, ...widget }: WidgetProps & { entry: DashboardWidgetEntry }) {
+	return entry.custom ? (
+		<CustomStatTile widget={entry.custom} model={widget.model} {...widget.props} />
+	) : (
+		<BuiltInStat id={entry.id} {...widget} />
+	);
+}
+
+function PanelWidget({ entry, ...widget }: WidgetProps & { entry: DashboardWidgetEntry }) {
+	return entry.custom ? (
+		<CustomPanel widget={entry.custom} model={widget.model} {...widget.props} />
+	) : (
+		<BuiltInPanel id={entry.id} {...widget} />
+	);
+}
+
 export function AllEnvironmentsDashboard(props: AllEnvironmentsDashboardProps) {
-	const model = useAllEnvironmentsDashboard(props.environments, props.counts, props.isAdmin);
+	const model = useAllEnvironmentsDashboard({
+		environments: props.environments,
+		counts: props.counts,
+		isAdmin: props.isAdmin,
+		hasPinned: props.pinned !== null
+	});
 	const firstStats = model.groups.findIndex((group) => group.kind === 'stats');
 	return (
-		<VStack alignment="leading" spacing={36}>
+		<VStack alignment="leading" spacing={16}>
 			{model.groups.map((group, index) => (
 				<CardEntrance
 					key={group.key}
@@ -1418,11 +1089,11 @@ export function AllEnvironmentsDashboard(props: AllEnvironmentsDashboardProps) {
 				>
 					{group.kind === 'stats' ? (
 						<VStack alignment="leading" spacing={10}>
-							<Grid horizontalSpacing={12} verticalSpacing={12} alignment="topLeading">
-								{chunk(group.ids, 2).map((pair) => (
-									<Grid.Row key={pair.join('|')}>
-										{pair.map((id) => (
-											<StatWidget key={id} id={id} model={model} props={props} />
+							<Grid horizontalSpacing={16} verticalSpacing={16} alignment="topLeading">
+								{chunk(group.entries, 2).map((pair) => (
+									<Grid.Row key={pair.map((entry) => entry.id).join('|')}>
+										{pair.map((entry) => (
+											<StatWidget key={entry.id} entry={entry} model={model} props={props} />
 										))}
 										{pair.length === 1 ? (
 											<Spacer modifiers={[frame({ maxWidth: Infinity })]} />
@@ -1433,7 +1104,7 @@ export function AllEnvironmentsDashboard(props: AllEnvironmentsDashboardProps) {
 							{index === firstStats ? props.totalsFootnote : null}
 						</VStack>
 					) : (
-						<PanelWidget id={group.id} model={model} props={props} />
+						<PanelWidget entry={group.entry} model={model} props={props} />
 					)}
 				</CardEntrance>
 			))}
@@ -1441,7 +1112,7 @@ export function AllEnvironmentsDashboard(props: AllEnvironmentsDashboardProps) {
 				label="Edit Dashboard"
 				systemImage="square.grid.2x2"
 				onPress={props.onEditLayout}
-				modifiers={[buttonStyle('bordered'), frame({ maxWidth: Infinity })]}
+				modifiers={[buttonStyle('bordered'), frame({ maxWidth: Infinity }), padding({ top: 8 })]}
 			/>
 		</VStack>
 	);

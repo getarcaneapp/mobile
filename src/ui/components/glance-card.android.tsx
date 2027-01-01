@@ -39,13 +39,14 @@ export function GlanceCard({ children, onPress, label }: GlanceCardProps) {
 	);
 }
 
-export function GlanceCardHeader({ title, systemImage, tint }: GlanceCardHeaderProps) {
+export function GlanceCardHeader({ title, systemImage, tint, accessory }: GlanceCardHeaderProps) {
 	return (
 		<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
 			<Icon name={systemImage} size={20} color={tint} />
 			<Text numberOfLines={1} style={[m3Type.titleSmall, { flex: 1, color: colors.label }]}>
 				{title}
 			</Text>
+			{accessory}
 		</View>
 	);
 }

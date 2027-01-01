@@ -29,8 +29,8 @@ import { useAccentColor } from '@/theme/accent';
 import { systemColors, withOpacity } from '@/theme/colors';
 import { Motion, Radius } from '@/theme/tokens';
 import { useReduceMotion } from '@/ui/components/accessibility';
-import { SkeletonCircle, SkeletonRect, SkeletonShimmer } from '@/ui/components/skeleton';
-import { GlassCardBackground } from '@/ui/components/swiftui-surfaces';
+import { SkeletonRect, SkeletonShimmer } from '@/ui/components/skeleton';
+import { DashboardCardBackground } from '@/ui/components/swiftui-surfaces';
 import { cardRowLinkStyle, motionAwareAnimation, hashKey } from '@/ui/components/swiftui-motion';
 
 import {
@@ -480,81 +480,49 @@ function TypedGreeting({ name }: { name: string }) {
 
 function SkeletonTile() {
 	return (
-		<VStack
-			alignment="leading"
-			spacing={6}
-			modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' })]}
-		>
-			<SkeletonRect width={44} height={20} />
-			<SkeletonRect width={56} height={10} cornerRadius={3} />
-		</VStack>
+		<DashboardCardBackground>
+			<VStack
+				alignment="leading"
+				spacing={12}
+				modifiers={[padding({ all: 16 }), frame({ maxWidth: Infinity, alignment: 'leading' })]}
+			>
+				<SkeletonRect width={84} height={16} />
+				<SkeletonRect width={56} height={28} />
+				<SkeletonRect width={72} height={10} cornerRadius={3} />
+			</VStack>
+		</DashboardCardBackground>
 	);
 }
 
-function SkeletonEnvironmentCard() {
+function SkeletonPanel({ height }: { height: number }) {
 	return (
-		<GlassCardBackground>
+		<DashboardCardBackground>
 			<VStack
 				alignment="leading"
-				spacing={14}
+				spacing={12}
 				modifiers={[padding({ all: 16 }), frame({ maxWidth: Infinity, alignment: 'leading' })]}
 			>
-				<HStack>
-					<VStack alignment="leading" spacing={6}>
-						<SkeletonRect width={150} height={16} />
-						<SkeletonRect width={90} height={10} cornerRadius={3} />
-					</VStack>
-					<Spacer />
-					<SkeletonCircle size={22} />
-				</HStack>
-				<HStack spacing={12}>
-					{[0, 1, 2, 3].map((i) => (
-						<VStack key={i} modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' })]}>
-							<SkeletonRect width={56} height={30} />
-						</VStack>
-					))}
-				</HStack>
-				<HStack spacing={16}>
-					{[0, 1, 2].map((i) => (
-						<HStack
-							key={i}
-							spacing={7}
-							modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' })]}
-						>
-							<SkeletonCircle size={18} />
-							<SkeletonRect width={52} height={12} />
-						</HStack>
-					))}
-				</HStack>
+				<SkeletonRect width={110} height={16} />
+				<SkeletonRect width={140} height={28} />
+				<SkeletonRect height={height} cornerRadius={Radius.nested} />
+				<SkeletonRect height={12} cornerRadius={6} />
 			</VStack>
-		</GlassCardBackground>
+		</DashboardCardBackground>
 	);
 }
 
 export function DashboardSkeleton() {
 	return (
 		<SkeletonShimmer>
-			<VStack
-				alignment="leading"
-				spacing={24}
-				modifiers={[accessibilityHidden(true), disabled(true)]}
-			>
-				<GlassCardBackground>
-					<HStack
-						alignment="top"
-						spacing={8}
-						modifiers={[padding({ horizontal: 16, vertical: 14 })]}
-					>
-						{[0, 1, 2, 3].map((i) => (
-							<SkeletonTile key={i} />
-						))}
+			<VStack spacing={16} modifiers={[accessibilityHidden(true), disabled(true)]}>
+				{[0, 1].map((row) => (
+					<HStack key={row} spacing={16}>
+						<SkeletonTile />
+						<SkeletonTile />
 					</HStack>
-				</GlassCardBackground>
-				<VStack alignment="leading" spacing={12}>
-					<SkeletonRect width={150} height={20} />
-					<SkeletonEnvironmentCard />
-					<SkeletonEnvironmentCard />
-				</VStack>
+				))}
+				<SkeletonPanel height={110} />
+				<SkeletonPanel height={110} />
 			</VStack>
 		</SkeletonShimmer>
 	);

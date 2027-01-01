@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
+import { measureBytes } from '@/core/byte-formatting';
 import { DiagnosticsSnapshot, type ServerLogEntry } from '@/sdk/models/diagnostics/Diagnostics';
 
 import {
@@ -17,7 +18,6 @@ import {
 	hostFacts,
 	liveWindowMs,
 	logTone,
-	measureBytes,
 	type DiagnosticLogRow
 } from '../diagnostics-model';
 

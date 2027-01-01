@@ -27,6 +27,7 @@ import { AppToolbar } from '@/ui/app-toolbar';
 import { ActivityIndicator, View } from 'react-native';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
+import { stripAnsi } from '@/core/ansi-text';
 import { formattedClockTime, formattedISO8601 } from '@/core/date-formatting';
 import type { ActivityMessage } from '@/sdk/models/activity/Activity';
 import { useAccentColor } from '@/theme/accent';
@@ -61,7 +62,7 @@ function ActivityMessageRow({ message }: { message: ActivityMessage }) {
 			/>
 			<VStack alignment="leading" spacing={3}>
 				<Text modifiers={[font({ textStyle: 'subheadline' }), textSelection(true)]}>
-					{message.message}
+					{stripAnsi(message.message)}
 				</Text>
 				<Text
 					modifiers={[

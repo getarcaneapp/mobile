@@ -3,6 +3,7 @@ import { D, DecodingError } from '../base/decoding';
 import type { PaginationResponse } from '../base/pagination';
 import { ContainerSummary, type ContainerStatusCounts } from '../container/ContainerSummary';
 import type { ImageUsageCounts } from '../image/ImageSummary';
+import type { ProjectStatusCounts } from '../project/Project';
 import type { VersionInfo } from '../version/VersionInfo';
 
 export type ActionItemKind =
@@ -229,6 +230,7 @@ export interface DashboardSnapshot {
 	containers: DashboardSnapshotContainers;
 	images: DashboardSnapshotImages;
 	imageUsageCounts: ImageUsageCounts;
+	projectCounts?: ProjectStatusCounts;
 	actionItems: ActionItems;
 	settings: DashboardSnapshotSettings;
 	versionInfo?: VersionInfo;

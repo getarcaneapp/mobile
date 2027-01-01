@@ -15,6 +15,7 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
 
+import { measureBytes } from '@/core/byte-formatting';
 import { formatCount } from '@/core/number-formatting';
 import { colors, systemColors } from '@/theme/colors';
 import { Motion, Radius } from '@/theme/tokens';
@@ -32,7 +33,6 @@ import {
 	formatUptime,
 	heapSegments,
 	hostFacts,
-	measureBytes,
 	type DiagnosticsSection
 } from './diagnostics-model';
 import { CardHeader, LiveChartView, PauseToolbar, secondaryStyle } from './diagnostics-parts';

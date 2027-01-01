@@ -36,6 +36,8 @@ import {
 	type PickerEnvironment
 } from '@/ui/components/environment-context.types';
 
+import type { ResourceReference } from './components/all-environments-dashboard.types';
+import type { WidgetResourceKind } from './custom-widgets';
 import {
 	arcaneUpgradeConfirmation,
 	countAvailabilityIssues,
@@ -631,6 +633,25 @@ export function useDashboardModel() {
 			openVulnerabilities(attention.mostVulnerableEnvironmentID ?? activeEnvironmentID),
 		openJobs,
 		runOverviewAction,
+		openResourceTab: (kind: WidgetResourceKind, state?: string) =>
+			selectTab(kind, state ? { state, request: String(Date.now()) } : undefined),
+		openResource: ({ kind, resourceID, environmentID, name }: ResourceReference) => {
+			const params = { envID: environmentID };
+			switch (kind) {
+				case 'containers':
+					return push('container/[id]', { ...params, id: resourceID });
+				case 'projects':
+					return push('project/[id]', { ...params, id: resourceID, name });
+				case 'images':
+					return push('image/[id]', { ...params, id: resourceID });
+				case 'volumes':
+					return push('volume/[name]', { ...params, name: resourceID });
+				case 'networks':
+					return push('network/[id]', { ...params, id: resourceID });
+			}
+		},
+		openContainerLogs: (environmentID: string, containerID: string, title: string) =>
+			push('container/[id]/logs', { id: containerID, envID: environmentID, title }),
 		openDashboardLayout: () => push('settings/app/dashboard-widgets'),
 		openSystemUpgrade: (environmentID: string) => push('system-upgrade', { envID: environmentID }),
 		openPrune: (environmentID?: string) =>

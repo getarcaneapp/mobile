@@ -66,6 +66,7 @@ type BusiestContainersState = {
 	updatedAt: number | undefined;
 	isLive: boolean;
 	unsupported: ReadonlySet<string>;
+	ranksNetwork: boolean;
 
 	activate: (cacheKey: string) => void;
 	top: (
@@ -73,6 +74,7 @@ type BusiestContainersState = {
 		limit: number,
 		environments: readonly string[]
 	) => BusiestEntry[];
+	setRanksNetwork: (ranksNetwork: boolean) => void;
 	supportsAny: (environments: readonly string[]) => boolean;
 	refresh: (
 		client: ArcaneClient,
@@ -100,6 +102,7 @@ export const useBusiestContainersStore = create<BusiestContainersState>((set, ge
 		environmentID: string
 	) => {
 		if (!response.resourceSortSupported) {
+			if (sort === 'networkRate') return;
 			updates.flush();
 			const unsupported = new Set(get().unsupported);
 			unsupported.add(environmentID);
@@ -126,6 +129,7 @@ export const useBusiestContainersStore = create<BusiestContainersState>((set, ge
 		updatedAt: undefined,
 		isLive: false,
 		unsupported: new Set(),
+		ranksNetwork: false,
 
 		activate: (key) => {
 			if (key === cacheKey) return;
@@ -143,6 +147,10 @@ export const useBusiestContainersStore = create<BusiestContainersState>((set, ge
 
 		top: (sort, limit, environments) => topBusiest(get().rankings, sort, limit, environments),
 
+		setRanksNetwork: (ranksNetwork) => {
+			if (get().ranksNetwork !== ranksNetwork) set({ ranksNetwork });
+		},
+
 		supportsAny: (environments) => environments.some((id) => !get().unsupported.has(id)),
 
 		refresh: async (client, environments, signal) => {
@@ -151,7 +159,9 @@ export const useBusiestContainersStore = create<BusiestContainersState>((set, ge
 			const key = cacheKey;
 			const isStale = () => signal?.aborted === true || cacheKey !== key;
 			const scoped = signal ? client.withSignal(signal) : client;
-			const sorts: ContainerResourceSort[] = ['cpuUsage', 'memoryUsage'];
+			const sorts: ContainerResourceSort[] = get().ranksNetwork
+				? ['cpuUsage', 'memoryUsage', 'networkRate']
+				: ['cpuUsage', 'memoryUsage'];
 			await Promise.all(
 				targets.flatMap((environmentID) =>
 					sorts.map(async (sort) => {

@@ -7,6 +7,7 @@ import type { ArcaneClient } from '@/sdk/client/ArcaneClient';
 import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
 import { Permission } from '@/sdk/models/role/Permission';
 import type { DockerInfo } from '@/sdk/models/system/DockerInfo';
+import type { SystemStats } from '@/sdk/models/system/SystemStats';
 import { useClientManager } from '@/stores/client-manager';
 import { SystemStatsDisplay } from '@/stores/dashboard-stream-logic';
 import { useDashboardEnvironmentState } from '@/stores/dashboard-stream-store';
@@ -40,6 +41,23 @@ export function activateEnvironment(environment: Environment) {
 	useClientManager
 		.getState()
 		.setActiveEnvironment(environment.id, environment.name ?? environment.id);
+}
+
+export function environmentGauges(stats: SystemStats | undefined, dockerInfo?: DockerInfo) {
+	const temperature = primaryTemperature(stats);
+	return {
+		cpuPercent: stats ? SystemStatsDisplay.cpuPercent(stats) : undefined,
+		memoryPercent: memoryPercentFor(stats, dockerInfo),
+		diskPercent: SystemStatsDisplay.diskPercent(stats),
+		temperature: temperature
+			? {
+					percent: Math.min(Math.max(temperature.value, 0), 100),
+					text: formatTemperature(temperature.value),
+					tint: temperatureLevelTint[temperatureLevel(temperature.value)],
+					accessibilityLabel: `${temperature.title} temperature`
+				}
+			: undefined
+	};
 }
 
 export function useEnvironmentRow(
@@ -111,7 +129,6 @@ export function useEnvironmentRow(
 
 	const counts = environmentRowCounts(streamState, dockerInfo);
 	const vulnerabilities = actionCount(actionItems, 'actionable_vulnerabilities');
-	const temperature = primaryTemperature(stats);
 	return {
 		streamState,
 		colorHex,
@@ -130,17 +147,7 @@ export function useEnvironmentRow(
 		imagesText: String(counts.images),
 		vulnerabilitiesText: actionCountText(actionItems, 'actionable_vulnerabilities'),
 		vulnerabilities,
-		cpuPercent: stats ? SystemStatsDisplay.cpuPercent(stats) : undefined,
-		memoryPercent: memoryPercentFor(stats, dockerInfo),
-		diskPercent: SystemStatsDisplay.diskPercent(stats),
-		temperature: temperature
-			? {
-					percent: Math.min(Math.max(temperature.value, 0), 100),
-					text: formatTemperature(temperature.value),
-					tint: temperatureLevelTint[temperatureLevel(temperature.value)],
-					accessibilityLabel: `${temperature.title} temperature`
-				}
-			: undefined
+		...environmentGauges(stats, dockerInfo)
 	};
 }
 
@@ -154,10 +161,7 @@ export type RingGaugeSpec = {
 };
 
 export function ringGauges(
-	row: Pick<
-		ReturnType<typeof useEnvironmentRow>,
-		'cpuPercent' | 'memoryPercent' | 'diskPercent' | 'temperature'
-	>,
+	row: ReturnType<typeof environmentGauges>,
 	isVisible: (id: AgentCardFieldID) => boolean
 ): RingGaugeSpec[] {
 	const gauges: RingGaugeSpec[] = [];

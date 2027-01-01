@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import type { ReactElement, ReactNode } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 
+import { formatBytes, measureBytes } from '@/core/byte-formatting';
 import { formatCount } from '@/core/number-formatting';
 import { SectionTitle } from '@/features/networks/android-parts';
 import type { WebSocketConnectionInfo } from '@/sdk/models/system/WebSocketMetrics';
@@ -31,13 +32,11 @@ import {
 	diagnosticsSections,
 	filterLogRows,
 	formatAge,
-	formatBytes,
 	heapSegments,
 	logLevelFilters,
 	logTimeLabel,
 	logTone,
 	logToneStyle,
-	measureBytes,
 	type DiagnosticLogRow
 } from './diagnostics-model';
 import { DiagnosticsToolbar, LiveChart } from './android-parts';

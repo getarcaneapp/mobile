@@ -59,6 +59,7 @@ export function GlanceCardHeader({
 	title,
 	systemImage,
 	tint,
+	accessory,
 	showsChevron = false
 }: GlanceCardHeaderProps & { showsChevron?: boolean }) {
 	return (
@@ -81,6 +82,7 @@ export function GlanceCardHeader({
 				{title}
 			</Text>
 			<Spacer minLength={4} />
+			{accessory}
 			{showsChevron ? <DisclosureChevron /> : null}
 		</HStack>
 	);

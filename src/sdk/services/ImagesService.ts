@@ -52,12 +52,14 @@ export class ImagesService {
 			query?: SearchPaginationSort;
 			inUse?: string;
 			updates?: string;
+			label?: string;
 		} = {}
 	): Promise<ImageListResponse> {
 		const query = args.query ?? {};
 		const items = SearchPaginationSort.nonPaginationQueryItems(query);
 		if (args.inUse !== undefined) items.push(q('inUse', args.inUse));
 		if (args.updates !== undefined) items.push(q('updates', args.updates));
+		if (args.label !== undefined) items.push(q('label', args.label));
 		const response = await this.rest.paginated(this.rest.environmentPath(args.envID, 'images'), {
 			start: query.start ?? 0,
 			limit: query.limit ?? 20,

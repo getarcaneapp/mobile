@@ -22,11 +22,17 @@ export class NetworksService {
 	}
 
 	list(
-		args: { envID?: EnvironmentID; query?: SearchPaginationSort; inUse?: boolean } = {}
+		args: {
+			envID?: EnvironmentID;
+			query?: SearchPaginationSort;
+			inUse?: boolean;
+			label?: string;
+		} = {}
 	): Promise<PaginatedResponse<NetworkSummary>> {
 		const query = args.query ?? {};
 		const items = SearchPaginationSort.nonPaginationQueryItems(query);
 		if (args.inUse !== undefined) items.push(q('inUse', boolString(args.inUse)));
+		if (args.label !== undefined) items.push(q('label', args.label));
 		return this.rest.paginated(this.rest.environmentPath(args.envID, 'networks'), {
 			start: query.start ?? 0,
 			limit: query.limit ?? 20,

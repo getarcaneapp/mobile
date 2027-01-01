@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import type { Activity } from '@/sdk/models/activity/Activity';
+import { stripAnsi } from '@/core/ansi-text';
 import { withCleanup } from '@/core/with-cleanup';
 import { colors, systemColors } from '@/theme/colors';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
@@ -84,7 +85,7 @@ function ActivityRow({ activity }: { activity: Activity }) {
 				</Text>
 				{activity.latestMessage !== '' ? (
 					<Text numberOfLines={3} style={[m3Type.bodyMedium, { color: colors.secondaryLabel }]}>
-						{activity.latestMessage}
+						{stripAnsi(activity.latestMessage)}
 					</Text>
 				) : null}
 				{ActivityDisplay.isCancellable(activity) ? (

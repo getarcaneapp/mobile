@@ -23,6 +23,7 @@ import {
 import { Stack } from 'expo-router';
 import type { ReactNode } from 'react';
 
+import { formatBytes, measureBytes } from '@/core/byte-formatting';
 import { formatCount } from '@/core/number-formatting';
 import type { WebSocketConnectionInfo } from '@/sdk/models/system/WebSocketMetrics';
 import { useAccentColor } from '@/theme/accent';
@@ -42,13 +43,11 @@ import {
 	diagnosticsSections,
 	filterLogRows,
 	formatAge,
-	formatBytes,
 	heapSegments,
 	logLevelFilters,
 	logTimeLabel,
 	logTone,
 	logToneStyle,
-	measureBytes,
 	type DiagnosticLogRow
 } from './diagnostics-model';
 import {

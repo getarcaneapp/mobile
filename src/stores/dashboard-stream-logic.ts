@@ -320,17 +320,45 @@ export type SparklineSample = { timestamp: number; value: number };
 export type StatsSeries = {
 	cpu: SparklineSample[];
 	memory: SparklineSample[];
+	received: SparklineSample[];
+	sent: SparklineSample[];
 	latest?: SystemStats;
 	error?: string;
 };
 
-export const emptySeries: StatsSeries = { cpu: [], memory: [] };
+export const emptySeries: StatsSeries = {
+	cpu: [],
+	memory: [],
+	received: [],
+	sent: []
+};
 
 export const statsWindowSize = 150;
 
 const clampPercent = (value: number) => Math.min(Math.max(value, 0), 100);
 
+const withinWindow = (samples: SparklineSample[]) =>
+	samples.length > statsWindowSize ? samples.slice(samples.length - statsWindowSize) : samples;
+
+function appendRate(
+	samples: SparklineSample[],
+	total: number | undefined,
+	previousTotal: number | undefined,
+	now: number,
+	previousAt: number | undefined
+): SparklineSample[] {
+	if (total === undefined || previousTotal === undefined || previousAt === undefined)
+		return samples;
+	const seconds = (now - previousAt) / 1000;
+	const value = (total - previousTotal) / seconds;
+	return seconds > 0 && value >= 0 && Number.isFinite(value)
+		? withinWindow([...samples, { timestamp: now, value }])
+		: samples;
+}
+
 export function appendFrame(series: StatsSeries, frame: SystemStats, now: number): StatsSeries {
+	const { latest } = series;
+	const previousAt = series.cpu.at(-1)?.timestamp;
 	const cpu = [
 		...series.cpu,
 		{ timestamp: now, value: clampPercent(SystemStatsDisplay.cpuPercent(frame)) }
@@ -343,8 +371,16 @@ export function appendFrame(series: StatsSeries, frame: SystemStats, now: number
 	return {
 		latest: frame,
 		error: undefined,
-		cpu: cpu.length > statsWindowSize ? cpu.slice(cpu.length - statsWindowSize) : cpu,
-		memory: memory.length > statsWindowSize ? memory.slice(memory.length - statsWindowSize) : memory
+		cpu: withinWindow(cpu),
+		memory: withinWindow(memory),
+		received: appendRate(
+			series.received,
+			frame.networkRxBytes,
+			latest?.networkRxBytes,
+			now,
+			previousAt
+		),
+		sent: appendRate(series.sent, frame.networkTxBytes, latest?.networkTxBytes, now, previousAt)
 	};
 }
 

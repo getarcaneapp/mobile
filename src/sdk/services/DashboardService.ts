@@ -243,6 +243,7 @@ function composeSnapshot(parts: {
 			}
 		},
 		imageUsageCounts: ImageUsageCounts.make(imageCounts),
+		projectCounts,
 		actionItems: ActionItems.make(items.filter((item) => item.count > 0)),
 		settings: DashboardSnapshotSettings.make(),
 		versionInfo

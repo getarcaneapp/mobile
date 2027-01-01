@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { useEffect, useEffectEvent, useState, type ReactElement } from 'react';
 import { RefreshControl, Text, View } from 'react-native';
 
+import { stripAnsi } from '@/core/ansi-text';
 import { withCleanup } from '@/core/with-cleanup';
 import { formattedClockTime, formattedISO8601 } from '@/core/date-formatting';
 import type { ActivityMessage } from '@/sdk/models/activity/Activity';
@@ -99,7 +100,7 @@ function ActivityMessageRow({ message }: { message: ActivityMessage }) {
 			</View>
 			<View style={{ flex: 1, gap: 3 }}>
 				<Text selectable style={[m3Type.bodyMedium, { color: colors.label }]}>
-					{message.message}
+					{stripAnsi(message.message)}
 				</Text>
 				<Text style={[m3Type.labelSmall, { color: colors.secondaryLabel }]}>
 					{formattedClockTime(message.createdAt) ?? message.createdAt}

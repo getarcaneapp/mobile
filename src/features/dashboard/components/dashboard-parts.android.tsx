@@ -7,8 +7,7 @@ import { Radius } from '@/theme/tokens';
 import { Icon } from '@/ui/Icon';
 import { useReduceMotion } from '@/ui/components/accessibility';
 import { m3 } from '@/ui/components/material-colors';
-import { SkeletonCircle, SkeletonRect, SkeletonShimmer } from '@/ui/components/skeleton';
-import { GlassCard } from '@/ui/components/surfaces';
+import { SkeletonRect, SkeletonShimmer } from '@/ui/components/skeleton';
 import { m3Type } from '@/ui/components/type-scale';
 
 import {
@@ -293,32 +292,31 @@ function TypedGreeting({ name }: { name: string }) {
 	);
 }
 
-function SkeletonEnvironmentCard() {
+const skeletonCard = () => ({
+	borderRadius: 28,
+	padding: 20,
+	gap: 14,
+	backgroundColor: colors.secondarySystemGroupedBackground
+});
+
+function SkeletonTile() {
 	return (
-		<GlassCard style={{ padding: 16, gap: 14 }}>
-			<View style={{ flexDirection: 'row', alignItems: 'center' }}>
-				<View style={{ flex: 1, gap: 6 }}>
-					<SkeletonRect width={150} height={16} />
-					<SkeletonRect width={90} height={10} cornerRadius={3} />
-				</View>
-				<SkeletonCircle size={22} />
-			</View>
-			<View style={{ flexDirection: 'row', gap: 12 }}>
-				{[0, 1, 2, 3].map((i) => (
-					<View key={i} style={{ flex: 1 }}>
-						<SkeletonRect width={56} height={30} />
-					</View>
-				))}
-			</View>
-			<View style={{ flexDirection: 'row', gap: 16 }}>
-				{[0, 1, 2].map((i) => (
-					<View key={i} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-						<SkeletonCircle size={18} />
-						<SkeletonRect width={52} height={12} />
-					</View>
-				))}
-			</View>
-		</GlassCard>
+		<View style={[skeletonCard(), { flex: 1 }]}>
+			<SkeletonRect width={84} height={16} />
+			<SkeletonRect width={56} height={28} />
+			<SkeletonRect width={72} height={10} cornerRadius={3} />
+		</View>
+	);
+}
+
+function SkeletonPanel() {
+	return (
+		<View style={skeletonCard()}>
+			<SkeletonRect width={110} height={16} />
+			<SkeletonRect width={140} height={32} />
+			<SkeletonRect height={110} cornerRadius={Radius.nested} />
+			<SkeletonRect height={12} cornerRadius={6} />
+		</View>
 	);
 }
 
@@ -326,25 +324,18 @@ export function DashboardSkeleton() {
 	return (
 		<SkeletonShimmer>
 			<View
-				style={{ gap: 24 }}
+				style={{ gap: 12 }}
 				pointerEvents="none"
 				importantForAccessibility="no-hide-descendants"
 			>
-				<GlassCard
-					style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 14 }}
-				>
-					{[0, 1, 2, 3].map((i) => (
-						<View key={i} style={{ flex: 1, gap: 6 }}>
-							<SkeletonRect width={44} height={20} />
-							<SkeletonRect width={56} height={10} cornerRadius={3} />
-						</View>
-					))}
-				</GlassCard>
-				<View style={{ gap: 12 }}>
-					<SkeletonRect width={150} height={20} />
-					<SkeletonEnvironmentCard />
-					<SkeletonEnvironmentCard />
-				</View>
+				{[0, 1].map((row) => (
+					<View key={row} style={{ flexDirection: 'row', gap: 12 }}>
+						<SkeletonTile />
+						<SkeletonTile />
+					</View>
+				))}
+				<SkeletonPanel />
+				<SkeletonPanel />
 			</View>
 		</SkeletonShimmer>
 	);

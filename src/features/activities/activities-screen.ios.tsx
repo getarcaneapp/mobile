@@ -28,6 +28,7 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
 import { AppToolbar } from '@/ui/app-toolbar';
+import { stripAnsi } from '@/core/ansi-text';
 import type { ReactNode } from 'react';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
@@ -193,7 +194,7 @@ function ActivityRow({ activity }: { activity: Activity }) {
 							lineLimit(3)
 						]}
 					>
-						{activity.latestMessage}
+						{stripAnsi(activity.latestMessage)}
 					</Text>
 				) : null}
 				{ActivityDisplay.isCancellable(activity) ? (

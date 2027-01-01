@@ -11,6 +11,7 @@ export type GlanceCardHeaderProps = {
 	title: string;
 	systemImage: SFSymbol;
 	tint: string;
+	accessory?: ReactNode;
 };
 
 export type GlanceValue = { amount: string; unit?: string };

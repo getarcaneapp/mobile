@@ -1,4 +1,4 @@
-import { forwardRef, memo, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, memo, useImperativeHandle, useRef, useState, type ReactNode } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
 	FlatList,
@@ -10,11 +10,13 @@ import {
 	View,
 	type ListRenderItemInfo,
 	type NativeScrollEvent,
-	type NativeSyntheticEvent
+	type NativeSyntheticEvent,
+	type TextStyle
 } from 'react-native';
 
+import type { AnsiSpan } from '@/core/ansi-text';
 import { useAccentColor } from '@/theme/accent';
-import { colors, systemColors } from '@/theme/colors';
+import { colors, systemColors, type SystemColorName } from '@/theme/colors';
 import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { Icon } from '@/ui/Icon';
 import {
@@ -47,6 +49,29 @@ const metadataColor = (severity: LogViewerSeverity) =>
 			? systemColors.orange
 			: (colors.secondaryLabel as string);
 
+function spanStyle({ color, isBold, isDim, isItalic, isUnderlined }: AnsiSpan): TextStyle {
+	return {
+		...(color
+			? { color: color.startsWith('#') ? color : systemColors[color as SystemColorName] }
+			: isDim
+				? { color: colors.secondaryLabel }
+				: {}),
+		...(isBold ? { fontWeight: '700' } : {}),
+		...(isItalic ? { fontStyle: 'italic' } : {}),
+		...(isUnderlined ? { textDecorationLine: 'underline' } : {})
+	};
+}
+
+function LogMessage({ entry }: { entry: LogViewerLine }): ReactNode {
+	return (
+		entry.spans?.map((span, index) => (
+			<Text key={index} style={spanStyle(span)}>
+				{span.text}
+			</Text>
+		)) ?? entry.line.text
+	);
+}
+
 const LogLineRow = memo(function LogLineRow({
 	entry,
 	showTimestamps,
@@ -78,7 +103,7 @@ const LogLineRow = memo(function LogLineRow({
 			]}
 			numberOfLines={wrapLines ? undefined : 1}
 		>
-			{line.text}
+			<LogMessage entry={entry} />
 		</Text>
 	);
 	return (
@@ -355,7 +380,7 @@ export const LogConsole = forwardRef<LogConsoleHandle, { model: LogViewerModel }
 								selectable
 								style={[styles.message, { color: messageColor()[inspected.presentation.severity] }]}
 							>
-								{inspected.line.text}
+								<LogMessage entry={inspected} />
 							</Text>
 						</ScrollView>
 					) : null}

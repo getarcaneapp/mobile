@@ -7,11 +7,12 @@ import { colors, withOpacity } from '@/theme/colors';
 import { Icon } from '@/ui/Icon';
 import { m3 } from '@/ui/components/material-colors';
 import { RowIcon } from '@/ui/components/row-icon';
-import { GlassCard } from '@/ui/components/surfaces';
 import { m3Type } from '@/ui/components/type-scale';
 
+import { DashboardWidget } from '../dashboard-widgets';
 import { PinnedItem, useDashboardPinned, type DashboardPinnedItem } from '../use-dashboard-pinned';
-import { DashboardRowChevron, DashboardSectionTitle } from './dashboard-parts';
+import { DashboardRowChevron } from './dashboard-parts';
+import { WidgetCard } from './widget-card';
 
 export function DashboardPinnedSection({
 	refreshToken,
@@ -35,17 +36,17 @@ export function DashboardPinnedSection({
 		item.kind === 'container' ? onOpenContainer(item.container) : onOpenProject(item.project);
 
 	return (
-		<View style={{ gap: 12 }}>
-			<View style={{ flexDirection: 'row', alignItems: 'center' }}>
-				<DashboardSectionTitle title="Pinned" />
-				<View style={{ flex: 1 }} />
-				{isLoading && items.length > 0 ? (
+		<WidgetCard
+			appearance={DashboardWidget.info.pinned}
+			accessory={
+				isLoading && items.length > 0 ? (
 					<ActivityIndicator size="small" color={m3.primary} />
-				) : null}
-			</View>
-			<GlassCard style={{ overflow: 'hidden' }}>
+				) : undefined
+			}
+		>
+			<View style={items.length > 0 ? { marginHorizontal: -20, marginVertical: -6 } : undefined}>
 				{items.length === 0 ? (
-					<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 16 }}>
+					<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
 						{isLoading ? <ActivityIndicator size="small" color={m3.primary} /> : null}
 						<Text style={[m3Type.bodyMedium, { color: colors.secondaryLabel }]}>
 							{isLoading ? 'Loading pinned items…' : 'Pinned items are unavailable in this agent.'}
@@ -66,7 +67,7 @@ export function DashboardPinnedSection({
 										flexDirection: 'row',
 										alignItems: 'center',
 										gap: 8,
-										paddingRight: canRunPrimary ? 16 : 0
+										paddingRight: canRunPrimary ? 20 : 0
 									}}
 								>
 									<LongPressMenu
@@ -86,8 +87,8 @@ export function DashboardPinnedSection({
 											flexDirection: 'row',
 											alignItems: 'center',
 											gap: 12,
-											paddingLeft: 16,
-											paddingRight: canRunPrimary ? 0 : 16,
+											paddingLeft: 20,
+											paddingRight: canRunPrimary ? 0 : 20,
 											paddingVertical: 10
 										}}
 									>
@@ -158,13 +159,20 @@ export function DashboardPinnedSection({
 									) : null}
 								</View>
 								{index < items.length - 1 ? (
-									<View style={{ height: 1, marginLeft: 58, backgroundColor: colors.separator }} />
+									<View
+										style={{
+											height: 1,
+											marginLeft: 62,
+											marginRight: 20,
+											backgroundColor: colors.separator
+										}}
+									/>
 								) : null}
 							</View>
 						);
 					})
 				)}
-			</GlassCard>
-		</View>
+			</View>
+		</WidgetCard>
 	);
 }

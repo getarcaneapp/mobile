@@ -2,8 +2,12 @@ import { Stack } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
-import { DashboardWidget, type DashboardWidgetID } from '@/features/dashboard/dashboard-widgets';
-import { useDashboardLayout } from '@/features/dashboard/use-dashboard-layout';
+import { isCreatedWidget } from '@/features/dashboard/custom-widgets';
+import {
+	widgetAppearance,
+	widgetLabel,
+	type DashboardWidgetEntry
+} from '@/features/dashboard/dashboard-widgets';
 import { colors, systemColors } from '@/theme/colors';
 import { m3 } from '@/ui/components/material-colors';
 import { RowIcon } from '@/ui/components/row-icon';
@@ -11,9 +15,12 @@ import { m3Type } from '@/ui/components/type-scale';
 import { Icon } from '@/ui/Icon';
 
 import { M3Section, TextButtonRow } from '../shared/android-material';
+import { AndroidToolbar } from '../shared/android-toolbar';
+import { useDashboardWidgetsEditor } from './use-dashboard-widgets-editor';
 
-function WidgetRow({ id, children }: { id: DashboardWidgetID; children?: ReactNode }) {
-	const info = DashboardWidget.info[id];
+function WidgetRow({ entry, children }: { entry: DashboardWidgetEntry; children?: ReactNode }) {
+	const { systemImage, tint } = widgetAppearance(entry);
+	const title = widgetLabel(entry);
 	return (
 		<View
 			style={{
@@ -25,8 +32,10 @@ function WidgetRow({ id, children }: { id: DashboardWidgetID; children?: ReactNo
 				paddingRight: 8
 			}}
 		>
-			<RowIcon systemImage={info.systemImage} tint={systemColors[info.tint]} size={30} />
-			<Text style={[m3Type.bodyLarge, { flex: 1, color: colors.label }]}>{info.title}</Text>
+			<RowIcon systemImage={systemImage} tint={systemColors[tint]} size={30} />
+			<Text numberOfLines={1} style={[m3Type.bodyLarge, { flex: 1, color: colors.label }]}>
+				{title}
+			</Text>
 			{children}
 		</View>
 	);
@@ -65,12 +74,45 @@ function IconAction({
 	);
 }
 
+function EditAction({
+	entry,
+	onEdit
+}: {
+	entry: DashboardWidgetEntry;
+	onEdit: (id: string) => void;
+}) {
+	if (!entry.custom || !isCreatedWidget(entry.custom)) return null;
+	return (
+		<IconAction
+			icon="pencil"
+			label={`Edit ${widgetLabel(entry)}`}
+			color={colors.secondaryLabel as string}
+			onPress={() => onEdit(entry.id)}
+		/>
+	);
+}
+
 export function DashboardWidgetsEditorScreen() {
-	const layout = useDashboardLayout();
+	const { layout, createWidget, editWidget } = useDashboardWidgetsEditor();
 	const last = layout.visible.length - 1;
 	return (
 		<>
 			<Stack.Screen options={{ title: 'Dashboard' }} />
+			<AndroidToolbar
+				items={
+					layout.canCreate
+						? [
+								{
+									kind: 'button',
+									id: 'create',
+									icon: 'plus',
+									label: 'New Widget',
+									onPress: createWidget
+								}
+							]
+						: []
+				}
+			/>
 			<ScrollView
 				contentInsetAdjustmentBehavior="automatic"
 				style={{ backgroundColor: colors.systemGroupedBackground }}
@@ -78,9 +120,10 @@ export function DashboardWidgetsEditorScreen() {
 			>
 				<M3Section title="Shown">
 					{layout.visible.map((entry, index) => {
-						const title = DashboardWidget.info[entry.id].title;
+						const title = widgetLabel(entry);
 						return (
-							<WidgetRow key={`shown.${entry.id}`} id={entry.id}>
+							<WidgetRow key={`shown.${entry.id}`} entry={entry}>
+								<EditAction entry={entry} onEdit={editWidget} />
 								<IconAction
 									icon="chevron.up"
 									label={`Move ${title} up`}
@@ -105,20 +148,21 @@ export function DashboardWidgetsEditorScreen() {
 						);
 					})}
 				</M3Section>
-				{layout.hidden.length > 0 ? (
-					<M3Section title="Hidden">
-						{layout.hidden.map((entry) => (
-							<WidgetRow key={`hidden.${entry.id}`} id={entry.id}>
+				{layout.availableSections.map((section) => (
+					<M3Section key={section.id} title={section.title}>
+						{section.entries.map((entry) => (
+							<WidgetRow key={`hidden.${entry.id}`} entry={entry}>
+								<EditAction entry={entry} onEdit={editWidget} />
 								<IconAction
 									icon="plus.circle.fill"
-									label={`Show ${DashboardWidget.info[entry.id].title}`}
+									label={`Show ${widgetLabel(entry)}`}
 									color={systemColors.green}
 									onPress={() => layout.show(entry.id)}
 								/>
 							</WidgetRow>
 						))}
 					</M3Section>
-				) : null}
+				))}
 				{layout.isCustomized ? (
 					<M3Section>
 						<TextButtonRow title="Reset to Defaults" onPress={layout.reset} />

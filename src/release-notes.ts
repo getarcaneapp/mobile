@@ -21,10 +21,28 @@ export const releaseNotes: ReleaseNote[] = [
 				text: 'Authenticator app codes for two-factor sign-in and identity checks.',
 				appliesTo: 'v3'
 			},
-			{ text: 'Start and Stop for Swarm stacks.', appliesTo: 'v3' }
+			{ text: 'Start and Stop for Swarm stacks.', appliesTo: 'v3' },
+			{
+				text: 'Create dashboard widgets for filtered lists, containers, projects and agents.',
+				appliesTo: 'v3'
+			},
+			{ text: 'Widgets created on the web show on the dashboard.', appliesTo: 'v3' },
+			{
+				text: 'Container, image, CPU, memory, disk and volume dashboard widgets.',
+				appliesTo: 'both'
+			},
+			{
+				text: 'Project, network, temperature and vulnerability dashboard widgets.',
+				appliesTo: 'v3'
+			}
 		],
-		changed: [{ text: 'One compact banner for unavailable agents.', appliesTo: 'both' }],
+		changed: [
+			{ text: 'Redesigned dashboard widgets to match Diagnostics.', appliesTo: 'both' },
+			{ text: 'Pinned can be moved or hidden like any other widget.', appliesTo: 'both' },
+			{ text: 'One compact banner for unavailable agents.', appliesTo: 'both' }
+		],
 		fixed: [
+			{ text: 'Color codes showing as text in logs and deployment output.', appliesTo: 'both' },
 			{ text: 'Adding more than one passkey being unavailable.', appliesTo: 'both' },
 			{ text: 'A wrong password when confirming your identity signing you out.', appliesTo: 'both' }
 		]

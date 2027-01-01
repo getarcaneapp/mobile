@@ -1,5 +1,5 @@
+import { formatBytes } from '@/core/byte-formatting';
 import { formattedISO8601 } from '@/core/date-formatting';
-import { formatFileBytes } from '@/core/networking/remote-data-limits';
 import { formatCount } from '@/core/number-formatting';
 import { arcaneTimestampMs } from '@/sdk/models/base/date';
 import type {
@@ -33,10 +33,6 @@ export function diagnosticsSection(value: string | undefined): DiagnosticsSectio
 
 export type DiagnosticRow = { label: string; value: string };
 
-export function formatBytes(value: number): string {
-	return value > 0 ? formatFileBytes(value) : '0 B';
-}
-
 export function formatUptime(totalSeconds: number): string {
 	const seconds = Math.max(0, Math.floor(totalSeconds));
 	if (seconds < 60) return `${seconds}s`;
@@ -46,16 +42,6 @@ export function formatUptime(totalSeconds: number): string {
 	if (days > 0) return `${days}d ${hours}h`;
 	if (hours > 0) return `${hours}h ${minutes}m`;
 	return `${minutes}m ${seconds % 60}s`;
-}
-
-export type Measurement = { amount: string; unit: string };
-
-export function measureBytes(value: number): Measurement {
-	const text = formatBytes(value);
-	const space = text.lastIndexOf(' ');
-	return space < 0
-		? { amount: text, unit: '' }
-		: { amount: text.slice(0, space), unit: text.slice(space + 1) };
 }
 
 export type DiagnosticsSample = { at: number; heapInUse: number };

@@ -14,7 +14,7 @@ import {
 	useBusiestContainersStore
 } from '@/stores/busiest-containers-store';
 import { useClientManager } from '@/stores/client-manager';
-import { topBusiest } from '@/stores/busiest-containers-logic';
+import { sampleNetworkRate, topBusiest } from '@/stores/busiest-containers-logic';
 import { environmentIsOnline, SystemStatsDisplay } from '@/stores/dashboard-stream-logic';
 import { useDashboardOverviewStore } from '@/stores/dashboard-overview-store';
 import { useDashboardStreamStore } from '@/stores/dashboard-stream-store';
@@ -49,11 +49,17 @@ import { useDashboardLayout } from './use-dashboard-layout';
 const busiestLimit = 5;
 const diskWarningPercent = 85;
 
-export function useAllEnvironmentsDashboard(
-	environments: Environment[],
-	counts: AllEnvironmentsCounts,
-	isAdmin: boolean
-) {
+export function useAllEnvironmentsDashboard({
+	environments,
+	counts,
+	isAdmin,
+	hasPinned
+}: {
+	environments: Environment[];
+	counts: AllEnvironmentsCounts;
+	isAdmin: boolean;
+	hasPinned: boolean;
+}) {
 	const client = useClientManager((s) => s.client);
 	const serverURL = useClientManager((s) => s.serverURL);
 	const userID = useClientManager((s) => s.currentUser?.id);
@@ -116,9 +122,15 @@ export function useAllEnvironmentsDashboard(
 	const indexByID = new Map(environments.map((e, index) => [e.id, index]));
 	const names = new Map(environments.map((e) => [e.id, displayName(e)]));
 
-	const groups = groupVisibleWidgets(layout.visible).filter(
-		(group) => group.kind !== 'panel' || group.id !== 'busiest' || showsBusiest
+	const groups = groupVisibleWidgets(
+		layout.visible.filter(
+			(entry) => (entry.id !== 'busiest' || showsBusiest) && (entry.id !== 'pinned' || hasPinned)
+		)
 	);
+	const ranksNetwork = layout.visible.some((entry) => entry.id === 'network');
+	useEffect(() => {
+		useBusiestContainersStore.getState().setRanksNetwork(ranksNetwork);
+	}, [ranksNetwork]);
 
 	return {
 		environments,
@@ -279,6 +291,17 @@ export function useTopMemory(model: AllEnvironmentsDashboardModel) {
 	return {
 		entries: topBusiest(rankings, 'memoryUsage', busiestLimit, model.environmentIDs).filter(
 			(entry) => entry.sample.memoryUsageBytes > 0
+		),
+		loading: !isLive
+	};
+}
+
+export function useTopNetwork(model: AllEnvironmentsDashboardModel) {
+	const rankings = useBusiestContainersStore((s) => s.rankings);
+	const isLive = useBusiestContainersStore((s) => s.isLive);
+	return {
+		entries: topBusiest(rankings, 'networkRate', busiestLimit, model.environmentIDs).filter(
+			(entry) => sampleNetworkRate(entry.sample) > 0
 		),
 		loading: !isLive
 	};

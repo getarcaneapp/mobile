@@ -93,6 +93,7 @@ export default function TabStackLayout({ segment }: { segment?: string }) {
 					name="settings/customize/variable-delete"
 					options={{ ...sheetOptions, sheetAllowedDetents: [mediumDetent] }}
 				/>
+				<Stack.Screen name="settings/app/dashboard-widget" options={plainLargeSheetOptions} />
 				<Stack.Screen
 					name="settings/app/all-environments-introduction"
 					options={plainLargeSheetOptions}

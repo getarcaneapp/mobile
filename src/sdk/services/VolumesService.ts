@@ -48,12 +48,14 @@ export class VolumesService {
 			query?: SearchPaginationSort;
 			inUse?: boolean;
 			includeInternal?: boolean;
+			label?: string;
 		} = {}
 	): Promise<PaginatedResponse<Volume>> {
 		const query = args.query ?? {};
 		const items = SearchPaginationSort.nonPaginationQueryItems(query);
 		if (args.inUse !== undefined) items.push(q('inUse', boolString(args.inUse)));
 		if (args.includeInternal ?? false) items.push(q('includeInternal', 'true'));
+		if (args.label !== undefined) items.push(q('label', args.label));
 		return this.rest.paginated(this.rest.environmentPath(args.envID, 'volumes'), {
 			start: query.start ?? 0,
 			limit: query.limit ?? 20,

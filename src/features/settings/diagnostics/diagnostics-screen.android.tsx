@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { ScrollView, Text, View } from 'react-native';
 
+import { measureBytes } from '@/core/byte-formatting';
 import { formatCount } from '@/core/number-formatting';
 import { colors, systemColors } from '@/theme/colors';
 import { SegmentLegend, SegmentedBar } from '@/ui/charts/segmented-bar';
@@ -19,7 +20,6 @@ import {
 	formatUptime,
 	heapSegments,
 	hostFacts,
-	measureBytes,
 	type DiagnosticsSection
 } from './diagnostics-model';
 import { CardHeader, DiagnosticsToolbar, LiveChart } from './android-parts';

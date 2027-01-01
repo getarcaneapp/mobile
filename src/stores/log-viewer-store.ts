@@ -1,3 +1,4 @@
+import { parseAnsi, type AnsiSpan } from '@/core/ansi-text';
 import { formattedClockTime } from '@/core/date-formatting';
 import { RemoteDataLimits, boundedText, saturatingAdd } from '@/core/networking/remote-data-limits';
 import type { LogLine } from '@/sdk/types/streaming/LogLine';
@@ -129,6 +130,7 @@ export interface LogViewerLine {
 	id: number;
 	line: LogLine;
 	presentation: LogLinePresentation;
+	spans?: AnsiSpan[];
 }
 
 export const logSeverities = {
@@ -293,14 +295,17 @@ export class LogViewerStore {
 	receive(newLines: LogLine[]) {
 		if (newLines.length === 0) return;
 		const entries: LogViewerLine[] = newLines.map((raw) => {
+			const { text, spans } = parseAnsi(
+				boundedText(raw.text, RemoteDataLimits.maximumStreamLineBytes)
+			);
 			const line: LogLine = {
 				...raw,
-				text: boundedText(raw.text, RemoteDataLimits.maximumStreamLineBytes),
+				text,
 				timestamp: raw.timestamp === undefined ? undefined : boundedText(raw.timestamp, 256),
 				level: raw.level === undefined ? undefined : boundedText(raw.level, 64),
 				service: raw.service === undefined ? undefined : boundedText(raw.service, 256)
 			};
-			const entry = { id: this.nextLineID, line, presentation: logLinePresentation(line) };
+			const entry = { id: this.nextLineID, line, presentation: logLinePresentation(line), spans };
 			this.nextLineID += 1;
 			return entry;
 		});

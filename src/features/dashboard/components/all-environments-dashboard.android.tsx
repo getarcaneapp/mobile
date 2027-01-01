@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from 'react';
-import { Pressable, Text, View, type ColorValue } from 'react-native';
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 
+import { formatCount } from '@/core/number-formatting';
 import { pluralCount } from '@/core/plural';
 import { activityStatusTint } from '@/features/activities/activity-display';
 import { materialTint } from '@/features/activities/activity-material';
-import type { ContainerSummary } from '@/sdk/models/container/ContainerSummary';
+import { StatsText } from '@/features/containers/container-stats-frame';
 import type { Environment } from '@/sdk/models/environment/EnvironmentModel';
 import type { DockerInfo } from '@/sdk/models/system/DockerInfo';
 import type { BusiestEntry } from '@/stores/busiest-containers-logic';
@@ -15,15 +16,15 @@ import { Meter } from '@/ui/charts/meter';
 import { MetricRing } from '@/ui/charts/metric-ring';
 import { Icon } from '@/ui/Icon';
 import { useIsDark } from '@/ui/components/accessibility';
-import { ArcaneLoadingView } from '@/ui/components/arcane-loading-view';
 import { CachedAsyncImage } from '@/ui/components/cached-async-image';
 import { EnvironmentLabel } from '@/ui/components/environment-label';
+import { BigValue } from '@/ui/components/glance-card';
 import { m3 } from '@/ui/components/material-colors';
 import { CardEntranceView } from '@/ui/components/motion-views';
 import { RowIcon } from '@/ui/components/row-icon';
-import { GlassCard } from '@/ui/components/surfaces';
 import { m3Type } from '@/ui/components/type-scale';
 
+import { hostRowFields, type AgentCardFieldID } from '../agent-card-fields';
 import {
 	byteString,
 	containerDisplayName,
@@ -33,7 +34,8 @@ import {
 	percent0,
 	ResourceMetricsText,
 	usageDomain,
-	usageWindowSeconds
+	usageWindowSeconds,
+	type UsageMetric
 } from '../dashboard-logic';
 import {
 	activityEnvironmentID,
@@ -44,11 +46,15 @@ import {
 	overviewListLimit,
 	sortOverviewAttention,
 	type ActivityFilter,
-	type OverviewAttentionAction,
 	type OverviewAttentionSeverity,
 	type OverviewAttentionSort
 } from '../dashboard-overview-logic';
-import { DashboardWidget, type DashboardWidgetID } from '../dashboard-widgets';
+import {
+	DashboardWidget,
+	type DashboardWidgetEntry,
+	type DashboardWidgetID
+} from '../dashboard-widgets';
+import { useAgentCardFields } from '../use-agent-card-fields';
 import {
 	relativeNamed,
 	useAllEnvironmentsDashboard,
@@ -60,16 +66,50 @@ import {
 	useRecentActivity,
 	useRiskStat,
 	useTopMemory,
+	useTopNetwork,
 	useUpcomingJobs,
 	useUsageCard,
 	type AllEnvironmentsDashboardModel
 } from '../use-all-environments-dashboard';
+import {
+	useContainersGlance,
+	useContainerTotals,
+	useCPUGlance,
+	useDiskGlance,
+	useImagesGlance,
+	useMemoryGlance,
+	useNetworkGlance,
+	useProjectsGlance,
+	useReclaimableGlance,
+	useRiskTrendGlance,
+	useTemperatureGlance,
+	useVulnerabilitiesGlance
+} from '../use-dashboard-glance';
 import { useEnvironmentCounts } from '../use-environment-counts';
-import { hostRowFields, type AgentCardFieldID } from '../agent-card-fields';
-import { useAgentCardFields } from '../use-agent-card-fields';
 import { AgentFieldsMenu } from './agent-fields-menu';
 import type { AllEnvironmentsDashboardProps } from './all-environments-dashboard.types';
-import { DashboardRowChevron, DashboardSectionTitle } from './dashboard-parts';
+import { CustomPanel, CustomStatTile } from './custom-widget-card';
+import { DashboardRowChevron } from './dashboard-parts';
+import {
+	Dot,
+	GlancePanel,
+	RowText,
+	StatTile,
+	TrailingCaption,
+	WidgetCard,
+	WidgetLoading,
+	WidgetMessage,
+	WidgetRows
+} from './widget-card';
+
+type WidgetProps = { model: AllEnvironmentsDashboardModel; props: AllEnvironmentsDashboardProps };
+
+const info = DashboardWidget.info;
+
+const agentLabel = (model: AllEnvironmentsDashboardModel, environmentID: string) => ({
+	name: model.environmentName(environmentID),
+	color: model.environmentColor(environmentID)
+});
 
 function Segmented<T extends string>({
 	options,
@@ -179,7 +219,7 @@ function BusiestRow({
 		</View>
 	);
 	return (
-		<View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+		<View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
 			<View>
 				<CachedAsyncImage
 					url={containerIconURL(container, isDark)}
@@ -217,160 +257,6 @@ function BusiestRow({
 	);
 }
 
-function UsageCard({ model }: { model: AllEnvironmentsDashboardModel }) {
-	const usage = useUsageCard(model);
-	return (
-		<GlassCard style={{ padding: 16, gap: 14 }}>
-			<View style={{ flexDirection: 'row', alignItems: 'center' }}>
-				<View style={{ flex: 1, gap: 2 }}>
-					<Text
-						style={[
-							m3Type.headlineSmall,
-							{ color: colors.label, fontWeight: '600', fontVariant: ['tabular-nums'] }
-						]}
-					>
-						{usage.headline?.value ?? '—'}
-					</Text>
-					{usage.headline ? (
-						<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
-							{usage.headline.detail}
-						</Text>
-					) : null}
-				</View>
-				<Segmented
-					options={[
-						{ label: 'CPU', value: 'CPU' },
-						{ label: 'Memory', value: 'Memory' }
-					]}
-					selection={model.usageMetric}
-					onChange={model.setUsageMetric}
-				/>
-			</View>
-			{usage.statsError ? (
-				<View style={{ minHeight: 150, alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-					<Icon name="exclamationmark.triangle" size={20} color={m3.onSurfaceVariant} />
-					<Text style={[m3Type.bodyMedium, { color: m3.onSurfaceVariant, textAlign: 'center' }]}>
-						{usage.statsError}
-					</Text>
-				</View>
-			) : usage.waitingForStats ? (
-				<View style={{ minHeight: 150, alignItems: 'center', justifyContent: 'center' }}>
-					<ArcaneLoadingView label="Waiting for live stats…" variant="inline" />
-				</View>
-			) : (
-				<LineChart
-					lines={usage.usageLines}
-					height={150}
-					domain={usageDomain}
-					formatTick={(value) => `${value}%`}
-					liveWindowMs={usageWindowSeconds * 1000}
-					showsTime
-					label={`${model.usageMetric} usage over time for each agent`}
-				/>
-			)}
-			{usage.usageLines.length > 0 ? (
-				<View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 8 }}>
-					{usage.usageLines.map((line) => (
-						<View
-							key={line.id}
-							style={{
-								flexBasis: '45%',
-								flexGrow: 1,
-								flexDirection: 'row',
-								alignItems: 'center',
-								gap: 6
-							}}
-						>
-							<View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: line.tint }} />
-							<Text numberOfLines={1} style={[m3Type.bodySmall, { flex: 1, color: colors.label }]}>
-								{line.name}
-							</Text>
-							<Text
-								style={[
-									m3Type.bodySmall,
-									{ color: colors.secondaryLabel, fontVariant: ['tabular-nums'] }
-								]}
-							>
-								{line.current === undefined ? '—' : percent0(line.current)}
-							</Text>
-						</View>
-					))}
-				</View>
-			) : null}
-			{model.showsStreamCapNote ? (
-				<Text style={[m3Type.labelSmall, { color: colors.secondaryLabel }]}>
-					{`Live usage covers the first ${model.maxStreams} agents. Change this in App Settings.`}
-				</Text>
-			) : null}
-		</GlassCard>
-	);
-}
-
-function BusiestSection({
-	model,
-	onOpenContainer
-}: {
-	model: AllEnvironmentsDashboardModel;
-	onOpenContainer: (container: ContainerSummary, environmentID: string) => void;
-}) {
-	const busiest = useBusiestCard(model);
-	return (
-		<View style={{ gap: 14 }}>
-			<View style={{ flexDirection: 'row', alignItems: 'center' }}>
-				<View style={{ flex: 1, gap: 2 }}>
-					<DashboardSectionTitle title="Busiest Containers" />
-					{!busiest.isLive && busiest.updatedAt !== undefined && busiest.entries.length > 0 ? (
-						<Text
-							style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}
-						>{`Updated ${relativeNamed(busiest.updatedAt)}`}</Text>
-					) : null}
-				</View>
-				<Segmented
-					options={[
-						{ label: 'CPU', value: 'cpuUsage' as const },
-						{ label: 'Memory', value: 'memoryUsage' as const }
-					]}
-					selection={model.busiestSort}
-					onChange={model.setBusiestSort}
-				/>
-			</View>
-			<GlassCard style={{ paddingVertical: 4, overflow: 'hidden' }}>
-				{busiest.entries.length === 0 ? (
-					<View style={{ alignItems: 'center', paddingVertical: 20 }}>
-						{busiest.isLive ? (
-							<Text style={[m3Type.bodyMedium, { color: colors.secondaryLabel }]}>
-								No running containers.
-							</Text>
-						) : (
-							<ArcaneLoadingView label="Sampling containers…" variant="inline" />
-						)}
-					</View>
-				) : (
-					busiest.entries.map((entry, index) => (
-						<View key={entry.id}>
-							{index > 0 ? (
-								<View style={{ height: 1, marginLeft: 64, backgroundColor: colors.separator }} />
-							) : null}
-							<Pressable
-								onPress={() => onOpenContainer(entry.container, entry.environmentID)}
-								android_ripple={{ color: colors.separator as string }}
-								accessibilityRole="button"
-								accessibilityLabel={`${containerDisplayName(entry.container)}, ${ResourceMetricsText.accessibility(entry.sample)}`}
-								style={{ paddingHorizontal: 16, paddingVertical: 10 }}
-							>
-								<BusiestRow
-									entry={entry}
-									environmentName={model.environmentName(entry.environmentID)}
-								/>
-							</Pressable>
-						</View>
-					))
-				)}
-			</GlassCard>
-		</View>
-	);
-}
-
 function HostRow({
 	model,
 	environment,
@@ -397,7 +283,7 @@ function HostRow({
 	return (
 		<View>
 			{index > 0 ? (
-				<View style={{ height: 1, marginLeft: 16, backgroundColor: colors.separator }} />
+				<View style={{ height: 1, marginHorizontal: 20, backgroundColor: colors.separator }} />
 			) : null}
 			<Pressable
 				onPress={() => onOpenEnvironment(environment)}
@@ -419,7 +305,7 @@ function HostRow({
 				]
 					.filter(Boolean)
 					.join(', ')}
-				style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10 }}
+				style={{ paddingHorizontal: 20, paddingVertical: 12, gap: 10 }}
 			>
 				<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
 					<View
@@ -477,249 +363,188 @@ function HostRow({
 	);
 }
 
-function WidgetHeader({ title, children }: { title: string; children?: ReactNode }) {
-	return (
-		<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-			<View style={{ flex: 1 }}>
-				<DashboardSectionTitle title={title} />
-			</View>
-			{children}
-		</View>
-	);
-}
-
-function WidgetMessage({ text }: { text: string }) {
-	return (
-		<Text
-			style={[
-				m3Type.bodyMedium,
-				{ color: colors.secondaryLabel, paddingHorizontal: 16, paddingVertical: 14 }
-			]}
-		>
-			{text}
-		</Text>
-	);
-}
-
-function WidgetLoading() {
-	return (
-		<View style={{ alignItems: 'center', paddingVertical: 20 }}>
-			<ArcaneLoadingView variant="inline" />
-		</View>
-	);
-}
-
-function WidgetRows<T>({
-	items,
-	keyFor,
-	labelFor,
-	onPress,
-	children
-}: {
-	items: readonly T[];
-	keyFor: (item: T) => string;
-	labelFor: (item: T) => string;
-	onPress?: (item: T) => void;
-	children: (item: T) => ReactNode;
-}) {
-	return (
-		<View style={{ paddingVertical: 4 }}>
-			{items.map((item, index) => (
-				<View key={keyFor(item)}>
-					{index > 0 ? (
-						<View style={{ height: 1, marginLeft: 16, backgroundColor: colors.separator }} />
-					) : null}
-					<Pressable
-						onPress={onPress ? () => onPress(item) : undefined}
-						disabled={!onPress}
-						android_ripple={onPress ? { color: colors.separator as string } : undefined}
-						accessibilityRole={onPress ? 'button' : undefined}
-						accessibilityLabel={labelFor(item)}
-						style={{
-							flexDirection: 'row',
-							alignItems: 'center',
-							gap: 12,
-							paddingHorizontal: 16,
-							paddingVertical: 10
-						}}
-					>
-						{children(item)}
-					</Pressable>
-				</View>
-			))}
-		</View>
-	);
-}
-
-function Dot({ color }: { color: ColorValue }) {
-	return <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />;
-}
-
-function TrailingCaption({ text }: { text: string }) {
-	return (
-		<Text
-			numberOfLines={1}
-			style={[m3Type.bodySmall, { color: colors.secondaryLabel, fontVariant: ['tabular-nums'] }]}
-		>
-			{text}
-		</Text>
-	);
-}
-
-function CountBadge({ count }: { count: number | undefined }) {
-	if (!count || count < 2) return null;
-	return (
-		<View
-			style={{
-				paddingHorizontal: 6,
-				paddingVertical: 2,
-				borderRadius: 8,
-				backgroundColor: m3.surfaceContainerHighest
-			}}
-		>
-			<Text style={[m3Type.labelSmall, { color: colors.secondaryLabel }]}>{`×${count}`}</Text>
-		</View>
-	);
-}
-
-function RowText({
-	title,
-	environmentID,
-	model,
-	detail,
-	badge
-}: {
-	title: string;
-	environmentID?: string;
-	model: AllEnvironmentsDashboardModel;
-	detail?: string;
-	badge?: number;
-}) {
-	return (
-		<View style={{ flex: 1, gap: 3 }}>
-			<View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-				<Text numberOfLines={1} style={[m3Type.titleSmall, { flexShrink: 1, color: colors.label }]}>
-					{title}
-				</Text>
-				<CountBadge count={badge} />
-			</View>
-			{environmentID ? (
-				<EnvironmentLabel
-					name={model.environmentName(environmentID)}
-					color={model.environmentColor(environmentID)}
-				/>
-			) : null}
-			{detail ? (
-				<Text numberOfLines={1} style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
-					{detail}
-				</Text>
-			) : null}
-		</View>
-	);
-}
-
-function StatCard({
-	id,
-	value,
-	detail,
-	loading = false,
-	onPress
-}: {
-	id: DashboardWidgetID;
-	value: string | undefined;
-	detail: string;
-	loading?: boolean;
-	onPress?: () => void;
-}) {
-	const info = DashboardWidget.info[id];
-	const shown = loading ? '—' : (value ?? '—');
+function PruneButton({ onPress }: { onPress: () => void }) {
 	return (
 		<Pressable
 			onPress={onPress}
-			disabled={!onPress}
-			android_ripple={onPress ? { color: colors.separator as string } : undefined}
-			accessibilityRole={onPress ? 'button' : undefined}
-			accessibilityLabel={`${info.title}: ${shown}, ${detail}`}
-			style={{ flex: 1 }}
+			accessibilityRole="button"
+			android_ripple={{ color: colors.separator as string }}
+			style={{
+				flexDirection: 'row',
+				alignItems: 'center',
+				gap: 6,
+				height: 36,
+				paddingHorizontal: 14,
+				borderRadius: 18,
+				borderWidth: 1,
+				borderColor: m3.outline,
+				overflow: 'hidden'
+			}}
 		>
-			<GlassCard style={{ paddingHorizontal: 14, paddingVertical: 12, gap: 6 }}>
-				<View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-					<Icon name={info.systemImage} size={14} color={systemColors[info.tint]} />
-					<Text numberOfLines={1} style={[m3Type.labelMedium, { color: colors.secondaryLabel }]}>
-						{info.title}
-					</Text>
-				</View>
-				<Text
-					numberOfLines={1}
-					adjustsFontSizeToFit
-					style={[
-						m3Type.headlineSmall,
-						{ color: colors.label, fontWeight: '600', fontVariant: ['tabular-nums'] }
-					]}
-				>
-					{shown}
-				</Text>
-				<Text numberOfLines={1} style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
-					{detail}
-				</Text>
-			</GlassCard>
+			<Icon name="trash" size={16} color={m3.primary} />
+			<Text style={[m3Type.labelLarge, { color: m3.primary }]}>Prune</Text>
 		</Pressable>
 	);
 }
 
-function HealthyStat({ model }: { model: AllEnvironmentsDashboardModel }) {
-	const stat = useHealthyStat(model);
-	return <StatCard id="healthy" value={stat.value} detail={stat.detail} />;
+function UsageWidget({ model }: WidgetProps) {
+	const usage = useUsageCard(model);
+	return (
+		<WidgetCard
+			appearance={info.usage}
+			accessory={
+				<Segmented<UsageMetric>
+					options={[
+						{ label: 'CPU', value: 'CPU' },
+						{ label: 'Memory', value: 'Memory' }
+					]}
+					selection={model.usageMetric}
+					onChange={model.setUsageMetric}
+				/>
+			}
+		>
+			{usage.statsError ? (
+				<WidgetMessage text={usage.statsError} />
+			) : usage.waitingForStats ? (
+				<WidgetLoading label="Waiting for live stats…" />
+			) : (
+				<>
+					<View style={{ gap: 2 }}>
+						<BigValue value={{ amount: usage.headline?.value ?? '—' }} />
+						{usage.headline ? (
+							<Text style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}>
+								{usage.headline.detail}
+							</Text>
+						) : null}
+					</View>
+					<LineChart
+						lines={usage.usageLines}
+						height={150}
+						domain={usageDomain}
+						formatTick={(value) => `${value}%`}
+						liveWindowMs={usageWindowSeconds * 1000}
+						showsTime
+						label={`${model.usageMetric} usage over time for each agent`}
+					/>
+					<View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 8 }}>
+						{usage.usageLines.map((line) => (
+							<View key={line.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+								<Dot color={line.tint} />
+								<Text
+									numberOfLines={1}
+									style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}
+								>
+									{line.name}
+								</Text>
+								<Text
+									style={[
+										m3Type.labelMedium,
+										{ color: colors.label, fontVariant: ['tabular-nums'] }
+									]}
+								>
+									{line.current === undefined ? '—' : percent0(line.current)}
+								</Text>
+							</View>
+						))}
+					</View>
+				</>
+			)}
+			{model.showsStreamCapNote ? (
+				<Text style={[m3Type.labelSmall, { color: colors.secondaryLabel }]}>
+					{`Live usage covers the first ${model.maxStreams} agents. Change this in App Settings.`}
+				</Text>
+			) : null}
+		</WidgetCard>
+	);
 }
 
-function AttentionCountStat({
-	model,
-	onPress
-}: {
-	model: AllEnvironmentsDashboardModel;
-	onPress: () => void;
-}) {
+function BusiestWidget({ model, props }: WidgetProps) {
+	const busiest = useBusiestCard(model);
+	return (
+		<WidgetCard
+			appearance={info.busiest}
+			accessory={
+				<Segmented
+					options={[
+						{ label: 'CPU', value: 'cpuUsage' },
+						{ label: 'Memory', value: 'memoryUsage' }
+					]}
+					selection={model.busiestSort}
+					onChange={model.setBusiestSort}
+				/>
+			}
+		>
+			{!busiest.isLive && busiest.updatedAt !== undefined && busiest.entries.length > 0 ? (
+				<Text
+					style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}
+				>{`Updated ${relativeNamed(busiest.updatedAt)}`}</Text>
+			) : null}
+			{busiest.entries.length > 0 ? (
+				<WidgetRows
+					items={busiest.entries}
+					keyFor={(entry) => entry.id}
+					labelFor={(entry) =>
+						`${containerDisplayName(entry.container)}, ${ResourceMetricsText.accessibility(entry.sample)}`
+					}
+					onPress={(entry) => props.onOpenContainer(entry.container, entry.environmentID)}
+				>
+					{(entry) => (
+						<BusiestRow
+							entry={entry}
+							environmentName={model.environmentName(entry.environmentID)}
+						/>
+					)}
+				</WidgetRows>
+			) : busiest.isLive ? (
+				<WidgetMessage text="No running containers" />
+			) : (
+				<WidgetLoading label="Sampling containers…" />
+			)}
+		</WidgetCard>
+	);
+}
+
+function HealthyStat({ model }: WidgetProps) {
+	const stat = useHealthyStat(model);
+	return <StatTile appearance={info.healthy} value={stat.value} detail={stat.detail} />;
+}
+
+function AttentionCountStat({ model, props }: WidgetProps) {
 	const attention = useOverviewAttention(model);
 	return (
-		<StatCard
-			id="attentionCount"
+		<StatTile
+			appearance={info.attentionCount}
 			value={String(attention.items.length)}
 			detail={`${attention.critical} critical`}
 			loading={attention.loading}
-			onPress={onPress}
+			onPress={props.onOpenAttention}
 		/>
 	);
 }
 
-function UpdatesStat({
-	model,
-	onPress
-}: {
-	model: AllEnvironmentsDashboardModel;
-	onPress: () => void;
-}) {
+function UpdatesStat({ model, props }: WidgetProps) {
 	const pending = model.counts.updates;
 	return (
-		<StatCard
-			id="updates"
-			value={pending === undefined ? undefined : String(pending)}
+		<StatTile
+			appearance={info.updates}
+			value={pending === undefined ? undefined : formatCount(pending)}
 			detail={
 				pending === undefined ? 'Checking…' : pending === 0 ? 'Up to date' : 'Updates available'
 			}
-			onPress={onPress}
+			onPress={props.onOpenUpdates}
 		/>
 	);
 }
 
-function RiskStat({ onPress }: { onPress: () => void }) {
+function RiskStat({ props }: WidgetProps) {
 	const risk = useRiskStat();
 	const delta =
 		risk.delta !== undefined && risk.delta !== 0
 			? `${risk.delta > 0 ? '↑' : '↓'}${Math.abs(risk.delta)} · `
 			: '';
 	return (
-		<StatCard
-			id="risk"
+		<StatTile
+			appearance={info.risk}
 			value={risk.score === undefined ? undefined : String(risk.score)}
 			detail={
 				risk.failed
@@ -729,7 +554,7 @@ function RiskStat({ onPress }: { onPress: () => void }) {
 						: `${delta}${risk.knownExploited} known exploited`
 			}
 			loading={risk.loading}
-			onPress={onPress}
+			onPress={props.onOpenSecurity}
 		/>
 	);
 }
@@ -737,8 +562,8 @@ function RiskStat({ onPress }: { onPress: () => void }) {
 function ReclaimableStat() {
 	const reclaimable = useReclaimable();
 	return (
-		<StatCard
-			id="reclaimableTotal"
+		<StatTile
+			appearance={info.reclaimableTotal}
 			value={reclaimable.failed ? undefined : byteString(reclaimable.total)}
 			detail={
 				reclaimable.environmentCount > 1
@@ -750,34 +575,53 @@ function ReclaimableStat() {
 	);
 }
 
-function StatWidget({
-	id,
-	model,
-	props
-}: {
-	id: DashboardWidgetID;
-	model: AllEnvironmentsDashboardModel;
-	props: AllEnvironmentsDashboardProps;
-}) {
+function ContainerStateStat({ id, model, props }: WidgetProps & { id: 'unhealthy' | 'stopped' }) {
+	const totals = useContainerTotals(model);
+	const count = id === 'unhealthy' ? totals.unhealthyContainers : totals.stoppedContainers;
+	return (
+		<StatTile
+			appearance={info[id]}
+			value={count === undefined ? undefined : formatCount(count)}
+			detail={
+				totals.totalContainers === undefined
+					? 'Unavailable'
+					: `of ${pluralCount(totals.totalContainers, 'container')}`
+			}
+			onPress={() => props.onOpenTab('containers', id === 'unhealthy' ? 'Unhealthy' : 'Stopped')}
+		/>
+	);
+}
+
+function VolumesStat({ model, props }: WidgetProps) {
+	const { volumes } = model.counts;
+	return (
+		<StatTile
+			appearance={info.volumes}
+			value={volumes === undefined ? undefined : formatCount(volumes)}
+			detail={`Across ${pluralCount(model.environments.length, 'agent')}`}
+			onPress={() => props.onOpenTab('volumes')}
+		/>
+	);
+}
+
+function BuiltInStat({ id, ...widget }: WidgetProps & { id: DashboardWidgetID }) {
 	switch (id) {
 		case 'healthy':
-			return <HealthyStat model={model} />;
+			return <HealthyStat {...widget} />;
 		case 'attentionCount':
-			return <AttentionCountStat model={model} onPress={props.onOpenAttention} />;
+			return <AttentionCountStat {...widget} />;
 		case 'updates':
-			return <UpdatesStat model={model} onPress={props.onOpenUpdates} />;
+			return <UpdatesStat {...widget} />;
 		case 'risk':
-			return <RiskStat onPress={props.onOpenSecurity} />;
+			return <RiskStat {...widget} />;
+		case 'unhealthy':
+		case 'stopped':
+			return <ContainerStateStat id={id} {...widget} />;
+		case 'volumes':
+			return <VolumesStat {...widget} />;
 		case 'reclaimableTotal':
 			return <ReclaimableStat />;
-		case 'environments':
-		case 'usage':
-		case 'busiest':
-		case 'attention':
-		case 'activity':
-		case 'jobs':
-		case 'reclaimable':
-		case 'memory':
+		default:
 			return null;
 	}
 }
@@ -789,358 +633,223 @@ const severityColor = (severity: OverviewAttentionSeverity) =>
 			? systemColors.orange
 			: systemColors.blue;
 
-function AttentionWidget({
-	model,
-	onAction
-}: {
-	model: AllEnvironmentsDashboardModel;
-	onAction: (action: OverviewAttentionAction) => void;
-}) {
+function AttentionWidget({ model, props }: WidgetProps) {
 	const attention = useOverviewAttention(model);
 	const [sort, setSort] = useState<OverviewAttentionSort>('impact');
 	const items = sortOverviewAttention(attention.items, sort).slice(0, overviewListLimit);
 	return (
-		<View style={{ gap: 14 }}>
-			<WidgetHeader title="Needs Attention">
-				<Segmented
+		<WidgetCard
+			appearance={info.attention}
+			accessory={
+				<Segmented<OverviewAttentionSort>
 					options={[
-						{ label: 'Impact', value: 'impact' as const },
-						{ label: 'Newest', value: 'newest' as const }
+						{ label: 'Impact', value: 'impact' },
+						{ label: 'Newest', value: 'newest' }
 					]}
 					selection={sort}
 					onChange={setSort}
 				/>
-			</WidgetHeader>
-			<GlassCard style={{ overflow: 'hidden' }}>
-				{attention.loading ? (
-					<WidgetLoading />
-				) : items.length === 0 ? (
-					<WidgetMessage text={attention.failed ? 'Unavailable' : 'No issues'} />
-				) : (
-					<WidgetRows
-						items={items}
-						keyFor={(item) => item.key}
-						labelFor={(item) => `${item.title}, ${item.detail}, ${item.actionLabel}`}
-						onPress={(item) => onAction(item.action)}
-					>
-						{(item) => (
-							<>
-								<Dot color={severityColor(item.severity)} />
-								<RowText
-									title={item.title}
-									environmentID={item.environmentID}
-									model={model}
-									detail={item.detail}
-									badge={item.count}
-								/>
-								<Text style={[m3Type.labelLarge, { color: m3.primary }]}>{item.actionLabel}</Text>
-							</>
-						)}
-					</WidgetRows>
-				)}
-			</GlassCard>
-		</View>
+			}
+		>
+			{attention.loading ? (
+				<WidgetLoading />
+			) : items.length === 0 ? (
+				<WidgetMessage text={attention.failed ? 'Unavailable' : 'No issues'} />
+			) : (
+				<WidgetRows
+					items={items}
+					keyFor={(item) => item.key}
+					onPress={(item) => props.onAttention(item.action)}
+				>
+					{(item) => (
+						<>
+							<Dot color={severityColor(item.severity)} />
+							<RowText
+								title={item.title}
+								detail={item.detail}
+								badge={item.count}
+								agent={item.environmentID ? agentLabel(model, item.environmentID) : undefined}
+							/>
+							<Text style={[m3Type.labelLarge, { color: m3.primary }]}>{item.actionLabel}</Text>
+						</>
+					)}
+				</WidgetRows>
+			)}
+		</WidgetCard>
 	);
 }
 
-function ActivityWidget({
-	model,
-	onOpenActivity
-}: {
-	model: AllEnvironmentsDashboardModel;
-	onOpenActivity: (status?: 'failed') => void;
-}) {
+function ActivityWidget({ model, props }: WidgetProps) {
 	const recent = useRecentActivity();
 	const [filter, setFilter] = useState<ActivityFilter>('all');
 	const groups = filterActivityGroups(recent.groups, filter);
 	return (
-		<View style={{ gap: 14 }}>
-			<DashboardSectionTitle title="Recent Activity" />
-			<Segmented
-				options={[
-					{ label: 'All', value: 'all' as const },
-					{ label: 'Deploys', value: 'deploys' as const },
-					{ label: 'Failures', value: 'failures' as const }
-				]}
-				selection={filter}
-				onChange={setFilter}
-			/>
-			<GlassCard style={{ overflow: 'hidden' }}>
-				{recent.loading ? (
-					<WidgetLoading />
-				) : groups.length === 0 ? (
-					<WidgetMessage text={recent.failed ? 'Unavailable' : 'No recent activity'} />
-				) : (
-					<WidgetRows
-						items={groups}
-						keyFor={(group) => group.key}
-						labelFor={({ activity }) => `${activityTitle(activity)}, ${activity.status}`}
-						onPress={(group) =>
-							onOpenActivity(group.activity.status === 'failed' ? 'failed' : undefined)
-						}
-					>
-						{({ activity, ids }) => {
-							const title = activityTitle(activity);
-							const at = activityTime(activity);
-							return (
-								<>
-									<Dot color={materialTint(activityStatusTint(activity.status))} />
-									<RowText
-										title={[
-											activity.status === 'failed' ? `${title} failed` : title,
-											activity.resourceName
-										]
-											.filter(Boolean)
-											.join(' · ')}
-										environmentID={activityEnvironmentID(activity)}
-										model={model}
-										badge={ids.length}
-									/>
-									{at !== undefined ? <TrailingCaption text={relativeNamed(at)} /> : null}
-								</>
-							);
-						}}
-					</WidgetRows>
-				)}
-				<View style={{ height: 1, marginLeft: 16, backgroundColor: colors.separator }} />
-				<Pressable
-					onPress={() => onOpenActivity()}
-					android_ripple={{ color: colors.separator as string }}
-					accessibilityRole="button"
-					style={{ paddingHorizontal: 16, paddingVertical: 12 }}
+		<WidgetCard appearance={info.activity} onOpen={() => props.onOpenActivity()}>
+			<View style={{ flexDirection: 'row' }}>
+				<Segmented<ActivityFilter>
+					options={[
+						{ label: 'All', value: 'all' },
+						{ label: 'Deploys', value: 'deploys' },
+						{ label: 'Failures', value: 'failures' }
+					]}
+					selection={filter}
+					onChange={setFilter}
+				/>
+			</View>
+			{recent.loading ? (
+				<WidgetLoading />
+			) : groups.length === 0 ? (
+				<WidgetMessage text={recent.failed ? 'Unavailable' : 'No recent activity'} />
+			) : (
+				<WidgetRows
+					items={groups}
+					keyFor={(group) => group.key}
+					onPress={(group) =>
+						props.onOpenActivity(group.activity.status === 'failed' ? 'failed' : undefined)
+					}
 				>
-					<Text style={[m3Type.labelLarge, { color: m3.primary }]}>View All</Text>
-				</Pressable>
-			</GlassCard>
-		</View>
+					{({ activity, ids }) => {
+						const title = activityTitle(activity);
+						const at = activityTime(activity);
+						return (
+							<>
+								<Dot color={materialTint(activityStatusTint(activity.status))} />
+								<RowText
+									title={[
+										activity.status === 'failed' ? `${title} failed` : title,
+										activity.resourceName
+									]
+										.filter(Boolean)
+										.join(' · ')}
+									badge={ids.length}
+									agent={agentLabel(model, activityEnvironmentID(activity))}
+								/>
+								{at !== undefined ? <TrailingCaption text={relativeNamed(at)} /> : null}
+							</>
+						);
+					}}
+				</WidgetRows>
+			)}
+		</WidgetCard>
 	);
 }
 
-function JobsWidget({
-	model,
-	onOpenJobs
-}: {
-	model: AllEnvironmentsDashboardModel;
-	onOpenJobs: (environmentID: string) => void;
-}) {
+function JobsWidget({ model, props }: WidgetProps) {
 	const upcoming = useUpcomingJobs();
 	return (
-		<View style={{ gap: 14 }}>
-			<WidgetHeader title="Upcoming Jobs" />
-			<GlassCard style={{ overflow: 'hidden' }}>
-				{upcoming.loading ? (
-					<WidgetLoading />
-				) : upcoming.jobs.length === 0 ? (
-					<WidgetMessage text={upcoming.failed ? 'Unavailable' : 'No upcoming jobs'} />
-				) : (
-					<WidgetRows
-						items={upcoming.jobs}
-						keyFor={(entry) => `${entry.environmentID}:${entry.job.id}`}
-						labelFor={(entry) => `${jobLabel(entry.job)}, ${relativeNamed(entry.nextRun)}`}
-						onPress={(entry) => onOpenJobs(entry.environmentID)}
-					>
-						{(entry) => (
-							<>
-								<RowText
-									title={jobLabel(entry.job)}
-									environmentID={entry.environmentID}
-									model={model}
-								/>
-								<TrailingCaption text={relativeNamed(entry.nextRun)} />
-							</>
-						)}
-					</WidgetRows>
-				)}
-			</GlassCard>
-		</View>
+		<WidgetCard appearance={info.jobs}>
+			{upcoming.loading ? (
+				<WidgetLoading />
+			) : upcoming.jobs.length === 0 ? (
+				<WidgetMessage text={upcoming.failed ? 'Unavailable' : 'No upcoming jobs'} />
+			) : (
+				<WidgetRows
+					items={upcoming.jobs}
+					keyFor={(entry) => `${entry.environmentID}:${entry.job.id}`}
+					onPress={(entry) => props.onOpenJobs(entry.environmentID)}
+				>
+					{(entry) => (
+						<>
+							<RowText title={jobLabel(entry.job)} agent={agentLabel(model, entry.environmentID)} />
+							<TrailingCaption text={relativeNamed(entry.nextRun)} />
+						</>
+					)}
+				</WidgetRows>
+			)}
+		</WidgetCard>
 	);
 }
 
-function ReclaimableWidget({
-	model,
-	onPrune
-}: {
-	model: AllEnvironmentsDashboardModel;
-	onPrune: (() => void) | undefined;
-}) {
-	const reclaimable = useReclaimable();
+function ReclaimableWidget({ model, props }: WidgetProps) {
+	const widget = useReclaimableGlance(model);
 	return (
-		<View style={{ gap: 14 }}>
-			<WidgetHeader title="Reclaimable Space">
-				{onPrune && reclaimable.total > 0 ? (
-					<Pressable
-						onPress={onPrune}
-						accessibilityRole="button"
-						android_ripple={{ color: colors.separator as string, borderless: false }}
-						style={{
-							flexDirection: 'row',
-							alignItems: 'center',
-							gap: 6,
-							height: 36,
-							paddingHorizontal: 14,
-							borderRadius: 18,
-							borderWidth: 1,
-							borderColor: m3.outline
-						}}
-					>
-						<Icon name="trash" size={16} color={m3.primary} />
-						<Text style={[m3Type.labelLarge, { color: m3.primary }]}>Prune</Text>
-					</Pressable>
-				) : null}
-			</WidgetHeader>
-			<GlassCard style={{ overflow: 'hidden' }}>
-				{reclaimable.loading ? (
-					<WidgetLoading />
-				) : reclaimable.total === 0 ? (
-					<WidgetMessage text={reclaimable.failed ? 'Unavailable' : 'Nothing to reclaim'} />
-				) : (
-					<View style={{ padding: 16, gap: 14 }}>
-						<Text
-							style={[
-								m3Type.headlineSmall,
-								{ color: colors.label, fontWeight: '600', fontVariant: ['tabular-nums'] }
-							]}
-						>
-							{byteString(reclaimable.total)}
-						</Text>
-						{reclaimable.resources.map((resource) => (
-							<View
-								key={resource.key}
-								accessible
-								accessibilityLabel={`${resource.title}: ${byteString(resource.total)}`}
-								style={{ gap: 6 }}
-							>
-								<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-									<Text
-										numberOfLines={1}
-										style={[m3Type.bodyMedium, { flex: 1, color: colors.secondaryLabel }]}
-									>
-										{resource.title}
-									</Text>
-									<Text
-										style={[
-											m3Type.titleSmall,
-											{ color: colors.label, fontVariant: ['tabular-nums'] }
-										]}
-									>
-										{byteString(resource.total)}
-									</Text>
-								</View>
-								<View style={{ flexDirection: 'row', height: 8, gap: 2 }}>
-									{resource.segments.map((segment) => (
-										<View
-											key={segment.environmentID}
-											style={{
-												flexGrow: segment.bytes,
-												flexBasis: 0,
-												height: 8,
-												borderRadius: 4,
-												backgroundColor: model.environmentColor(segment.environmentID)
-											}}
-										/>
-									))}
-								</View>
-							</View>
-						))}
-						{reclaimable.environmentCount > 1 ? (
-							<View>
-								{reclaimable.topEnvironments.map((entry, index) => (
-									<View key={entry.environmentID}>
-										{index > 0 ? (
-											<View style={{ height: 1, backgroundColor: colors.separator }} />
-										) : null}
-										<View
-											style={{
-												flexDirection: 'row',
-												alignItems: 'center',
-												gap: 8,
-												paddingVertical: 8
-											}}
-										>
-											<Dot color={model.environmentColor(entry.environmentID)} />
-											<Text
-												numberOfLines={1}
-												style={[m3Type.titleSmall, { flex: 1, color: colors.label }]}
-											>
-												{model.environmentName(entry.environmentID) ?? entry.environmentID}
-											</Text>
-											<TrailingCaption text={byteString(entry.bytes)} />
-										</View>
-									</View>
-								))}
-							</View>
-						) : null}
-					</View>
-				)}
-			</GlassCard>
-		</View>
+		<GlancePanel
+			appearance={info.reclaimable}
+			widget={widget}
+			accessory={
+				props.canPrune && widget.value ? <PruneButton onPress={props.onPrune} /> : undefined
+			}
+		/>
 	);
 }
 
-function TopMemoryWidget({
-	model,
-	onOpenContainer
-}: {
-	model: AllEnvironmentsDashboardModel;
-	onOpenContainer: (container: ContainerSummary, environmentID: string) => void;
-}) {
-	const top = useTopMemory(model);
-	return (
-		<View style={{ gap: 14 }}>
-			<WidgetHeader title="Top Memory" />
-			<GlassCard style={{ overflow: 'hidden' }}>
-				{top.entries.length === 0 ? (
-					top.loading ? (
-						<WidgetLoading />
-					) : (
-						<WidgetMessage text="No running containers" />
-					)
-				) : (
-					<WidgetRows
-						items={top.entries}
-						keyFor={(entry) => entry.id}
-						labelFor={(entry) =>
-							`${containerDisplayName(entry.container)}, ${ResourceMetricsText.memoryUsed(entry.sample)}`
-						}
-						onPress={(entry) => onOpenContainer(entry.container, entry.environmentID)}
-					>
-						{(entry) => (
-							<>
-								<RowText
-									title={containerDisplayName(entry.container)}
-									environmentID={entry.environmentID}
-									model={model}
-								/>
-								<TrailingCaption text={ResourceMetricsText.memoryUsed(entry.sample)} />
-							</>
-						)}
-					</WidgetRows>
-				)}
-			</GlassCard>
-		</View>
-	);
-}
-
-function EnvironmentsWidget({
+function TopContainers({
+	id,
+	entries,
+	loading,
+	emptyText,
+	valueFor,
 	model,
 	props
-}: {
-	model: AllEnvironmentsDashboardModel;
-	props: AllEnvironmentsDashboardProps;
+}: WidgetProps & {
+	id: 'memory' | 'network';
+	entries: readonly BusiestEntry[];
+	loading: boolean;
+	emptyText: string;
+	valueFor: (entry: BusiestEntry) => string;
 }) {
+	return (
+		<WidgetCard appearance={info[id]}>
+			{entries.length > 0 ? (
+				<WidgetRows
+					items={entries}
+					keyFor={(entry) => entry.id}
+					onPress={(entry) => props.onOpenContainer(entry.container, entry.environmentID)}
+				>
+					{(entry) => (
+						<>
+							<RowText
+								title={containerDisplayName(entry.container)}
+								agent={agentLabel(model, entry.environmentID)}
+							/>
+							<TrailingCaption text={valueFor(entry)} />
+						</>
+					)}
+				</WidgetRows>
+			) : loading ? (
+				<WidgetLoading />
+			) : (
+				<WidgetMessage text={emptyText} />
+			)}
+		</WidgetCard>
+	);
+}
+
+function TopMemoryWidget(widget: WidgetProps) {
+	return (
+		<TopContainers
+			id="memory"
+			{...useTopMemory(widget.model)}
+			emptyText="No running containers"
+			valueFor={(entry) => ResourceMetricsText.memoryUsed(entry.sample)}
+			{...widget}
+		/>
+	);
+}
+
+function TopNetworkWidget(widget: WidgetProps) {
+	return (
+		<TopContainers
+			id="network"
+			{...useTopNetwork(widget.model)}
+			emptyText="No network traffic"
+			valueFor={({ sample }) =>
+				`↓ ${StatsText.rate(sample.networkRxBytesPerSecond ?? 0)}  ↑ ${StatsText.rate(sample.networkTxBytesPerSecond ?? 0)}`
+			}
+			{...widget}
+		/>
+	);
+}
+
+function EnvironmentsWidget({ model, props }: WidgetProps) {
 	const fields = useAgentCardFields(hostRowFields);
 	return (
-		<View style={{ gap: 14 }}>
-			<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-				<View style={{ flex: 1, gap: 2 }}>
-					<DashboardSectionTitle title="Agents" />
-					<Text
-						style={[m3Type.bodySmall, { color: colors.secondaryLabel }]}
-					>{`${model.onlineCount} of ${model.environments.length} online`}</Text>
-				</View>
-				<AgentFieldsMenu model={fields} />
-			</View>
-			<GlassCard style={{ paddingVertical: 4, overflow: 'hidden' }}>
+		<WidgetCard appearance={info.environments} accessory={<AgentFieldsMenu model={fields} />}>
+			<BigValue
+				value={{ amount: String(model.onlineCount) }}
+				caption={`of ${model.environments.length} online`}
+			/>
+			<View style={{ marginHorizontal: -20, marginVertical: -6 }}>
 				{model.environments.map((environment, index) => (
 					<HostRow
 						key={environment.id}
@@ -1153,71 +862,170 @@ function EnvironmentsWidget({
 						onOpenEnvironment={props.onOpenEnvironment}
 					/>
 				))}
-			</GlassCard>
-		</View>
+			</View>
+		</WidgetCard>
 	);
 }
 
-function PanelWidget({
-	id,
-	model,
-	props
-}: {
-	id: DashboardWidgetID;
-	model: AllEnvironmentsDashboardModel;
-	props: AllEnvironmentsDashboardProps;
-}) {
+function ContainersWidget({ model, props }: WidgetProps) {
+	return (
+		<GlancePanel
+			appearance={info.containers}
+			widget={useContainersGlance(model)}
+			onPress={() => props.onOpenTab('containers')}
+		/>
+	);
+}
+
+function ProjectsWidget({ model, props }: WidgetProps) {
+	return (
+		<GlancePanel
+			appearance={info.projects}
+			widget={useProjectsGlance(model)}
+			onPress={() => props.onOpenTab('projects')}
+		/>
+	);
+}
+
+function ImagesWidget({ model, props }: WidgetProps) {
+	return (
+		<GlancePanel
+			appearance={info.images}
+			widget={useImagesGlance(model)}
+			onPress={() => props.onOpenTab('images')}
+		/>
+	);
+}
+
+function CPUWidget({ model }: WidgetProps) {
+	return <GlancePanel appearance={info.cpu} widget={useCPUGlance(model)} />;
+}
+
+function MemoryWidget({ model }: WidgetProps) {
+	return <GlancePanel appearance={info.hostMemory} widget={useMemoryGlance(model)} />;
+}
+
+function DiskWidget({ model }: WidgetProps) {
+	return <GlancePanel appearance={info.disk} widget={useDiskGlance(model)} />;
+}
+
+function NetworkWidget({ model }: WidgetProps) {
+	return <GlancePanel appearance={info.throughput} widget={useNetworkGlance(model)} />;
+}
+
+function TemperatureWidget({ model }: WidgetProps) {
+	return <GlancePanel appearance={info.temperature} widget={useTemperatureGlance(model)} />;
+}
+
+function VulnerabilitiesWidget({ props }: WidgetProps) {
+	return (
+		<GlancePanel
+			appearance={info.vulnerabilities}
+			widget={useVulnerabilitiesGlance()}
+			onPress={props.onOpenSecurity}
+		/>
+	);
+}
+
+function RiskTrendWidget({ props }: WidgetProps) {
+	return (
+		<GlancePanel
+			appearance={info.riskTrend}
+			widget={useRiskTrendGlance()}
+			onPress={props.onOpenSecurity}
+		/>
+	);
+}
+
+function BuiltInPanel({ id, ...widget }: WidgetProps & { id: DashboardWidgetID }) {
 	switch (id) {
 		case 'environments':
-			return <EnvironmentsWidget model={model} props={props} />;
+			return <EnvironmentsWidget {...widget} />;
+		case 'containers':
+			return <ContainersWidget {...widget} />;
+		case 'projects':
+			return <ProjectsWidget {...widget} />;
+		case 'images':
+			return <ImagesWidget {...widget} />;
 		case 'usage':
-			return (
-				<View style={{ gap: 14 }}>
-					<WidgetHeader title="Usage" />
-					<UsageCard model={model} />
-				</View>
-			);
+			return <UsageWidget {...widget} />;
+		case 'cpu':
+			return <CPUWidget {...widget} />;
+		case 'hostMemory':
+			return <MemoryWidget {...widget} />;
+		case 'disk':
+			return <DiskWidget {...widget} />;
+		case 'throughput':
+			return <NetworkWidget {...widget} />;
+		case 'temperature':
+			return <TemperatureWidget {...widget} />;
 		case 'busiest':
-			return <BusiestSection model={model} onOpenContainer={props.onOpenContainer} />;
-		case 'attention':
-			return <AttentionWidget model={model} onAction={props.onAttention} />;
-		case 'activity':
-			return <ActivityWidget model={model} onOpenActivity={props.onOpenActivity} />;
-		case 'jobs':
-			return <JobsWidget model={model} onOpenJobs={props.onOpenJobs} />;
-		case 'reclaimable':
-			return (
-				<ReclaimableWidget model={model} onPrune={props.canPrune ? props.onPrune : undefined} />
-			);
+			return <BusiestWidget {...widget} />;
 		case 'memory':
-			return <TopMemoryWidget model={model} onOpenContainer={props.onOpenContainer} />;
-		case 'healthy':
-		case 'attentionCount':
-		case 'updates':
-		case 'risk':
-		case 'reclaimableTotal':
+			return <TopMemoryWidget {...widget} />;
+		case 'network':
+			return <TopNetworkWidget {...widget} />;
+		case 'attention':
+			return <AttentionWidget {...widget} />;
+		case 'activity':
+			return <ActivityWidget {...widget} />;
+		case 'jobs':
+			return <JobsWidget {...widget} />;
+		case 'vulnerabilities':
+			return <VulnerabilitiesWidget {...widget} />;
+		case 'riskTrend':
+			return <RiskTrendWidget {...widget} />;
+		case 'reclaimable':
+			return <ReclaimableWidget {...widget} />;
+		case 'pinned':
+			return widget.props.pinned;
+		default:
 			return null;
 	}
 }
 
+function StatWidget({ entry, ...widget }: WidgetProps & { entry: DashboardWidgetEntry }) {
+	return entry.custom ? (
+		<CustomStatTile widget={entry.custom} model={widget.model} {...widget.props} />
+	) : (
+		<BuiltInStat id={entry.id} {...widget} />
+	);
+}
+
+function PanelWidget({ entry, ...widget }: WidgetProps & { entry: DashboardWidgetEntry }) {
+	return entry.custom ? (
+		<CustomPanel widget={entry.custom} model={widget.model} {...widget.props} />
+	) : (
+		<BuiltInPanel id={entry.id} {...widget} />
+	);
+}
+
 export function AllEnvironmentsDashboard(props: AllEnvironmentsDashboardProps) {
-	const model = useAllEnvironmentsDashboard(props.environments, props.counts, props.isAdmin);
+	const model = useAllEnvironmentsDashboard({
+		environments: props.environments,
+		counts: props.counts,
+		isAdmin: props.isAdmin,
+		hasPinned: props.pinned !== null
+	});
 	const firstStats = model.groups.findIndex((group) => group.kind === 'stats');
 	return (
-		<View style={{ gap: 36 }}>
+		<View style={{ gap: 12 }}>
 			{model.groups.map((group, index) => (
 				<CardEntranceView
 					key={group.key}
 					id={`dashboard.widget.${group.key}`}
 					index={Math.min(index, 5)}
-					style={{ gap: 10 }}
+					style={{ gap: 12 }}
 				>
 					{group.kind === 'stats' ? (
 						<>
-							{chunk(group.ids, 2).map((pair) => (
-								<View key={pair.join('|')} style={{ flexDirection: 'row', gap: 12 }}>
-									{pair.map((id) => (
-										<StatWidget key={id} id={id} model={model} props={props} />
+							{chunk(group.entries, 2).map((pair) => (
+								<View
+									key={pair.map((entry) => entry.id).join('|')}
+									style={{ flexDirection: 'row', gap: 12 }}
+								>
+									{pair.map((entry) => (
+										<StatWidget key={entry.id} entry={entry} model={model} props={props} />
 									))}
 									{pair.length === 1 ? <View style={{ flex: 1 }} /> : null}
 								</View>
@@ -1225,7 +1033,9 @@ export function AllEnvironmentsDashboard(props: AllEnvironmentsDashboardProps) {
 							{index === firstStats ? props.totalsFootnote : null}
 						</>
 					) : (
-						<PanelWidget id={group.id} model={model} props={props} />
+						<View>
+							<PanelWidget entry={group.entry} model={model} props={props} />
+						</View>
 					)}
 				</CardEntranceView>
 			))}
@@ -1234,6 +1044,7 @@ export function AllEnvironmentsDashboard(props: AllEnvironmentsDashboardProps) {
 				accessibilityRole="button"
 				android_ripple={{ color: colors.separator as string }}
 				style={{
+					marginTop: 8,
 					flexDirection: 'row',
 					alignItems: 'center',
 					justifyContent: 'center',
